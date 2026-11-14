@@ -38,14 +38,36 @@ vi.mock('@/lib/redis', () => ({
 }))
 
 import { GET, POST } from '@/app/api/admin/sessions/clear/route'
+import { verifyAdminToken } from '@/lib/admin-auth'
+import { redis } from '@/lib/redis'
+const mockVerify = vi.mocked(verifyAdminToken)
 
-const makeReq = () => new NextRequest('http://localhost/api/admin/sessions/clear')
+const makeReq = (method = 'GET') => new NextRequest('http://localhost/api/admin/sessions/clear', { method })
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockVerify.mockResolvedValue(true)
   mocks.pipelineGet.mockReturnThis()
   mocks.pipelineDel.mockReturnThis()
   mocks.pipelineExec.mockResolvedValue([])
+})
+
+describe('session clear authorization', () => {
+  it.each([{ method: 'GET', handler: GET }, { method: 'POST', handler: POST }])(
+    'rejects $method before any storage or publication',
+    async ({ method, handler }) => {
+      mockVerify.mockResolvedValue(false)
+      const req = makeReq(method)
+      const res = await handler(req)
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: 'Unauthorized' })
+      expect(mockVerify).toHaveBeenCalledExactlyOnceWith(req)
+      expect(mocks.zrange).not.toHaveBeenCalled()
+      expect(mocks.get).not.toHaveBeenCalled()
+      expect(redis.pipeline).not.toHaveBeenCalled()
+      expect(mockPublishSessions).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('GET /api/admin/sessions/clear — mode counts', () => {
@@ -99,9 +121,11 @@ describe('GET /api/admin/sessions/clear — mode counts', () => {
 describe('POST /api/admin/sessions/clear — session clearing', () => {
   it('returns cleared: 0 when no sessions exist', async () => {
     mocks.zrange.mockResolvedValue([])
-    const res = await POST(makeReq())
+    const res = await POST(makeReq('POST'))
     const body = await res.json()
     expect(body.cleared).toBe(0)
+    expect(redis.pipeline).not.toHaveBeenCalled()
+    expect(mockPublishSessions).not.toHaveBeenCalled()
   })
 
   it('returns the number of cleared sessions', async () => {
@@ -109,24 +133,33 @@ describe('POST /api/admin/sessions/clear — session clearing', () => {
     mocks.pipelineExec
       .mockResolvedValueOnce([{ guestId: 'g1' }, { guestId: 'g2' }]) // meta pipeline
       .mockResolvedValueOnce([]) // del pipeline
-    const res = await POST(makeReq())
+    const res = await POST(makeReq('POST'))
     const body = await res.json()
     expect(body.cleared).toBe(2)
   })
 
   it('deduplicates guestIds so each guest key is only deleted once', async () => {
     mocks.zrange.mockResolvedValue(['s1', 's2', 's3'])
+    let completeDeletion!: (value: unknown[]) => void
+    const deletion = new Promise<unknown[]>((resolve) => { completeDeletion = resolve })
     mocks.pipelineExec
-      .mockResolvedValueOnce([{ guestId: 'g1' }, { guestId: 'g1' }, { guestId: 'g2' }]) // meta pipeline
-      .mockResolvedValueOnce([]) // del pipeline
-    await POST(makeReq())
-    // publishSessions should fire once after clearing
+      .mockResolvedValueOnce([{ guestId: 'g1' }, { guestId: 'g1' }, { guestId: 'g2' }])
+      .mockReturnValueOnce(deletion)
+    const pending = POST(makeReq('POST'))
+    await vi.waitFor(() => expect(mocks.pipelineExec).toHaveBeenCalledTimes(2))
+    expect(mockPublishSessions).not.toHaveBeenCalled()
+    const expectedKeys = [
+      'session:s1:messages', 'session:s1:mode', 'session:s1:meta',
+      'session:s2:messages', 'session:s2:mode', 'session:s2:meta',
+      'session:s3:messages', 'session:s3:mode', 'session:s3:meta',
+      'sessions:active', 'guest:g1:sessions', 'guest:g2:sessions',
+    ]
+    expect(mocks.pipelineDel.mock.calls.map(([key]) => key).sort()).toEqual(expectedKeys.sort())
+    expect(mocks.pipelineGet.mock.calls.map(([key]) => key))
+      .toEqual(['session:s1:meta', 'session:s2:meta', 'session:s3:meta'])
+    completeDeletion([])
+    const res = await pending
+    expect(await res.json()).toEqual({ cleared: 3 })
     expect(mockPublishSessions).toHaveBeenCalledOnce()
-    const delCalls = mocks.pipelineDel.mock.calls.map((args) => args[0] as string)
-    // SESSIONS_ACTIVE_KEY must be deleted
-    expect(delCalls).toContain('sessions:active')
-    // Two unique guestIds → 2 del calls for guestSessionsKey
-    const guestDelCalls = delCalls.filter((k) => k.startsWith('guest:'))
-    expect(guestDelCalls).toHaveLength(2)
   })
 })
