@@ -75,4 +75,15 @@ Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector
 - Excel header helpers are private: test through `xlsxToCSV`. Reindex duplicates Excel conversion logic and can drift; it needs a usable `sources/` directory and Node support for importing the TypeScript chunker.
 - Vercel config declares Next.js; provider deployment triggers/protection and environment isolation were not inspected. No repository CI workflow or active Git hook was found in this scan.
 
+## Rules
+
+This project follows the rules shipped in agent-helm:
+
+- `.claude/rules/git.md`
+- `.claude/rules/safety.md`
+- `.claude/rules/writing.md`
+- `.claude/rules/design.md`
+
+At the start of every session, read the rule files at the paths above and follow them.
+
 <!-- last-reviewed: 712f98eb8348d325a2a96cca415d7c7fcb316858 -->
