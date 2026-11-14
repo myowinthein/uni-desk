@@ -1,0 +1,706 @@
+{
+  "schema_version": 3,
+  "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+  "full_scan_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+  "cases": [
+    {
+      "id": "g-0d512b8e-925e-43ce-94db-633e657b6b3f",
+      "expected": "Existing history plus exact admin turn/timestamp are written and published with active index and preserved modes; verify 4000/4001 UTF-16 including emoji and zero effects on rejected input/auth. Keep existing missing-mode regression.",
+      "basis": [
+        "app/api/admin/sessions/[id]/message/route.ts:27",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/admin/sessions/[id]/message/route.ts",
+        "tests/api/admin/session-subroutes.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Current success/publication-count assertions permit lost history, stale events or unintended mode changes when an admin replies.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-1f213deb-4a87-4e50-8570-5b10c6829d00",
+      "expected": "Initial click/Cancel never clears; Confirm targets chosen synthetic resource only; disabled/pending guards prevent duplicate action; success refreshes count. No live clear endpoint; DOM setup needed.",
+      "basis": [
+        "app/admin/settings/page.tsx"
+      ],
+      "paths": [
+        "app/admin/settings/page.tsx"
+      ],
+      "priority": "medium",
+      "reason": "The clear APIs cannot prove settings requires the intended selected-resource confirmation and cancellation/duplicate guards.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-24ee3511-bc72-45b3-8a92-28671f77b2c8",
+      "expected": "Fake subscriber and real Response stream prove event-stream headers, exact data framing, subscription channel, message delivery, abort closes reader/unsubscribes/disconnects on successful unsubscribe; subscriber/subscribe errors are handled. No live Redis or claim about unspecified failure recovery.",
+      "basis": [
+        "lib/sse.ts",
+        "tests/api/session/stream.test.ts"
+      ],
+      "paths": [
+        "lib/sse.ts"
+      ],
+      "priority": "medium",
+      "reason": "Route delegation tests mock the stream factory, leaving actual event framing, delivery and normal subscriber cleanup unverified.",
+      "action": "add",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-2759c00e-6fa3-4425-aaaa-f3962c731b59",
+      "expected": "Clarify invalid/null JSON and field-type responses, server phone/intake acceptance, and whether deviceInfo is restricted from overwriting guestId/title/createdAt. Current code can throw or accept unintended shapes; do not write tests declaring that correct.",
+      "basis": [
+        "app/api/chat/route.ts",
+        "app/api/lead/route.ts",
+        "lib/types.ts"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "app/api/lead/route.ts",
+        "lib/types.ts"
+      ],
+      "priority": "unknown",
+      "reason": "Accepted request shapes and metadata authority are not fully specified; asserting current throws/overwrites would endorse a possible boundary defect.",
+      "action": "manual",
+      "layer": "contract/manual",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "clarification",
+        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      }
+    },
+    {
+      "id": "g-2d7367eb-586b-4c6e-a97e-8ffa4fdea357",
+      "expected": "Null URL opens no stream; events use latest handler; errors close/reconnect after3seconds; URL changes/unmount close old stream and prevent reconnect. Requires approved mounted React/DOM harness.",
+      "basis": [
+        "lib/use-event-source.ts"
+      ],
+      "paths": [
+        "lib/use-event-source.ts"
+      ],
+      "priority": "medium",
+      "reason": "The shared connection hook serves guest/admin live updates; lifecycle regressions can silently stop events or retain old subscriptions.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-34a354f4-854a-41f3-8b21-536f61a1391a",
+      "expected": "Human-only composer, join/leave/SSE transitions, typing separation, trim/emoji/IME behavior and failed-send draft restoration/action/summary feedback. DOM setup needed; late previous-session response behavior needs contract/fix decision before asserting improved behavior.",
+      "basis": [
+        "app/admin/sessions/[id]/page.tsx"
+      ],
+      "paths": [
+        "app/admin/sessions/[id]/page.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Separate APIs do not establish the admin's visible takeover/reply state, input handling or failure recovery during interaction.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-3f167128-0ade-44b6-bbde-cf6a5ad0354e",
+      "expected": "Agree retry/compensation/atomicity expectations for storage/index/pubsub failures and overlapping array writes; decide whether reindex must validate replacements before deletion. Current reindex must not execute/import for testing; safe harness requires separately approved seam.",
+      "basis": [
+        "app/api/chat/route.ts",
+        "app/api/lead/route.ts",
+        "app/api/sources/route.ts",
+        "app/api/sources/[id]/route.ts",
+        "app/api/admin/sources/clear/route.ts",
+        "scripts/reindex-sources.mjs"
+      ],
+      "paths": [
+        "app/api/admin/sources/clear/route.ts",
+        "app/api/chat/route.ts",
+        "app/api/lead/route.ts",
+        "app/api/sources/[id]/route.ts",
+        "app/api/sources/route.ts",
+        "scripts/reindex-sources.mjs"
+      ],
+      "priority": "unknown",
+      "reason": "Data-consistency and recovery requirements across partially failed/concurrent operations are unknown; current destructive sequencing is not an agreed guarantee.",
+      "action": "manual",
+      "layer": "contract/manual",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "clarification",
+        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      }
+    },
+    {
+      "id": "g-48a9fced-7ec1-4eb8-82fa-f26be684c2d1",
+      "expected": "Duplicate names cause no upload; converter/file text reaches correct request; failures reset controls; remove confirmation/Cancel; correct sheet/header/20-row page and pagination reset. DOM setup needed.",
+      "basis": [
+        "app/admin/sources/page.tsx"
+      ],
+      "paths": [
+        "app/admin/sources/page.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Converter and API tests cannot prove duplicate checking, file submission, sheet selection and preview controls are wired correctly.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-6abd7eca-83d5-489b-8654-96d2bccf4e24",
+      "expected": "Strengthen existing non-ISO assertion with an exact expected eight-column dated row and two distinct rows in order; retain comma/quote protection. No new CSV dependency.",
+      "basis": [
+        "lib/leads-csv.ts:15",
+        "tests/lib/format.test.ts"
+      ],
+      "paths": [
+        "lib/leads-csv.ts",
+        "tests/lib/leads-csv.test.ts"
+      ],
+      "priority": "low",
+      "reason": "Excluding the raw ISO date permits empty/unrelated dates and incomplete rows; existing quoting tests already cover escaping.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-6c4840ef-7b19-48a1-9b25-25fb40d92421",
+      "expected": "Missing/wrong-type/empty/whitespace filename/csv returns the declared400 before indexing/write; auth denial receives exact request and causes no storage/Vector access. Keep public GET and existing cases; malformed/null JSON excluded pending contract.",
+      "basis": [
+        "app/api/sources/route.ts:12",
+        "app/api/sources/[id]/route.ts:11",
+        "app/api/sources/[id]/rows/route.ts:31",
+        "AGENTS.md#hard-safety-rules"
+      ],
+      "paths": [
+        "app/api/sources/[id]/route.ts",
+        "app/api/sources/[id]/rows/route.ts",
+        "app/api/sources/route.ts",
+        "tests/api/sources-id.test.ts",
+        "tests/api/sources-rows.test.ts",
+        "tests/api/sources.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Status-only source-denial tests do not prove storage/index isolation; explicit upload-field validation branches lack boundary tests.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-767f5854-9a20-4fe0-a214-3760498ed677",
+      "expected": "Preserve prior turns; verify guest-only storage/publication before generation, final guest+AI state, guest/active indexes, first-turn metadata only, and retained guest turn on exhausted Gemini failures. Capture mutable-array arguments at invocation time.",
+      "basis": [
+        "app/api/chat/route.ts:79",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "tests/api/chat.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "A successful response can survive lost transcript/index/event writes because current assertions inspect mainly titles and response shape.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-7bad559e-84e5-4503-8ebb-feba571b3f58",
+      "expected": "Clarify direct CSV multiline records, all-text rows before numeric rows and data beneath blank headers; tests must follow accepted data-preservation or explicit-rejection policy.",
+      "basis": [
+        "lib/vector.ts",
+        "lib/xlsx-utils.ts",
+        "app/api/sources/[id]/rows/route.ts"
+      ],
+      "paths": [
+        "app/api/sources/[id]/rows/route.ts",
+        "lib/vector.ts",
+        "lib/xlsx-utils.ts"
+      ],
+      "priority": "unknown",
+      "reason": "Accepted multiline CSV and ambiguous workbook layout policies are unknown, so intended preservation versus rejection cannot be inferred safely.",
+      "action": "manual",
+      "layer": "contract/manual",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "clarification",
+        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      }
+    },
+    {
+      "id": "g-7ead04b0-83e4-43d9-89ee-735de37a9db0",
+      "expected": "Existing server renderer proves ended mode omits the composer and offers new conversation, requested/human retain guest messaging, support typing is human-only and AI thinking is AI-only. Assert visible semantic outcomes, not styling snapshots; no mounted interactions claimed.",
+      "basis": [
+        "app/chat/components/ChatInput.tsx:75",
+        "app/chat/components/MessageList.tsx:21",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/chat/components/ChatInput.tsx",
+        "app/chat/components/MessageList.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Existing static tests cover the length hint and Markdown, not guest mode-dependent composer and typing/thinking visibility.",
+      "action": "add",
+      "layer": "component-static",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-8c092a09-bbfa-4140-afaa-86354bd3f0b4",
+      "expected": "Denied ownership/auth calls make no mode write or publications; requested/human/ended request-human no-ops publish nothing; permitted transition publishes complete messages and requested mode.",
+      "basis": [
+        "app/api/session/[id]/request-human/route.ts:24",
+        "app/api/session/[id]/end/route.ts:23",
+        "app/api/session/[id]/switch-ai/route.ts:16",
+        "AGENTS.md#hard-safety-rules"
+      ],
+      "paths": [
+        "app/api/session/[id]/end/route.ts",
+        "app/api/session/[id]/request-human/route.ts",
+        "app/api/session/[id]/switch-ai/route.ts",
+        "tests/api/session/end-switch.test.ts",
+        "tests/api/session/request-human.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Status-only rejection tests permit state mutations or publications before a denial/no-op response.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-9300f86f-63a2-459f-b318-1cdb77e53b2d",
+      "expected": "Older list/json responses cannot replace latest search/page result; search/sort reset page; >100 matching synthetic rows export once across all pages in CSV/JSON/Excel with current parameters. DOM setup needed; failure policy remains separate.",
+      "basis": [
+        "app/admin/leads/page.tsx"
+      ],
+      "paths": [
+        "app/admin/leads/page.tsx"
+      ],
+      "priority": "medium",
+      "reason": "No mounted test protects request ordering or the multi-page export loop; stale rows/incomplete exports can mislead administrators.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-9869c69b-dbca-419f-b864-548e6e5a25b4",
+      "expected": ">100 synthetic records make the 100-result cap discriminating; assert totalPages, invalid/zero/negative bounds, sort fallback, null records and filter-before-sort-before-page result.",
+      "basis": [
+        "app/api/admin/leads/route.ts:12",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/admin/leads/route.ts",
+        "tests/api/admin/leads.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Three fixture leads cannot detect removal of the maximum100 cap; combined operation ordering is not distinguished.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-999a87aa-ecd8-4c19-af09-250e29d86943",
+      "expected": "Clarify UI sortable headers versus API allowlist, including phone/education columns; preserve documented current allowlist until owner decides.",
+      "basis": [
+        "app/admin/leads/page.tsx",
+        "app/api/admin/leads/route.ts"
+      ],
+      "paths": [
+        "app/admin/leads/page.tsx",
+        "app/api/admin/leads/route.ts"
+      ],
+      "priority": "unknown",
+      "reason": "The UI presents sortable headers outside the server allowlist; the promised behavior is unresolved.",
+      "action": "manual",
+      "layer": "contract/manual",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "clarification",
+        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      }
+    },
+    {
+      "id": "g-9a553e3e-37e8-41f3-903c-5449d528edb4",
+      "expected": "Assert requested guest index/lookup keys, reverse ordering, full row fields, non-AI mode and missing-mode default, creation and score-derived last-active time; invalid UUID performs no query.",
+      "basis": [
+        "app/api/guest/[guestId]/sessions/route.ts:11",
+        "lib/types.ts:30"
+      ],
+      "paths": [
+        "app/api/guest/[guestId]/sessions/route.ts",
+        "lib/types.ts",
+        "tests/api/guest/sessions.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Existing list checks permit wrong guest scope, hardcoded AI mode and incorrect chronological/default fields.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-9a8f98ff-396a-4db1-b0f0-ee8e1ace93b1",
+      "expected": "Existing browser ID is reused; absent ID is generated/persisted; storage read/write failures still return a fresh ID. Stub storage/UUID only; this proves continuity, never authorization.",
+      "basis": [
+        "app/(user-area)/UserAreaContext.tsx:15",
+        "README.md#usage"
+      ],
+      "paths": [
+        "app/(user-area)/UserAreaContext.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Browser-local identity controls continuity of guest records/history; reuse and storage-failure fallback lack tests.",
+      "action": "add",
+      "layer": "unit",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-a289d3ed-08e0-45da-b35b-f034e4996b8d",
+      "expected": "Preserve existing cases and assert 86400-second cookie Max-Age plus binding between response cookie and exact Redis session key/username. Use synthetic credentials; never local values.",
+      "basis": [
+        "app/api/admin/login/route.ts:28",
+        "AGENTS.md#hard-safety-rules"
+      ],
+      "paths": [
+        "app/api/admin/login/route.ts",
+        "tests/api/admin/login.test.ts"
+      ],
+      "priority": "low",
+      "reason": "Redis expiry and other cookie attributes are already covered; browser lifetime and binding to the stored token remain unasserted.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-a40a60ec-6249-4775-af29-38b13f7f6eed",
+      "expected": "Mixed sessions and shared guests prove positional pipeline pairing, identity, lead association, allowed returned fields, mode/metadata defaults and newest-first score-derived timestamps; empty and denied paths.",
+      "basis": [
+        "app/api/admin/sessions/route.ts:13",
+        "app/admin/layout.tsx"
+      ],
+      "paths": [
+        "app/admin/layout.tsx",
+        "app/api/admin/sessions/route.ts"
+      ],
+      "priority": "medium",
+      "reason": "No route test protects positional enrichment of different sessions/guests, defaults and chronological ordering used by the admin sidebar.",
+      "action": "add",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-ab8b7acf-32a3-48c4-88d9-787aa483879e",
+      "expected": "Hydrated guest sessions initialize once; pending existing/new selection survives profile-to-chat navigation; old session fetch is aborted; new chat resets transcript/draft/summary; source/lead loading gates and send failures keep appropriate state. DOM setup needed; late non-abortable response policy is not silently blessed.",
+      "basis": [
+        "app/(user-area)/UserAreaContext.tsx",
+        "app/(user-area)/chat/page.tsx",
+        "app/(user-area)/layout.tsx"
+      ],
+      "paths": [
+        "app/(user-area)/UserAreaContext.tsx",
+        "app/(user-area)/chat/page.tsx",
+        "app/(user-area)/layout.tsx"
+      ],
+      "priority": "medium",
+      "reason": "No mounted test protects initial/pending guest session navigation and loading gates across the shared context and chat page.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-abe6d825-0e0f-4074-ac1a-75e3424fa5a0",
+      "expected": "Start with a nondefault allowed preference, fail it, assert exact ordered unique attempts and successful fallback; preserve initial preferred session model and reuse it first for summary.",
+      "basis": [
+        "app/api/chat/route.ts:162",
+        "app/api/session/[id]/summary/route.ts:33",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "app/api/session/[id]/summary/route.ts",
+        "tests/api/chat.test.ts",
+        "tests/api/session/summary.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Call counts permit wrong/repeated model order or loss of the initially selected preference after a successful fallback.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-b05d69d2-0d71-406b-90b1-6e19756843cf",
+      "expected": "Synthetic accepted worksheets and CSV: 4/5/6/10/11-row boundaries and55-row batching preserve each row once/in order, repeated correct headers, deterministic unique IDs/chunkIndex/text, multi-chunk same-sheet preview and quoted cells. Use real converter/chunker behind mocked SDKs; no new integration harness or unsupported layout semantics.",
+      "basis": [
+        "lib/vector.ts:16",
+        "lib/xlsx-utils.ts:79",
+        "app/api/sources/[id]/rows/route.ts:39",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/sources/[id]/rows/route.ts",
+        "lib/vector.ts",
+        "lib/xlsx-utils.ts",
+        "tests/api/sources-rows.test.ts",
+        "tests/lib/vector.test.ts",
+        "tests/lib/xlsx-utils.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Count/header-only chunk tests and one-chunk preview fixtures permit dropped/duplicated data or wrong IDs across batches.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-bcbf99a5-ac90-4897-ab32-c81b1be531ec",
+      "expected": "With >20 mixed-role prior turns, send exactly latest20 guest/AI turns in order mapped user/model; exclude admin and the new message, sent separately.",
+      "basis": [
+        "app/api/chat/route.ts:167",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "tests/api/chat.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "No history assertion distinguishes correct bounded guest/AI context from duplicated, stale or support-message context.",
+      "action": "add",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-c19e7482-8acf-4a2d-996e-30724bcf8bd4",
+      "expected": "Clarify whether a failed later export page may produce a partial download or must display an error without a success download.",
+      "basis": [
+        "app/admin/leads/page.tsx"
+      ],
+      "paths": [
+        "app/admin/leads/page.tsx"
+      ],
+      "priority": "unknown",
+      "reason": "A later export-page failure currently permits a partial download, but whether this is acceptable is unconfirmed.",
+      "action": "manual",
+      "layer": "contract/manual",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "clarification",
+        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      }
+    },
+    {
+      "id": "g-db7f759d-04d6-466d-a9de-05d4a5095807",
+      "expected": "GET/POST denial causes no dependencies; source totals and empty no-op; populated source clear deletes exact list/vector IDs/counts; session clear deletes exact messages/mode/meta/active/unique guest keys and publishes after execution. Preserve documented surviving model keys.",
+      "basis": [
+        "app/api/admin/sessions/clear/route.ts",
+        "app/api/admin/sources/clear/route.ts",
+        "AGENTS.md#hard-safety-rules"
+      ],
+      "paths": [
+        "app/api/admin/sessions/clear/route.ts",
+        "app/api/admin/sources/clear/route.ts",
+        "tests/api/admin/sessions-clear.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Current bulk-clear tests omit source clearing and exact session deletion identities; shared auth coverage does not prove each destructive handler guards its effects.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-deb87805-7823-4404-9723-652e13908653",
+      "expected": "Enter sends, Shift+Enter/composition do not; oversized draft is retained/focused;650ms announcement debounce waits for composition and cleans timers; input/limit associations persist. Current static tests do not execute handlers/effects; DOM setup needed.",
+      "basis": [
+        "app/chat/components/ChatInput.tsx",
+        "app/components/MessageLengthHint.tsx",
+        "tests/message-limits.test.tsx"
+      ],
+      "paths": [
+        "app/chat/components/ChatInput.tsx",
+        "app/components/MessageLengthHint.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Static markup cannot prove keyboard/composition guards, draft retention or delayed announcements execute correctly.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-df178dda-4f1d-4d19-af84-dff476eede73",
+      "expected": "Assert complete normalized lead, exact guest key/index member/score and timestamp; key-aware distinct guest records prove GET returns the requested full record.",
+      "basis": [
+        "app/api/lead/route.ts:30",
+        "app/api/guest/[guestId]/lead/route.ts:11",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/guest/[guestId]/lead/route.ts",
+        "app/api/lead/route.ts",
+        "tests/api/guest/lead.test.ts",
+        "tests/api/lead.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Write counts and one returned name do not distinguish wrong guest keys, incomplete normalized records or wrong index membership.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-e417f9ed-2e98-404c-b97c-c3e67157df21",
+      "expected": "For requested/human/ended, persist and publish the guest turn, retain mode, return waiting, and never query Vector/call Gemini/write a model; also work without Gemini configuration.",
+      "basis": [
+        "app/api/chat/route.ts:83",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "tests/api/chat.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Waiting responses alone do not prove the takeover boundary: an accidental AI call or dropped guest message would remain undetected.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-ea2dab25-e24e-41a1-8ccf-c3d6908a0f3d",
+      "expected": "Contact-only queries and education solely in AI/admin or older guest turns cannot enable grounding; recent guest education can; verify selected local/grounded prompt and supplied context.",
+      "basis": [
+        "app/api/chat/route.ts:124",
+        "lib/prompts.ts",
+        "AGENTS.md#domain-rules"
+      ],
+      "paths": [
+        "app/api/chat/route.ts",
+        "lib/prompts.ts",
+        "tests/api/chat.test.ts"
+      ],
+      "priority": "medium",
+      "reason": "Existing positive cases do not protect the education gate from contact words or out-of-window/non-guest topic evidence.",
+      "action": "improve",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-fa09b0e3-9807-46ba-a739-07038df6808a",
+      "expected": "Invalid fields prevent POST; valid form serializes normalized phone/intake/guest fields; success advances gate/profile confirmation; failed requests keep draft and expose error; existing profile prepopulates through parsers. DOM setup needed.",
+      "basis": [
+        "app/chat/components/use-lead-form.ts",
+        "app/chat/components/LeadForm.tsx",
+        "app/(user-area)/profile/page.tsx"
+      ],
+      "paths": [
+        "app/(user-area)/profile/page.tsx",
+        "app/chat/components/LeadForm.tsx",
+        "app/chat/components/use-lead-form.ts"
+      ],
+      "priority": "medium",
+      "reason": "Field validators and API tests do not prove the shared form serializes inputs, advances only on success or preserves editable data after failure.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    },
+    {
+      "id": "g-feaf4748-6434-4208-9942-68dfaaf02e8d",
+      "expected": "Denied requests open no stream; authorized global/detail routes forward exact channels and request; both retain Node runtime. Preserve existing unauthorized body formats.",
+      "basis": [
+        "app/api/admin/sessions/stream/route.ts",
+        "app/api/admin/sessions/[id]/stream/route.ts",
+        "AGENTS.md#hard-safety-rules"
+      ],
+      "paths": [
+        "app/api/admin/sessions/[id]/stream/route.ts",
+        "app/api/admin/sessions/stream/route.ts"
+      ],
+      "priority": "medium",
+      "reason": "Generic stream tests do not prove protected admin routes authorize the request or subscribe to the intended channel.",
+      "action": "add",
+      "layer": "unit/route-contract",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+    },
+    {
+      "id": "g-fed2b7f1-439e-42e0-831b-a8bb5a97d9d0",
+      "expected": "Login avoids session loading;401 redirects; global events refetch without overlap; requested notifications deduplicate; Accept navigates only on success and shows failures; controlled active/unread state. DOM setup needed.",
+      "basis": [
+        "app/admin/layout.tsx"
+      ],
+      "paths": [
+        "app/admin/layout.tsx"
+      ],
+      "priority": "medium",
+      "reason": "Helper/API tests do not establish sidebar event handling, deduplicated notifications, accepted-request navigation and unread state.",
+      "action": "add",
+      "layer": "component/integration",
+      "state": "open",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "blocker": {
+        "kind": "execution",
+        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      }
+    }
+  ]
+}
