@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth'
@@ -57,6 +57,10 @@ beforeEach(() => {
   redisMocks.zadd.mockResolvedValue(0)
 })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 // ── JOIN ─────────────────────────────────────────────────────────────────────
 describe('POST /api/admin/sessions/[id]/join', () => {
   it('returns 401 when not authenticated', async () => {
@@ -91,25 +95,42 @@ describe('POST /api/admin/sessions/[id]/leave', () => {
 
 // ── MESSAGE ──────────────────────────────────────────────────────────────────
 describe('POST /api/admin/sessions/[id]/message', () => {
+  const now = '2026-01-02T03:04:05.000Z'
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+  })
+
+  function expectNoMessageEffects() {
+    expect(redisMocks.get).not.toHaveBeenCalled()
+    expect(redisMocks.set).not.toHaveBeenCalled()
+    expect(redisMocks.zadd).not.toHaveBeenCalled()
+    expect(mockPublish.publishSession).not.toHaveBeenCalled()
+    expect(mockPublish.publishSessions).not.toHaveBeenCalled()
+  }
   it('returns 401 when not authenticated', async () => {
     mockVerify.mockResolvedValue(false)
     const res = await messagePOST(makeReq('message', { text: 'hi' }), makeParams())
     expect(res.status).toBe(401)
+    expectNoMessageEffects()
   })
 
   it('returns 400 for missing text', async () => {
     const res = await messagePOST(makeReq('message', {}), makeParams())
     expect(res.status).toBe(400)
+    expectNoMessageEffects()
   })
 
   it('returns 400 for text exceeding 4000 chars', async () => {
     const res = await messagePOST(makeReq('message', { text: 'x'.repeat(4001) }), makeParams())
     expect(res.status).toBe(400)
+    expectNoMessageEffects()
   })
 
   it('returns 400 for a non-string text value', async () => {
     const res = await messagePOST(makeReq('message', { text: 123 }), makeParams())
     expect(res.status).toBe(400)
+    expectNoMessageEffects()
   })
 
   it('returns 400 for a malformed JSON body', async () => {
@@ -120,6 +141,7 @@ describe('POST /api/admin/sessions/[id]/message', () => {
     })
     const res = await messagePOST(req, makeParams())
     expect(res.status).toBe(400)
+    expectNoMessageEffects()
   })
 
   it('appends message, publishes, and returns ok', async () => {
@@ -130,8 +152,51 @@ describe('POST /api/admin/sessions/[id]/message', () => {
     const res = await messagePOST(makeReq('message', { text: 'Reply here' }), makeParams())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true })
-    expect(mockPublish.publishSession).toHaveBeenCalledOnce()
+    const updated = [
+      ...existing,
+      { role: 'admin', text: 'Reply here', timestamp: now },
+    ]
+    expect(redisMocks.set).toHaveBeenCalledTimes(2)
+    expect(redisMocks.set).toHaveBeenCalledWith('session:' + SESSION + ':messages', updated)
+    expect(redisMocks.set).toHaveBeenCalledWith('session:' + SESSION + ':mode', 'human')
+    expect(redisMocks.zadd).toHaveBeenCalledExactlyOnceWith('sessions:active', {
+      score: Date.now(), member: SESSION,
+    })
+    expect(mockPublish.publishSession).toHaveBeenCalledExactlyOnceWith(SESSION, { messages: updated, mode: 'human' })
     expect(mockPublish.publishSessions).toHaveBeenCalledOnce()
+  })
+
+  it.each(['ai', 'requested', 'ended'] as const)(
+    'preserves an existing %s mode when sending an admin reply',
+    async (mode) => {
+      redisMocks.get.mockImplementation((key: string) => Promise.resolve(
+        key.endsWith(':messages') ? [] : mode
+      ))
+      const res = await messagePOST(makeReq('message', { text: 'Reply' }), makeParams())
+      const messages = [{ role: 'admin', text: 'Reply', timestamp: now }]
+      expect(res.status).toBe(200)
+      expect(redisMocks.set).toHaveBeenCalledWith('session:' + SESSION + ':messages', messages)
+      expect(redisMocks.set).toHaveBeenCalledWith('session:' + SESSION + ':mode', mode)
+      expect(mockPublish.publishSession).toHaveBeenCalledExactlyOnceWith(SESSION, { messages, mode })
+    },
+  )
+
+  it.each([
+    { label: '4000 UTF-16 units of emoji', text: '😀'.repeat(2000), status: 200 },
+    { label: '4001 UTF-16 units including emoji', text: '😀'.repeat(2000) + 'a', status: 400 },
+    { label: '4001 submitted units despite a shorter trimmed value', text: ' ' + 'a'.repeat(3999) + ' ', status: 400 },
+  ])('enforces the submitted length for $label', async ({ text, status }) => {
+    const res = await messagePOST(makeReq('message', { text }), makeParams())
+    expect(res.status).toBe(status)
+    if (status === 400) {
+      expectNoMessageEffects()
+    } else {
+      const messages = [{ role: 'admin', text, timestamp: now }]
+      expect(redisMocks.set).toHaveBeenCalledWith('session:' + SESSION + ':messages', messages)
+      expect(mockPublish.publishSession).toHaveBeenCalledExactlyOnceWith(SESSION, {
+        messages, mode: 'human',
+      })
+    }
   })
 
   it('persists mode when a session had none, and a re-fetch reflects it', async () => {
