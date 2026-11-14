@@ -3,6 +3,7 @@ import { redis, sessionMessagesKey, sessionModeKey, SESSIONS_ACTIVE_KEY } from '
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import type { SessionMessage, SessionMode } from '@/lib/types';
+import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 
 export async function POST(
   req: NextRequest,
@@ -19,7 +20,7 @@ export async function POST(
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
-  if (!text || typeof text !== 'string' || text.length > 4000) {
+  if (!text || typeof text !== 'string' || text.length > MAX_MESSAGE_LENGTH) {
     return NextResponse.json({ error: 'Invalid text' }, { status: 400 });
   }
 

@@ -9,6 +9,7 @@ import type { SessionMessage, SessionMode } from '@/lib/types';
 import { DEFAULT_MODEL, type ModelId, type SessionRow } from '@/app/chat/constants';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { ChatInput } from '@/app/chat/components/ChatInput';
+import { messageTooLong } from '@/lib/message-limits';
 import { LeadForm } from '@/app/chat/components/LeadForm';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { useUserArea } from '../UserAreaContext';
@@ -147,7 +148,7 @@ export default function ChatPage() {
 
   const sendMessage = async () => {
     const text = inputText.trim();
-    if (!text || isLoading || !sessionId || !guestId) return;
+    if (!text || messageTooLong(text) || isLoading || !sessionId || !guestId) return;
 
     const optimistic: SessionMessage = { role: 'guest', text, timestamp: new Date().toISOString() };
     setMessages((prev) => [...prev, optimistic]);
@@ -173,6 +174,7 @@ export default function ChatPage() {
       await resp.json();
       if (isNewSession) fetchSessions().catch(console.error);
     } catch {
+      setInputText((current) => current || inputText);
       setMessages((prev) => [
         ...prev,
         { role: 'ai', text: 'Something went wrong. Please try again.', timestamp: new Date().toISOString() },

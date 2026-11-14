@@ -61,9 +61,9 @@ function Shell({ children }: { children: React.ReactNode }) {
           background: 'var(--bg)',
         }}>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Link href="/chat" style={navLinkStyle(isChat)}>💬 Chat</Link>
+            <Link href="/chat" className="nav-link" style={navLinkStyle(isChat)}>💬 Chat</Link>
             {leadSubmitted === true && (
-              <Link href="/profile" style={navLinkStyle(isProfile)}>👤 Profile</Link>
+              <Link href="/profile" className="nav-link" style={navLinkStyle(isProfile)}>👤 Profile</Link>
             )}
             <ThemeToggle />
           </div>

@@ -35,6 +35,5 @@ export const navLinkStyle = (active: boolean): CSSProperties => ({
   fontSize: 14,
   color: active ? 'var(--text)' : 'var(--text-3)',
   background: active ? 'var(--bg-surface)' : 'transparent',
-  textDecoration: 'none',
   cursor: 'pointer',
 });

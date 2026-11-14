@@ -6,6 +6,8 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
+import { MessageLengthHint } from '@/app/components/MessageLengthHint';
+import { messageTooLong } from '@/lib/message-limits';
 
 export default function AdminSessionPage({ params }: { params: { id: string } }) {
   const { id } = params;
@@ -13,6 +15,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   const [messages, setMessages] = useState<SessionMessage[]>([]);
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
+  const [composing, setComposing] = useState(false);
   const [sending, setSending] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
@@ -68,6 +71,10 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   const sendMessage = async () => {
     const text = inputText.trim();
     if (!text || sending || mode !== 'human') return;
+    if (messageTooLong(text)) {
+      textareaRef.current?.focus();
+      return;
+    }
     setSending(true);
     setInputText('');
     setActionError(null);
@@ -79,11 +86,11 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
         body: JSON.stringify({ text }),
       });
       if (!res.ok) {
-        setInputText(text);
+        setInputText(inputText);
         setActionError('Failed to send message. Please try again.');
       }
     } catch {
-      setInputText(text);
+      setInputText(inputText);
       setActionError('Network error. Failed to send message.');
     } finally {
       setSending(false);
@@ -256,9 +263,14 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
             ref={textareaRef}
             placeholder={mode === 'human' ? 'Reply as admin… (Enter to send)' : 'Observing: take over to reply'}
             value={inputText}
+            aria-label="Reply as admin"
+            aria-describedby="admin-message-limit"
+            aria-invalid={!composing && messageTooLong(inputText) || undefined}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             onChange={handleTextareaChange}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
             }}
             disabled={sending || mode !== 'human'}
             rows={1}
@@ -284,6 +296,8 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
             Send
           </button>
         </div>
+
+        <MessageLengthHint id="admin-message-limit" value={inputText} composing={composing} />
 
         {/* Toolbar */}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
