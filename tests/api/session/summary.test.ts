@@ -148,6 +148,26 @@ describe('GET /api/session/[id]/summary — model selection', () => {
   })
 })
 
+it('starts from the retained nondefault preference and tries each remaining model once', async () => {
+  const selected = MODELS.find((model) => model !== DEFAULT_MODEL)!
+  const order = [selected, ...MODELS.filter((model) => model !== selected)]
+  mockRedisState([{ role: 'guest', text: 'Hello', timestamp: '2026-01-01' }], selected)
+  const attempts = new Map(order.map((model) => [
+    model, vi.fn().mockImplementation(async () => {
+      if (model === selected) throw new Error('Preferred model unavailable')
+      return { response: { text: () => 'Fallback summary' } }
+    }),
+  ]))
+  mockGetGenerativeModel.mockImplementation((opts: { model: (typeof MODELS)[number] }) => ({
+    generateContent: attempts.get(opts.model),
+  }))
+  const res = await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
+  expect(res.status).toBe(200)
+  expect(await res.json()).toEqual({ summary: 'Fallback summary' })
+  expect(mockGetGenerativeModel.mock.calls.map(([opts]) => opts.model)).toEqual(order)
+  for (const attempt of attempts.values()) expect(attempt).toHaveBeenCalledExactlyOnceWith('User: Hello')
+})
+
 describe('GET /api/session/[id]/summary — Gemini error handling', () => {
   it('returns 500 only after every model in MODELS has failed', async () => {
     mockGet.mockResolvedValue([{ role: 'guest', text: 'Hello', timestamp: '2024-01-01' }])

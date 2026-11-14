@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const mockGetGenerativeModel = vi.hoisted(() =>
@@ -45,6 +45,8 @@ vi.mock('@/lib/pubsub', () => ({
 
 import { POST } from '@/app/api/chat/route'
 import { MODELS, DEFAULT_MODEL } from '@/app/chat/constants'
+import { publishSession, publishSessions } from '@/lib/pubsub'
+import type { SessionMessage, SessionMode } from '@/lib/types'
 
 const VALID_SESSION = '550e8400-e29b-41d4-a716-446655440000'
 const VALID_GUEST   = '6ba7b810-9dad-11d1-80b4-00c04fd430c8'
@@ -59,6 +61,8 @@ function makeReq(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(publishSession).mockReset().mockResolvedValue(undefined)
+  vi.mocked(publishSessions).mockReset().mockResolvedValue(undefined)
   redisMocks.get.mockResolvedValue(null)
   redisMocks.set.mockResolvedValue('OK')
   redisMocks.zadd.mockResolvedValue(0)
@@ -68,6 +72,11 @@ beforeEach(() => {
       sendMessage: vi.fn().mockResolvedValue({ response: { text: () => 'AI response' } }),
     }),
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('POST /api/chat — input validation', () => {
@@ -102,28 +111,53 @@ describe('POST /api/chat — input validation', () => {
   })
 })
 
+async function expectWaitingTurn(mode: SessionMode, handler = POST) {
+  const previous: SessionMessage = { role: 'admin', text: 'Support is here', timestamp: '2026-01-01T00:00:00.000Z' }
+  redisMocks.get.mockImplementation((key: string) => Promise.resolve(
+    key.endsWith(':messages') ? [previous] : key.endsWith(':mode') ? mode : null
+  ))
+  const res = await handler(makeReq({
+    message: 'Another question', sessionId: VALID_SESSION, guestId: VALID_GUEST,
+  }))
+  const expectedMessages = [previous, {
+    role: 'guest', text: 'Another question', timestamp: expect.any(String),
+  }]
+  expect(res.status).toBe(200)
+  expect(await res.json()).toEqual({ waiting: true })
+  expect(redisMocks.set).toHaveBeenCalledWith('session:' + VALID_SESSION + ':messages', expectedMessages)
+  expect(publishSession).toHaveBeenCalledExactlyOnceWith(VALID_SESSION, { messages: expectedMessages, mode })
+  expect(publishSessions).toHaveBeenCalledOnce()
+  expect(mockQueryRelevantChunks).not.toHaveBeenCalled()
+  expect(mockGetGenerativeModel).not.toHaveBeenCalled()
+  expect(redisMocks.set.mock.calls.map(([key]) => key)).not.toContain('session:' + VALID_SESSION + ':model')
+  expect(redisMocks.set.mock.calls.map(([key]) => key)).not.toContain('session:' + VALID_SESSION + ':mode')
+}
+
 describe('POST /api/chat — session mode', () => {
   it('returns { waiting: true } when mode is "human"', async () => {
-    redisMocks.get.mockImplementation((key: string) => {
-      if (key.includes(':messages')) return Promise.resolve([])
-      if (key.includes(':mode')) return Promise.resolve('human')
-      return Promise.resolve(null)
-    })
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION }))
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.waiting).toBe(true)
+    await expectWaitingTurn('human')
   })
 
   it('returns { waiting: true } when mode is "requested"', async () => {
-    redisMocks.get.mockImplementation((key: string) => {
-      if (key.includes(':messages')) return Promise.resolve([])
-      if (key.includes(':mode')) return Promise.resolve('requested')
-      return Promise.resolve(null)
-    })
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION }))
-    const body = await res.json()
-    expect(body.waiting).toBe(true)
+    await expectWaitingTurn('requested')
+  })
+
+  it('stores the guest turn without AI work when mode is ended', async () => {
+    await expectWaitingTurn('ended')
+  })
+
+  it('still records a human-mode turn when Gemini is not configured', async () => {
+    const originalKey = process.env.GEMINI_API_KEY
+    delete process.env.GEMINI_API_KEY
+    vi.resetModules()
+    try {
+      const { POST: freshPOST } = await import('@/app/api/chat/route')
+      await expectWaitingTurn('human', freshPOST)
+    } finally {
+      if (originalKey === undefined) delete process.env.GEMINI_API_KEY
+      else process.env.GEMINI_API_KEY = originalKey
+      vi.resetModules()
+    }
   })
 })
 
@@ -160,6 +194,133 @@ describe('POST /api/chat — happy path response shape', () => {
     const body = await res.json()
     expect(body).toHaveProperty('text')
     expect(typeof body.text).toBe('string')
+  })
+})
+
+describe('POST /api/chat — stored conversation contract', () => {
+  const now = '2026-01-02T03:04:05.000Z'
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+  })
+
+  it('stores and publishes the guest turn before generation, then the complete answer', async () => {
+    const stored: SessionMessage[][] = []
+    const events: Array<{ messages: SessionMessage[]; mode: SessionMode }> = []
+    const phases: string[] = []
+    redisMocks.set.mockImplementation(async (key: string, value: unknown) => {
+      if (key.endsWith(':messages')) stored.push(structuredClone(value) as SessionMessage[])
+      return 'OK'
+    })
+    vi.mocked(publishSession).mockImplementation(async (_id, payload) => {
+      events.push(structuredClone(payload))
+      phases.push(payload.messages.length === 1 ? 'guest event' : 'answer event')
+    })
+    const sendMessage = vi.fn().mockImplementation(async () => {
+      phases.push('generation')
+      return { response: { text: () => 'Course answer' } }
+    })
+    mockGetGenerativeModel.mockReturnValue({ startChat: vi.fn().mockReturnValue({ sendMessage }) })
+
+    const res = await POST(makeReq({
+      message: 'Course question', sessionId: VALID_SESSION, guestId: VALID_GUEST,
+      deviceInfo: { os: 'Synthetic OS' },
+    }))
+    const guest: SessionMessage = { role: 'guest', text: 'Course question', timestamp: now }
+    const answer: SessionMessage = { role: 'ai', text: 'Course answer', timestamp: now }
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ text: 'Course answer' })
+    expect(stored).toEqual([[guest], [guest, answer]])
+    expect(events).toEqual([
+      { messages: [guest], mode: 'ai' },
+      { messages: [guest, answer], mode: 'ai' },
+    ])
+    expect(phases).toEqual(['guest event', 'generation', 'answer event'])
+    expect(publishSessions).toHaveBeenCalledTimes(2)
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('Course question')
+    expect(redisMocks.zadd.mock.calls).toEqual([
+      ['guest:' + VALID_GUEST + ':sessions', { score: Date.now(), member: VALID_SESSION }],
+      ['sessions:active', { score: Date.now(), member: VALID_SESSION }],
+    ])
+    expect(redisMocks.set).toHaveBeenCalledWith('session:' + VALID_SESSION + ':meta', {
+      title: 'Course question', createdAt: now, guestId: VALID_GUEST, os: 'Synthetic OS',
+    })
+    expect(redisMocks.set).toHaveBeenCalledWith('session:' + VALID_SESSION + ':mode', 'ai')
+  })
+
+  it('keeps existing turns and does not recreate first-message metadata on a follow-up', async () => {
+    const previous: SessionMessage[] = [
+      { role: 'guest', text: 'First question', timestamp: '2026-01-01T00:00:00.000Z' },
+      { role: 'ai', text: 'First answer', timestamp: '2026-01-01T00:00:01.000Z' },
+    ]
+    redisMocks.get.mockImplementation((key: string) => Promise.resolve(
+      key.endsWith(':messages') ? structuredClone(previous) : key.endsWith(':mode') ? 'ai' : null
+    ))
+    const res = await POST(makeReq({ message: 'Follow-up', sessionId: VALID_SESSION, guestId: VALID_GUEST }))
+    expect(res.status).toBe(200)
+    expect(redisMocks.set).toHaveBeenLastCalledWith('session:' + VALID_SESSION + ':messages', [
+      ...previous,
+      { role: 'guest', text: 'Follow-up', timestamp: now },
+      { role: 'ai', text: 'AI response', timestamp: now },
+    ])
+    expect(redisMocks.set.mock.calls.map(([key]) => key)).not.toContain('session:' + VALID_SESSION + ':meta')
+    expect(redisMocks.set.mock.calls.map(([key]) => key)).not.toContain('session:' + VALID_SESSION + ':mode')
+    expect(redisMocks.zadd).toHaveBeenCalledWith('guest:' + VALID_GUEST + ':sessions', {
+      score: Date.now(), member: VALID_SESSION,
+    })
+    expect(redisMocks.zadd).toHaveBeenCalledWith('sessions:active', {
+      score: Date.now(), member: VALID_SESSION,
+    })
+  })
+
+  it('sends only the latest twenty guest/AI turns as history, with the new turn separate', async () => {
+    const transcript: SessionMessage[] = [
+      { role: 'guest', text: 'Old question', timestamp: now },
+      { role: 'ai', text: 'Old answer', timestamp: now },
+    ]
+    const expectedHistory: Array<{ role: string; parts: Array<{ text: string }> }> = []
+    for (let i = 0; i < 10; i++) {
+      transcript.push(
+        { role: 'guest', text: 'Question ' + i, timestamp: now },
+        { role: 'ai', text: 'Answer ' + i, timestamp: now },
+        { role: 'admin', text: 'Support-only note ' + i, timestamp: now },
+      )
+      expectedHistory.push(
+        { role: 'user', parts: [{ text: 'Question ' + i }] },
+        { role: 'model', parts: [{ text: 'Answer ' + i }] },
+      )
+    }
+    redisMocks.get.mockImplementation((key: string) => Promise.resolve(
+      key.endsWith(':messages') ? transcript : key.endsWith(':mode') ? 'ai' : null
+    ))
+    const sendMessage = vi.fn().mockResolvedValue({ response: { text: () => 'New answer' } })
+    const startChat = vi.fn().mockReturnValue({ sendMessage })
+    mockGetGenerativeModel.mockReturnValue({ startChat })
+    await POST(makeReq({ message: 'New question', sessionId: VALID_SESSION }))
+    expect(startChat).toHaveBeenCalledExactlyOnceWith({ history: expectedHistory })
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('New question')
+  })
+
+  it('keeps the preferred model after a nondefault-first fallback succeeds', async () => {
+    const selected = MODELS.find((model) => model !== DEFAULT_MODEL)!
+    const order = [selected, ...MODELS.filter((model) => model !== selected)]
+    const attempts = new Map(order.map((model) => [
+      model, vi.fn().mockImplementation(async () => {
+        if (model === selected) throw new Error('Preferred model unavailable')
+        return { response: { text: () => 'Fallback answer' } }
+      }),
+    ]))
+    mockGetGenerativeModel.mockImplementation((opts: { model: (typeof MODELS)[number] }) => ({
+      startChat: vi.fn().mockReturnValue({ sendMessage: attempts.get(opts.model) }),
+    }))
+    const res = await POST(makeReq({ message: 'Question', sessionId: VALID_SESSION, model: selected }))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ text: 'Fallback answer' })
+    expect(mockGetGenerativeModel.mock.calls.map(([opts]) => opts.model)).toEqual(order)
+    for (const attempt of attempts.values()) expect(attempt).toHaveBeenCalledExactlyOnceWith('Question')
+    expect(redisMocks.set.mock.calls.filter(([key]) => key === 'session:' + VALID_SESSION + ':model'))
+      .toEqual([['session:' + VALID_SESSION + ':model', selected]])
   })
 })
 
@@ -236,6 +397,11 @@ describe('POST /api/chat — Gemini error handling', () => {
     const body = await res.json()
     expect(body.error).toMatch(/temporarily unavailable/i)
     expect(mockGetGenerativeModel).toHaveBeenCalledTimes(MODELS.length)
+    const guestOnly = [{ role: 'guest', text: 'hello', timestamp: expect.any(String) }]
+    expect(redisMocks.set.mock.calls.filter(([key]) => key === 'session:' + VALID_SESSION + ':messages'))
+      .toEqual([['session:' + VALID_SESSION + ':messages', guestOnly]])
+    expect(publishSession).toHaveBeenCalledExactlyOnceWith(VALID_SESSION, { messages: guestOnly, mode: 'ai' })
+    expect(publishSessions).toHaveBeenCalledOnce()
   })
 
   it('returns a quota-specific message when the error mentions 429', async () => {
