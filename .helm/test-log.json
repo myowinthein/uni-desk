@@ -18,8 +18,22 @@
       "reason": "Current success/publication-count assertions permit lost history, stale events or unintended mode changes when an admin replies.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/admin/session-subroutes.test.ts::POST /api/admin/sessions/[id]/message"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/admin/session-subroutes.test.ts::POST /api/admin/sessions/[id]/message"
+        ],
+        "method": "runtime",
+        "outcome": "Passed full admin reply storage/event contents, preserved existing modes, timestamp/index values, raw UTF-16 emoji/whitespace boundaries and zero effects on rejected calls. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-1f213deb-4a87-4e50-8570-5b10c6829d00",
@@ -49,14 +63,29 @@
         "tests/api/session/stream.test.ts"
       ],
       "paths": [
-        "lib/sse.ts"
+        "lib/sse.ts",
+        "tests/lib/sse.test.ts"
       ],
       "priority": "medium",
       "reason": "Route delegation tests mock the stream factory, leaving actual event framing, delivery and normal subscriber cleanup unverified.",
       "action": "add",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/lib/sse.test.ts::createChannelSSE"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/sse.test.ts::createChannelSSE"
+        ],
+        "method": "runtime",
+        "outcome": "Passed real streaming headers, ordered frames, normal abort closure/unsubscribe/disconnect ordering, and handled subscription/subscriber errors with an in-memory emitter. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-2759c00e-6fa3-4425-aaaa-f3962c731b59",
@@ -229,8 +258,26 @@
       "reason": "A successful response can survive lost transcript/index/event writes because current assertions inspect mainly titles and response shape.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/chat.test.ts::POST /api/chat — stored conversation contract::stores and publishes the guest turn before generation, then the complete answer",
+        "tests/api/chat.test.ts::keeps existing turns and does not recreate first-message metadata on a follow-up",
+        "tests/api/chat.test.ts::returns 503 only after every model in MODELS has failed"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/chat.test.ts::POST /api/chat — stored conversation contract::stores and publishes the guest turn before generation, then the complete answer",
+          "tests/api/chat.test.ts::keeps existing turns and does not recreate first-message metadata on a follow-up",
+          "tests/api/chat.test.ts::returns 503 only after every model in MODELS has failed"
+        ],
+        "method": "runtime",
+        "outcome": "Passed guest-before-generation storage/event ordering, final answer snapshots, prior-history/metadata/index preservation and guest retention on exhausted model failures. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-7bad559e-84e5-4503-8ebb-feba571b3f58",
@@ -472,8 +519,24 @@
       "reason": "Call counts permit wrong/repeated model order or loss of the initially selected preference after a successful fallback.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/chat.test.ts::keeps the preferred model after a nondefault-first fallback succeeds",
+        "tests/api/session/summary.test.ts::starts from the retained nondefault preference and tries each remaining model once"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/chat.test.ts::keeps the preferred model after a nondefault-first fallback succeeds",
+          "tests/api/session/summary.test.ts::starts from the retained nondefault preference and tries each remaining model once"
+        ],
+        "method": "runtime",
+        "outcome": "Passed nondefault-first exact unique model attempts through final fallback, initial preference retention and summary preference reuse. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-b05d69d2-0d71-406b-90b1-6e19756843cf",
@@ -496,8 +559,28 @@
       "reason": "Count/header-only chunk tests and one-chunk preview fixtures permit dropped/duplicated data or wrong IDs across batches.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/lib/vector.test.ts::chunkCsv — row preservation",
+        "tests/lib/vector.test.ts::splits into multiple upsert batches of 10 when chunk count exceeds the batch size",
+        "tests/lib/xlsx-utils.test.ts::keeps row boundaries and empty cells while normalizing workbook line breaks",
+        "tests/api/sources-rows.test.ts::reconstructs accepted workbook rows exactly once across multiple chunks of the same sheet"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/vector.test.ts::chunkCsv — row preservation",
+          "tests/lib/vector.test.ts::splits into multiple upsert batches of 10 when chunk count exceeds the batch size",
+          "tests/lib/xlsx-utils.test.ts::keeps row boundaries and empty cells while normalizing workbook line breaks",
+          "tests/api/sources-rows.test.ts::reconstructs accepted workbook rows exactly once across multiple chunks of the same sheet"
+        ],
+        "method": "runtime",
+        "outcome": "Passed fixed chunk-boundary row preservation, unique cross-batch IDs and metadata, workbook normalization, and exact multi-chunk/multi-sheet preview reconstruction. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-bcbf99a5-ac90-4897-ab32-c81b1be531ec",
@@ -514,8 +597,22 @@
       "reason": "No history assertion distinguishes correct bounded guest/AI context from duplicated, stale or support-message context.",
       "action": "add",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/chat.test.ts::sends only the latest twenty guest/AI turns as history, with the new turn separate"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/chat.test.ts::sends only the latest twenty guest/AI turns as history, with the new turn separate"
+        ],
+        "method": "runtime",
+        "outcome": "Passed exact last 20 eligible-turn projection, role mapping/order, admin and old-turn exclusion, and separate current-message submission. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-c19e7482-8acf-4a2d-996e-30724bcf8bd4",
@@ -548,14 +645,33 @@
       "paths": [
         "app/api/admin/sessions/clear/route.ts",
         "app/api/admin/sources/clear/route.ts",
-        "tests/api/admin/sessions-clear.test.ts"
+        "tests/api/admin/sessions-clear.test.ts",
+        "tests/api/admin/sources-clear.test.ts"
       ],
       "priority": "medium",
       "reason": "Current bulk-clear tests omit source clearing and exact session deletion identities; shared auth coverage does not prove each destructive handler guards its effects.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/admin/sessions-clear.test.ts::session clear authorization",
+        "tests/api/admin/sessions-clear.test.ts::deduplicates guestIds so each guest key is only deleted once",
+        "tests/api/admin/sources-clear.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/admin/sessions-clear.test.ts::session clear authorization",
+          "tests/api/admin/sessions-clear.test.ts::deduplicates guestIds so each guest key is only deleted once",
+          "tests/api/admin/sources-clear.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "Passed both-method authorization isolation, empty no-ops, exact registered source/vector targets and exact session/index/unique-guest deletions; publication waits for completed deletion. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-deb87805-7823-4404-9723-652e13908653",
@@ -616,8 +732,22 @@
       "reason": "Waiting responses alone do not prove the takeover boundary: an accidental AI call or dropped guest message would remain undetected.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "tests": [
+        "tests/api/chat.test.ts::POST /api/chat — session mode"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/chat.test.ts::POST /api/chat — session mode"
+        ],
+        "method": "runtime",
+        "outcome": "Passed requested/human/ended guest persistence/publication without Vector, Gemini or model writes, including missing Gemini configuration; original empty-history scenarios retained. Focused checks and the final suite passed (340 tests across 35 files); TypeScript passed.",
+        "commit": "a8db60f8d2d054a075911e5763a10119d3d908fc",
+        "command": "npm run test:coverage",
+        "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
+      }
     },
     {
       "id": "g-ea2dab25-e24e-41a1-8ccf-c3d6908a0f3d",
