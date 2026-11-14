@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "file": "legal/privacy-policy.md",
+      "generated_at": "2026-11-15",
+      "generated_at_commit": "c24d6c10ae71ce37e324744875c9191cf9059aac"
+    },
+    {
+      "file": "legal/disclaimer.md",
+      "generated_at": "2026-11-15",
+      "generated_at_commit": "c24d6c10ae71ce37e324744875c9191cf9059aac"
+    }
+  ]
+}
