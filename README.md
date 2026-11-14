@@ -1,0 +1,104 @@
+# 24edu _(24edu-demo)_
+
+University-information chatbot with guest lead capture, Gemini answers and live admin takeover.
+
+24edu is an internal demo built with Next.js 14, React 18 and TypeScript. It uses Upstash Redis/Vector for conversation storage, retrieval and live updates. The application displays "24edu"; the repository and package are named `24edu-demo`.
+
+## Table of Contents
+
+- [Install](#install)
+- [Usage](#usage)
+- [Development](#development)
+- [Limitations and data handling](#limitations-and-data-handling)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Install
+
+### Dependencies
+
+- Node.js 22.x, version 22.12 or later, and npm. This meets the Node 22 requirements of the locked development tools.
+- A Gemini API key with access to the models configured in [the model allowlist](app/chat/constants.ts).
+- Redis REST credentials and a TCP connection URL for the same Redis database.
+- An Upstash Vector REST endpoint and token for text indexing and retrieval.
+
+From a local checkout:
+
+```sh
+npm install
+cp .env.local.example .env.local
+```
+
+Fill in `.env.local` using the keys in [the environment template](.env.local.example):
+
+| Key | Purpose |
+| --- | --- |
+| `ADMIN_USERNAME` | Admin login username |
+| `ADMIN_PASSWORD_HASH` | SHA-256 hexadecimal digest of the admin password |
+| `GEMINI_API_KEY` | Gemini answer and summary generation |
+| `KV_REST_API_URL` | Redis REST endpoint |
+| `KV_REST_API_TOKEN` | Redis REST authentication |
+| `REDIS_URL` | Redis TCP connection for live-update subscribers |
+| `UPSTASH_VECTOR_REST_URL` | Vector index endpoint |
+| `UPSTASH_VECTOR_REST_TOKEN` | Vector index authentication |
+
+The Redis REST client also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` instead of the corresponding `KV_*` keys. Redis and Vector credentials are required when their modules load, including during a production build.
+
+Keep credential values in the local environment file. The Redis REST connection publishes events; the TCP connection subscribes to them, so both must target the same database.
+
+## Usage
+
+Start the development server:
+
+```sh
+npm run dev
+```
+
+Open [admin login](http://localhost:3000/admin/login) and sign in with the configured username and the password whose digest is stored in `ADMIN_PASSWORD_HASH`.
+
+1. Open **Sources** and upload a CSV or Excel workbook (`.csv`, `.xlsx` or `.xls`) containing university information. CSV input should have a header row followed by data rows; Excel conversion processes sheets separately.
+2. Open [guest chat](http://localhost:3000/chat), submit the lead form, and ask a question about the uploaded information. Guest identity and session selection are stored in the browser.
+3. Use the chat controls to choose a model, request human assistance or generate a conversation summary. Education-related questions can use web grounding when local context is missing or contact information is requested.
+4. In the admin **Chats** view, open the conversation and select **Take over chat** to reply. Leaving returns it to AI mode. Guest messages remain stored while a human is requested or handling the conversation.
+5. Use **Leads** to search and export captured leads as CSV, JSON or Excel. The guest **Profile** page edits the same lead information.
+
+For a production server:
+
+```sh
+npm run build
+npm start
+```
+
+The repository includes a Vercel framework declaration. Deployment credentials, triggers and access protection must be configured separately.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the Vitest suite |
+| `npm test -- tests/api/chat.test.ts` | Run the chat-route tests |
+| `npm run test:watch` | Watch tests |
+| `npm run test:coverage` | Generate coverage reports |
+| `npm run type-check` | Check TypeScript without emitting JavaScript |
+
+Tests use dummy environment values from `vitest.setup.ts` and mocked integrations. No ESLint configuration is checked in; `npm run lint` starts Next's interactive setup.
+
+Project boundaries and implementation contracts are documented in [AGENTS.md](AGENTS.md). Chat prompts live in [lib/prompts.ts](lib/prompts.ts); the summary route maintains a separate prompt.
+
+## Limitations and data handling
+
+- This is an internal demo. Browser-local guest UUIDs identify records; they do not provide account authentication. Treat lead details and conversation identifiers as sensitive.
+- The guest interface requires an uploaded source before AI chat, even though the API supports education grounding without a matching vector chunk.
+- The guest **Switch to AI** control calls an admin-protected endpoint and returns 401 for ordinary guests.
+- Messages are limited to 4,000 UTF-16 code units. Some characters, including many emoji, count as two units.
+- Live updates require a working Redis TCP subscription as well as the REST connection.
+- Admin **Settings** can clear sessions, sources or leads in the configured services. These are destructive actions.
+- `scripts/reindex-sources.mjs` deletes existing source vectors before reading replacement workbooks from `sources/`. It is not a setup or verification command.
+
+## Contributing
+
+Use the repository's [issue chooser](https://github.com/myowinthein/24edu-demo/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private conversations and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
+
+## License
+
+[Package metadata](package.json) declares MIT. This checkout does not include a project license text or verified copyright attribution, so the intended licensing terms remain unresolved.
