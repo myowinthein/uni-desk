@@ -109,3 +109,24 @@ describe('xlsxToCSV — null column elimination', () => {
     expect(result).not.toMatch(/Name,,Country/)
   })
 })
+
+it('keeps row boundaries and empty cells while normalizing workbook line breaks', () => {
+  const wb = makeWb({
+    Programs: [
+      ['Name', 'Note', 'Years'],
+      ['Arts, design', 'Say "hello"\nnext', '1'],
+      ['Business', '', '2'],
+    ],
+    Fees: [['Course', 'Fee'], ['Arts', '100'], ['Business', '200']],
+  })
+  expect(xlsxToCSV(XLSX, wb)).toBe([
+    '# Sheet: Programs',
+    'Name,Note,Years',
+    '"Arts, design","Say ""hello"" next",1',
+    'Business,,2',
+    '# Sheet: Fees',
+    'Course,Fee',
+    'Arts,100',
+    'Business,200',
+  ].join('\n'))
+})
