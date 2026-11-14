@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "branches": {
+    "main": {
+      "last_checked_commit": "d0c2dd0e502eba61a70c1b4b36d228ae79633283",
+      "last_checked_date": "2026-11-15",
+      "review_kind": "semantic",
+      "review_contract": 1,
+      "policy_fingerprint": "c64989f9493c118edadc972906df2755c956483b05047e62504689b17e6e152c"
+    }
+  }
+}
