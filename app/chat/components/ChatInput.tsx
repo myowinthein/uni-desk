@@ -6,6 +6,8 @@ import type { SessionMode } from '@/lib/types';
 import { MODELS, type ModelId } from '../constants';
 import { toolbarBtnStyle, popoverItemStyle } from '@/lib/ui-styles';
 import { SpinnerIcon } from './SpinnerIcon';
+import { MessageLengthHint } from '@/app/components/MessageLengthHint';
+import { messageTooLong } from '@/lib/message-limits';
 
 interface ChatInputProps {
   inputText: string;
@@ -43,6 +45,7 @@ export function ChatInput({
   onNewChat,
 }: ChatInputProps) {
   const [modelOpen, setModelOpen] = useState(false);
+  const [composing, setComposing] = useState(false);
   const modelContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,6 +62,14 @@ export function ChatInput({
     const ta = e.target;
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  };
+
+  const send = () => {
+    if (messageTooLong(inputText)) {
+      textareaRef.current?.focus();
+      return;
+    }
+    onSend();
   };
 
   if (mode === 'ended') {
@@ -114,11 +125,16 @@ export function ChatInput({
           ref={textareaRef}
           placeholder="Message… (Enter to send, Shift+Enter for new line)"
           value={inputText}
+          aria-label="Message"
+          aria-describedby="guest-message-limit"
+          aria-invalid={!composing && messageTooLong(inputText) || undefined}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
           onChange={handleChange}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              onSend();
+              send();
             }
           }}
           disabled={isLoading}
@@ -141,7 +157,7 @@ export function ChatInput({
           }}
         />
         <button
-          onClick={onSend}
+          onClick={send}
           disabled={isLoading || !inputText.trim()}
           style={{
             padding: '0 18px',
@@ -160,6 +176,8 @@ export function ChatInput({
           Send
         </button>
       </div>
+
+      <MessageLengthHint id="guest-message-limit" value={inputText} composing={composing} />
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {hasMessages && <button

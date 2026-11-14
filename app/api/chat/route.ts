@@ -12,6 +12,7 @@ import {
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import { queryRelevantChunks } from '@/lib/vector';
 import { MODELS, DEFAULT_MODEL } from '@/app/chat/constants';
+import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import {
   PROMPT_LOCAL_DATA,
@@ -49,7 +50,6 @@ const genAI = process.env.GEMINI_API_KEY
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_MESSAGE_LENGTH = 4000;
 
 export async function POST(req: NextRequest) {
   const { message, sessionId, guestId, model, deviceInfo } = (await req.json()) as {

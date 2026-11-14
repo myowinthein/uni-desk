@@ -311,19 +311,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                 gap: 4,
                                 marginBottom: 2,
                                 borderRadius: 6,
-                                background: isRequested ? '#fffbeb' : isActive ? 'var(--accent-bg)' : 'transparent',
-                                border: isRequested ? '1px solid #fde68a' : isActive ? '1px solid var(--accent-br)' : '1px solid transparent',
+                                background: isRequested ? 'var(--requested-bg)' : isActive ? 'var(--accent-bg)' : 'transparent',
+                                border: isRequested ? '1px solid var(--requested-br)' : isActive ? '1px solid var(--accent-br)' : '1px solid transparent',
                               }}
                             >
                               <Link
                                 href={`/admin/sessions/${s.id}`}
+                                className="nav-link"
                                 style={{
                                   display: 'flex',
                                   alignItems: 'center',
                                   gap: 8,
                                   flex: 1,
                                   padding: '7px 8px',
-                                  textDecoration: 'none',
                                   minWidth: 0,
                                 }}
                               >
@@ -348,7 +348,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                   {hasUnread && (
                                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
                                   )}
-                                  {s.lastActiveAt && <span style={{ fontSize: 9, color: 'var(--text-4)' }}>{formatRelativeTime(s.lastActiveAt)}</span>}
+                                  {s.lastActiveAt && <span style={{ fontSize: 9, color: 'var(--text-3)' }}>{formatRelativeTime(s.lastActiveAt)}</span>}
                                 </div>
                               </Link>
                               {isRequested && (
@@ -402,10 +402,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             background: 'var(--bg)',
           }}
         >
-          <Link href={latestSessionId ? `/admin/sessions/${latestSessionId}` : '/admin'} style={navLinkStyle(isChats)}>💬 Chats</Link>
-          <Link href="/admin/leads" style={navLinkStyle(isLeads)}>🎯 Leads</Link>
-          <Link href="/admin/sources" style={navLinkStyle(isSources)}>📂 Sources</Link>
-          <Link href="/admin/settings" style={navLinkStyle(isSettings)}>⚙ Settings</Link>
+          <Link href={latestSessionId ? `/admin/sessions/${latestSessionId}` : '/admin'} className="nav-link" style={navLinkStyle(isChats)}>💬 Chats</Link>
+          <Link href="/admin/leads" className="nav-link" style={navLinkStyle(isLeads)}>🎯 Leads</Link>
+          <Link href="/admin/sources" className="nav-link" style={navLinkStyle(isSources)}>📂 Sources</Link>
+          <Link href="/admin/settings" className="nav-link" style={navLinkStyle(isSettings)}>⚙ Settings</Link>
           <ThemeToggle />
           <div style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 8px' }} />
           <button

@@ -8,7 +8,7 @@ import { LEAD_COLUMNS as COLUMNS, leadsToCSV } from '@/lib/leads-csv';
 
 const btnStyle: React.CSSProperties = {
   padding: '6px 13px', fontSize: 12, fontWeight: 500, border: '1px solid var(--border-md)',
-  borderRadius: 6, cursor: 'pointer', background: 'var(--bg)', color: 'var(--text-2)',
+  borderRadius: 6, background: 'var(--bg)', color: 'var(--text-2)',
   fontFamily: 'inherit', whiteSpace: 'nowrap',
 };
 
