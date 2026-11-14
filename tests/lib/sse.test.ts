@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { NextRequest } from 'next/server'
+
+const mockCreateSubscriber = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/pubsub', () => ({ createSubscriber: mockCreateSubscriber }))
+
+import { createChannelSSE } from '@/lib/sse'
+
+const channel = 'synthetic:session:events'
+const activeRequests: AbortController[] = []
+
+function openStream(subscribe: () => Promise<unknown> = async () => undefined) {
+  const subscriber = Object.assign(new EventEmitter(), {
+    subscribe: vi.fn(subscribe),
+    unsubscribe: vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+  })
+  mockCreateSubscriber.mockReturnValue(subscriber)
+  const abort = new AbortController()
+  activeRequests.push(abort)
+  const req = new NextRequest('http://localhost/api/synthetic/stream', { signal: abort.signal })
+  const response = createChannelSSE(channel, req)
+  return { subscriber, abort, response }
+}
+
+beforeEach(() => {
+  mockCreateSubscriber.mockReset()
+})
+
+afterEach(async () => {
+  for (const request of activeRequests.splice(0)) request.abort()
+  await Promise.resolve()
+  vi.restoreAllMocks()
+})
+
+describe('createChannelSSE', () => {
+  it('subscribes to the selected channel and delivers ordered SSE frames with streaming headers', async () => {
+    const { subscriber, response } = openStream()
+    expect(mockCreateSubscriber).toHaveBeenCalledOnce()
+    expect(subscriber.subscribe).toHaveBeenCalledExactlyOnceWith(channel)
+    expect(response.headers.get('content-type')).toBe('text/event-stream')
+    expect(response.headers.get('cache-control')).toBe('no-cache, no-transform')
+    expect(response.headers.get('connection')).toBe('keep-alive')
+    expect(response.headers.get('x-accel-buffering')).toBe('no')
+    const reader = response.body!.getReader()
+    const messages = ['{"messages":[],"mode":"human"}', '{"typing":true}']
+    for (const message of messages) subscriber.emit('message', channel, message)
+    for (const message of messages) {
+      const chunk = await reader.read()
+      expect(chunk.done).toBe(false)
+      expect(new TextDecoder().decode(chunk.value)).toBe('data: ' + message + '\n\n')
+    }
+    reader.releaseLock()
+  })
+
+  it('closes the stream on abort and disconnects after unsubscribe completes', async () => {
+    const { subscriber, abort, response } = openStream()
+    let finishUnsubscribe!: () => void
+    subscriber.unsubscribe.mockReturnValue(new Promise<void>((resolve) => { finishUnsubscribe = resolve }))
+    const reader = response.body!.getReader()
+    abort.abort()
+    expect(subscriber.unsubscribe).toHaveBeenCalledExactlyOnceWith()
+    expect(await reader.read()).toEqual({ value: undefined, done: true })
+    expect(subscriber.disconnect).not.toHaveBeenCalled()
+    finishUnsubscribe()
+    await vi.waitFor(() => expect(subscriber.disconnect).toHaveBeenCalledOnce())
+    reader.releaseLock()
+  })
+
+  it('handles subscriber errors and rejected subscriptions without an uncaught event', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const subscribeError = new Error('Synthetic subscription failure')
+    const subscriberError = new Error('Synthetic subscriber error')
+    const { subscriber } = openStream(async () => { throw subscribeError })
+    expect(() => subscriber.emit('error', subscriberError)).not.toThrow()
+    expect(logged).toHaveBeenCalledWith(subscriberError)
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(subscribeError))
+  })
+})
