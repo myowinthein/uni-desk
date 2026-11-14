@@ -68,6 +68,23 @@ describe('chunkCsv — flat CSV', () => {
   })
 })
 
+describe('chunkCsv — row preservation', () => {
+  it.each([
+    { count: 4, sizes: [4] },
+    { count: 5, sizes: [5] },
+    { count: 6, sizes: [5, 1] },
+    { count: 10, sizes: [5, 5] },
+    { count: 11, sizes: [5, 5, 1] },
+  ])('preserves $count data rows exactly once across chunk boundaries', ({ count, sizes }) => {
+    const rows = Array.from({ length: count }, (_, i) => 'Row' + i + ',' + i)
+    const chunks = chunkCsv(['Name,Num', ...rows].join('\n'), 'boundaries.csv')
+    const parsed = chunks.map((chunk) => chunk.split('\n'))
+    expect(parsed.map((lines) => lines[0])).toEqual(sizes.map(() => 'Name,Num'))
+    expect(parsed.map((lines) => lines.length - 1)).toEqual(sizes)
+    expect(parsed.flatMap((lines) => lines.slice(1))).toEqual(rows)
+  })
+})
+
 describe('chunkCsv — multi-sheet format', () => {
   const multiSheet = [
     '# Sheet: Programs',
@@ -144,6 +161,16 @@ describe('indexSource', () => {
     const [secondBatch] = vectorMocks.upsert.mock.calls[1] as [unknown[]]
     expect(firstBatch).toHaveLength(10)
     expect(secondBatch).toHaveLength(1)
+    const items = vectorMocks.upsert.mock.calls.flatMap(([batch]) => batch) as Array<{
+      id: string; data: string; metadata: { sourceId: string; chunkIndex: number; text: string }
+    }>
+    expect(items.map((item) => item.id))
+      .toEqual(Array.from({ length: 11 }, (_, i) => 'src-5_chunk_' + i))
+    expect(items.flatMap((item) => item.data.split('\n').slice(1))).toEqual(rows)
+    items.forEach((item, index) => {
+      expect(item.data.split('\n')[0]).toBe('Name,Num')
+      expect(item.metadata).toEqual({ sourceId: 'src-5', chunkIndex: index, text: item.data })
+    })
   })
 })
 
