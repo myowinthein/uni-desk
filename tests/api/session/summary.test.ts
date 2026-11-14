@@ -154,7 +154,7 @@ it('starts from the retained nondefault preference and tries each remaining mode
   mockRedisState([{ role: 'guest', text: 'Hello', timestamp: '2026-01-01' }], selected)
   const attempts = new Map(order.map((model) => [
     model, vi.fn().mockImplementation(async () => {
-      if (model === selected) throw new Error('Preferred model unavailable')
+      if (model !== order[order.length - 1]) throw new Error('Synthetic model unavailable')
       return { response: { text: () => 'Fallback summary' } }
     }),
   ]))
