@@ -111,15 +111,14 @@ describe('POST /api/chat — input validation', () => {
   })
 })
 
-async function expectWaitingTurn(mode: SessionMode, handler = POST) {
-  const previous: SessionMessage = { role: 'admin', text: 'Support is here', timestamp: '2026-01-01T00:00:00.000Z' }
+async function expectWaitingTurn(mode: SessionMode, handler = POST, previous: SessionMessage[] = []) {
   redisMocks.get.mockImplementation((key: string) => Promise.resolve(
-    key.endsWith(':messages') ? [previous] : key.endsWith(':mode') ? mode : null
+    key.endsWith(':messages') ? structuredClone(previous) : key.endsWith(':mode') ? mode : null
   ))
   const res = await handler(makeReq({
-    message: 'Another question', sessionId: VALID_SESSION, guestId: VALID_GUEST,
+    message: 'Another question', sessionId: VALID_SESSION,
   }))
-  const expectedMessages = [previous, {
+  const expectedMessages = [...previous, {
     role: 'guest', text: 'Another question', timestamp: expect.any(String),
   }]
   expect(res.status).toBe(200)
@@ -143,7 +142,9 @@ describe('POST /api/chat — session mode', () => {
   })
 
   it('stores the guest turn without AI work when mode is ended', async () => {
-    await expectWaitingTurn('ended')
+    await expectWaitingTurn('ended', POST, [{
+      role: 'admin', text: 'Support is here', timestamp: '2026-01-01T00:00:00.000Z',
+    }])
   })
 
   it('still records a human-mode turn when Gemini is not configured', async () => {
@@ -210,7 +211,11 @@ describe('POST /api/chat — stored conversation contract', () => {
     const events: Array<{ messages: SessionMessage[]; mode: SessionMode }> = []
     const phases: string[] = []
     redisMocks.set.mockImplementation(async (key: string, value: unknown) => {
-      if (key.endsWith(':messages')) stored.push(structuredClone(value) as SessionMessage[])
+      if (key.endsWith(':messages')) {
+        const snapshot = structuredClone(value) as SessionMessage[]
+        stored.push(snapshot)
+        phases.push(snapshot.length === 1 ? 'guest stored' : 'answer stored')
+      }
       return 'OK'
     })
     vi.mocked(publishSession).mockImplementation(async (_id, payload) => {
@@ -236,7 +241,7 @@ describe('POST /api/chat — stored conversation contract', () => {
       { messages: [guest], mode: 'ai' },
       { messages: [guest, answer], mode: 'ai' },
     ])
-    expect(phases).toEqual(['guest event', 'generation', 'answer event'])
+    expect(phases).toEqual(['guest stored', 'guest event', 'generation', 'answer stored', 'answer event'])
     expect(publishSessions).toHaveBeenCalledTimes(2)
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith('Course question')
     expect(redisMocks.zadd.mock.calls).toEqual([
@@ -307,7 +312,7 @@ describe('POST /api/chat — stored conversation contract', () => {
     const order = [selected, ...MODELS.filter((model) => model !== selected)]
     const attempts = new Map(order.map((model) => [
       model, vi.fn().mockImplementation(async () => {
-        if (model === selected) throw new Error('Preferred model unavailable')
+        if (model !== order[order.length - 1]) throw new Error('Synthetic model unavailable')
         return { response: { text: () => 'Fallback answer' } }
       }),
     ]))
