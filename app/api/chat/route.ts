@@ -23,7 +23,7 @@ import {
 } from '@/lib/prompts';
 
 // ── Layer 1: topic gate ───────────────────────────────────────────────────────
-// Grounding only triggers when chunks are empty AND the message is about education.
+// Grounding requires education context plus either no local chunks or a contact query.
 const EDU_KEYWORDS = [
   'university', 'universities', 'college', 'colleges', 'course', 'courses',
   'program', 'programme', 'programs', 'programmes', 'degree', 'degrees',
@@ -130,8 +130,8 @@ export async function POST(req: NextRequest) {
     .join(' ');
   const eduRelated = isEducationRelated(message + ' ' + recentContext);
 
-  // Contact queries (email, phone, website) always need web search — program CSVs
-  // never contain this kind of detail, so grounding fires even when local chunks exist.
+  // Contact queries can enable grounding even with local chunks;
+  // the education topic gate still applies.
   const isContactQuery = /\b(email|e-mail|phone|telephone|hotline|website|homepage|web address|contact)\b/i.test(message);
 
   const useGrounding = eduRelated && (relevantChunks.length === 0 || isContactQuery);
