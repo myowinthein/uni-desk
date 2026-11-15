@@ -361,8 +361,20 @@
         ],
         "invariant": "Edit only these explanatory comments to describe the current expression accurately. Preserve keywords, four-guest-turn context, contact detection, prompt bytes, vector timing, SDK calls and all runtime behavior."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "140ae8d3f825e55bca26eaf812b26fec30783f75",
+        "date": "2026-11-15",
+        "method": "static",
+        "evidence": [
+          "Updated only the topic-gate and contact-query explanatory comments. Both now describe the existing education gate and its no-chunks-or-contact condition accurately.",
+          "Full diff review and a changed-line check confirmed every added/removed source line is a comment in those two known blocks. All executable statements, prompt bytes, keywords, history windows, imports and side-effect timing are unchanged.",
+          "The corrected comments match useGrounding = eduRelated && (relevantChunks.length === 0 || isContactQuery), including recent education context. Closure is based on static source proof for the comments-only remedy."
+        ]
+      }
     }
   ]
 }
