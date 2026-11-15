@@ -33,8 +33,43 @@
         ],
         "invariant": "Preserve every conversion output byte and workbook read option, including # Sheet sections consumed by chunkCsv. Preserve the script's operation order, service calls, deletion/upsert batching, retries, delays, logs, errors and source-list replacement. Never execute or import the destructive script for verification."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "0ab0355c14272f51b9e12c24161eac946c359447",
+        "date": "2026-11-15",
+        "method": "runtime",
+        "evidence": [
+          "scripts/reindex-sources.mjs now imports the existing pure xlsxToCSV helper after its environment guard and chunker import, and passes the same XLSX module and workbook at its sole call site. The copied converter and its private CSV helpers are removed.",
+          "Reviewed the entire source diff against the accepted code commit: workbook read options, row counting, chunking, deletion/upsert orchestration, retries, delays, logging, source-list replacement and all other script bytes are unchanged.",
+          "Baseline and post-change focused checks succeeded. Static comparison established the removed algorithm and the existing shared converter use the same escaping, header/data selection and sheet-output rules; native import and exact synthetic CSV output were verified without service access.",
+          "Only the selected converter finding is resolved. The other six findings and both assessment source anchors are preserved."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/lib/xlsx-utils.test.ts tests/lib/vector.test.ts tests/api/sources.test.ts tests/api/sources-id.test.ts tests/api/sources-rows.test.ts",
+            "scope": "Existing XLSX conversion, vector chunking and source list/delete/row-preview suites; five files, services mocked.",
+            "outcome": "59 tests passed across 5 files after the script change; all existing cases and assertions preserved."
+          },
+          {
+            "command": "npm run type-check",
+            "scope": "Project TypeScript configuration and existing application/test consumers.",
+            "outcome": "Passed with exit code 0."
+          },
+          {
+            "command": "node --check scripts/reindex-sources.mjs",
+            "scope": "Changed reindex script parsed only; no module evaluation or service access.",
+            "outcome": "Passed with exit code 0."
+          },
+          {
+            "command": "node --input-type=module <<'JS'\nimport XLSX from 'xlsx';\nimport assert from 'node:assert/strict';\nconst { xlsxToCSV } = await import('./lib/xlsx-utils.ts');\nconst workbook = XLSX.utils.book_new();\nXLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([\n  ['Name', 'Fee'], ['Alpha', 100], ['Beta', 200],\n]), 'Courses');\nassert.equal(xlsxToCSV(XLSX, workbook), '# Sheet: Courses\\nName,Fee\\nAlpha,100\\nBeta,200');\nconsole.log('Pure converter native import and exact synthetic CSV output passed.');\nJS",
+            "scope": "Native import of lib/xlsx-utils.ts only with an in-memory XLSX workbook; exact # Sheet CSV assertion for one synthetic sheet.",
+            "outcome": "Passed with exit code 0; Node emitted a nonfatal module-format warning. The destructive reindex entrypoint was never imported or executed."
+          }
+        ]
+      }
     },
     {
       "id": "r-aad92289-40ba-4595-87b5-4388a4ee9f86",
