@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "assessed_commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+  "full_scan_commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+  "findings": [
+    {
+      "id": "r-b16a6e79-dcc1-48c7-a605-60626231b4c8",
+      "category": "Consistency",
+      "summary": "The reindex script duplicates the workbook-to-CSV algorithm used by admin uploads, so changes to header selection, escaping or sheet formatting require maintaining two implementations of the same ingestion contract.",
+      "paths": [
+        "scripts/reindex-sources.mjs",
+        "lib/xlsx-utils.ts",
+        "app/admin/sources/page.tsx",
+        "lib/vector.ts",
+        "tests/lib/xlsx-utils.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Both supported ingestion paths contain the same multi-step converter, creating a meaningful localized burden when workbook parsing rules change. Reusing the existing pure converter removes that duplicate policy without introducing a new abstraction.",
+        "evidence": [
+          "scripts/reindex-sources.mjs defines local toCSVCell, toCSVRow and xlsxToCSV helpers and labels its converter as mirroring lib/xlsx-utils.ts; the script calls the local converter for each workbook.",
+          "lib/xlsx-utils.ts exports xlsxToCSV(XLSX, workbook), already used by app/admin/sources/page.tsx. Inspection matches CSV escaping, twelve-row header search, data-start threshold, parent/subheader construction, retained columns, sheet order and section output.",
+          "The script is excluded from Vitest and performs destructive remote operations. This is a static equivalence assessment; native helper import compatibility and proposed checks have not been executed in this scan."
+        ],
+        "invariant": "Preserve every conversion output byte and workbook read option, including # Sheet sections consumed by chunkCsv. Preserve the script's operation order, service calls, deletion/upsert batching, retries, delays, logs, errors and source-list replacement. Never execute or import the destructive script for verification."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-aad92289-40ba-4595-87b5-4388a4ee9f86",
+      "category": "Consistency",
+      "summary": "The switch-ai route repeats the existing setSessionMode write/read/publication sequence, leaving the same mode-transition coordination in two places.",
+      "paths": [
+        "app/api/session/[id]/switch-ai/route.ts",
+        "lib/session-actions.ts",
+        "app/api/admin/sessions/[id]/join/route.ts",
+        "app/api/admin/sessions/[id]/leave/route.ts",
+        "tests/api/session/end-switch.test.ts",
+        "tests/lib/session-actions.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "needs-review",
+        "reason": "The existing helper already performs the exact sequence used by switch-ai. Calling it removes a small duplicate coordination block; request-human and end have different snapshot and ownership semantics and must remain separate.",
+        "evidence": [
+          "switch-ai validates the UUID, verifies the admin token, concurrently writes ai mode and reads messages, then awaits session and global publications before returning {ok:true}.",
+          "setSessionMode performs the same two Promise.all phases with the same empty-message default. Admin join and leave already call this helper.",
+          "Static inspection supports substitution of only the switch-ai orchestration block. Existing focused tests cover switch-ai guards/effects and the shared helper; checks have not run in this scan."
+        ],
+        "invariant": "Keep UUID-before-auth validation order, token verification, statuses, response bodies, Redis keys, concurrent write/read phase, publication payloads and awaited publication ordering. Do not change request-human, end, join, leave or the helper's behavior."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-ee9e85eb-6940-446d-8e37-1cb32d6f7252",
+      "category": "Consistency",
+      "summary": "Chat and summary independently repeat model allowlist resolution and selected-first fallback ordering, so one model policy requires coordinated edits in two routes.",
+      "paths": [
+        "app/chat/constants.ts",
+        "app/api/chat/route.ts",
+        "app/api/session/[id]/summary/route.ts",
+        "tests/api/chat.test.ts",
+        "tests/api/session/summary.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "needs-review",
+        "reason": "Two small pure helpers beside the existing model constants can give the repeated policy one owner. The benefit is modest and does not justify combining the distinct SDK retry loops or error policies.",
+        "evidence": [
+          "Both routes check that the candidate is a string included in MODELS, otherwise use DEFAULT_MODEL.",
+          "Both routes form [modelName, ...MODELS.filter(m => m !== modelName)] and keep separate generation loops.",
+          "Chat persists the initially resolved model before generation, while summary reads that preference. Quota/error handling, prompts, SDK setup and catch boundaries differ and are outside this remedy."
+        ],
+        "invariant": "Preserve allowed/default model IDs, unknown and non-string fallback, selected-first ordering and exactly one attempt per model. Keep initial preference persistence, SDK/catch boundaries, prompts, logs, successful empty strings and chat versus summary failure responses unchanged."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-0da1b175-9a01-44ad-9cec-26c4d8162889",
+      "category": "Tests",
+      "summary": "The summary tests clear generateContent call history without restoring its implementation, allowing a persistent rejection configured by one case to leak into a later case.",
+      "paths": [
+        "tests/api/session/summary.test.ts",
+        "vitest.config.ts",
+        "app/api/session/[id]/summary/route.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Resetting the mock to its existing successful default in beforeEach makes the fixture local to each case and removes order-dependent setup burden. This is a narrow maintenance change preserving the same test scenarios and assertions, not a claim of a current default-order test failure.",
+        "evidence": [
+          "The hoisted generateContent mock initially resolves to the two-point response, but beforeEach calls only mockClear().",
+          "The all-model-failure case sets mockRejectedValue, which survives mockClear(). Vitest configuration does not globally reset implementations.",
+          "Later tests currently avoid generation or configure their own behavior. The proposed remedy restores the original default using mockReset().mockResolvedValue(...) before each test; no scenario, assertion or production code changes are needed."
+        ],
+        "invariant": "Preserve every existing case, input, assertion, SDK/Redis mock boundary, response text and missing-key module-reset behavior. Only reset per-case mock implementation state; verify normal and seeded shuffled focused execution before claiming isolation."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-2275d730-1cda-41e1-a7bf-74db212d06e4",
+      "category": "Consistency",
+      "summary": "Nine guest/chat/session handlers repeat the identical UUID regular expression, leaving the same accepted identifier format represented independently across related routes.",
+      "paths": [
+        "app/api/chat/route.ts",
+        "app/api/lead/route.ts",
+        "app/api/guest/[guestId]/lead/route.ts",
+        "app/api/guest/[guestId]/sessions/route.ts",
+        "app/api/session/[id]/route.ts",
+        "app/api/session/[id]/end/route.ts",
+        "app/api/session/[id]/request-human/route.ts",
+        "app/api/session/[id]/switch-ai/route.ts",
+        "app/api/session/[id]/summary/route.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "needs-review",
+        "reason": "Sharing the existing literal through a small lib/uuid.ts module removes nine copies of one confirmed input-format rule. This offers a small consistency benefit at the cost of an additional module/import per caller; it does not justify stricter validation or a validation framework.",
+        "evidence": [
+          "The nine listed routes declare the same hexadecimal UUID shape with the same case-insensitive flag.",
+          "Callers use the expression at different points and differ in required, optional and falsy argument handling. Those distinctions are observable and must remain local.",
+          "The expression has neither global nor sticky state. Sharing only the literal preserves its current .test behavior and coercion rather than introducing a typed predicate or library."
+        ],
+        "invariant": "Preserve the exact regex source and flags, .test call expressions, coercion, optional/falsy handling, validation order, error text and statuses in all nine callers. Do not add validation to other routes or add UUID-version restrictions."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-7be049af-c4e8-4047-be17-48c890157c1a",
+      "category": "Consistency",
+      "summary": "AdminSession and GuestGroup restate the seven lead fields already owned by LeadData, requiring several type declarations to be kept aligned when that shared record changes.",
+      "paths": [
+        "lib/group-sessions.ts",
+        "lib/types.ts",
+        "app/api/admin/sessions/route.ts",
+        "app/admin/layout.tsx",
+        "tests/lib/group-sessions.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "needs-review",
+        "reason": "A local Omit<LeadData, 'guestId' | 'submittedAt'> alias, extended by the two existing exported interfaces, removes a small duplicate type contract. Runtime field picking and grouping remain explicit and unchanged.",
+        "evidence": [
+          "LeadData defines name, email, phone, country, educationLevel, programOfInterest and intendedIntake; both interfaces in lib/group-sessions.ts repeat these seven string fields.",
+          "The admin sessions API already derives the same field subset with Omit<LeadData, 'guestId' | 'submittedAt'>.",
+          "The admin layout and grouping tests consume the existing AdminSession/GuestGroup exports. This remedy needs no consumer rename, exported alias, data transformation or grouping change."
+        ],
+        "invariant": "Preserve exported interface names and structural shapes, API JSON/defaults, field picking, grouping order, __unknown__ behavior and first-nonempty-name backfill. Change type declarations only, with no runtime output change."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-2e119eb2-bef1-4095-9f2a-678d03c67d72",
+      "category": "Code Quality",
+      "summary": "Two adjacent grounding comments contradict the actual education/contact gate, making the route's search policy harder to understand correctly.",
+      "paths": [
+        "app/api/chat/route.ts",
+        "tests/api/chat.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+        "date": "2026-11-15",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Correcting the comments removes a concrete reading hazard for maintainers without extracting another policy module or changing production logic.",
+        "evidence": [
+          "The topic-gate comment says grounding only triggers when chunks are empty, but useGrounding also permits contact queries with nonempty chunks.",
+          "The contact comment says contact queries always need web search, but the actual expression requires eduRelated for every grounded request.",
+          "The expression is eduRelated && (relevantChunks.length === 0 || isContactQuery); recent guest context and existing tests establish the intended education gate."
+        ],
+        "invariant": "Edit only these explanatory comments to describe the current expression accurately. Preserve keywords, four-guest-turn context, contact detection, prompt bytes, vector timing, SDK calls and all runtime behavior."
+      },
+      "state": "open",
+      "depends_on": []
+    }
+  ]
+}
