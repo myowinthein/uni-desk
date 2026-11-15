@@ -189,8 +189,32 @@
         ],
         "invariant": "Preserve every existing case, input, assertion, SDK/Redis mock boundary, response text and missing-key module-reset behavior. Only reset per-case mock implementation state; verify normal and seeded shuffled focused execution before claiming isolation."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "e97446736b2a66c42ab7ea9a075caee045f8b1da",
+        "date": "2026-11-15",
+        "method": "runtime",
+        "evidence": [
+          "The successful generateContent default now lives in beforeEach, after mockReset, rather than being retained from hoisted initialization. Rejection implementations set by an error case cannot survive into another case.",
+          "All 15 case bodies, scenario inputs, assertions, Redis/SDK mock boundaries and missing-key module-reset behavior are byte-for-byte unchanged. Only fixture initialization/reset changed.",
+          "Normal and seeded shuffled execution both pass before and after the change. The baseline did not reproduce a test failure; isolation improvement is supported by the explicit per-case implementation reset, not a claim of eliminated observed flakiness."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/session/summary.test.ts",
+            "scope": "All 15 existing summary route tests, with real handler and mocked Redis/Gemini; normal declaration order.",
+            "outcome": "15 tests passed; all existing scenarios, inputs and assertions preserved."
+          },
+          {
+            "command": "npm test -- tests/api/session/summary.test.ts --sequence.shuffle.tests --sequence.seed=17",
+            "scope": "All 15 existing summary route tests, with real handler and mocked Redis/Gemini; test shuffle seed 17.",
+            "outcome": "15 tests passed; all existing scenarios, inputs and assertions preserved."
+          }
+        ]
+      }
     },
     {
       "id": "r-2275d730-1cda-41e1-a7bf-74db212d06e4",
