@@ -1,29 +1,17 @@
-import type { SessionMode } from './types';
+import type { LeadData, SessionMode } from './types';
 
-export interface AdminSession {
+type LeadFields = Omit<LeadData, 'guestId' | 'submittedAt'>;
+
+export interface AdminSession extends LeadFields {
   id: string;
   mode: SessionMode;
   guestId: string;
   createdAt: string;
   lastActiveAt: string;
-  name: string;
-  email: string;
-  phone: string;
-  country: string;
-  educationLevel: string;
-  programOfInterest: string;
-  intendedIntake: string;
 }
 
-export interface GuestGroup {
+export interface GuestGroup extends LeadFields {
   guestId: string;
-  name: string;
-  email: string;
-  phone: string;
-  country: string;
-  educationLevel: string;
-  programOfInterest: string;
-  intendedIntake: string;
   sessions: AdminSession[];
 }
 
