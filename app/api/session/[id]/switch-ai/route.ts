@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redis, sessionModeKey, sessionMessagesKey } from '@/lib/redis';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import { publishSession, publishSessions } from '@/lib/pubsub';
-import type { SessionMessage } from '@/lib/types';
+import { setSessionMode } from '@/lib/session-actions';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,10 +15,6 @@ export async function POST(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const [, messages] = await Promise.all([
-    redis.set(sessionModeKey(params.id), 'ai'),
-    redis.get<SessionMessage[]>(sessionMessagesKey(params.id)),
-  ]);
-  await Promise.all([publishSession(params.id, { messages: messages ?? [], mode: 'ai' }), publishSessions()]);
+  await setSessionMode(params.id, 'ai');
   return NextResponse.json({ ok: true });
 }
