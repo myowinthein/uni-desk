@@ -102,8 +102,31 @@
         ],
         "invariant": "Keep UUID-before-auth validation order, token verification, statuses, response bodies, Redis keys, concurrent write/read phase, publication payloads and awaited publication ordering. Do not change request-human, end, join, leave or the helper's behavior."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "42724f52c25a1705887e0097a87c2f890e9ef642",
+        "date": "2026-11-15",
+        "method": "runtime",
+        "evidence": [
+          "The switch-ai route now calls existing setSessionMode(params.id, 'ai') after unchanged UUID validation and admin token verification.",
+          "The helper retains the same concurrent mode-write/messages-read phase, empty-array default and awaited session/global publications. Join/leave and all other transition routes are unchanged."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/session/end-switch.test.ts tests/lib/session-actions.test.ts",
+            "scope": "Existing end/switch route and shared session-action tests; Redis, auth and publications mocked.",
+            "outcome": "14 tests passed across 2 files; existing cases and assertions unchanged."
+          },
+          {
+            "command": "npm run type-check",
+            "scope": "Project TypeScript configuration and affected consumers.",
+            "outcome": "Passed with exit code 0."
+          }
+        ]
+      }
     },
     {
       "id": "r-ee9e85eb-6940-446d-8e37-1cb32d6f7252",
