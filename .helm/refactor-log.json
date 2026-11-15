@@ -158,8 +158,32 @@
         ],
         "invariant": "Preserve allowed/default model IDs, unknown and non-string fallback, selected-first ordering and exactly one attempt per model. Keep initial preference persistence, SDK/catch boundaries, prompts, logs, successful empty strings and chat versus summary failure responses unchanged."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "f089b1e17f00d530acc521e4d3f6627d813c808e",
+        "date": "2026-11-15",
+        "method": "runtime",
+        "evidence": [
+          "resolveModel and getModelsToTry now live beside MODELS/DEFAULT_MODEL in the existing constants module. Chat and summary call the same pure policy instead of duplicating its expressions; no new module, SDK wrapper or dependency was added.",
+          "Static full-diff review preserves string/allowlist validation, default and selected-first unique fallback order. Model IDs, initial chat preference writes, prompts, SDK construction, retry/catch boundaries, empty successful strings, logs and distinct HTTP failure policies are unchanged.",
+          "Existing route assertions remain independent of the new helper implementation; the tests still exercise model ordering, unknown/default resolution and fallback through real handlers with mocked services."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/chat.test.ts tests/api/session/summary.test.ts",
+            "scope": "Existing chat and summary route tests; Gemini, Redis, vector search and publications mocked.",
+            "outcome": "47 tests passed across 2 files; existing inputs and assertions unchanged."
+          },
+          {
+            "command": "npm run type-check",
+            "scope": "Project TypeScript configuration, including unchanged chat UI consumers.",
+            "outcome": "Passed with exit code 0."
+          }
+        ]
+      }
     },
     {
       "id": "r-0da1b175-9a01-44ad-9cec-26c4d8162889",
