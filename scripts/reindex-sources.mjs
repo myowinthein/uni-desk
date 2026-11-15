@@ -26,101 +26,8 @@ if (!REDIS_URL || !REDIS_TOKEN || !VECTOR_URL || !VECTOR_TOKEN) {
 // vectorIndex client as a side effect, which is unused here but harmless).
 const { chunkCsv } = await import('../lib/vector.ts');
 
-// ── CSV helpers ───────────────────────────────────────────────────────────────
-
-function toCSVCell(c) {
-  const s = String(c ?? '').replace(/\r?\n/g, ' ').trim();
-  return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
-}
-function toCSVRow(cells) { return cells.map(toCSVCell).join(','); }
-
-// ── xlsxToCSV (mirrors lib/xlsx-utils.ts) ────────────────────────────────────
-
-function xlsxToCSV(workbook) {
-  const getRows = (name) =>
-    XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '' });
-
-  const countNonEmpty = (row) => row.filter((c) => String(c).trim()).length;
-
-  const headerScore = (row) => {
-    const ne = countNonEmpty(row);
-    if (ne === 0) return 0;
-    const numericCount = row.filter((c) => String(c).trim() && !isNaN(Number(c))).length;
-    const totalLen = row.reduce((s, c) => s + String(c).length, 0);
-    const avgLen = totalLen / Math.max(ne, 1);
-    const stringRatio = 1 - numericCount / ne;
-    const lengthPenalty = avgLen > 80 ? 0.2 : avgLen > 40 ? 0.7 : 1;
-    return ne * stringRatio * lengthPenalty;
-  };
-
-  const findHeaderIdx = (rows) => {
-    let best = { idx: 0, score: -1 };
-    for (let i = 0; i < Math.min(rows.length, 12); i++) {
-      const s = headerScore(rows[i]);
-      if (s > best.score) best = { idx: i, score: s };
-    }
-    return best.idx;
-  };
-
-  const isDataRow = (row) =>
-    row.some((c) => {
-      const s = String(c).trim();
-      if (!s) return false;
-      if (!isNaN(Number(s))) return true;
-      return s.length > 25;
-    });
-
-  const findDataStart = (rows, headerIdx) => {
-    const threshold = Math.max(2, countNonEmpty(rows[headerIdx]) * 0.25);
-    let firstCandidate = -1;
-    for (let i = headerIdx + 1; i < rows.length; i++) {
-      if (countNonEmpty(rows[i]) < threshold) continue;
-      if (isDataRow(rows[i])) return i;
-      if (firstCandidate === -1) firstCandidate = i;
-    }
-    return firstCandidate !== -1 ? firstCandidate : headerIdx + 1;
-  };
-
-  const buildHeader = (rows, headerIdx, dataStart) => {
-    const main = rows[headerIdx].map((c) => String(c).trim());
-    const subRows = rows.slice(headerIdx + 1, dataStart).filter((r) => countNonEmpty(r) > 0);
-    let lastFilled = '';
-    return main.map((cell, i) => {
-      if (cell) lastFilled = cell;
-      const sub = subRows.map((r) => String(r[i] ?? '').trim()).filter(Boolean).join('/');
-      if (!cell && !sub) return null;
-      if (!cell && sub) return `${lastFilled}: ${sub}`;
-      if (cell && sub) return `${cell}: ${sub}`;
-      return cell;
-    });
-  };
-
-  const sections = [];
-
-  for (const name of workbook.SheetNames) {
-    const rows = getRows(name);
-    const nonEmptyRows = rows.filter((r) => countNonEmpty(r) > 0);
-    if (nonEmptyRows.length <= 2) continue;
-
-    const headerIdx = findHeaderIdx(rows);
-    const dataStart = findDataStart(rows, headerIdx);
-    const header    = buildHeader(rows, headerIdx, dataStart);
-
-    const keepIdx   = header.reduce((acc, h, i) => (h !== null ? [...acc, i] : acc), []);
-    const colHeaders = keepIdx.map((i) => header[i]);
-
-    const dataLines = [];
-    rows.slice(dataStart).filter((r) => countNonEmpty(r) > 0).forEach((r) => {
-      dataLines.push(toCSVRow(keepIdx.map((i) => r[i] ?? '')));
-    });
-
-    if (dataLines.length > 0) {
-      sections.push(`# Sheet: ${name}\n${toCSVRow(colHeaders)}\n${dataLines.join('\n')}`);
-    }
-  }
-
-  return sections.join('\n');
-}
+// Share workbook conversion with admin uploads so both paths produce identical CSV.
+const { xlsxToCSV } = await import('../lib/xlsx-utils.ts');
 
 function countDataRows(csv) {
   if (csv.startsWith('# Sheet:') || csv.includes('\n# Sheet:')) {
@@ -205,7 +112,7 @@ async function main() {
   for (const file of files) {
     console.log(`\nProcessing: ${file}`);
     const wb  = XLSX.readFile(join('sources', file), { cellDates: true });
-    const csv = xlsxToCSV(wb);
+    const csv = xlsxToCSV(XLSX, wb);
 
     if (!csv.trim()) { console.log('  No usable data — skipping.'); continue; }
 
