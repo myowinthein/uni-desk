@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { redis, sessionMessagesKey, sessionModelKey } from '@/lib/redis';
-import { MODELS, DEFAULT_MODEL } from '@/app/chat/constants';
+import { resolveModel, getModelsToTry } from '@/app/chat/constants';
 import type { SessionMessage } from '@/lib/types';
 
 const genAI = process.env.GEMINI_API_KEY
@@ -31,13 +31,11 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     .join('\n');
 
   const storedModel = await redis.get<string>(sessionModelKey(params.id));
-  const modelName = (typeof storedModel === 'string' && (MODELS as readonly string[]).includes(storedModel))
-    ? storedModel
-    : DEFAULT_MODEL;
+  const modelName = resolveModel(storedModel);
 
   // Silently retry with the remaining models in order if the selected one fails,
   // same one-attempt-per-model pattern as job-buddy's modelsToTry.
-  const modelsToTry = [modelName, ...MODELS.filter((m) => m !== modelName)];
+  const modelsToTry = getModelsToTry(modelName);
 
   let summary: string | undefined;
   let lastErr: unknown;
