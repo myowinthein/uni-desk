@@ -11,7 +11,7 @@ import {
 } from '@/lib/redis';
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import { queryRelevantChunks } from '@/lib/vector';
-import { MODELS, DEFAULT_MODEL } from '@/app/chat/constants';
+import { resolveModel, getModelsToTry } from '@/app/chat/constants';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import {
@@ -159,9 +159,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const modelName = (typeof model === 'string' && (MODELS as readonly string[]).includes(model))
-    ? model
-    : DEFAULT_MODEL;
+  const modelName = resolveModel(model);
   await redis.set(sessionModelKey(sessionId), modelName);
 
   // Build Gemini history from stored messages (exclude the message just sent)
@@ -176,7 +174,7 @@ export async function POST(req: NextRequest) {
 
   // Silently retry with the remaining models in order if the selected one fails,
   // same one-attempt-per-model pattern as job-buddy's modelsToTry.
-  const modelsToTry = [modelName, ...MODELS.filter((m) => m !== modelName)];
+  const modelsToTry = getModelsToTry(modelName);
 
   let text: string | undefined;
   let lastErr: unknown;
