@@ -307,8 +307,32 @@
         ],
         "invariant": "Preserve exported interface names and structural shapes, API JSON/defaults, field picking, grouping order, __unknown__ behavior and first-nonempty-name backfill. Change type declarations only, with no runtime output change."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "eaced30ad2ae84da038a45c8cd6814110e0cc983",
+        "date": "2026-11-15",
+        "method": "runtime",
+        "evidence": [
+          "A local LeadFields alias derives Omit<LeadData, 'guestId' | 'submittedAt'>; existing AdminSession and GuestGroup interfaces extend it instead of restating seven identical string fields.",
+          "The existing API already uses the same LeadData subset. Exported interface names and structural shapes are preserved, with no new exported alias or consumer edits.",
+          "Full diff inspection confirms grouping function/runtime statements are byte-for-byte unchanged, including order, unknown-guest fallback and first-nonempty-name field backfill."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/lib/group-sessions.test.ts",
+            "scope": "Existing groupSessionsByGuest tests; pure grouping library.",
+            "outcome": "5 tests passed; existing grouping inputs and assertions unchanged."
+          },
+          {
+            "command": "npm run type-check",
+            "scope": "Project TypeScript, including admin session API/layout and existing interface consumers.",
+            "outcome": "Passed with exit code 0."
+          }
+        ]
+      }
     },
     {
       "id": "r-2e119eb2-bef1-4095-9f2a-678d03c67d72",
