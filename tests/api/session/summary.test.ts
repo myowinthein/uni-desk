@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const mockGenerateContent = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({ response: { text: () => '- Point one\n- Point two' } })
-)
+const mockGenerateContent = vi.hoisted(() => vi.fn())
 
 const mockGetGenerativeModel = vi.hoisted(() =>
   vi.fn().mockReturnValue({ generateContent: mockGenerateContent })
@@ -34,7 +32,9 @@ function makeReq(id: string) {
 
 beforeEach(() => {
   mockGet.mockReset()
-  mockGenerateContent.mockClear()
+  mockGenerateContent.mockReset().mockResolvedValue({
+    response: { text: () => '- Point one\n- Point two' },
+  })
   mockGetGenerativeModel.mockClear()
   mockGetGenerativeModel.mockReturnValue({ generateContent: mockGenerateContent })
 })
