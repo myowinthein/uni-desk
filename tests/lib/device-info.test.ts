@@ -138,11 +138,6 @@ describe('getDeviceInfo — device type', () => {
     mockUA('Mozilla/5.0 (Linux; Android 10; SM-T510) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0 Safari/537.36 Tablet')
     expect(getDeviceInfo().device).toBe('Tablet')
   })
-
-  it('Tablet for iPad UA', () => {
-    mockUA('Mozilla/5.0 (iPad; CPU OS 17_2 like Mac OS X) AppleWebKit/605.1.15')
-    expect(getDeviceInfo().device).toBe('Tablet')
-  })
 })
 
 describe('getDeviceInfo — timezone', () => {

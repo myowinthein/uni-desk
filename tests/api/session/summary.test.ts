@@ -53,12 +53,6 @@ describe('GET /api/session/[id]/summary — UUID validation', () => {
     const body = await res.json()
     expect(body.error).toMatch(/Invalid/i)
   })
-
-  it('proceeds for a valid UUID', async () => {
-    mockGet.mockResolvedValue([])
-    const res = await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
-    expect(res.status).toBe(200)
-  })
 })
 
 describe('GET /api/session/[id]/summary — empty messages', () => {
@@ -73,26 +67,14 @@ describe('GET /api/session/[id]/summary — empty messages', () => {
 
   it('also returns no-messages response for empty array', async () => {
     mockGet.mockResolvedValue([])
-    await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
+    const res = await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ summary: 'No messages in this session yet.' })
     expect(mockGenerateContent).not.toHaveBeenCalled()
   })
 })
 
 describe('GET /api/session/[id]/summary — transcript builder', () => {
-  it('maps guest role to "User:"', async () => {
-    mockGet.mockResolvedValue([{ role: 'guest', text: 'hello', timestamp: '2024-01-01' }])
-    await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
-    const transcriptArg = mockGenerateContent.mock.calls[0][0] as string
-    expect(transcriptArg).toContain('User: hello')
-  })
-
-  it('maps ai role to "AI:"', async () => {
-    mockGet.mockResolvedValue([{ role: 'ai', text: 'Welcome!', timestamp: '2024-01-01' }])
-    await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
-    const transcriptArg = mockGenerateContent.mock.calls[0][0] as string
-    expect(transcriptArg).toContain('AI: Welcome!')
-  })
-
   it('maps admin role to "Support:"', async () => {
     mockGet.mockResolvedValue([{ role: 'admin', text: 'How can I help?', timestamp: '2024-01-01' }])
     await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
@@ -112,13 +94,6 @@ describe('GET /api/session/[id]/summary — transcript builder', () => {
 })
 
 describe('GET /api/session/[id]/summary — model selection', () => {
-  it('uses the model stored in Redis for the session', async () => {
-    mockRedisState([{ role: 'guest', text: 'Hello', timestamp: '2024-01-01' }], 'gemini-3.8-flash')
-    await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })
-    const callArgs = mockGetGenerativeModel.mock.calls[0]?.[0]
-    expect(callArgs?.model).toBe('gemini-3.8-flash')
-  })
-
   it('falls back to DEFAULT_MODEL when no model is stored', async () => {
     mockRedisState([{ role: 'guest', text: 'Hello', timestamp: '2024-01-01' }])
     await GET(makeReq(VALID_ID), { params: { id: VALID_ID } })

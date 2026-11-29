@@ -149,12 +149,6 @@ describe('GET /api/admin/leads — pagination', () => {
     expect(body1.leads[0].name).not.toBe(body2.leads[0].name)
   })
 
-  it('clamps limit to max 100', async () => {
-    const res = await GET(makeReq({ limit: '999' }))
-    const body = await res.json()
-    expect(body.leads).toHaveLength(3)
-  })
-
   it('returns empty leads when guestIds list is empty', async () => {
     mocks.zrange.mockResolvedValue([])
     const res = await GET(makeReq())

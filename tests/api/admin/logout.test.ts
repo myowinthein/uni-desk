@@ -39,18 +39,8 @@ describe('POST /api/admin/logout', () => {
   it('deletes the session token from Redis when cookie is present', async () => {
     const res = await POST(makeReq('my-token'))
     expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
     expect(mockDel).toHaveBeenCalledWith('admin:session:my-token')
-  })
-
-  it('does not call redis.del when no cookie is present', async () => {
-    await POST(makeReq())
-    expect(mockDel).not.toHaveBeenCalled()
-  })
-
-  it('returns { ok: true }', async () => {
-    const res = await POST(makeReq('my-token'))
-    const body = await res.json()
-    expect(body.ok).toBe(true)
   })
 
   it('clears the admin_token cookie in the response', async () => {

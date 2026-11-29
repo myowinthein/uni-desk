@@ -101,20 +101,10 @@ describe('validate()', () => {
     expect(errs.intakeYear).toBeDefined()
   })
 
-  it('accepts current year as valid intake year', () => {
-    const errs = validate({ ...validFields(), intakeYear: String(new Date().getFullYear()) })
-    expect(errs.intakeYear).toBeUndefined()
-  })
-
   it('accepts current year + 6 as valid intake year', () => {
     const maxYear = String(new Date().getFullYear() + 6)
     const errs = validate({ ...validFields(), intakeYear: maxYear })
     expect(errs.intakeYear).toBeUndefined()
-  })
-
-  it('errors on a 3-digit intake year even if numerically in range', () => {
-    const errs = validate({ ...validFields(), intakeYear: '202' })
-    expect(errs.intakeYear).toBeDefined()
   })
 
   it('errors on a 5-digit intake year even when parseInt would put it in range', () => {

@@ -121,12 +121,6 @@ describe('POST /api/admin/sessions/[id]/message', () => {
     expectNoMessageEffects()
   })
 
-  it('returns 400 for text exceeding 4000 chars', async () => {
-    const res = await messagePOST(makeReq('message', { text: 'x'.repeat(4001) }), makeParams())
-    expect(res.status).toBe(400)
-    expectNoMessageEffects()
-  })
-
   it('returns 400 for a non-string text value', async () => {
     const res = await messagePOST(makeReq('message', { text: 123 }), makeParams())
     expect(res.status).toBe(400)

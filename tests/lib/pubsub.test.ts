@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import Redis from 'ioredis'
 
 const mockPublish = vi.hoisted(() => vi.fn().mockResolvedValue(0))
 
@@ -17,8 +18,6 @@ vi.mock('ioredis', () => ({
 }))
 
 import {
-  sessionChannel,
-  SESSIONS_CHANNEL,
   publishSession,
   publishTyping,
   publishSessions,
@@ -28,23 +27,6 @@ import {
 beforeEach(() => {
   mockPublish.mockClear()
   mockIoredisCtor.mockClear()
-})
-
-describe('sessionChannel', () => {
-  it('builds the correct pub/sub channel name', () => {
-    expect(sessionChannel('sess-1')).toBe('session:sess-1:events')
-  })
-
-  it('is stable — same input always produces same channel name', () => {
-    const id = '550e8400-e29b-41d4-a716-446655440000'
-    expect(sessionChannel(id)).toBe(sessionChannel(id))
-  })
-})
-
-describe('SESSIONS_CHANNEL', () => {
-  it('is the expected admin-wide channel', () => {
-    expect(SESSIONS_CHANNEL).toBe('admin:sessions:events')
-  })
 })
 
 describe('publishSession', () => {
@@ -78,7 +60,7 @@ describe('publishTyping', () => {
 describe('publishSessions', () => {
   it('publishes to the global admin sessions channel', async () => {
     await publishSessions()
-    expect(mockPublish).toHaveBeenCalledWith(SESSIONS_CHANNEL, 'update')
+    expect(mockPublish).toHaveBeenCalledWith('admin:sessions:events', 'update')
   })
 })
 
@@ -93,13 +75,8 @@ describe('createSubscriber', () => {
     }
   })
 
-  it('returns an ioredis instance when REDIS_URL is set', () => {
-    const sub = createSubscriber()
-    expect(sub).toBeDefined()
-  })
-
-  it('passes REDIS_URL through to the ioredis constructor', () => {
-    createSubscriber()
+  it('returns a subscriber constructed with REDIS_URL', () => {
+    expect(createSubscriber()).toBeInstanceOf(Redis)
     expect(mockIoredisCtor).toHaveBeenCalledWith(process.env.REDIS_URL)
   })
 })
