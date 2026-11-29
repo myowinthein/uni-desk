@@ -66,16 +66,13 @@ describe('POST /api/session/[id]/request-human — ownership check', () => {
     const res = await POST(makeReq({ guestId: 'guest-abc' }), makeParams())
     expect(res.status).toBe(200)
   })
-
-  it('proceeds when no guestId is provided (ownership check skipped)', async () => {
-    const res = await POST(makeReq({}), makeParams())
-    expect(res.status).toBe(200)
-  })
 })
 
 describe('POST /api/session/[id]/request-human — mode idempotency', () => {
-  it('writes "requested" mode when current mode is null', async () => {
-    await POST(makeReq({}), makeParams())
+  it('requests human support without a guestId when current mode is null', async () => {
+    const res = await POST(makeReq({}), makeParams())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
     expect(redisMocks.set).toHaveBeenCalledWith(`session:${SESSION}:mode`, 'requested')
   })
 
@@ -104,11 +101,5 @@ describe('POST /api/session/[id]/request-human — mode idempotency', () => {
       .mockResolvedValueOnce(null)
     await POST(makeReq({}), makeParams())
     expect(redisMocks.set).not.toHaveBeenCalled()
-  })
-
-  it('always returns { ok: true }', async () => {
-    const res = await POST(makeReq({}), makeParams())
-    const body = await res.json()
-    expect(body.ok).toBe(true)
   })
 })

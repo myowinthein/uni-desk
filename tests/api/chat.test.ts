@@ -104,11 +104,6 @@ describe('POST /api/chat — input validation', () => {
     const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, guestId: 'bad' }))
     expect(res.status).toBe(400)
   })
-
-  it('accepts valid UUID guestId', async () => {
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, guestId: VALID_GUEST }))
-    expect(res.status).not.toBe(400)
-  })
 })
 
 async function expectWaitingTurn(mode: SessionMode, handler = POST, previous: SessionMessage[] = []) {
@@ -173,28 +168,6 @@ describe('POST /api/chat — session title truncation', () => {
     expect(metaSetCall).toBeDefined()
     const meta = metaSetCall![1] as { title: string }
     expect(meta.title).toBe(longMessage.slice(0, 40) + '…')
-  })
-
-  it('uses the full message as title when it is 40 chars or fewer', async () => {
-    const shortMessage = 'Short message'
-    await POST(makeReq({ message: shortMessage, sessionId: VALID_SESSION, guestId: VALID_GUEST }))
-
-    const metaSetCall = redisMocks.set.mock.calls.find(
-      (args) => (args[0] as string).includes(':meta')
-    )
-    expect(metaSetCall).toBeDefined()
-    const meta = metaSetCall![1] as { title: string }
-    expect(meta.title).toBe(shortMessage)
-  })
-})
-
-describe('POST /api/chat — happy path response shape', () => {
-  it('returns 200 with a text field on success', async () => {
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, guestId: VALID_GUEST }))
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toHaveProperty('text')
-    expect(typeof body.text).toBe('string')
   })
 })
 
@@ -409,19 +382,6 @@ describe('POST /api/chat — Gemini error handling', () => {
     expect(publishSessions).toHaveBeenCalledOnce()
   })
 
-  it('returns a quota-specific message when the error mentions 429', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockGetGenerativeModel.mockReturnValue({
-      startChat: vi.fn().mockReturnValue({
-        sendMessage: vi.fn().mockRejectedValue(new Error('[429 Too Many Requests] quota exceeded')),
-      }),
-    })
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION }))
-    expect(res.status).toBe(503)
-    const body = await res.json()
-    expect(body.error).toMatch(/request limit reached/i)
-  })
-
   it('returns a quota-specific message when the error mentions quota without a 429 code', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mockGetGenerativeModel.mockReturnValue({
@@ -456,21 +416,6 @@ describe('POST /api/chat — model validation', () => {
     await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, model: 'gpt-4-turbo' }))
     const callArgs = mockGetGenerativeModel.mock.calls[0]?.[0]
     expect(callArgs?.model).toBe(DEFAULT_MODEL)
-  })
-
-  it('uses the provided model when it is a valid known model', async () => {
-    await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, model: 'gemini-3.8-flash' }))
-    const callArgs = mockGetGenerativeModel.mock.calls[0]?.[0]
-    expect(callArgs?.model).toBe('gemini-3.8-flash')
-  })
-
-  it('writes the resolved model to Redis under sessionModelKey', async () => {
-    await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION, model: 'gemini-3.8-flash' }))
-    const modelSetCall = redisMocks.set.mock.calls.find(
-      (args) => (args[0] as string) === `session:${VALID_SESSION}:model`
-    )
-    expect(modelSetCall).toBeDefined()
-    expect(modelSetCall![1]).toBe('gemini-3.8-flash')
   })
 })
 

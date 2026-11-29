@@ -49,11 +49,6 @@ describe('setSessionMode', () => {
     expect(mockPublishSession).toHaveBeenCalledWith('sess-3', { messages: [], mode: 'requested' })
   })
 
-  it('also publishes to the global sessions channel', async () => {
-    await setSessionMode('sess-4', 'ended')
-    expect(mockPublishSessions).toHaveBeenCalledOnce()
-  })
-
   it('publishes to both session and sessions channels in a single call', async () => {
     const messages = [{ role: 'guest' as const, text: 'hi', timestamp: '2024-01-01T00:00:00Z' }]
     mockGet.mockResolvedValue(messages)

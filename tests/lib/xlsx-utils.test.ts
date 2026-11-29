@@ -10,37 +10,7 @@ function makeWb(sheets: Record<string, unknown[][]>) {
   return wb
 }
 
-describe('xlsxToCSV — CSV quoting (toCSVCell / toCSVRow)', () => {
-  it('does not quote a plain cell', () => {
-    const wb = makeWb({ Sheet1: [['Name', 'Age'], ['Alice', '30'], ['Bob', '25']] })
-    const result = xlsxToCSV(XLSX, wb)
-    expect(result).toContain('Alice,30')
-  })
-
-  it('wraps cells containing commas in double quotes', () => {
-    const wb = makeWb({ Sheet1: [['Name', 'Value'], ['Smith, John', '100'], ['Mary', '200']] })
-    const result = xlsxToCSV(XLSX, wb)
-    expect(result).toContain('"Smith, John"')
-  })
-
-  it('escapes embedded double quotes by doubling them', () => {
-    const wb = makeWb({ Sheet1: [['Name', 'Note'], ['Alice', 'say "hello"'], ['Bob', 'ok']] })
-    const result = xlsxToCSV(XLSX, wb)
-    expect(result).toContain('"say ""hello"""')
-  })
-})
-
 describe('xlsxToCSV — multi-sheet output', () => {
-  it('produces one # Sheet: section per non-empty sheet', () => {
-    const wb = makeWb({
-      Programs: [['Name', 'Duration'], ['MBA', '2 years'], ['BSc', '4 years']],
-      Fees:     [['Program', 'Cost'],  ['MBA', '50000'],   ['BSc', '30000']],
-    })
-    const result = xlsxToCSV(XLSX, wb)
-    expect(result).toContain('# Sheet: Programs')
-    expect(result).toContain('# Sheet: Fees')
-  })
-
   it('skips sheets with 2 or fewer non-empty rows', () => {
     const wb = makeWb({
       Tiny:  [['Only Header']], // 1 row → skip

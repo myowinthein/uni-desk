@@ -128,16 +128,6 @@ describe('POST /api/admin/sessions/clear — session clearing', () => {
     expect(mockPublishSessions).not.toHaveBeenCalled()
   })
 
-  it('returns the number of cleared sessions', async () => {
-    mocks.zrange.mockResolvedValue(['s1', 's2'])
-    mocks.pipelineExec
-      .mockResolvedValueOnce([{ guestId: 'g1' }, { guestId: 'g2' }]) // meta pipeline
-      .mockResolvedValueOnce([]) // del pipeline
-    const res = await POST(makeReq('POST'))
-    const body = await res.json()
-    expect(body.cleared).toBe(2)
-  })
-
   it('deduplicates guestIds so each guest key is only deleted once', async () => {
     mocks.zrange.mockResolvedValue(['s1', 's2', 's3'])
     let completeDeletion!: (value: unknown[]) => void

@@ -15,13 +15,8 @@ beforeEach(() => {
 describe('GET /api/session/[id]/stream', () => {
   it('opens an SSE stream on the session-specific channel', async () => {
     const req = new NextRequest(`http://localhost/api/session/${SESSION_ID}/stream`)
-    await GET(req, { params: { id: SESSION_ID } })
-    expect(mockCreateChannelSSE).toHaveBeenCalledWith(`session:${SESSION_ID}:events`, req)
-  })
-
-  it('returns whatever createChannelSSE produces', async () => {
-    const req = new NextRequest(`http://localhost/api/session/${SESSION_ID}/stream`)
     const res = await GET(req, { params: { id: SESSION_ID } })
-    expect(res).toBeInstanceOf(Response)
+    expect(mockCreateChannelSSE).toHaveBeenCalledWith(`session:${SESSION_ID}:events`, req)
+    expect(res).toBe(mockCreateChannelSSE.mock.results[0].value)
   })
 })

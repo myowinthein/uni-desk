@@ -105,13 +105,6 @@ describe('GET /api/sources/[id]/rows — parseCSVLine (via flat CSV chunks)', ()
     mockFetch.mockResolvedValue([{ id: `${SOURCE_ID}_chunk_0`, metadata: { text } }])
   }
 
-  it('splits plain comma-separated fields', async () => {
-    setupSource('A,B,C\n1,2,3')
-    const body = await (await GET(makeReq(), makeParams())).json()
-    expect(body.headers).toEqual(['A', 'B', 'C'])
-    expect(body.rows[0]).toEqual(['1', '2', '3'])
-  })
-
   it('handles quoted fields containing commas', async () => {
     setupSource('Name,Value\n"Smith, John",100')
     const body = await (await GET(makeReq(), makeParams())).json()

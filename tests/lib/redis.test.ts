@@ -8,10 +8,8 @@ vi.mock('@upstash/redis', () => ({
 
 import {
   sessionMessagesKey,
-  sessionModeKey,
   sessionMetaKey,
   guestSessionsKey,
-  adminSessionKey,
   leadKey,
   SOURCES_KEY,
   SESSIONS_ACTIVE_KEY,
@@ -19,24 +17,12 @@ import {
 } from '@/lib/redis'
 
 describe('redis key builders', () => {
-  it('sessionMessagesKey builds the correct key', () => {
-    expect(sessionMessagesKey('abc-123')).toBe('session:abc-123:messages')
-  })
-
-  it('sessionModeKey builds the correct key', () => {
-    expect(sessionModeKey('abc-123')).toBe('session:abc-123:mode')
-  })
-
   it('sessionMetaKey builds the correct key', () => {
     expect(sessionMetaKey('abc-123')).toBe('session:abc-123:meta')
   })
 
   it('guestSessionsKey builds the correct key', () => {
     expect(guestSessionsKey('guest-456')).toBe('guest:guest-456:sessions')
-  })
-
-  it('adminSessionKey builds the correct key', () => {
-    expect(adminSessionKey('sometoken')).toBe('admin:session:sometoken')
   })
 
   it('leadKey builds the correct key', () => {

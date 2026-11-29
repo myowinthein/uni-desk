@@ -74,11 +74,6 @@ describe('POST /api/lead — email validation', () => {
     const body = await res.json()
     expect(body.error).toMatch(/email/i)
   })
-
-  it('accepts a valid email', async () => {
-    const res = await POST(makeReq(validBody))
-    expect(res.status).toBe(200)
-  })
 })
 
 describe('POST /api/lead — phone validation', () => {

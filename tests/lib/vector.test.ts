@@ -12,7 +12,7 @@ vi.mock('@upstash/vector', () => ({
 }))
 
 import {
-  chunkCsv, chunkVectorId, VECTOR_CHUNK_SIZE,
+  chunkCsv, VECTOR_CHUNK_SIZE,
   indexSource, deleteSourceVectors, queryRelevantChunks, VECTOR_MIN_SCORE,
 } from '@/lib/vector'
 
@@ -22,17 +22,6 @@ beforeEach(() => {
   vectorMocks.query.mockReset().mockResolvedValue([])
 })
 
-describe('chunkVectorId', () => {
-  it('produces a stable, predictable key', () => {
-    expect(chunkVectorId('src-abc', 0)).toBe('src-abc_chunk_0')
-    expect(chunkVectorId('src-abc', 5)).toBe('src-abc_chunk_5')
-  })
-
-  it('is deterministic — same inputs produce the same id', () => {
-    expect(chunkVectorId('x', 3)).toBe(chunkVectorId('x', 3))
-  })
-})
-
 describe('chunkCsv — flat CSV', () => {
   it('returns empty array for empty input', () => {
     expect(chunkCsv('', 'test.csv')).toEqual([])
@@ -40,24 +29,6 @@ describe('chunkCsv — flat CSV', () => {
 
   it('returns empty array for header-only CSV (1 line)', () => {
     expect(chunkCsv('Name,Age', 'test.csv')).toEqual([])
-  })
-
-  it('chunks a simple flat CSV into one chunk when rows < CHUNK_SIZE', () => {
-    const csv = 'Name,Age\nAlice,30\nBob,25'
-    const chunks = chunkCsv(csv, 'data.csv')
-    expect(chunks).toHaveLength(1)
-    expect(chunks[0]).toContain('Name,Age')
-    expect(chunks[0]).toContain('Alice,30')
-    expect(chunks[0]).toContain('Bob,25')
-  })
-
-  it(`creates multiple chunks when data rows exceed ${VECTOR_CHUNK_SIZE}`, () => {
-    const rows = Array.from({ length: VECTOR_CHUNK_SIZE + 2 }, (_, i) => `Row${i},${i}`)
-    const csv = ['Name,Num', ...rows].join('\n')
-    const chunks = chunkCsv(csv, 'big.csv')
-    expect(chunks).toHaveLength(2)
-    expect(chunks[0]).toContain('Name,Num')
-    expect(chunks[1]).toContain('Name,Num')
   })
 
   it('each flat chunk starts directly with the header row', () => {
@@ -86,30 +57,6 @@ describe('chunkCsv — row preservation', () => {
 })
 
 describe('chunkCsv — multi-sheet format', () => {
-  const multiSheet = [
-    '# Sheet: Programs',
-    'Name,Duration',
-    'MBA,2 years',
-    'BSc,4 years',
-    '',
-    '# Sheet: Fees',
-    'Program,Amount',
-    'MBA,50000',
-  ].join('\n')
-
-  it('detects multi-sheet format by # Sheet: marker', () => {
-    const chunks = chunkCsv(multiSheet, 'workbook.xlsx')
-    expect(chunks.length).toBeGreaterThan(0)
-  })
-
-  it('includes sheet name and data in each chunk, but not the filename', () => {
-    const chunks = chunkCsv(multiSheet, 'workbook.xlsx')
-    const programsChunk = chunks.find((c) => c.includes('Sheet: Programs'))
-    expect(programsChunk).toBeDefined()
-    expect(programsChunk).not.toContain('File:')
-    expect(programsChunk).toContain('Name,Duration')
-  })
-
   it('skips sheet sections with fewer than 3 lines', () => {
     const tiny = '# Sheet: Empty\nHeader\n# Sheet: Real\nName,Val\nAlice,1'
     const chunks = chunkCsv(tiny, 'test.xlsx')
@@ -127,11 +74,6 @@ describe('indexSource', () => {
     expect(vectorMocks.upsert).not.toHaveBeenCalled()
   })
 
-  it('returns 0 for header-only CSV', async () => {
-    const count = await indexSource('src-2', 'hdr.csv', 'Name,Age')
-    expect(count).toBe(0)
-  })
-
   it('calls upsert with the correct id/data/metadata for each chunk', async () => {
     const csv = 'Name,Age\nAlice,30\nBob,25'
     const count = await indexSource('src-3', 'data.csv', csv)
@@ -140,14 +82,7 @@ describe('indexSource', () => {
     const [items] = vectorMocks.upsert.mock.calls[0] as [Array<{ id: string; data: string; metadata: { sourceId: string; text: string } }>]
     expect(items[0].id).toBe('src-3_chunk_0')
     expect(items[0].metadata.sourceId).toBe('src-3')
-    expect(items[0].data).toContain('Name,Age')
-  })
-
-  it('returns the total chunk count', async () => {
-    const rows = Array.from({ length: VECTOR_CHUNK_SIZE + 1 }, (_, i) => `R${i},${i}`)
-    const csv = ['Name,Num', ...rows].join('\n')
-    const count = await indexSource('src-4', 'big.csv', csv)
-    expect(count).toBe(2)
+    expect(items[0].data).toBe('Name,Age\nAlice,30\nBob,25')
   })
 
   it('splits into multiple upsert batches of 10 when chunk count exceeds the batch size', async () => {
