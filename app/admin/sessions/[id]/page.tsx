@@ -11,7 +11,7 @@ import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
-import { AdminWorkspaceContext, staffModeLabel } from '../../workspace';
+import { AdminWorkspaceContext, staffGuestName, staffModeLabel } from '../../workspace';
 
 export default function AdminSessionPage({ params }: { params: { id: string } }) {
   return <AdminThread key={params.id} id={params.id} />;
@@ -27,14 +27,21 @@ function AdminThread({ id }: { id: string }) {
   const [inputText, setInputText] = useState('');
   const [composing, setComposing] = useState(false);
   const [sending, setSending] = useState(false);
+  const [changingMode, setChangingMode] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
+  const [actionStatus, setActionStatus] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pendingReply = useRef<{ id: string; text: string } | null>(null);
+  const actionsInFlight = useRef(false);
   const lastTypingSentRef = useRef(0);
   const snapshotRequest = useRef<AbortController | null>(null);
   const historyRevision = useRef(0);
+  const liveSnapshot = useRef<{ messages: SessionMessage[]; mode: SessionMode } | null>(null);
+
+  const refreshInbox = workspace?.refreshInbox;
 
   const fetchSession = useCallback(async () => {
     snapshotRequest.current?.abort();
@@ -47,11 +54,12 @@ function AdminThread({ id }: { id: string }) {
       if (signal.aborted) return;
       if (res.status === 401) { router.push('/admin/login'); return; }
       if (!res.ok) throw new Error('Could not load this conversation');
-      const data = await res.json();
-      if (signal.aborted || historyRevision.current !== revision) return;
+      const data = await res.json() as { messages: SessionMessage[]; mode: SessionMode };
+      if (signal.aborted || historyRevision.current !== revision) return liveSnapshot.current;
       setMessages(data.messages);
       setMode(data.mode);
       setSnapshotState('ready');
+      return data;
     } catch (err) {
       if (!signal.aborted && historyRevision.current === revision) {
         setSnapshotState('error');
@@ -60,6 +68,7 @@ function AdminThread({ id }: { id: string }) {
     } finally {
       if (snapshotRequest.current === controller) snapshotRequest.current = null;
     }
+    return historyRevision.current !== revision ? liveSnapshot.current : null;
   }, [id, router]);
 
   useEffect(() => {
@@ -72,14 +81,16 @@ function AdminThread({ id }: { id: string }) {
       const data = JSON.parse(e.data);
       if (data.typing) return;
       historyRevision.current += 1;
+      liveSnapshot.current = data;
       setMessages(data.messages);
       setMode(data.mode);
       setSnapshotState('ready');
     } catch (err) { console.error('SSE parse error', err); }
-  }, fetchSession);
+  }, fetchSession, true);
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputText(e.target.value);
+    setActionStatus('');
     const ta = e.target;
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
@@ -87,58 +98,76 @@ function AdminThread({ id }: { id: string }) {
       const now = Date.now();
       if (now - lastTypingSentRef.current > 1500) {
         lastTypingSentRef.current = now;
-        fetch(`/api/admin/sessions/${id}/typing`, { method: 'POST' });
+        void fetch(`/api/admin/sessions/${id}/typing`, { method: 'POST' }).catch(() => {});
       }
     }
   };
 
   const sendMessage = async () => {
     const text = inputText.trim();
-    if (!text || sending || mode !== 'human') return;
+    if (!text || actionsInFlight.current || mode !== 'human' || snapshotState !== 'ready') return;
     if (messageTooLong(text)) {
       textareaRef.current?.focus();
       return;
     }
-    followLatest();
+    actionsInFlight.current = true;
     setSending(true);
-    setInputText('');
     setActionError(null);
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    setActionStatus('');
+    followLatest();
+    const clientMessageId = pendingReply.current?.text === text
+      ? pendingReply.current.id : crypto.randomUUID();
+    pendingReply.current = { id: clientMessageId, text };
+
     try {
-      const res = await fetch(`/api/admin/sessions/${id}/message`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) {
-        setInputText(inputText);
-        setActionError('Failed to send message. Please try again.');
+      let confirmed = false;
+      try {
+        const res = await fetch(`/api/admin/sessions/${id}/message`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, clientMessageId }),
+        });
+        if (res.status === 401) { router.replace('/admin/login'); return; }
+        confirmed = res.ok;
+      } catch {
+        // The write may have finished even when the response was lost.
       }
-    } catch {
-      setInputText(inputText);
-      setActionError('Network error. Failed to send message.');
+      const latest = await fetchSession();
+      if (confirmed || latest?.messages.some((message) => message.role === 'admin' && message.clientMessageId === clientMessageId)) {
+        pendingReply.current = null;
+        setInputText('');
+        setActionStatus('Reply sent.');
+        if (textareaRef.current) textareaRef.current.style.height = 'auto';
+        refreshInbox?.();
+      } else {
+        setActionError('Could not confirm the reply. Your draft is still here.');
+      }
     } finally {
+      actionsInFlight.current = false;
       setSending(false);
     }
   };
 
-  const takeOver = async () => {
+  const changeMode = async (next: 'human' | 'ai') => {
+    if (actionsInFlight.current) return;
+    actionsInFlight.current = true;
+    setChangingMode(true);
+    setActionStatus('');
     setActionError(null);
     try {
-      const res = await fetch(`/api/admin/sessions/${id}/join`, { method: 'POST' });
-      if (!res.ok) setActionError('Failed to take over session. Please try again.');
-    } catch {
-      setActionError('Network error. Failed to take over session.');
-    }
-  };
-
-  const handBack = async () => {
-    setActionError(null);
-    try {
-      const res = await fetch(`/api/admin/sessions/${id}/leave`, { method: 'POST' });
-      if (!res.ok) setActionError('Failed to hand back to AI. Please try again.');
-    } catch {
-      setActionError('Network error. Failed to hand back to AI.');
+      const action = next === 'human' ? 'join' : 'leave';
+      const res = await fetch(`/api/admin/sessions/${id}/${action}`, { method: 'POST' }).catch(() => null);
+      if (res?.status === 401) { router.replace('/admin/login'); return; }
+      const latest = await fetchSession();
+      if (latest ? latest.mode === next : res?.ok) {
+        setActionStatus(next === 'human' ? 'You can now reply to the guest.' : 'Handed back to AI.');
+      } else {
+        setActionError('Could not confirm the handoff. Check who is replying before trying again.');
+      }
+      refreshInbox?.();
+    } finally {
+      actionsInFlight.current = false;
+      setChangingMode(false);
     }
   };
 
@@ -146,13 +175,15 @@ function AdminThread({ id }: { id: string }) {
     if (summarizing) return;
     setSummarizing(true);
     setSummary(null);
+    setActionError(null);
     try {
       const res = await fetch(`/api/session/${id}/summary`);
-      if (!res.ok) throw new Error('Failed');
+      if (res.status === 401) { router.replace('/admin/login'); return; }
+      if (!res.ok) throw new Error('Could not generate summary');
       const data = await res.json();
       setSummary(data.summary);
     } catch {
-      setSummary('Could not generate summary. Please try again.');
+      setActionError('Could not generate a summary. Try again.');
     } finally {
       setSummarizing(false);
     }
@@ -167,13 +198,22 @@ function AdminThread({ id }: { id: string }) {
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
         <div>
           <h1>{session?.title || 'Conversation'}</h1>
-          {mode === 'requested'
-            ? <p className="staff-thread-request">Guest requested staff support</p>
-            : <p>{session?.name || 'Guest'} · #{id.slice(0, 8)}</p>}
+          <p>{session ? staffGuestName(session) : `Conversation #${id.slice(0, 8)}`}</p>
         </div>
-        {snapshotState === 'ready' && (mode === 'requested'
-          ? <button type="button" onClick={takeOver} className="staff-button staff-accept">Accept &amp; join</button>
-          : <span className="staff-status" data-mode={mode}>{staffModeLabel[mode]}</span>)}
+        {snapshotState === 'ready' && (
+          <div className="staff-thread-actions">
+            <span className="staff-status" data-mode={mode}>{staffModeLabel[mode]}</span>
+            {mode !== 'ended' && (
+              <button type="button" disabled={changingMode || sending}
+                className={`staff-button${mode === 'requested' ? ' staff-accept' : ''}`}
+                onClick={() => changeMode(mode === 'human' ? 'ai' : 'human')}
+              >
+                {changingMode ? 'Updating…' : mode === 'human' ? 'Hand back to AI'
+                  : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       <div ref={historyRef} onScroll={onHistoryScroll} className="staff-thread-history">
@@ -207,11 +247,11 @@ function AdminThread({ id }: { id: string }) {
 
       <div className="desk-composer staff-composer">
         {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
-        {/* Textarea + Send */}
+        <span role="status" className="sr-only">{actionStatus}</span>
         <div className="staff-reply-row">
           <textarea
             ref={textareaRef}
-            placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
+            placeholder={mode === 'human' ? 'Reply to guest…' : mode === 'ended' ? 'Conversation ended' : 'Take over to reply'}
             value={inputText}
             aria-label="Reply as admin"
             aria-describedby="staff-reply-keys admin-message-limit"
@@ -222,7 +262,7 @@ function AdminThread({ id }: { id: string }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
             }}
-            disabled={sending || mode !== 'human'}
+            disabled={sending || changingMode || snapshotState !== 'ready' || mode !== 'human'}
             rows={1}
             style={{
               flex: 1, padding: '10px 14px', fontSize: 14,
@@ -234,10 +274,10 @@ function AdminThread({ id }: { id: string }) {
           />
           <button
             onClick={sendMessage}
-            disabled={sending || !inputText.trim() || mode !== 'human'}
+            disabled={sending || changingMode || snapshotState !== 'ready' || !inputText.trim() || mode !== 'human'}
             className="desk-primary"
           >
-            Send
+            {sending ? 'Sending…' : 'Send'}
           </button>
         </div>
 
@@ -272,16 +312,6 @@ function AdminThread({ id }: { id: string }) {
               </>
             )}
           </button>
-          {snapshotState === 'ready' && mode === 'ai' && (
-            <button onClick={takeOver} style={toolbarBtnStyle}>
-              Take over chat
-            </button>
-          )}
-          {mode === 'human' && (
-            <button onClick={handBack} style={toolbarBtnStyle}>
-              Hand back to AI
-            </button>
-          )}
         </div>
       </div>
     </main>

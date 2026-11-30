@@ -8,9 +8,10 @@ export function useEventSource(
   onMessage: (e: MessageEvent) => void,
   onReconnect?: () => void,
   syncOnOpen = false,
+  onConnectionChange?: (state: 'live' | 'reconnecting') => void,
 ) {
-  const handlers = useRef({ onMessage, onReconnect });
-  handlers.current = { onMessage, onReconnect };
+  const handlers = useRef({ onMessage, onReconnect, onConnectionChange });
+  handlers.current = { onMessage, onReconnect, onConnectionChange };
 
   useEffect(() => {
     if (!url) return;
@@ -25,15 +26,17 @@ export function useEventSource(
         if (source === connection) handlers.current.onMessage(event);
       };
       connection.onopen = () => {
-        if (source !== connection || (!reconnecting && !syncOnOpen)) return;
+        if (source !== connection) return;
+        handlers.current.onConnectionChange?.('live');
+        if (reconnecting || syncOnOpen) handlers.current.onReconnect?.();
         reconnecting = false;
-        handlers.current.onReconnect?.();
       };
       connection.onerror = () => {
         if (source !== connection) return;
         source = undefined;
         connection.close();
         reconnecting = true;
+        handlers.current.onConnectionChange?.('reconnecting');
         retry = setTimeout(connect, RECONNECT_DELAY_MS);
       };
     };

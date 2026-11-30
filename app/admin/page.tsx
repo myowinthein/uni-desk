@@ -1,10 +1,21 @@
 'use client';
 
-import { useContext } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/format';
 import type { AdminSession } from '@/lib/group-sessions';
-import { AdminWorkspaceContext, staffModeLabel } from './workspace';
+import type { SessionMode } from '@/lib/types';
+import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from './workspace';
+
+const filters = [
+  ['all', 'All'],
+  ['requested', 'Waiting for staff'],
+  ['human', 'Staff handling'],
+  ['ai', 'AI handling'],
+  ['ended', 'Ended'],
+] as const satisfies ReadonlyArray<readonly [SessionMode | 'all', string]>;
+
+const PAGE_SIZE = 15;
 
 function ConversationList({ sessions }: { sessions: AdminSession[] }) {
   return (
@@ -15,7 +26,7 @@ function ConversationList({ sessions }: { sessions: AdminSession[] }) {
             <span className="staff-inbox-conversation">
               <strong>{session.title || `Conversation #${session.id.slice(0, 8)}`}</strong>
               <span>
-                {session.name || 'Guest'}
+                {staffGuestName(session)}
                 {session.lastActiveAt && ` · ${formatRelativeTime(session.lastActiveAt)}`}
               </span>
             </span>
@@ -30,51 +41,109 @@ function ConversationList({ sessions }: { sessions: AdminSession[] }) {
 
 export default function AdminDashboardPage() {
   const workspace = useContext(AdminWorkspaceContext);
+  const [notificationMessage, setNotificationMessage] = useState('');
+
+  const sessions = workspace?.sessions;
+  const { query, filter, page } = workspace?.inboxView ?? initialInboxView;
+  const { counts, matches } = useMemo(() => {
+    const counts = { all: sessions?.length ?? 0, requested: 0, human: 0, ai: 0, ended: 0 };
+    const waiting: AdminSession[] = [];
+    const others: AdminSession[] = [];
+    const search = query.trim().toLowerCase();
+    for (const session of sessions ?? []) {
+      counts[session.mode] += 1;
+      if (filter !== 'all' && session.mode !== filter) continue;
+      if (search && ![session.title, staffGuestName(session), session.email, session.id]
+        .some((value) => value?.toLowerCase().includes(search))) continue;
+      (session.mode === 'requested' ? waiting : others).push(session);
+    }
+    return { counts, matches: [...waiting, ...others] };
+  }, [sessions, filter, query]);
+
   if (!workspace) return null;
-  const { sessions, inboxState, refreshInbox } = workspace;
-  const requested = sessions.filter(({ mode }) => mode === 'requested');
-  const active = sessions.filter(({ mode }) => mode === 'human').length;
-  const automatic = sessions.filter(({ mode }) => mode === 'ai').length;
-  const recent = sessions.filter(({ mode }) => mode !== 'requested').slice(0, 8);
+  const { inboxState, connection, inboxRefreshing, refreshInbox, canEnableNotifications, setInboxView } = workspace;
+  const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  let emptyMessage = 'No conversations with this status.';
+  if (query.trim()) emptyMessage = 'No conversations match your search.';
+  else if (filter === 'requested') emptyMessage = 'No guests are waiting for staff.';
+  else if (counts.all === 0) emptyMessage = 'No conversations yet.';
+
+  const enableNotifications = async () => {
+    const permission = await workspace.enableNotifications();
+    setNotificationMessage(permission === 'granted' ? 'Desktop alerts enabled.' : 'Desktop alerts are off.');
+  };
 
   return (
     <main className="staff-page staff-inbox">
       <header className="staff-page-heading">
         <div>
           <h1>Conversation inbox</h1>
-          <p>See who needs a reply and follow conversations from the admissions desk.</p>
+          <p className="staff-live-status" data-connection={connection} role="status">
+            {connection === 'live' ? 'Live updates' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
+          </p>
+        </div>
+        <div className="staff-page-actions">
+          {canEnableNotifications && (
+            <button type="button" className="staff-button" onClick={enableNotifications}>Enable desktop alerts</button>
+          )}
+          <button type="button" className="staff-button" onClick={refreshInbox} disabled={inboxRefreshing}>
+            {inboxRefreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
         </div>
       </header>
+      <p className={notificationMessage ? 'staff-inline-status' : 'sr-only'} role="status">{notificationMessage}</p>
 
       {inboxState === 'loading' && <p role="status" className="staff-inbox-state">Loading conversations…</p>}
-
       {inboxState === 'error' && (
-        <div className="staff-inbox-state" role="alert">
-          <p>Could not refresh conversations.</p>
-          <button type="button" className="staff-button" onClick={refreshInbox}>Retry</button>
-        </div>
+        <p role="alert" className="staff-inbox-state">Could not refresh conversations. Use Refresh to try again.</p>
       )}
 
-      {(inboxState === 'ready' || sessions.length > 0) && (
+      {(inboxState === 'ready' || counts.all > 0) && (
         <>
-          <dl className="staff-inbox-counts" aria-label="Conversation status">
-            <div data-waiting={requested.length > 0}><dt>Waiting for staff</dt><dd>{requested.length}</dd></div>
-            <div><dt>Staff handling</dt><dd>{active}</dd></div>
-            <div><dt>AI handling</dt><dd>{automatic}</dd></div>
-          </dl>
+          <div className="staff-inbox-counts" role="group" aria-label="Filter by conversation status">
+            {filters.map(([key, label]) => (
+              <button type="button" key={key} aria-pressed={filter === key}
+                data-waiting={key === 'requested' && counts.requested > 0}
+                onClick={() => setInboxView({ query, filter: key, page: 1 })}
+              >
+                <span>{label}</span><strong>{counts[key]}</strong>
+              </button>
+            ))}
+          </div>
 
-          <section className="staff-inbox-section" aria-labelledby="staff-requests">
-            <h2 id="staff-requests">Waiting for staff</h2>
-            {requested.length
-              ? <ConversationList sessions={requested} />
-              : <p className="staff-inbox-state">No guests are waiting for staff.</p>}
-          </section>
-
-          <section className="staff-inbox-section" aria-labelledby="staff-recent">
-            <h2 id="staff-recent">Recent conversations</h2>
-            {recent.length
-              ? <ConversationList sessions={recent} />
-              : <p className="staff-inbox-state">Other conversations appear here as guests use the demo.</p>}
+          <section className="staff-inbox-section" aria-labelledby="staff-conversations">
+            <div className="staff-inbox-list-heading">
+              <h2 id="staff-conversations">Conversations</h2>
+              <input
+                type="search"
+                aria-label="Search conversations"
+                placeholder="Search by title, guest or email"
+                value={query}
+                onChange={(event) => setInboxView({ query: event.target.value, filter, page: 1 })}
+              />
+            </div>
+            {matches.length > 0 ? (
+              <>
+                <ConversationList sessions={matches.slice(start, start + PAGE_SIZE)} />
+                {pages > 1 && (
+                  <div className="staff-pagination">
+                    <span>Page {currentPage} of {pages} · {matches.length} conversations</span>
+                    <div className="staff-page-actions">
+                      <button type="button" className="staff-button" disabled={currentPage === 1}
+                        onClick={() => setInboxView({ query, filter, page: currentPage - 1 })}>Previous</button>
+                      <button type="button" className="staff-button" disabled={currentPage === pages}
+                        onClick={() => setInboxView({ query, filter, page: currentPage + 1 })}>Next</button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="staff-inbox-state" role="status">
+                {emptyMessage}
+              </p>
+            )}
           </section>
         </>
       )}

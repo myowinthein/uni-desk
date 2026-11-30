@@ -193,6 +193,25 @@ describe('POST /api/admin/sessions/[id]/message', () => {
     }
   })
 
+  it('returns success without duplicating a saved reply when the first response fails', async () => {
+    const store = new Map<string, unknown>([[`session:${SESSION}:mode`, 'human']])
+    redisMocks.get.mockImplementation(async (key: string) => store.get(key) ?? null)
+    redisMocks.set.mockImplementation(async (key: string, value: unknown) => {
+      store.set(key, value)
+      return 'OK'
+    })
+    mockPublish.publishSession.mockRejectedValueOnce(new Error('Connection lost after saving'))
+    const reply = { text: 'The transcript is required.', clientMessageId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' }
+
+    await expect(messagePOST(makeReq('message', reply), makeParams())).rejects.toThrow('Connection lost')
+    const retry = await messagePOST(makeReq('message', reply), makeParams())
+    const detail = await sessionGET(makeReq(''), makeParams())
+    const { messages } = await detail.json()
+
+    expect(retry.status).toBe(200)
+    expect(messages).toEqual([{ role: 'admin', ...reply, timestamp: now }])
+  })
+
   it('persists mode when a session had none, and a re-fetch reflects it', async () => {
     const store = new Map<string, unknown>()
     redisMocks.get.mockImplementation((key: string) => Promise.resolve(store.get(key) ?? null))
