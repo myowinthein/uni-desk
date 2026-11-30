@@ -72,7 +72,7 @@ Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector
 - Source filename deduplication is enforced by admin UI, not the upload API. Source-list GET is public; row reads require admin authentication.
 - Theme state starts light until its effect runs; root layout applies stored dark mode before hydration. Preserve both pieces.
 - Optimistic sidebar sessions need `mode`; guest/admin mode labels and colors are duplicated.
-- Excel header helpers are private: test through `xlsxToCSV`. Reindex duplicates Excel conversion logic and can drift; it needs a usable `sources/` directory and Node support for importing the TypeScript chunker.
+- Test the private Excel header helpers through `xlsxToCSV`. Reindex uses the same workbook converter and CSV chunker as the app. It needs a `sources/` directory with workbooks and Node support for importing TypeScript.
 - Vercel config declares Next.js; provider deployment triggers/protection and environment isolation were not inspected. No repository CI workflow or active Git hook was found in this scan.
 
 ## Rules
