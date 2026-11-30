@@ -1,5 +1,6 @@
 'use client';
 
+import { demoAdmissionsPrompt } from '@/lib/demo-admissions';
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import {
@@ -97,11 +98,13 @@ export default function AdminSettingsPage() {
   const leadClear = useClearResource('/api/admin/leads/clear', leadStats.load);
 
   return (
-    <div style={{ flex: 1, padding: '24px 28px', overflowY: 'auto' }}>
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>Settings</div>
-        <div style={{ fontSize: 13, color: 'var(--text-4)', marginTop: 2 }}>Manage data and system configuration</div>
-      </div>
+    <main className="staff-page">
+      <header className="staff-page-heading">
+        <div>
+          <h1>Settings</h1>
+          <p>Manage stored data and review the instructions used by the AI.</p>
+        </div>
+      </header>
 
       <div style={{ marginBottom: 20 }}>
         <TabList id={tabId} label="Settings sections" labels={TABS} selected={tab} onSelect={setTab} />
@@ -111,7 +114,7 @@ export default function AdminSettingsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 21rem), 1fr))', gap: 20, maxWidth: 900 }}>
           {/* Sessions */}
           <SettingCard
-            title="Chat Sessions"
+            title="Chat sessions"
             description="All chat sessions and message history stored in Redis"
           >
             {sessionStats.loadError ? (
@@ -124,13 +127,13 @@ export default function AdminSettingsPage() {
                   <>
                     <StatCard label="Total" value={sessionStats.data?.total ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>}
-                      iconColor="#6b7280" bg="var(--bg-surface)" />
+                      iconColor="var(--text-3)" bg="var(--bg-surface)" />
                     <StatCard label="AI handled" value={sessionStats.data?.ai ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>}
-                      iconColor="#6366f1" bg="var(--bg)" />
+                      iconColor="var(--accent)" bg="var(--bg)" />
                     <StatCard label="Human involved" value={sessionStats.data?.human ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>}
-                      iconColor="#10b981" bg="var(--bg-surface)" />
+                      iconColor="var(--success-text)" bg="var(--bg-surface)" />
                   </>
                 )}
               </div>
@@ -146,7 +149,7 @@ export default function AdminSettingsPage() {
 
           {/* Sources */}
           <SettingCard
-            title="Data Sources"
+            title="Data sources"
             description="Uploaded CSV / Excel files and their vector embeddings in Upstash"
           >
             {sourceStats.loadError ? (
@@ -156,7 +159,7 @@ export default function AdminSettingsPage() {
                 {sourceStats.loading ? <SkeletonCard /> : (
                   <StatCard label="Total sources" value={sourceStats.data?.total ?? 0}
                     icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>}
-                    iconColor="#6b7280" bg="var(--bg-surface)" />
+                    iconColor="var(--text-3)" bg="var(--bg-surface)" />
                 )}
               </div>
             )}
@@ -172,7 +175,7 @@ export default function AdminSettingsPage() {
           {/* Leads */}
           <SettingCard
             title="Leads"
-            description="Student lead submissions captured from the chat entry form"
+            description="Details visitors choose to save in their demo profile"
           >
             {leadStats.loadError ? (
               <CountLoadError label="leads" onRetry={leadStats.load} />
@@ -181,7 +184,7 @@ export default function AdminSettingsPage() {
                 {leadStats.loading ? <SkeletonCard /> : (
                   <StatCard label="Total leads" value={leadStats.data?.total ?? 0}
                     icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>}
-                    iconColor="#f59e0b" bg="var(--bg-surface)" />
+                    iconColor="var(--requested-text)" bg="var(--bg-surface)" />
                 )}
               </div>
             )}
@@ -199,6 +202,9 @@ export default function AdminSettingsPage() {
 
       <TabPanel id={tabId} index={1} selected={tab}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 900 }}>
+          <SettingCard title="Cedarbridge demo" description="Used for conversations about the fictional university.">
+            <PromptBlock value={demoAdmissionsPrompt()} />
+          </SettingCard>
           <SettingCard title="Local data (no web search)" description="Used when vector search returns results. Chunks are appended at runtime.">
             <PromptBlock value={PROMPT_LOCAL_DATA + PROMPT_LOCAL_DATA_SUFFIX_FOUND} />
           </SettingCard>
@@ -213,19 +219,19 @@ export default function AdminSettingsPage() {
           </SettingCard>
         </div>
       </TabPanel>
-    </div>
+    </main>
   );
 }
 
 function SettingCard({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <div style={{ border: '1px solid var(--border)', borderRadius: 12, background: 'var(--bg)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{title}</div>
-        <div style={{ fontSize: 12, color: 'var(--text-4)', marginTop: 2 }}>{description}</div>
-      </div>
-      <div style={{ padding: '16px 20px', flex: 1 }}>{children}</div>
-    </div>
+    <section className="staff-settings-card">
+      <header>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </header>
+      <div className="staff-settings-card-body">{children}</div>
+    </section>
   );
 }
 
@@ -258,7 +264,7 @@ function ClearRow({
   return (
     <>
       {cleared !== null && (
-        <div style={{ marginBottom: 12, padding: '8px 12px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 7, fontSize: 12, color: '#166534' }}>
+        <div style={{ marginBottom: 12, padding: '8px 12px', background: 'var(--success-bg)', border: '1px solid var(--success-br)', borderRadius: 7, fontSize: 12, color: 'var(--success-text)' }}>
           Cleared {cleared} {clearedLabel}{cleared !== 1 ? 's' : ''}.
         </div>
       )}
@@ -271,13 +277,7 @@ function ClearRow({
             onConfirm();
           }}
           disabled={!canClear}
-          style={{
-            padding: '7px 14px', fontSize: 13, fontWeight: 500,
-            background: canClear ? 'var(--danger-bg)' : 'var(--bg-surface)',
-            color: canClear ? 'var(--danger)' : 'var(--text-4)',
-            border: `1px solid ${canClear ? 'var(--danger-br)' : 'var(--border)'}`,
-            borderRadius: 7, cursor: !canClear ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
-          }}
+          className="staff-button staff-danger"
         >
           {label}
         </button>
@@ -288,11 +288,11 @@ function ClearRow({
             focusReplacement.current = true;
             onCancel();
           }} disabled={clearing}
-            style={{ padding: '7px 14px', fontSize: 13, background: 'transparent', border: '1px solid #d1d5db', borderRadius: 7, color: 'var(--text-3)', fontFamily: 'inherit' }}>
+            className="staff-button">
             Cancel
           </button>
           <button onClick={onClear} disabled={!canClear}
-            style={{ padding: '7px 14px', fontSize: 13, fontWeight: 500, background: '#dc2626', color: '#ffffff', border: 'none', borderRadius: 7, opacity: canClear ? 1 : 0.7, fontFamily: 'inherit' }}>
+            className="staff-button staff-danger">
             {clearing ? 'Clearing…' : 'Confirm'}
           </button>
         </div>

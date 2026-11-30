@@ -252,25 +252,17 @@ export default function SourcesPage() {
   return (
     <>
       {viewSource && <SourceModal src={viewSource} onClose={() => setViewSource(null)} />}
-      <div
-        style={{
-          flex: 1, overflowY: 'auto', padding: 24,
-          display: 'flex', flexDirection: 'column', gap: 16,
-          maxWidth: 820, width: '100%', margin: '0 auto', boxSizing: 'border-box',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>Sources</div>
+      <main className="staff-page staff-sources">
+        <header className="staff-page-heading">
+          <div>
+            <h1>Sources</h1>
+            <p>Upload CSV or Excel files and review the rows available to the AI.</p>
+          </div>
           <button
             type="button"
             disabled={isUploading}
             onClick={() => fileInputRef.current?.click()}
-            style={{
-              padding: '9px 16px', fontSize: 14, fontWeight: 500,
-              background: '#2563eb', opacity: isUploading ? 0.6 : 1,
-              color: '#ffffff', border: 'none', borderRadius: 8,
-              cursor: isUploading ? 'not-allowed' : 'pointer',
-            }}
+            className="desk-primary"
           >
             {uploadLabel}
           </button>
@@ -282,7 +274,7 @@ export default function SourcesPage() {
             disabled={isUploading}
             hidden
           />
-        </div>
+        </header>
         {uploadError && (
           <div role="alert" style={{ fontSize: 13, color: 'var(--danger)', background: 'var(--danger-bg)', border: '1px solid var(--danger-br)', borderRadius: 7, padding: '8px 12px', overflowWrap: 'anywhere' }}>
             {uploadError}
@@ -308,30 +300,27 @@ export default function SourcesPage() {
                 <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
                 <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
                 <div className="source-list-actions">
-                  <button onClick={() => setViewSource(src)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>View</button>
+                  <button onClick={() => setViewSource(src)} className="staff-button">View</button>
                   {pendingRemoveId === src.id ? (
                     <>
                       <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
                       <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
                         focusRemoveId.current = src.id;
                         setPendingRemoveId(null);
-                      }} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>Cancel</button>
-                      <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: '#b91c1c', color: '#ffffff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
+                      }} className="staff-button">Cancel</button>
+                      <button onClick={() => handleRemove(src.id)} className="staff-button staff-danger">Remove</button>
                     </>
                   ) : (
-                    <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--danger)', border: '1px solid var(--field-border)', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
+                    <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src.id)} className="staff-button staff-danger">Remove</button>
                   )}
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px', color: 'var(--text-4)', fontSize: 15, textAlign: 'center' }}>
-            No sources uploaded yet. Use &quot;Add source&quot; to upload one.
-          </div>
+          <p className="staff-inbox-state">No sources uploaded yet. Use Add source to upload a workbook.</p>
         )}
-      </div>
-
+      </main>
     </>
   );
 }

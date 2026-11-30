@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
@@ -10,11 +11,18 @@ import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
+import { AdminWorkspaceContext, staffModeLabel } from '../../workspace';
 
 export default function AdminSessionPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+  return <AdminThread key={params.id} id={params.id} />;
+}
+
+function AdminThread({ id }: { id: string }) {
   const router = useRouter();
+  const workspace = useContext(AdminWorkspaceContext);
+  const session = workspace?.sessions.find((item) => item.id === id);
   const [messages, setMessages] = useState<SessionMessage[]>([]);
+  const [snapshotState, setSnapshotState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
   const [composing, setComposing] = useState(false);
@@ -38,13 +46,17 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       const res = await fetch(`/api/admin/sessions/${id}`, { signal, cache: 'no-store' });
       if (signal.aborted) return;
       if (res.status === 401) { router.push('/admin/login'); return; }
-      if (!res.ok) return;
+      if (!res.ok) throw new Error('Could not load this conversation');
       const data = await res.json();
       if (signal.aborted || historyRevision.current !== revision) return;
       setMessages(data.messages);
       setMode(data.mode);
+      setSnapshotState('ready');
     } catch (err) {
-      if (!signal.aborted) console.error('Failed to fetch session', err);
+      if (!signal.aborted && historyRevision.current === revision) {
+        setSnapshotState('error');
+        console.error('Failed to fetch session', err);
+      }
     } finally {
       if (snapshotRequest.current === controller) snapshotRequest.current = null;
     }
@@ -62,6 +74,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       historyRevision.current += 1;
       setMessages(data.messages);
       setMode(data.mode);
+      setSnapshotState('ready');
     } catch (err) { console.error('SSE parse error', err); }
   }, fetchSession);
 
@@ -146,108 +159,62 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   };
 
   const roleLabel: Record<SessionMessage['role'], string> = {
-    guest: 'Guest', ai: 'AI', admin: 'You',
+    guest: 'Guest', ai: 'Uni Desk · AI assistant', admin: 'You · Staff',
   };
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {/* Human-requested banner */}
-      {mode === 'requested' && (
-        <div
-          className="admin-handoff-banner"
-          style={{
-            flexShrink: 0,
-            background: 'var(--requested-bg)',
-            borderBottom: '1px solid var(--requested-br)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 16 }}>🙋</span>
-            <span style={{ fontSize: 14, color: 'var(--requested-text)', fontWeight: 500 }}>
-              Guest requested human support
-            </span>
-          </div>
-          <button
-            onClick={takeOver}
-            style={{
-              padding: '7px 16px',
-              fontSize: 13,
-              fontWeight: 600,
-              background: '#92400e',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 7,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Accept &amp; join
-          </button>
+    <main className="staff-thread">
+      <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
+        <div>
+          <h1>{session?.title || 'Conversation'}</h1>
+          {mode === 'requested'
+            ? <p className="staff-thread-request">Guest requested staff support</p>
+            : <p>{session?.name || 'Guest'} · #{id.slice(0, 8)}</p>}
         </div>
-      )}
+        {snapshotState === 'ready' && (mode === 'requested'
+          ? <button type="button" onClick={takeOver} className="staff-button staff-accept">Accept &amp; join</button>
+          : <span className="staff-status" data-mode={mode}>{staffModeLabel[mode]}</span>)}
+      </header>
 
-      {/* Messages */}
-      <div ref={historyRef} onScroll={onHistoryScroll} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div ref={historyRef} onScroll={onHistoryScroll} className="staff-thread-history">
+        <div className="staff-thread-messages">
+          {snapshotState === 'loading' && <p className="staff-inbox-state" role="status">Loading conversation…</p>}
+          {snapshotState === 'error' && (
+            <div className="staff-inbox-state" role="alert">
+              <p>Could not refresh this conversation.</p>
+              <button type="button" className="staff-button" onClick={fetchSession}>Retry</button>
+            </div>
+          )}
+          {snapshotState === 'ready' && messages.length === 0 && <p className="staff-inbox-state">No messages yet.</p>}
           {messages.map((msg) => (
-            <div
-              key={`${msg.timestamp}-${msg.role}`}
-              style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-start' : 'flex-end' }}
-            >
-              <div
-                className="chat-message"
-                style={{
-                  padding: '9px 13px', borderRadius: 10,
-                  fontSize: 14, lineHeight: 1.5,
-                  background: msg.role === 'guest' ? 'var(--msg-self)' : msg.role === 'ai' ? 'var(--bg)' : 'var(--accent-bg)',
-                  border: msg.role === 'guest' ? 'none' : msg.role === 'ai' ? '1px solid var(--border)' : '1px solid var(--accent-br)',
-                  color: 'var(--text)',
-                }}
-              >
-                <div style={{ fontSize: 11, marginBottom: 3, color: 'var(--text-4)' }}>
+            <div key={`${msg.timestamp}-${msg.role}`} className="staff-thread-row" data-role={msg.role}>
+              <div className="chat-message desk-message">
+                <div className="desk-message-role">
+                  {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
                   {roleLabel[msg.role]}
                 </div>
                 {msg.role === 'ai' ? (
-                  <div className="md-body">
-                    <ReferenceMarkdown>{msg.text}</ReferenceMarkdown>
-                  </div>
+                  <div className="md-body"><ReferenceMarkdown>{msg.text}</ReferenceMarkdown></div>
                 ) : msg.text}
+                <AnswerSources sources={msg.sources} />
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Summary panel */}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
 
-      {/* Input area */}
-      <div
-        style={{
-          flexShrink: 0, borderTop: '1px solid var(--border)',
-          padding: '12px 20px 16px',
-          display: 'flex', flexDirection: 'column', gap: 8,
-        }}
-      >
-        {actionError && (
-          <div style={{ fontSize: 12, color: 'var(--danger)', padding: '0 2px' }}>
-            {actionError}
-          </div>
-        )}
-
+      <div className="desk-composer staff-composer">
+        {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
         {/* Textarea + Send */}
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+        <div className="staff-reply-row">
           <textarea
             ref={textareaRef}
-            placeholder={mode === 'human' ? 'Reply as admin… (Enter to send)' : 'Observing: take over to reply'}
+            placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
             value={inputText}
             aria-label="Reply as admin"
-            aria-describedby="admin-message-limit"
+            aria-describedby="staff-reply-keys admin-message-limit"
             aria-invalid={!composing && messageTooLong(inputText) || undefined}
             onCompositionStart={() => setComposing(true)}
             onCompositionEnd={() => setComposing(false)}
@@ -268,25 +235,20 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
           <button
             onClick={sendMessage}
             disabled={sending || !inputText.trim() || mode !== 'human'}
-            style={{
-              padding: '8px 18px', fontSize: 14, fontWeight: 500,
-              background: '#2563eb', color: '#ffffff', border: 'none',
-              borderRadius: 8, flexShrink: 0, minHeight: 42, fontFamily: 'inherit',
-              cursor: sending || !inputText.trim() || mode !== 'human' ? 'not-allowed' : 'pointer',
-              opacity: sending || !inputText.trim() || mode !== 'human' ? 0.5 : 1,
-            }}
+            className="desk-primary"
           >
             Send
           </button>
         </div>
 
+        <span id="staff-reply-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
         <MessageLengthHint id="admin-message-limit" value={inputText} composing={composing} />
 
         {/* Toolbar */}
         <div className="chat-toolbar">
           <button
             onClick={summarize}
-            disabled={summarizing}
+            disabled={summarizing || !messages.length}
             style={{ ...toolbarBtnStyle, opacity: summarizing ? 0.6 : 1, cursor: summarizing ? 'not-allowed' : 'pointer' }}
           >
             {summarizing ? (
@@ -310,18 +272,18 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
               </>
             )}
           </button>
-          {(mode === 'ai' || mode === 'requested') && (
+          {snapshotState === 'ready' && mode === 'ai' && (
             <button onClick={takeOver} style={toolbarBtnStyle}>
-              🎯 Take over chat
+              Take over chat
             </button>
           )}
           {mode === 'human' && (
             <button onClick={handBack} style={toolbarBtnStyle}>
-              🤖 Hand back to AI
+              Hand back to AI
             </button>
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

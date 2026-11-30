@@ -207,13 +207,6 @@ a:hover {
   white-space: nowrap;
 }
 
-.app-nav-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 8px;
-  background: var(--border);
-}
-
 .admin-action-error {
   margin: 8px 16px;
   padding: 8px 12px;
@@ -317,7 +310,6 @@ a:hover {
     padding-inline: 8px;
   }
 
-  .app-nav-divider,
   .conversation-sidebar-toggle:not(.conversation-sidebar-compact-toggle),
   .conversation-sidebar[data-compact-open="false"] .conversation-sidebar-body {
     display: none;
@@ -460,19 +452,9 @@ a:hover {
   outline-offset: -2px;
 }
 
-.admin-handoff-banner {
-  gap: 12px;
-  padding: 12px 20px;
-}
-
 @media (max-height: 480px) {
   .chat-summary {
     padding-block: 4px 6px;
-  }
-
-  .admin-handoff-banner {
-    row-gap: 6px;
-    padding-block: 6px;
   }
 }
 
@@ -797,7 +779,7 @@ html.dark .md-body tr:nth-child(even) td { background: #162032; }
 html.dark .md-body td, html.dark .md-body th { border-color: #334155; }
 html.dark .md-body hr { border-top-color: #334155; }
 
-/* The public desk uses the same semantic tokens as the rest of the app. */
+/* Shared public and staff desk palette. */
 .desk-theme {
   --desk-display: Georgia, 'Times New Roman', serif;
   --desk-ink: #222b44;
