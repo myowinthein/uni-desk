@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
@@ -14,6 +15,7 @@ import { formatRelativeTime } from '@/lib/format';
 import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
+import { UUID_RE } from '@/lib/uuid';
 import type { WorkspaceData, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
@@ -155,11 +157,13 @@ function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; sta
   );
 }
 
-export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staff'; initialChat: string | null }) {
-  const staff = view === 'staff';
+export function WorkspacePortal() {
+  const staff = usePathname() === '/workspace/staff';
+  const chatParam = useSearchParams().get('chat');
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
-  const [selected, setSelected] = useState<string | null>(initialChat);
+  const [defaultChat, setDefaultChat] = useState<string | null>(null);
+  const selected = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
   const [thread, setThread] = useState<WorkspaceThread | null>(null);
   const [tab, setTab] = useState(0);
   const [error, setError] = useState('');
@@ -179,7 +183,7 @@ export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staf
       if (controller.signal.aborted) return;
       setData(latest);
       setError('');
-      setSelected((id) => id ?? latest.conversations[0]?.id ?? null);
+      setDefaultChat((id) => id ?? latest.conversations[0]?.id ?? null);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401) router.replace('/workspace/sign-in');
@@ -225,9 +229,19 @@ export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staf
     return () => clearInterval(interval);
   }, [connection, refresh]);
 
+  useEffect(() => {
+    if (!staff) setTab(0);
+  }, [staff]);
+
   function chooseConversation(id: string) {
-    setSelected(id);
-    window.history.replaceState(window.history.state, '', `${staff ? '/workspace/staff' : '/workspace'}?chat=${encodeURIComponent(id)}`);
+    window.history.replaceState(null, '', `${window.location.pathname}?chat=${encodeURIComponent(id)}`);
+  }
+
+  function switchView(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const destination = event.currentTarget.href;
+    if (destination !== window.location.href) window.history.pushState(null, '', destination);
   }
 
   async function newConversation(fromGuest = false) {
@@ -293,7 +307,7 @@ export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staf
         ? <section className="workspace-card"><p role="alert">{threadError}</p>
           <button type="button" className="workspace-button" onClick={loadThread}>Retry</button></section>
         : thread?.conversation.id === selected
-          ? <WorkspaceChat key={`${view}-${selected}`} thread={thread} staff={staff} reload={refresh} />
+          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} reload={refresh} />
           : <section className="workspace-card"><p role="status">{selected ? 'Loading conversation…' : 'No conversation selected.'}</p></section>}
     </div>
   );
@@ -304,8 +318,8 @@ export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staf
         <Link href="/" className="workspace-brand"><span className="desk-mark" aria-hidden="true" />Uni Desk</Link>
         {ready && (
           <nav className="workspace-actions" aria-label="Workspace views">
-            <Link href={`/workspace${query}`} aria-current={staff ? undefined : 'page'}>Student View</Link>
-            <Link href={`/workspace/staff${query}`} aria-current={staff ? 'page' : undefined}>Staff View</Link>
+            <a href={`/workspace${query}`} aria-current={staff ? undefined : 'page'} onClick={switchView}>Student View</a>
+            <a href={`/workspace/staff${query}`} aria-current={staff ? 'page' : undefined} onClick={switchView}>Staff View</a>
           </nav>
         )}
         <div className="workspace-actions workspace-account">
@@ -329,7 +343,7 @@ export function WorkspacePortal({ view, initialChat }: { view: 'student' | 'staf
           )}
         </header>
         {error && <div className="workspace-error" role="alert">{error}</div>}
-        {!data && !error && <p role="status">Loading workspace…</p>}
+        {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
         {!data && error && <button type="button" className="workspace-button" onClick={loadData}>Retry</button>}
         {data && !ready && <WorkspaceProfile profile={data.profile} onSave={setData} />}
         {data && ready && (staff ? (
