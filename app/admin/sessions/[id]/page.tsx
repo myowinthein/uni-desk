@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
@@ -142,16 +143,15 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       {/* Human-requested banner */}
       {mode === 'requested' && (
         <div
+          className="admin-handoff-banner"
           style={{
             flexShrink: 0,
             background: 'var(--requested-bg)',
             borderBottom: '1px solid var(--requested-br)',
-            padding: '12px 20px',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -181,69 +181,40 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       )}
 
       {/* Messages */}
-      <div
-        style={{
-          flex: 1, overflowY: 'auto', padding: 20,
-          display: 'flex', flexDirection: 'column', gap: 10,
-        }}
-      >
-        {messages.map((msg) => (
-          <div
-            key={`${msg.timestamp}-${msg.role}`}
-            style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-start' : 'flex-end' }}
-          >
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {messages.map((msg) => (
             <div
-              className="chat-message"
-              style={{
-                padding: '9px 13px', borderRadius: 10,
-                fontSize: 14, lineHeight: 1.5,
-                background: msg.role === 'guest' ? 'var(--msg-self)' : msg.role === 'ai' ? 'var(--bg)' : 'var(--accent-bg)',
-                border: msg.role === 'guest' ? 'none' : msg.role === 'ai' ? '1px solid var(--border)' : '1px solid var(--accent-br)',
-                color: 'var(--text)',
-              }}
+              key={`${msg.timestamp}-${msg.role}`}
+              style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-start' : 'flex-end' }}
             >
-              <div style={{ fontSize: 11, marginBottom: 3, color: 'var(--text-4)' }}>
-                {roleLabel[msg.role]}
-              </div>
-              {msg.role === 'ai' ? (
-                <div className="md-body">
-                  <ReferenceMarkdown>{msg.text}</ReferenceMarkdown>
+              <div
+                className="chat-message"
+                style={{
+                  padding: '9px 13px', borderRadius: 10,
+                  fontSize: 14, lineHeight: 1.5,
+                  background: msg.role === 'guest' ? 'var(--msg-self)' : msg.role === 'ai' ? 'var(--bg)' : 'var(--accent-bg)',
+                  border: msg.role === 'guest' ? 'none' : msg.role === 'ai' ? '1px solid var(--border)' : '1px solid var(--accent-br)',
+                  color: 'var(--text)',
+                }}
+              >
+                <div style={{ fontSize: 11, marginBottom: 3, color: 'var(--text-4)' }}>
+                  {roleLabel[msg.role]}
                 </div>
-              ) : msg.text}
+                {msg.role === 'ai' ? (
+                  <div className="md-body">
+                    <ReferenceMarkdown>{msg.text}</ReferenceMarkdown>
+                  </div>
+                ) : msg.text}
+              </div>
             </div>
-          </div>
-        ))}
-        <div ref={messagesEndRef} />
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {/* Summary panel */}
-      {summary !== null && (
-        <div
-          style={{
-            flexShrink: 0,
-            margin: '0 16px 4px',
-            background: 'var(--info-bg)',
-            border: '1px solid var(--info-br)',
-            borderRadius: 10,
-            padding: '10px 14px 12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--info-text)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Conversation Summary
-            </span>
-            <button
-              onClick={() => setSummary(null)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: '0 2px', fontSize: 18, lineHeight: 1, fontFamily: 'inherit' }}
-            >
-              ×
-            </button>
-          </div>
-          <div className="md-body" style={{ fontSize: 13, color: 'var(--info-body)' }}>
-            <ReferenceMarkdown>{summary}</ReferenceMarkdown>
-          </div>
-        </div>
-      )}
+      {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
 
       {/* Input area */}
       <div
