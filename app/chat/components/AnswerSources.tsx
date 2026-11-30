@@ -10,7 +10,7 @@ export function AnswerSources({ sources }: { sources?: AnswerSource[] }) {
     <details className="desk-answer-sources">
       <summary>Sources ({sources.length})</summary>
       <ul>
-        {sources.map((source) => source.kind === 'sample' ? (
+        {sources.map((source) => source.kind !== 'web' ? (
           <li key={source.id}>
             <strong>[{source.id}] {source.title}</strong>
             <p>{source.excerpt}</p>

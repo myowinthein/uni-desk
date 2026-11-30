@@ -41,6 +41,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="nav-link desk-nav-home"><span className="desk-mark" aria-hidden="true" />Uni Desk</Link>
           <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>Chat</Link>
           <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>Profile</Link>
+          <Link href="/workspace" className="nav-link">Demo Workspace</Link>
           <ThemeToggle />
         </nav>
         {children}

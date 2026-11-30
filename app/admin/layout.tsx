@@ -307,6 +307,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Link href="/admin" aria-current={isChats ? 'page' : undefined}>Inbox</Link>
               <Link href="/admin/leads" aria-current={isLeads ? 'page' : undefined}>Leads</Link>
               <Link href="/admin/sources" aria-current={isSources ? 'page' : undefined}>Sources</Link>
+              <Link href="/admin/workspaces" aria-current={pathname === '/admin/workspaces' ? 'page' : undefined}>Workspaces</Link>
               <Link href="/admin/settings" aria-current={isSettings ? 'page' : undefined}>Settings</Link>
             </div>
             <div className="staff-nav-actions">
