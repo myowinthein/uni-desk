@@ -3,7 +3,7 @@ import { createSubscriber } from './pubsub';
 
 const SSE_HEADERS = {
   'Content-Type': 'text/event-stream',
-  'Cache-Control': 'no-cache, no-transform',
+  'Cache-Control': 'private, no-store, no-transform',
   'Connection': 'keep-alive',
   'X-Accel-Buffering': 'no',
 };
@@ -14,7 +14,10 @@ export function createChannelSSE(channel: string, req: NextRequest): Response {
     start(controller) {
       const sub = createSubscriber();
       sub.on('error', console.error);
-      sub.subscribe(channel).catch(console.error);
+      sub.subscribe(channel).then(() => {
+        // Start the HTTP stream once subscribed, even when there are no messages.
+        if (!req.signal.aborted) controller.enqueue(encoder.encode(': connected\n\n'));
+      }).catch(console.error);
       sub.on('message', (_ch: string, message: string) => {
         controller.enqueue(encoder.encode(`data: ${message}\n\n`));
       });

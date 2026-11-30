@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useUserArea } from '../UserAreaContext';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
@@ -16,14 +16,16 @@ const req = <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>
 export default function ProfilePage() {
   const { guestId, lead, setLead } = useUserArea();
   const [status, setStatus] = useState<'loading' | 'no-data' | 'ready' | 'saved'>('loading');
+  const hasDraft = useRef(false);
   const { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps } =
     useLeadForm(guestId, (savedLead) => {
+      hasDraft.current = false;
       setLead(savedLead);
       setStatus('saved');
     });
 
   useEffect(() => {
-    if (lead === undefined) return;
+    if (lead === undefined || hasDraft.current) return;
     if (!lead) { setStatus('no-data'); return; }
     const { phoneCountry, phoneNumber } = parsePhone(lead.phone);
     const { intakeMonth, intakeYear } = parseIntake(lead.intendedIntake);
@@ -80,7 +82,7 @@ export default function ProfilePage() {
         )}
 
         {status === 'ready' && (
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit} onChange={() => { hasDraft.current = true; }} noValidate>
             <p className="required-fields-note">Fields marked with an asterisk (*) are required.</p>
             {/* Row 1: Name + Email */}
             <div className="lead-field-grid" style={{ marginBottom: 16 }}>

@@ -25,32 +25,45 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   const historyRef = useMessageScroll(messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastTypingSentRef = useRef(0);
+  const snapshotRequest = useRef<AbortController | null>(null);
+  const historyRevision = useRef(0);
 
   const fetchSession = useCallback(async () => {
+    snapshotRequest.current?.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    snapshotRequest.current = controller;
+    const revision = historyRevision.current;
     try {
-      const res = await fetch(`/api/admin/sessions/${id}`);
+      const res = await fetch(`/api/admin/sessions/${id}`, { signal, cache: 'no-store' });
+      if (signal.aborted) return;
       if (res.status === 401) { router.push('/admin/login'); return; }
       if (!res.ok) return;
       const data = await res.json();
+      if (signal.aborted || historyRevision.current !== revision) return;
       setMessages(data.messages);
       setMode(data.mode);
     } catch (err) {
-      console.error('Failed to fetch session', err);
+      if (!signal.aborted) console.error('Failed to fetch session', err);
+    } finally {
+      if (snapshotRequest.current === controller) snapshotRequest.current = null;
     }
   }, [id, router]);
 
   useEffect(() => {
-    fetchSession();
+    void fetchSession();
+    return () => snapshotRequest.current?.abort();
   }, [fetchSession]);
 
   useEventSource(`/api/admin/sessions/${id}/stream`, (e) => {
     try {
       const data = JSON.parse(e.data);
       if (data.typing) return;
+      historyRevision.current += 1;
       setMessages(data.messages);
       setMode(data.mode);
     } catch (err) { console.error('SSE parse error', err); }
-  });
+  }, fetchSession);
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputText(e.target.value);

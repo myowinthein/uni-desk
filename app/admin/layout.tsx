@@ -87,23 +87,36 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const prevModesRef = useRef<Record<string, SessionMode>>({});
-  const isRefetchingRef = useRef(false);
+  const sessionsRequest = useRef<AbortController | null>(null);
+  const sessionsRefreshQueued = useRef(false);
 
-  const fetchSessions = useCallback(async () => {
-    if (isRefetchingRef.current) return;
-    isRefetchingRef.current = true;
+  const fetchSessions = useCallback(async function fetchLatestSessions() {
+    if (sessionsRequest.current) {
+      sessionsRefreshQueued.current = true;
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    sessionsRequest.current = controller;
     try {
-      const res = await fetch('/api/admin/sessions');
-      if (res.status === 401) { router.push('/admin/login'); return; }
+      const res = await fetch('/api/admin/sessions', { signal, cache: 'no-store' });
+      if (signal.aborted) return;
+      if (res.status === 401) {
+        sessionsRefreshQueued.current = false;
+        router.push('/admin/login');
+        return;
+      }
       if (!res.ok) return;
       const data = (await res.json()) as AdminSession[];
+      if (signal.aborted) return;
 
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href;
         data.forEach((s) => {
           if (s.mode === 'requested' && prevModesRef.current[s.id] !== 'requested') {
             new Notification('Support requested', {
               body: `${s.name || `Guest #${s.guestId.slice(0, 8)}`} needs a human agent`,
-              icon: '/icon.png',
+              icon,
             });
           }
         });
@@ -111,9 +124,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       prevModesRef.current = Object.fromEntries(data.map((s) => [s.id, s.mode]));
       setSessions(data);
     } catch (err) {
-      console.error('Failed to fetch sessions', err);
+      if (!signal.aborted) console.error('Failed to fetch sessions', err);
     } finally {
-      isRefetchingRef.current = false;
+      if (sessionsRequest.current === controller) {
+        sessionsRequest.current = null;
+        if (sessionsRefreshQueued.current) {
+          sessionsRefreshQueued.current = false;
+          void fetchLatestSessions();
+        }
+      }
     }
   }, [router]);
 
@@ -130,10 +149,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [activeSessionId]);
 
   useEffect(() => {
-    if (!isLogin) fetchSessions();
+    if (isLogin) return;
+    void fetchSessions();
+    return () => {
+      sessionsRefreshQueued.current = false;
+      sessionsRequest.current?.abort();
+      sessionsRequest.current = null;
+    };
   }, [isLogin, fetchSessions]);
 
-  useEventSource(isLogin ? null : '/api/admin/sessions/stream', () => fetchSessions());
+  useEventSource(isLogin ? null : '/api/admin/sessions/stream', fetchSessions, fetchSessions);
 
   const handleLogout = async () => {
     if (loggingOut) return;
