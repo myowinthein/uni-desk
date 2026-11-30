@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, leadKey, LEADS_ALL_KEY } from '@/lib/redis';
 import type { LeadData } from '@/lib/types';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { getGuestId, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+\d][\d\s\-(). ]{6,19}$/;
 
@@ -26,6 +25,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Program of interest is required' }, { status: 400 });
   if (!intendedIntake)
     return NextResponse.json({ error: 'Intended intake is required' }, { status: 400 });
+  const owner = await getGuestId(req);
+  if (!owner) return signInAsGuest();
+  if (owner !== guestId) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const lead: LeadData = {
     guestId,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, type Tool } from '@google/generative-ai';
 import {
   redis,
   SESSIONS_ACTIVE_KEY,
@@ -13,7 +13,11 @@ import { publishSession, publishSessions } from '@/lib/pubsub';
 import { queryRelevantChunks } from '@/lib/vector';
 import { resolveModel, getModelsToTry } from '@/app/chat/constants';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
-import type { SessionMessage, SessionMode } from '@/lib/types';
+import { getGuestId, sessionNotFound, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
+import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
+import { demoAdmissionsPrompt, demoAnswerSources, mentionsDemoCampus } from '@/lib/demo-admissions';
+import { webAnswerSources } from '@/lib/answer-sources';
+import type { AnswerSource, SessionMessage, SessionMeta, SessionMode } from '@/lib/types';
 import {
   PROMPT_LOCAL_DATA,
   PROMPT_LOCAL_DATA_SUFFIX_FOUND,
@@ -49,10 +53,16 @@ const genAI = process.env.GEMINI_API_KEY
   : null;
 
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const deviceFields = ['browser', 'browserVersion', 'os', 'osVersion', 'device', 'timezone'];
+// The installed SDK passes tools through, but its declarations predate Google Search for newer models.
+const googleSearchTool = { googleSearch: {} } as Tool;
 
 export async function POST(req: NextRequest) {
-  const { message, sessionId, guestId, model, deviceInfo, clientMessageId } = (await req.json()) as {
+  const payload = await req.json().catch(() => null);
+  if (!payload || typeof payload !== 'object') {
+    return NextResponse.json({ error: 'Invalid chat request' }, { status: 400 });
+  }
+  const { message, sessionId, guestId: requestedGuest, model, deviceInfo, clientMessageId } = payload as {
     message: string;
     sessionId: string;
     guestId?: string;
@@ -64,25 +74,31 @@ export async function POST(req: NextRequest) {
   if (!message || typeof message !== 'string' || message.length > MAX_MESSAGE_LENGTH) {
     return NextResponse.json({ error: 'Invalid message' }, { status: 400 });
   }
-  if (!UUID_RE.test(sessionId)) {
+  if (typeof sessionId !== 'string' || !UUID_RE.test(sessionId)) {
     return NextResponse.json({ error: 'Invalid sessionId' }, { status: 400 });
   }
-  if (guestId && !UUID_RE.test(guestId)) {
+  if (requestedGuest !== undefined && (typeof requestedGuest !== 'string' || !UUID_RE.test(requestedGuest))) {
     return NextResponse.json({ error: 'Invalid guestId' }, { status: 400 });
   }
   if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !UUID_RE.test(clientMessageId))) {
     return NextResponse.json({ error: 'Invalid clientMessageId' }, { status: 400 });
   }
 
+  const guestId = await getGuestId(req);
+  if (!guestId) return signInAsGuest();
+  if (requestedGuest && requestedGuest !== guestId) return sessionNotFound();
   const now = Date.now();
-  const [stored, storedMode] = await Promise.all([
+  const [stored, storedMode, metadata] = await Promise.all([
     redis.get<SessionMessage[]>(sessionMessagesKey(sessionId)),
     redis.get<SessionMode>(sessionModeKey(sessionId)),
+    redis.get<SessionMeta>(sessionMetaKey(sessionId)),
   ]);
+  if (metadata ? metadata.guestId !== guestId : stored !== null || storedMode !== null) {
+    return sessionNotFound();
+  }
 
   const messages = stored ?? [];
   const mode = storedMode ?? 'ai';
-  const isFirstMessage = messages.length === 0;
 
   if (clientMessageId && messages.some((entry) => entry.role === 'guest' && entry.clientMessageId === clientMessageId)) {
     return NextResponse.json({ error: 'Message already saved', messageSaved: true }, { status: 409 });
@@ -90,6 +106,30 @@ export async function POST(req: NextRequest) {
 
   if (mode === 'ai' && !genAI) {
     return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 });
+  }
+  if (mode === 'ai') {
+    const limited = await checkGuestAiBudget(guestId);
+    if (limited) return limited;
+  }
+
+  if (!metadata) {
+    const device = Object.fromEntries(deviceFields.flatMap((key) => {
+      const value = deviceInfo?.[key];
+      return typeof value === 'string' ? [[key, value.slice(0, 120)]] : [];
+    }));
+    const title = message.length > 40 ? message.slice(0, 40) + '…' : message;
+    const created = await redis.set(sessionMetaKey(sessionId), {
+      ...device,
+      title,
+      createdAt: new Date(now).toISOString(),
+      guestId,
+    }, { nx: true });
+    if (!created) {
+      const owner = await redis.get<SessionMeta>(sessionMetaKey(sessionId));
+      return owner?.guestId === guestId
+        ? NextResponse.json({ error: 'This conversation is starting. Try again.' }, { status: 409 })
+        : sessionNotFound();
+    }
   }
 
   messages.push({
@@ -99,31 +139,17 @@ export async function POST(req: NextRequest) {
     ...(clientMessageId ? { clientMessageId } : {}),
   });
 
-  const extraWrites: Promise<unknown>[] = [];
-  if (guestId) {
-    extraWrites.push(redis.zadd(guestSessionsKey(guestId), { score: now, member: sessionId }));
-    if (isFirstMessage) {
-      const title = message.length > 40 ? message.slice(0, 40) + '…' : message;
-      extraWrites.push(
-        redis.set(sessionMetaKey(sessionId), {
-          title,
-          createdAt: new Date().toISOString(),
-          guestId,
-          ...(deviceInfo ?? {}),
-        })
-      );
-    }
-  }
-
-  // Kick off the vector search alongside the Redis writes/publishes below —
-  // it only depends on `message`, not on anything they produce.
-  const relevantChunksPromise = mode === 'ai' ? queryRelevantChunks(message) : null;
+  const sample = messages.some((turn) => turn.role === 'guest' && mentionsDemoCampus(turn.text));
+  // Isolate sample conversations from live search and uploaded material.
+  const relevantChunksPromise = mode === 'ai' && !sample
+    ? queryRelevantChunks(message).catch(() => [])
+    : Promise.resolve([]);
 
   await Promise.all([
     redis.set(sessionMessagesKey(sessionId), messages),
     redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: sessionId }),
     ...(!storedMode ? [redis.set(sessionModeKey(sessionId), 'ai')] : []),
-    ...extraWrites,
+    redis.zadd(guestSessionsKey(guestId), { score: now, member: sessionId }),
   ]);
 
   await Promise.all([publishSession(sessionId, { messages, mode }), publishSessions()]);
@@ -132,7 +158,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ waiting: true });
   }
 
-  const relevantChunks = await relevantChunksPromise!;
+  const relevantChunks = await relevantChunksPromise;
 
   // Check recent guest messages too so follow-up questions ("can you search online?")
   // inherit the education topic context from earlier in the session.
@@ -147,11 +173,13 @@ export async function POST(req: NextRequest) {
   // the education topic gate still applies.
   const isContactQuery = /\b(email|e-mail|phone|telephone|hotline|website|homepage|web address|contact)\b/i.test(message);
 
-  const useGrounding = eduRelated && (relevantChunks.length === 0 || isContactQuery);
+  const useGrounding = !sample && eduRelated && (relevantChunks.length === 0 || isContactQuery);
 
   let systemInstruction: string;
 
-  if (useGrounding && relevantChunks.length > 0) {
+  if (sample) {
+    systemInstruction = demoAdmissionsPrompt();
+  } else if (useGrounding && relevantChunks.length > 0) {
     // Chunks found but user wants contact info: provide program context + web search.
     systemInstruction =
       PROMPT_GROUNDING_WITH_CONTEXT +
@@ -190,27 +218,22 @@ export async function POST(req: NextRequest) {
   const modelsToTry = getModelsToTry(modelName);
 
   let text: string | undefined;
+  let sources: AnswerSource[] = [];
   let lastErr: unknown;
   for (const tryModel of modelsToTry) {
     const geminiModel = genAI!.getGenerativeModel({
       model: tryModel,
       systemInstruction,
-      ...(useGrounding
-        ? {
-            tools: [
-              {
-                googleSearchRetrieval: {
-                  dynamicRetrievalConfig: { dynamicThreshold: 0 },
-                },
-              },
-            ],
-          }
-        : {}),
+      ...(useGrounding ? { tools: [googleSearchTool] } : {}),
     });
     const chat = geminiModel.startChat({ history: geminiHistory });
     try {
       const result = await chat.sendMessage(message);
-      text = result.response.text();
+      const answer = result.response.text();
+      sources = sample
+        ? demoAnswerSources(answer)
+        : useGrounding ? webAnswerSources(result.response.candidates?.[0]?.groundingMetadata) : [];
+      text = answer;
       break;
     } catch (err) {
       lastErr = err;
@@ -230,7 +253,10 @@ export async function POST(req: NextRequest) {
     }, { status: 503 });
   }
 
-  messages.push({ role: 'ai', text, timestamp: new Date().toISOString() });
+  messages.push({
+    role: 'ai', text, timestamp: new Date().toISOString(),
+    ...(sources.length ? { sources } : {}),
+  });
   await redis.set(sessionMessagesKey(sessionId), messages);
   await Promise.all([publishSession(sessionId, { messages, mode: 'ai' }), publishSessions()]);
 

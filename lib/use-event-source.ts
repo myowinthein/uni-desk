@@ -7,6 +7,7 @@ export function useEventSource(
   url: string | null,
   onMessage: (e: MessageEvent) => void,
   onReconnect?: () => void,
+  syncOnOpen = false,
 ) {
   const handlers = useRef({ onMessage, onReconnect });
   handlers.current = { onMessage, onReconnect };
@@ -24,7 +25,7 @@ export function useEventSource(
         if (source === connection) handlers.current.onMessage(event);
       };
       connection.onopen = () => {
-        if (source !== connection || !reconnecting) return;
+        if (source !== connection || (!reconnecting && !syncOnOpen)) return;
         reconnecting = false;
         handlers.current.onReconnect?.();
       };
@@ -44,5 +45,5 @@ export function useEventSource(
       source = undefined;
       connection?.close();
     };
-  }, [url]);
+  }, [url, syncOnOpen]);
 }

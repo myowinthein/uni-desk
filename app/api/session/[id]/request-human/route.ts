@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redis, sessionModeKey, sessionMessagesKey, sessionMetaKey } from '@/lib/redis';
+import { redis, sessionModeKey, sessionMessagesKey } from '@/lib/redis';
 import { publishSession, publishSessions } from '@/lib/pubsub';
-import type { SessionMessage, SessionMode, SessionMeta } from '@/lib/types';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import type { SessionMessage, SessionMode } from '@/lib/types';
+import { checkGuestSession, UUID_RE } from '@/lib/guest-auth';
 
 export async function POST(
   req: NextRequest,
@@ -13,17 +12,17 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid session id' }, { status: 400 });
   }
 
-  const body = await req.json().catch(() => ({})) as { guestId?: string };
-
-  const [current, messages, meta] = await Promise.all([
-    redis.get<SessionMode>(sessionModeKey(params.id)),
-    redis.get<SessionMessage[]>(sessionMessagesKey(params.id)),
-    redis.get<SessionMeta>(sessionMetaKey(params.id)),
-  ]);
-
-  if (body.guestId && meta?.guestId && body.guestId !== meta.guestId) {
+  const access = await checkGuestSession(req, params.id);
+  if (access.denied) return access.denied;
+  const body = await req.json().catch(() => null) as { guestId?: string } | null;
+  if (body?.guestId && body.guestId !== access.guestId) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
+
+  const [current, messages] = await Promise.all([
+    redis.get<SessionMode>(sessionModeKey(params.id)),
+    redis.get<SessionMessage[]>(sessionMessagesKey(params.id)),
+  ]);
 
   if (!current || current === 'ai') {
     await redis.set(sessionModeKey(params.id), 'requested');

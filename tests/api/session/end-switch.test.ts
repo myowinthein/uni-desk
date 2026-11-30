@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { guestCookie } from '@/tests/helpers/guest-cookie'
 
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth'
 
@@ -34,11 +35,10 @@ const SESSION  = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 const GUEST    = '11111111-2222-3333-4444-555555555555'
 const GUEST2   = 'aaaaaaaa-bbbb-cccc-dddd-000000000000'
 
-function makeEndReq(id: string, body?: object) {
+function makeEndReq(id: string, cookie = guestCookie) {
   return new NextRequest(`http://localhost/api/session/${id}/end`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body ?? {}),
+    headers: { Cookie: cookie },
   })
 }
 function makeSwitchReq(id: string) {
@@ -53,7 +53,7 @@ const makeSwitchParams = (id = SESSION) => ({ params: { id } })
 beforeEach(() => {
   vi.clearAllMocks()
   mockVerify.mockResolvedValue(true)
-  redisMocks.get.mockResolvedValue(null)
+  redisMocks.get.mockReset().mockResolvedValue(null)
   redisMocks.set.mockResolvedValue('OK')
 })
 
@@ -64,38 +64,29 @@ describe('POST /api/session/[id]/end', () => {
     expect(res.status).toBe(400)
   })
 
-  it('returns 404 when session messages do not exist', async () => {
-    redisMocks.get.mockResolvedValue(null)
+  it('returns 404 when an owned session has no saved messages', async () => {
+    redisMocks.get.mockResolvedValueOnce(GUEST).mockResolvedValueOnce({ guestId: GUEST })
     const res = await endPOST(makeEndReq(SESSION), makeEndParams())
     expect(res.status).toBe(404)
   })
 
-  it('returns 403 when guestId does not match meta', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce([])                 // messages
-      .mockResolvedValueOnce({ guestId: GUEST }) // meta
-    const res = await endPOST(makeEndReq(SESSION, { guestId: GUEST2 }), makeEndParams())
-    expect(res.status).toBe(403)
+  it('cannot end a session owned by someone else', async () => {
+    redisMocks.get.mockResolvedValueOnce(GUEST2).mockResolvedValueOnce({ guestId: GUEST })
+    const res = await endPOST(makeEndReq(SESSION), makeEndParams())
+    expect(res.status).toBe(404)
+    expect(redisMocks.set).not.toHaveBeenCalled()
+    expect(mockPublish.publishSession).not.toHaveBeenCalled()
   })
 
-  it('ends session when guestIds match and publishes events', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce([])                 // messages
-      .mockResolvedValueOnce({ guestId: GUEST }) // meta
-    const res = await endPOST(makeEndReq(SESSION, { guestId: GUEST }), makeEndParams())
+  it('ends the owner’s session without a client-supplied guest ID', async () => {
+    const messages = [{ role: 'guest', text: 'hi', timestamp: 't' }]
+    redisMocks.get.mockResolvedValueOnce(GUEST).mockResolvedValueOnce({ guestId: GUEST }).mockResolvedValueOnce(messages)
+    const res = await endPOST(makeEndReq(SESSION), makeEndParams())
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true })
     expect(redisMocks.set).toHaveBeenCalledWith(expect.stringContaining(':mode'), 'ended')
-    expect(mockPublish.publishSession).toHaveBeenCalledOnce()
+    expect(mockPublish.publishSession).toHaveBeenCalledWith(SESSION, { messages, mode: 'ended' })
     expect(mockPublish.publishSessions).toHaveBeenCalledOnce()
-  })
-
-  it('ends session with no guestId check when body has no guestId', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce([{ role: 'guest', text: 'hi', timestamp: 't' }])
-      .mockResolvedValueOnce({ guestId: GUEST })
-    const res = await endPOST(makeEndReq(SESSION, {}), makeEndParams())
-    expect(res.status).toBe(200)
   })
 })
 

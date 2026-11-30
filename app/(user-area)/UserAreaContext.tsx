@@ -14,22 +14,17 @@ import { usePathname } from 'next/navigation';
 import type { SessionRow } from '@/app/chat/constants';
 import type { LeadData } from '@/lib/types';
 
-const LS_GUEST_ID = 'chat:guestId';
-
-export function getOrCreateGuestId(): string {
-  try {
-    const stored = localStorage.getItem(LS_GUEST_ID);
-    if (stored) return stored;
-    const id = crypto.randomUUID();
-    localStorage.setItem(LS_GUEST_ID, id);
-    return id;
-  } catch {
-    return crypto.randomUUID();
-  }
+async function startGuest() {
+  const response = await fetch('/api/guest', { method: 'POST' });
+  if (!response.ok) throw new Error('Could not start guest chat');
+  const data: { guestId: string } = await response.json();
+  return data.guestId;
 }
 
 interface ContextValue {
   guestId: string | null;
+  guestError: boolean;
+  connectGuest: () => void;
   sessions: SessionRow[];
   setSessions: Dispatch<SetStateAction<SessionRow[]>>;
   sessionsLoaded: boolean;
@@ -47,17 +42,35 @@ const Ctx = createContext<ContextValue | null>(null);
 export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const isProfile = usePathname() === '/profile';
   const [guestId, setGuestId] = useState<string | null>(null);
+  const [guestError, setGuestError] = useState(false);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [lead, setLeadRecord] = useState<LeadData | null>();
   const [pendingSession, setPendingSession] = useState<string | 'new' | null>(null);
-  const hasLead = Boolean(lead);
   const leadRequest = useRef<AbortController | null>(null);
+  const connecting = useRef(false);
+
+  const connectGuest = useCallback(async () => {
+    if (connecting.current) return;
+    connecting.current = true;
+    setGuestError(false);
+    // First visits in multiple tabs should share the same newly issued cookie.
+    try {
+      const id = navigator.locks
+        ? await navigator.locks.request('uni-desk-guest', startGuest)
+        : await startGuest();
+      setGuestId(id);
+    } catch {
+      setGuestError(true);
+    } finally {
+      connecting.current = false;
+    }
+  }, []);
 
   useEffect(() => {
-    setGuestId(getOrCreateGuestId());
-  }, []);
+    connectGuest();
+  }, [connectGuest]);
 
   const setLead = useCallback((record: LeadData) => {
     leadRequest.current?.abort();
@@ -106,7 +119,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   }, [isProfile, refreshLead]);
 
   useEffect(() => {
-    if (!guestId || !hasLead) return;
+    if (!guestId) return;
     const ac = new AbortController();
     const { signal } = ac;
 
@@ -120,11 +133,11 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
       .catch(() => { if (!signal.aborted) setSessionsLoaded(true); });
 
     return () => ac.abort();
-  }, [guestId, hasLead]);
+  }, [guestId]);
 
   return (
     <Ctx.Provider value={{
-      guestId, sessions, setSessions, sessionsLoaded,
+      guestId, guestError, connectGuest, sessions, setSessions, sessionsLoaded,
       activeSessionId, setActiveSessionId,
       lead, setLead,
       pendingSession, setPendingSession,

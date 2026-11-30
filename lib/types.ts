@@ -26,7 +26,12 @@ export interface SessionMessage {
   text: string;
   timestamp: string;
   clientMessageId?: string;
+  sources?: AnswerSource[];
 }
+
+export type AnswerSource =
+  | { kind: 'sample'; id: string; title: string; excerpt: string }
+  | { kind: 'web'; title: string; url: string };
 
 export interface SessionRow {
   id: string;

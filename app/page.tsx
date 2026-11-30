@@ -45,7 +45,7 @@ export default function Home() {
               sources to answer, and a staff member can join the same conversation.
             </p>
             <Link href="/chat" className="desk-primary" aria-describedby="demo-instructions">Try the demo <span aria-hidden="true">→</span></Link>
-            <p id="demo-instructions" className={styles.formNote}>The demo asks for a name and contact details. Use fictional information.</p>
+            <p id="demo-instructions" className={styles.formNote}>Ask as a guest. Staff can review demo chats, so leave out personal details.</p>
             <div className={styles.photo} aria-hidden="true" />
           </div>
 

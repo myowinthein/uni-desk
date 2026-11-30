@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { guestCookie } from '@/tests/helpers/guest-cookie'
 
 const mockSet = vi.hoisted(() => vi.fn().mockResolvedValue('OK'))
 const mockZadd = vi.hoisted(() => vi.fn().mockResolvedValue(1))
 
 vi.mock('@/lib/redis', () => ({
-  redis: { set: mockSet, zadd: mockZadd },
+  redis: {
+    get: vi.fn(async () => '550e8400-e29b-41d4-a716-446655440000'),
+    set: mockSet,
+    zadd: mockZadd,
+  },
   leadKey: (id: string) => `lead:${id}`,
   LEADS_ALL_KEY: 'leads:all',
 }))
@@ -28,7 +33,7 @@ const validBody = {
 function makeReq(body: unknown) {
   return new NextRequest('http://localhost/api/lead', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Cookie: guestCookie },
     body: JSON.stringify(body),
   })
 }
