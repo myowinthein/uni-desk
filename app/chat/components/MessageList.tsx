@@ -6,10 +6,15 @@ import type { SessionMessage, SessionMode } from '@/lib/types';
 
 const roleLabel: Record<SessionMessage['role'], string> = {
   guest: 'You',
-  ai: 'AI',
+  ai: 'Uni Desk · AI assistant',
   admin: 'Support',
 };
 const typingLabel = 'Support is typing';
+const starterQuestions = [
+  'What should I prepare for a university application?',
+  'How do I find the next intake for my program?',
+  'Where can I find a university’s admissions contact?',
+];
 
 interface MessageListProps {
   messages: SessionMessage[];
@@ -17,11 +22,14 @@ interface MessageListProps {
   pendingStatus: 'typing' | 'thinking' | null;
   historyRef: Ref<HTMLDivElement>;
   onHistoryScroll: UIEventHandler<HTMLDivElement>;
+  onPrompt?: (prompt: string) => void;
 }
 
 export const MessageList = memo(function MessageList({
-  messages, mode, pendingStatus, historyRef, onHistoryScroll,
+  messages, mode, pendingStatus, historyRef, onHistoryScroll, onPrompt,
 }: MessageListProps) {
+  const showWelcome = messages.length === 0 && mode === 'ai' && !pendingStatus;
+
   return (
     <>
       {mode === 'requested' && (
@@ -72,41 +80,36 @@ export const MessageList = memo(function MessageList({
 
       <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : ''}</div>
       <div
-        ref={historyRef}
-        onScroll={onHistoryScroll}
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: 24,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-        }}
+        ref={showWelcome ? undefined : historyRef}
+        onScroll={showWelcome ? undefined : onHistoryScroll}
+        className="desk-history"
       >
+        {showWelcome && (
+          <section className="desk-welcome" aria-labelledby="guest-chat-title">
+            <span className="desk-mark" aria-hidden="true" />
+            <h1 id="guest-chat-title">What would you like to know?</h1>
+            <p>Ask about university programs, admissions, or deadlines.</p>
+            {onPrompt && (
+              <ul className="desk-prompts">
+                {starterQuestions.map((prompt) => (
+                  <li key={prompt}>
+                    <button type="button" onClick={() => onPrompt(prompt)}>{prompt}<span aria-hidden="true">→</span></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         {messages.map((msg) => (
           <div
             key={`${msg.timestamp}-${msg.role}`}
-            style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-end' : 'flex-start' }}
+            className="desk-message-row"
+            data-role={msg.role}
           >
-            <div
-              className="chat-message"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 10,
-                fontSize: 15,
-                lineHeight: 1.5,
-                background:
-                  msg.role === 'guest' ? 'var(--msg-self)'
-                  : msg.role === 'admin' ? 'var(--accent-bg)'
-                  : 'var(--bg)',
-                border:
-                  msg.role === 'guest' ? 'none'
-                  : msg.role === 'admin' ? '1px solid var(--accent-br)'
-                  : '1px solid var(--border)',
-                color: 'var(--text)',
-              }}
-            >
-              <div style={{ fontSize: 11, color: 'var(--text-4)', marginBottom: 4 }}>
+            <div className="chat-message desk-message">
+              <div className="desk-message-role">
+                {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
                 {roleLabel[msg.role]}
               </div>
               {msg.role === 'ai' || msg.role === 'admin' ? (

@@ -51,6 +51,10 @@ export default function GuestConversation({ guestId, hasSources }: {
   const retryTurn = useRef<{ id: string; text: string } | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
+  const selectPrompt = useCallback((prompt: string) => {
+    setInputText((draft) => draft || prompt);
+    textareaRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     setDeviceInfo(getDeviceInfo());
@@ -379,6 +383,7 @@ export default function GuestConversation({ guestId, hasSources }: {
             pendingStatus={pendingStatus}
             historyRef={historyRef}
             onHistoryScroll={onHistoryScroll}
+            onPrompt={inputText ? undefined : selectPrompt}
           />
           {actionError && (
             <div

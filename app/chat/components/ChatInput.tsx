@@ -92,17 +92,7 @@ export function ChatInput({
         </p>
         <button
           onClick={onNewChat}
-          style={{
-            padding: '9px 20px',
-            fontSize: 14,
-            fontWeight: 500,
-            background: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: 8,
-            cursor: 'pointer',
-            fontFamily: 'inherit',
-          }}
+          className="desk-primary"
         >
           Start new conversation →
         </button>
@@ -111,23 +101,14 @@ export function ChatInput({
   }
 
   return (
-    <div
-      style={{
-        flexShrink: 0,
-        borderTop: '1px solid var(--border)',
-        padding: '12px 20px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
-    >
+    <div className="desk-composer">
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
         <textarea
           ref={textareaRef}
-          placeholder="Message… (Enter to send, Shift+Enter for new line)"
+          placeholder="Ask about university…"
           value={inputText}
           aria-label="Message"
-          aria-describedby="guest-message-limit"
+          aria-describedby="guest-message-keys guest-message-limit"
           aria-invalid={!composing && messageTooLong(inputText) || undefined}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
@@ -160,24 +141,13 @@ export function ChatInput({
         <button
           onClick={send}
           disabled={isLoading || !inputText.trim()}
-          style={{
-            padding: '8px 18px',
-            fontSize: 14,
-            fontWeight: 500,
-            background: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: 8,
-            cursor: isLoading || !inputText.trim() ? 'not-allowed' : 'pointer',
-            opacity: isLoading || !inputText.trim() ? 0.6 : 1,
-            flexShrink: 0,
-            minHeight: 42,
-          }}
+          className="desk-primary"
         >
           Send
         </button>
       </div>
 
+      <span id="guest-message-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
       <MessageLengthHint id="guest-message-limit" value={inputText} composing={composing} />
 
       <div className="chat-toolbar">
