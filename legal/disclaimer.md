@@ -4,7 +4,7 @@ Last updated: 2026-11-15
 
 ## Purpose of the demo
 
-24edu is operated by Myo Win Thein to test how an AI chatbot works with sample university data, a lead form and an admin takeover interface. It is intended for internal testers aged 18 or over.
+Uni Desk is operated by Myo Win Thein to test how an AI chatbot works with sample university data, a lead form and an admin takeover interface. It is intended for internal testers aged 18 or over.
 
 It is not a real education platform, university application portal or admissions service. Information entered in the lead form is a test submission, not an application to a university or a request for an admissions decision.
 

@@ -4,7 +4,7 @@ Last updated: 2026-11-15
 
 ## Who operates this demo
 
-Myo Win Thein operates 24edu, an experimental university-information chatbot, to test AI chat, sample-data retrieval, lead-form capture and human-takeover features.
+Myo Win Thein operates Uni Desk, an experimental university-information chatbot, to test AI chat, sample-data retrieval, lead-form capture and human-takeover features.
 
 For privacy questions or requests, email [mwt.creative@gmail.com](mailto:mwt.creative@gmail.com). Use this private email route rather than posting personal information in public issue reports.
 
