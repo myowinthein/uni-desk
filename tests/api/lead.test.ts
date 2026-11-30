@@ -125,11 +125,13 @@ describe('POST /api/lead — data normalisation', () => {
     expect(stored.email).toBe('alice@example.com')
   })
 
-  it('stores a valid lead and returns { ok: true }', async () => {
-    const res = await POST(makeReq(validBody))
+  it('returns the normalized stored lead so the client can refresh its profile', async () => {
+    const res = await POST(makeReq({ ...validBody, email: '  ALICE@EXAMPLE.COM  ' }))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.ok).toBe(true)
+    expect(body.lead).toMatchObject(validBody)
+    expect(body.lead).toEqual(mockSet.mock.calls[0][1])
     expect(mockSet).toHaveBeenCalledOnce()
     expect(mockZadd).toHaveBeenCalledOnce()
   })

@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { isExternalReference } from '@/lib/reference-links';
 
 // All callers display an active conversation or its review/summary. Keep
 // external sources alongside that task; internal navigation stays in place.
-export function ReferenceMarkdown({ children }: { children: string }) {
+export const ReferenceMarkdown = memo(function ReferenceMarkdown({ children }: { children: string }) {
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -33,4 +33,4 @@ export function ReferenceMarkdown({ children }: { children: string }) {
       },
     }}>{children}</ReactMarkdown>
   );
-}
+});

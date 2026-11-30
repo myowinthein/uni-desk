@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import type { LeadData } from '@/lib/types';
 import { useUserArea } from '../UserAreaContext';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import {
@@ -15,31 +14,29 @@ import { parsePhone, parseIntake } from './parsers';
 const req = <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>;
 
 export default function ProfilePage() {
-  const { guestId } = useUserArea();
+  const { guestId, lead, setLead } = useUserArea();
   const [status, setStatus] = useState<'loading' | 'no-data' | 'ready' | 'saved'>('loading');
   const { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps } =
-    useLeadForm(guestId, () => setStatus('saved'));
+    useLeadForm(guestId, (savedLead) => {
+      setLead(savedLead);
+      setStatus('saved');
+    });
 
   useEffect(() => {
-    if (!guestId) return;
-    fetch(`/api/guest/${guestId}/lead`)
-      .then((r) => (r.ok ? r.json() as Promise<LeadData> : null))
-      .then((lead) => {
-        if (!lead) { setStatus('no-data'); return; }
-        const { phoneCountry, phoneNumber } = parsePhone(lead.phone);
-        const { intakeMonth, intakeYear } = parseIntake(lead.intendedIntake);
-        setFields({
-          name: lead.name, email: lead.email,
-          phoneCountry, phoneNumber,
-          country: lead.country,
-          educationLevel: lead.educationLevel,
-          programOfInterest: lead.programOfInterest,
-          intakeMonth, intakeYear,
-        });
-        setStatus('ready');
-      })
-      .catch(() => setStatus('no-data'));
-  }, [guestId]);
+    if (lead === undefined) return;
+    if (!lead) { setStatus('no-data'); return; }
+    const { phoneCountry, phoneNumber } = parsePhone(lead.phone);
+    const { intakeMonth, intakeYear } = parseIntake(lead.intendedIntake);
+    setFields({
+      name: lead.name, email: lead.email,
+      phoneCountry, phoneNumber,
+      country: lead.country,
+      educationLevel: lead.educationLevel,
+      programOfInterest: lead.programOfInterest,
+      intakeMonth, intakeYear,
+    });
+    setStatus((current) => current === 'saved' ? current : 'ready');
+  }, [lead, setFields]);
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: '28px clamp(16px, 5vw, 32px)', background: 'var(--bg)' }}>
