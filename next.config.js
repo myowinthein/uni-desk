@@ -3,6 +3,12 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: '/:section(chat|profile|admin|api|sources)/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      },
+      {
         source: '/api/:path*',
         headers: [
           { key: 'Cache-Control', value: 'private, no-store' },
