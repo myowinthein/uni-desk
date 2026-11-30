@@ -5,6 +5,7 @@ import {
   inputStyle, labelStyle, errStyle, border,
 } from './lead-form-data';
 import { useLeadForm } from './use-lead-form';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LeadFormProps {
   guestId: string;
@@ -42,9 +43,12 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
         }}
       >
         <div style={{ marginBottom: 24 }}>
-          <h2 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 700, color: 'var(--text)' }}>
-            Before we chat
-          </h2>
+          <div className="entry-form-heading" style={{ marginBottom: 6 }}>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--text)' }}>
+              Before we chat
+            </h2>
+            <ThemeToggle />
+          </div>
           <p style={{ margin: 0, fontSize: 14, color: 'var(--text-3)' }}>
             This is a demo. Use a fictional name and test contact details to start chatting.
           </p>

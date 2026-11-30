@@ -6,5 +6,5 @@ export const metadata = {
 } satisfies Metadata;
 
 export default function NotFound() {
-  return <NotFoundPage href="/chat" linkLabel="Go to chat" title={metadata.title} />;
+  return <NotFoundPage />;
 }

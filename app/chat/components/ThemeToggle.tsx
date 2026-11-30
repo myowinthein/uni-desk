@@ -10,17 +10,8 @@ export function ThemeToggle() {
       type="button"
       aria-label="Dark mode"
       aria-pressed={dark ?? undefined}
-      title="Dark mode"
-      style={{
-        background: 'transparent',
-        border: '1px solid var(--border)',
-        borderRadius: 6,
-        padding: '5px 8px',
-        cursor: 'pointer',
-        color: 'var(--text-3)',
-        display: 'flex',
-        alignItems: 'center',
-      }}
+      title={dark === null ? undefined : dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="theme-toggle"
     >
       <svg className="theme-icon-sun" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="12" cy="12" r="4" />
