@@ -200,7 +200,12 @@ export default function LeadsPage() {
                   aria-sort={sort === col.key ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
                   style={{ padding: 0, textAlign: 'left', color: 'var(--text-2)' }}
                 >
-                  <button type="button" className="lead-sort-button" onClick={() => handleSort(col.key)}>
+                  <button
+                    type="button"
+                    className="lead-sort-button"
+                    onClick={() => handleSort(col.key)}
+                    onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+                  >
                     {col.label}{sortIcon(col.key)}
                   </button>
                 </th>

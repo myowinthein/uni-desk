@@ -147,8 +147,8 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
             selected={activeSheet}
             onSelect={setActiveSheet}
           />
-          {sheets.map((_, index) => (
-            <TabPanel key={index} id={tabId} index={index} selected={activeSheet}>
+          {sheets.map((sheet, index) => (
+            <TabPanel key={index} id={tabId} index={index} selected={activeSheet} focusable={sheet.rows.length === 0}>
               {index === activeSheet ? table : null}
             </TabPanel>
           ))}
@@ -166,6 +166,7 @@ export default function SourcesPage() {
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [viewSource, setViewSource] = useState<SourceEntry | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const focusRemoveId = useRef<string | null>(null);
 
   const isUploading = uploadStatus !== 'idle';
 
@@ -220,8 +221,18 @@ export default function SourcesPage() {
     }
   };
 
+  const setRemoveActionRef = (id: string, button: HTMLButtonElement | null) => {
+    if (!button || focusRemoveId.current !== id) return;
+    focusRemoveId.current = null;
+    button.focus();
+  };
+
   const handleRemove = async (id: string) => {
-    if (pendingRemoveId !== id) { setPendingRemoveId(id); return; }
+    if (pendingRemoveId !== id) {
+      focusRemoveId.current = id;
+      setPendingRemoveId(id);
+      return;
+    }
     setPendingRemoveId(null);
     setUploadError('');
     try {
@@ -301,11 +312,14 @@ export default function SourcesPage() {
                   {pendingRemoveId === src.id ? (
                     <>
                       <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
+                      <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
+                        focusRemoveId.current = src.id;
+                        setPendingRemoveId(null);
+                      }} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>Cancel</button>
                       <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: '#b91c1c', color: '#ffffff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
-                      <button onClick={() => setPendingRemoveId(null)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>Cancel</button>
                     </>
                   ) : (
-                    <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--danger)', border: '1px solid var(--field-border)', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
+                    <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--danger)', border: '1px solid var(--field-border)', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
                   )}
                 </div>
               </div>

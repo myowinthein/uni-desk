@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { validate, type FormFields, type FieldKey, type FormErrors } from './lead-form-data';
 
 const EMPTY_FIELDS: FormFields = {
@@ -13,6 +13,7 @@ export function useLeadForm(guestId: string | null, onSuccess: () => void) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const invalidForm = useRef<HTMLFormElement | null>(null);
   const formId = useId();
   const fieldId = (key: FieldKey) => `${formId}-${key}`;
   const errorId = (key: FieldKey) => `${fieldId(key)}-error`;
@@ -34,10 +35,19 @@ export function useLeadForm(guestId: string | null, onSuccess: () => void) {
     if (errors.phoneNumber) setErrors((er) => ({ ...er, phoneNumber: undefined }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    invalidForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    invalidForm.current = null;
+  }, [errors]);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const errs = validate(fields);
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) {
+      invalidForm.current = e.currentTarget;
+      setErrors(errs);
+      return;
+    }
 
     setSubmitting(true);
     setServerError('');

@@ -37,6 +37,7 @@ export function TabList({ id, label, labels, selected, onSelect }: TabListProps)
           aria-controls={`${id}-panel-${index}`}
           tabIndex={index === selected ? 0 : -1}
           onClick={() => onSelect(index)}
+          onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
           onKeyDown={(event) => handleKeyDown(event, index)}
         >
           {content}
@@ -46,8 +47,8 @@ export function TabList({ id, label, labels, selected, onSelect }: TabListProps)
   );
 }
 
-export function TabPanel({ id, index, selected, children }: {
-  id: string; index: number; selected: number; children: ReactNode;
+export function TabPanel({ id, index, selected, focusable = true, children }: {
+  id: string; index: number; selected: number; focusable?: boolean; children: ReactNode;
 }) {
   return (
     <div
@@ -56,7 +57,7 @@ export function TabPanel({ id, index, selected, children }: {
       role="tabpanel"
       aria-labelledby={`${id}-tab-${index}`}
       hidden={index !== selected}
-      tabIndex={0}
+      tabIndex={focusable ? 0 : undefined}
     >
       {children}
     </div>

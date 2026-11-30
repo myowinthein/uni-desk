@@ -576,6 +576,10 @@ a:hover {
   flex: 1 1 8rem;
 }
 
+.lead-split-field :is(input, select) {
+  scroll-margin-block: 4px;
+}
+
 .sources-list {
   container-type: inline-size;
   flex-shrink: 0;
@@ -631,6 +635,7 @@ a:hover {
 
 .tab-list button {
   flex-shrink: 0;
+  max-width: 100%;
   padding: 8px 16px;
   border: none;
   border-bottom: 2px solid transparent;
@@ -638,13 +643,13 @@ a:hover {
   color: var(--text-3);
   font: inherit;
   font-size: 13px;
-  white-space: nowrap;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .tab-list button[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--accent);
-  font-weight: 600;
 }
 
 .lead-sort-button {
@@ -670,9 +675,12 @@ a:hover {
 
 .tab-list button:focus-visible,
 .tab-panel:focus-visible,
-.source-preview-rows:focus-visible,
-.lead-sort-button:focus-visible {
+.source-preview-rows:focus-visible {
   outline-offset: -2px;
+}
+
+.lead-sort-button:focus-visible {
+  outline-offset: -4px;
 }
 
 .source-preview {

@@ -39,7 +39,6 @@ export default function ChatPage() {
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const confirmedMessages = useRef<SessionMessage[]>([]);
   const sendRequest = useRef<AbortController | null>(null);
@@ -156,10 +155,6 @@ export default function ChatPage() {
       }
     } catch (err) { console.error('SSE parse error', err); }
   });
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading]);
 
   const fetchSessions = useCallback(async () => {
     if (!guestId) return;
@@ -375,7 +370,6 @@ export default function ChatPage() {
             mode={mode}
             isLoading={isLoading}
             adminTyping={adminTyping}
-            messagesEndRef={messagesEndRef}
           />
           {actionError && (
             <div
