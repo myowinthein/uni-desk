@@ -5,7 +5,7 @@ import type { SessionMeta } from '@/lib/types';
 
 export const GUEST_COOKIE = 'uni_desk_guest';
 export const GUEST_COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { UUID_RE } from '@/lib/uuid';
 
 function tokenKey(token: string) {
   return `guest:token:${createHash('sha256').update(token).digest('hex')}`;

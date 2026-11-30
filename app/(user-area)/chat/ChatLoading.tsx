@@ -1,4 +1,4 @@
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { RouteLoading } from '@/app/components/RouteLoading';
 
 export function GuestConnectionError({ onRetry }: { onRetry: () => void }) {
   return (
@@ -13,12 +13,5 @@ export function GuestConnectionError({ onRetry }: { onRetry: () => void }) {
 }
 
 export function ChatLoading() {
-  return (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-3)', fontSize: 14 }}>
-        <SpinnerIcon />
-        Loading chat…
-      </div>
-    </div>
-  );
+  return <RouteLoading>Loading chat…</RouteLoading>;
 }
