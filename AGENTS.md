@@ -2,7 +2,7 @@
 
 ## Project Identity
 
-24edu-demo is an internal university-information chatbot with guest lead capture, Gemini answers using uploaded CSV/Excel data and web grounding, and an admin panel for human takeover.
+Uni Desk (`uni-desk`) is an internal university-information chatbot with guest lead capture, Gemini answers using uploaded CSV/Excel data and web grounding, and an admin panel for human takeover.
 Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector, ioredis, Vitest and Vercel. Guests have browser-local UUIDs rather than accounts.
 
 ## Project Config
