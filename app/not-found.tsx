@@ -1,20 +1,10 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import styles from './not-found.module.css';
+import NotFoundPage from './components/NotFoundPage';
 
-export const metadata: Metadata = {
+export const metadata = {
   title: 'Page not found | 24edu',
-};
+} satisfies Metadata;
 
 export default function NotFound() {
-  return (
-    <main className={styles.page}>
-      <div className={styles.content}>
-        <p className={styles.code}>404</p>
-        <h1 className={styles.title}>Page not found</h1>
-        <p className={styles.description}>Check the web address and try again.</p>
-        <Link className={styles.link} href="/chat">Go to chat</Link>
-      </div>
-    </main>
-  );
+  return <NotFoundPage href="/chat" linkLabel="Go to chat" title={metadata.title} />;
 }
