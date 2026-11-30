@@ -279,7 +279,7 @@ export default function SourcesPage() {
         )}
 
         {isLoadingSources ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: '#6b7280', fontSize: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: 'var(--text-4)', fontSize: 14 }}>
             <SpinnerIcon />
             Loading sources…
           </div>
@@ -312,7 +312,7 @@ export default function SourcesPage() {
             ))}
           </div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px', color: '#6b7280', fontSize: 15, textAlign: 'center' }}>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 24px', color: 'var(--text-4)', fontSize: 15, textAlign: 'center' }}>
             No sources uploaded yet. Use &quot;Add source&quot; to upload one.
           </div>
         )}

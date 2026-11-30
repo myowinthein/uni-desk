@@ -39,6 +39,11 @@
   text-decoration: none;
 }
 
+.page:not([data-admin-recovery]) .adminLink,
+.page[data-admin-recovery] .publicLink {
+  display: none;
+}
+
 .link:hover {
   background: var(--accent-hover);
   color: var(--bg);

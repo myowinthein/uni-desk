@@ -25,11 +25,11 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
         <div
           style={{
             flexShrink: 0,
-            background: '#fef3c7',
-            borderBottom: '1px solid #fde68a',
+            background: 'var(--requested-bg)',
+            borderBottom: '1px solid var(--requested-br)',
             padding: '8px 20px',
             fontSize: 13,
-            color: '#92400e',
+            color: 'var(--requested-text)',
             textAlign: 'center',
           }}
         >
@@ -40,11 +40,11 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
         <div
           style={{
             flexShrink: 0,
-            background: '#d1fae5',
-            borderBottom: '1px solid #a7f3d0',
+            background: 'var(--success-bg)',
+            borderBottom: '1px solid var(--success-br)',
             padding: '8px 20px',
             fontSize: 13,
-            color: '#065f46',
+            color: 'var(--success-text)',
             textAlign: 'center',
           }}
         >

@@ -36,6 +36,9 @@ html.dark .message-length[data-over="true"] { color: #fca5a5; }
   --requested-bg: #fffbeb;
   --requested-br: #fde68a;
   --requested-text: #92400e;
+  --success-bg: #d1fae5;
+  --success-br: #a7f3d0;
+  --success-text: #065f46;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --danger-br: #b91c1c;
@@ -64,6 +67,9 @@ html.dark {
   --requested-bg: #422006;
   --requested-br: #92400e;
   --requested-text: #fde68a;
+  --success-bg: #052e26;
+  --success-br: #0f766e;
+  --success-text: #a7f3d0;
   --danger: #fca5a5;
   --danger-bg: #3b1d29;
   --danger-br: #fca5a5;
@@ -101,6 +107,37 @@ html.dark .theme-icon-moon {
 
 html.dark .theme-icon-sun {
   display: block;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: var(--text-3);
+}
+
+.theme-toggle:hover {
+  background: var(--bg-surface);
+  border-color: var(--field-border);
+}
+
+.theme-toggle:active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.entry-form-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
 
 a {

@@ -261,9 +261,9 @@ function ClearRow({
           disabled={!canClear}
           style={{
             padding: '7px 14px', fontSize: 13, fontWeight: 500,
-            background: !canClear ? '#f3f4f6' : '#fef2f2',
-            color: !canClear ? '#9ca3af' : '#dc2626',
-            border: `1px solid ${!canClear ? '#e5e7eb' : '#fecaca'}`,
+            background: canClear ? 'var(--danger-bg)' : 'var(--bg-surface)',
+            color: canClear ? 'var(--danger)' : 'var(--text-4)',
+            border: `1px solid ${canClear ? 'var(--danger-br)' : 'var(--border)'}`,
             borderRadius: 7, cursor: !canClear ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
           }}
         >

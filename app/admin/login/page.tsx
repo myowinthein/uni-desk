@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -60,7 +61,10 @@ export default function AdminLoginPage() {
           gap: 14,
         }}
       >
-        <h1 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 4px', color: 'var(--text)' }}>Admin login</h1>
+        <div className="entry-form-heading">
+          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: 'var(--text)' }}>Admin login</h1>
+          <ThemeToggle />
+        </div>
 
         {error && (
           <div
