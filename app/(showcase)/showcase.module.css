@@ -11,10 +11,10 @@
 }
 
 .header,
-.headerIdentity,
 .brand,
 .headerActions,
-.headerNav {
+.headerNav,
+.headerTools {
   display: flex;
   align-items: center;
 }
@@ -28,28 +28,28 @@
   border-bottom: 1px solid var(--border-md);
 }
 
-.headerIdentity {
-  flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-}
-
 .brand {
   gap: 0.625rem;
   min-height: 44px;
   color: var(--text);
   font-size: 1.125rem;
   font-weight: 750;
-  text-decoration: none;
 }
 
 .headerActions,
 .headerNav {
   flex-wrap: wrap;
-  gap: 0.25rem clamp(0.75rem, 3vw, 1.5rem);
+}
+
+.headerActions,
+.headerNav,
+.headerTools {
+  gap: 0.25rem clamp(0.375rem, 2vw, 1.5rem);
 }
 
 .headerNav a,
-.release {
+.release,
+.footer a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -62,8 +62,8 @@
 
 .headerNav a:hover,
 .headerNav [aria-current='page'],
-.brand:hover,
-.release:hover {
+.release:hover,
+.footer a:hover {
   color: var(--accent);
 }
 
@@ -79,20 +79,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.footer {
+  padding-block: 0.5rem 1rem;
+  border-top: 1px solid var(--border-md);
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem clamp(1rem, 4vw, 2rem);
+}
+
+.footer a {
+  gap: 0.3rem;
+}
+
 .hero {
   display: grid;
   align-items: center;
   gap: clamp(2rem, 6vw, 4.25rem);
   padding-block: clamp(2rem, 5.5vw, 4.75rem);
-}
-
-.kicker {
-  margin: 0 0 0.875rem;
-  color: var(--accent);
-  font-size: 0.8125rem;
-  font-weight: 750;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
 }
 
 .intro h1,
@@ -159,13 +165,6 @@
 .contents a:hover,
 .guideCopy a:hover {
   text-decoration-thickness: 0.14em;
-}
-
-.photo {
-  margin-top: 1.625rem;
-  border-radius: 0.75rem;
-  aspect-ratio: 3 / 1;
-  background: var(--bg-surface) center / cover no-repeat url('/campus-desk.webp');
 }
 
 .example {

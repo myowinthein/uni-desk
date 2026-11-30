@@ -9,7 +9,7 @@ export function ShowcaseNav() {
 
   return (
     <nav className={styles.headerNav} aria-label="Showcase">
-      <Link href="/guide" aria-current={pathname === '/guide' ? 'page' : undefined}>For users</Link>
+      <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}>For users</Link>
       <Link href="/developers" aria-current={pathname === '/developers' ? 'page' : undefined}>For developers</Link>
     </nav>
   );
