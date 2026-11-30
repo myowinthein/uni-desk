@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, guestSessionsKey, sessionMetaKey, sessionModeKey } from '@/lib/redis';
 import type { SessionMeta, SessionMode } from '@/lib/types';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { getGuestId, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { guestId: string } }
 ) {
   if (!UUID_RE.test(params.guestId)) {
     return NextResponse.json({ error: 'Invalid guest id' }, { status: 400 });
   }
+  const guestId = await getGuestId(req);
+  if (!guestId) return signInAsGuest();
+  if (guestId !== params.guestId) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const ids = (await redis.zrange(guestSessionsKey(params.guestId), 0, -1, {
     rev: true,
   })) as string[];
@@ -25,17 +27,18 @@ export async function GET(
   }
   const results = await p.exec();
 
-  const sessions = ids.map((id, i) => {
+  const sessions = ids.flatMap((id, i) => {
     const score = results[i * 3] as number | null;
     const meta = results[i * 3 + 1] as SessionMeta | null;
     const mode = (results[i * 3 + 2] as SessionMode | null) ?? 'ai';
-    return {
+    if (meta?.guestId !== guestId) return [];
+    return [{
       id,
-      title: meta?.title ?? 'Chat',
-      createdAt: meta?.createdAt ?? new Date().toISOString(),
+      title: meta.title,
+      createdAt: meta.createdAt,
       lastActiveAt: score ? new Date(score).toISOString() : new Date().toISOString(),
       mode,
-    };
+    }];
   });
 
   return NextResponse.json(sessions);

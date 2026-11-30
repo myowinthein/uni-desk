@@ -1,7 +1,9 @@
 'use client';
 
 import { memo, type Ref, type UIEventHandler } from 'react';
-import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import Link from 'next/link';
+import { ExternalReferenceIcon, ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { DEMO_CAMPUS, demoStarterQuestions } from '@/lib/demo-admissions';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 
 const roleLabel: Record<SessionMessage['role'], string> = {
@@ -10,11 +12,6 @@ const roleLabel: Record<SessionMessage['role'], string> = {
   admin: 'Support',
 };
 const typingLabel = 'Support is typing';
-const starterQuestions = [
-  'What should I prepare for a university application?',
-  'How do I find the next intake for my program?',
-  'Where can I find a university’s admissions contact?',
-];
 
 interface MessageListProps {
   messages: SessionMessage[];
@@ -45,6 +42,7 @@ export const MessageList = memo(function MessageList({
           }}
         >
           Waiting for a support agent to join…
+          {' '}<Link href="/profile">Add contact details (optional)</Link>
         </div>
       )}
       {mode === 'human' && (
@@ -88,10 +86,11 @@ export const MessageList = memo(function MessageList({
           <section className="desk-welcome" aria-labelledby="guest-chat-title">
             <span className="desk-mark" aria-hidden="true" />
             <h1 id="guest-chat-title">What would you like to know?</h1>
-            <p>Ask about university programs, admissions, or deadlines.</p>
+            <p>Try the fictional {DEMO_CAMPUS} or ask about a real university.</p>
+            <p className="desk-demo-note">Staff can review demo chats. Leave out personal details.</p>
             {onPrompt && (
               <ul className="desk-prompts">
-                {starterQuestions.map((prompt) => (
+                {demoStarterQuestions.map((prompt) => (
                   <li key={prompt}>
                     <button type="button" onClick={() => onPrompt(prompt)}>{prompt}<span aria-hidden="true">→</span></button>
                   </li>
@@ -118,6 +117,23 @@ export const MessageList = memo(function MessageList({
                 </div>
               ) : (
                 msg.text
+              )}
+              {!!msg.sources?.length && (
+                <details className="desk-answer-sources">
+                  <summary>Sources ({msg.sources.length})</summary>
+                  <ul>
+                    {msg.sources.map((source) => source.kind === 'sample' ? (
+                      <li key={source.id}>
+                        <strong>[{source.id}] {source.title}</strong>
+                        <p>{source.excerpt}</p>
+                      </li>
+                    ) : (
+                      <li key={source.url}>
+                        <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} <ExternalReferenceIcon /></a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </div>
           </div>

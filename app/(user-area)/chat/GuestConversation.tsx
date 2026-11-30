@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { getDeviceInfo, type DeviceInfo } from '@/lib/device-info';
 import { useEventSource } from '@/lib/use-event-source';
@@ -14,10 +13,7 @@ import { messageTooLong } from '@/lib/message-limits';
 import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
 
-export default function GuestConversation({ guestId, hasSources }: {
-  guestId: string; hasSources: boolean | null;
-}) {
-  const router = useRouter();
+export default function GuestConversation({ guestId }: { guestId: string }) {
   const {
     sessions,
     setSessions,
@@ -28,6 +24,8 @@ export default function GuestConversation({ guestId, hasSources }: {
 
   const [session, setSession] = useState<{ id: string; fresh: boolean } | null>(null);
   const sessionId = session?.id ?? null;
+  const [persistedSessionId, setPersistedSessionId] = useState<string | null>(null);
+  const isPersisted = session !== null && (!session.fresh || persistedSessionId === sessionId);
   const [messages, setMessages] = useState<SessionMessage[]>([]);
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
@@ -105,6 +103,7 @@ export default function GuestConversation({ guestId, hasSources }: {
   const fetchSession = useCallback(async (id: string, signal?: AbortSignal, preserveOptimistic = false) => {
     const previous = confirmedMessages.current;
     const res = await fetch(`/api/session/${id}`, { signal, cache: 'no-store' });
+    if (res.status === 404) return [];
     if (!res.ok) return null;
     const data = (await res.json()) as { messages: SessionMessage[]; mode: SessionMode };
     if (!Array.isArray(data?.messages)) return null;
@@ -160,7 +159,7 @@ export default function GuestConversation({ guestId, hasSources }: {
     };
   }, [session, refreshSession]);
 
-  useEventSource(sessionId ? `/api/session/${sessionId}/stream` : null, (e) => {
+  useEventSource(isPersisted ? `/api/session/${sessionId}/stream` : null, (e) => {
     try {
       const data = JSON.parse(e.data);
       if (data.typing) {
@@ -178,7 +177,7 @@ export default function GuestConversation({ guestId, hasSources }: {
     } catch (err) { console.error('SSE parse error', err); }
   }, () => {
     if (sessionId) refreshSession(sessionId, true);
-  });
+  }, true);
 
   const fetchSessions = useCallback(async () => {
     const res = await fetch(`/api/guest/${guestId}/sessions`);
@@ -244,15 +243,21 @@ export default function GuestConversation({ guestId, hasSources }: {
       if (signal.aborted) return;
       if (resp?.ok) {
         retryTurn.current = null;
-        if (isNewSession) fetchSessions().catch(console.error);
+        if (!isPersisted) {
+          setPersistedSessionId(sessionId);
+          await checkHistory();
+        }
+        if (!signal.aborted && isNewSession) fetchSessions().catch(console.error);
         return;
       }
 
       const failure = await resp?.json().catch(() => null);
-      const history = await checkHistory();
+      const rejected = resp?.status === 429 || resp?.status === 401;
+      const history = rejected ? [] : await checkHistory();
       if (signal.aborted) return;
       const savedByApi = (resp?.status === 503 || resp?.status === 409) && failure?.messageSaved === true;
       if (savedByApi || hasSavedTurn(history)) {
+        setPersistedSessionId(sessionId);
         retryTurn.current = null;
         const unavailable = failure?.code === 'AI_RATE_LIMITED'
           ? 'Your message was saved, but the AI reached its request limit.'
@@ -267,7 +272,10 @@ export default function GuestConversation({ guestId, hasSources }: {
         setSessions((prev) => prev.filter((entry) => entry !== optimisticSession));
       }
       setInputText((current) => current || inputText);
-      setActionError(history === null ? unknownDelivery : 'Could not send your message. Please try again.');
+      if (rejected) retryTurn.current = null;
+      setActionError(rejected
+        ? failure?.error ?? 'Could not send your message. Try again.'
+        : history === null ? unknownDelivery : 'Could not send your message. Please try again.');
     } finally {
       if (sendRequest.current === controller) {
         sendRequest.current = null;
@@ -339,88 +347,52 @@ export default function GuestConversation({ guestId, hasSources }: {
     }
   };
 
-  if (sessionId === null || hasSources === null) return <ChatLoading />;
+  if (sessionId === null) return <ChatLoading />;
 
   return (
     <>
-      {!hasSources && mode === 'ai' ? (
+      <MessageList
+        messages={messages}
+        mode={mode}
+        pendingStatus={pendingStatus}
+        historyRef={historyRef}
+        onHistoryScroll={onHistoryScroll}
+        onPrompt={inputText ? undefined : selectPrompt}
+      />
+      {actionError && (
         <div
+          role="alert"
           style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 14,
-            textAlign: 'center',
-            padding: 24,
+            flexShrink: 0,
+            margin: '0 16px 4px',
+            padding: '8px 12px',
+            fontSize: 13,
+            color: 'var(--text)',
+            background: 'rgba(220,38,38,0.08)',
+            borderRadius: 8,
           }}
         >
-          <div style={{ fontSize: 15, color: 'var(--text-3)', maxWidth: 340 }}>
-            No data sources have been uploaded yet. Add a source to start chatting.
-          </div>
-          <button
-            onClick={() => router.push('/sources')}
-            style={{
-              padding: '9px 16px',
-              fontSize: 14,
-              fontWeight: 500,
-              background: '#111827',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 8,
-              cursor: 'pointer',
-            }}
-          >
-            Go to Sources
-          </button>
+          {actionError}
         </div>
-      ) : (
-        <>
-          <MessageList
-            messages={messages}
-            mode={mode}
-            pendingStatus={pendingStatus}
-            historyRef={historyRef}
-            onHistoryScroll={onHistoryScroll}
-            onPrompt={inputText ? undefined : selectPrompt}
-          />
-          {actionError && (
-            <div
-              role="alert"
-              style={{
-                flexShrink: 0,
-                margin: '0 16px 4px',
-                padding: '8px 12px',
-                fontSize: 13,
-                color: 'var(--text)',
-                background: 'rgba(220,38,38,0.08)',
-                borderRadius: 8,
-              }}
-            >
-              {actionError}
-            </div>
-          )}
-          {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
-          <ChatInput
-            inputText={inputText}
-            isLoading={isLoading}
-            summarizing={summarizing}
-            hasMessages={messages.length > 0}
-            selectedModel={selectedModel}
-            mode={mode}
-            textareaRef={textareaRef}
-            onInputChange={setInputText}
-            onSend={sendMessage}
-            onRequestHuman={requestHuman}
-            onSwitchToAI={switchToAI}
-            onModelSelect={setSelectedModel}
-            onSummarize={summarize}
-            onEnd={endChat}
-            onNewChat={() => setPendingSession('new')}
-          />
-        </>
       )}
+      {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
+      <ChatInput
+        inputText={inputText}
+        isLoading={isLoading}
+        summarizing={summarizing}
+        hasMessages={isPersisted && messages.length > 0}
+        selectedModel={selectedModel}
+        mode={mode}
+        textareaRef={textareaRef}
+        onInputChange={setInputText}
+        onSend={sendMessage}
+        onRequestHuman={requestHuman}
+        onSwitchToAI={switchToAI}
+        onModelSelect={setSelectedModel}
+        onSummarize={summarize}
+        onEnd={endChat}
+        onNewChat={() => setPendingSession('new')}
+      />
     </>
   );
 }

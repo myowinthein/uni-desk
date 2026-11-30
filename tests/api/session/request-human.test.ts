@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { guestCookie } from '@/tests/helpers/guest-cookie'
 
 const redisMocks = vi.hoisted(() => ({
   set: vi.fn().mockResolvedValue('OK'),
@@ -25,11 +26,10 @@ import { POST } from '@/app/api/session/[id]/request-human/route'
 
 const SESSION = '550e8400-e29b-41d4-a716-446655440000'
 
-function makeReq(body: unknown, sessionId = SESSION) {
+function makeReq(sessionId = SESSION) {
   return new NextRequest(`http://localhost/api/session/${sessionId}/request-human`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: { Cookie: guestCookie },
   })
 }
 function makeParams(id = SESSION) {
@@ -38,68 +38,45 @@ function makeParams(id = SESSION) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  redisMocks.get.mockResolvedValue(null)
+  redisMocks.get.mockReset().mockResolvedValue(null)
 })
 
 describe('POST /api/session/[id]/request-human — input validation', () => {
   it('returns 400 for a non-UUID session id', async () => {
-    const res = await POST(makeReq({}, 'sess-0001'), makeParams('sess-0001'))
+    const res = await POST(makeReq('sess-0001'), makeParams('sess-0001'))
     expect(res.status).toBe(400)
   })
 })
 
-describe('POST /api/session/[id]/request-human — ownership check', () => {
-  it('returns 403 when guestId does not match stored meta.guestId', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce(null)                     // mode
-      .mockResolvedValueOnce([])                       // messages
-      .mockResolvedValueOnce({ guestId: 'real-guest' }) // meta
-    const res = await POST(makeReq({ guestId: 'attacker-guest' }), makeParams())
-    expect(res.status).toBe(403)
-  })
+const GUEST = '11111111-2222-3333-4444-555555555555'
 
-  it('proceeds when guestId matches stored meta.guestId', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce({ guestId: 'guest-abc' })
-    const res = await POST(makeReq({ guestId: 'guest-abc' }), makeParams())
-    expect(res.status).toBe(200)
+function storedSession(mode: string | null) {
+  redisMocks.get.mockImplementation(async (key: string) => {
+    if (key.startsWith('guest:token:')) return GUEST
+    if (key.endsWith(':meta')) return { guestId: GUEST }
+    if (key.endsWith(':mode')) return mode
+    return []
   })
+}
+
+it('cannot request staff for a conversation owned by someone else', async () => {
+  redisMocks.get.mockResolvedValueOnce(GUEST).mockResolvedValueOnce({ guestId: 'another-owner' })
+  const response = await POST(makeReq(), makeParams())
+  expect(response.status).toBe(404)
+  expect(redisMocks.set).not.toHaveBeenCalled()
 })
 
-describe('POST /api/session/[id]/request-human — mode idempotency', () => {
-  it('requests human support without a guestId when current mode is null', async () => {
-    const res = await POST(makeReq({}), makeParams())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true })
-    expect(redisMocks.set).toHaveBeenCalledWith(`session:${SESSION}:mode`, 'requested')
-  })
+it.each([null, 'ai'])('requests staff for the owner when the mode is %s', async (mode) => {
+  storedSession(mode)
+  const response = await POST(makeReq(), makeParams())
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ ok: true })
+  expect(redisMocks.set).toHaveBeenCalledWith(`session:${SESSION}:mode`, 'requested')
+})
 
-  it('writes "requested" mode when current mode is "ai"', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce('ai')  // mode
-      .mockResolvedValueOnce([])    // messages
-      .mockResolvedValueOnce(null)  // meta
-    await POST(makeReq({}), makeParams())
-    expect(redisMocks.set).toHaveBeenCalledWith(`session:${SESSION}:mode`, 'requested')
-  })
-
-  it('does NOT write mode when already "requested"', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce('requested')
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce(null)
-    await POST(makeReq({}), makeParams())
-    expect(redisMocks.set).not.toHaveBeenCalled()
-  })
-
-  it('does NOT write mode when already "human"', async () => {
-    redisMocks.get
-      .mockResolvedValueOnce('human')
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce(null)
-    await POST(makeReq({}), makeParams())
-    expect(redisMocks.set).not.toHaveBeenCalled()
-  })
+it.each(['requested', 'human'])('keeps the existing %s conversation mode', async (mode) => {
+  storedSession(mode)
+  const response = await POST(makeReq(), makeParams())
+  expect(response.status).toBe(200)
+  expect(redisMocks.set).not.toHaveBeenCalled()
 })

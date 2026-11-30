@@ -176,7 +176,7 @@ export function ChatInput({
           )}
         </button>}
 
-        {mode === 'ai' && (
+        {hasMessages && mode === 'ai' && (
           <button onClick={onRequestHuman} style={toolbarBtnStyle}>
             💬 Talk to human
           </button>
@@ -187,12 +187,12 @@ export function ChatInput({
           </button>
         )}
 
-        <button
+        {hasMessages && <button
           onClick={onEnd}
           style={{ ...toolbarBtnStyle, color: 'var(--danger)', borderColor: 'var(--danger-br)' }}
         >
           End chat
-        </button>
+        </button>}
 
         <div
           ref={modelContainerRef}

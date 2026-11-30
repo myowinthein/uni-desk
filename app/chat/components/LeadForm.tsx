@@ -30,11 +30,11 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
         <div className="desk-enrollment-form">
           <div className="desk-enrollment-intro">
             <div className="entry-form-heading">
-              <h1>Before we chat</h1>
+              <h1>Add a demo profile</h1>
               <ThemeToggle />
             </div>
             <p>
-              This is a demo. Use a fictional name and test contact details to start chatting.
+              A profile is optional. Use a fictional name and test contact details.
             </p>
           </div>
 
@@ -174,7 +174,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
               disabled={submitting}
               className="desk-primary desk-enrollment-submit"
             >
-              {submitting ? 'Saving…' : 'Start chatting →'}
+              {submitting ? 'Saving…' : 'Save profile'}
             </button>
           </form>
         </div>

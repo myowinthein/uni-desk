@@ -13,6 +13,8 @@ vi.mock('@google/generative-ai', () => ({
   }),
 }))
 
+vi.mock('@/lib/admin-auth', () => ({ verifyAdminToken: vi.fn(async () => true) }))
+
 const mockGet = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/redis', () => ({
