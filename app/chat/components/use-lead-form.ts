@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { LeadData } from '@/lib/types';
 import { validate, type FormFields, type FieldKey, type FormErrors } from './lead-form-data';
 
 const EMPTY_FIELDS: FormFields = {
@@ -8,7 +9,7 @@ const EMPTY_FIELDS: FormFields = {
   intakeMonth: '', intakeYear: '',
 };
 
-export function useLeadForm(guestId: string | null, onSuccess: () => void) {
+export function useLeadForm(guestId: string | null, onSuccess: (lead: LeadData) => void) {
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -71,7 +72,8 @@ export function useLeadForm(guestId: string | null, onSuccess: () => void) {
         setServerError(data.error ?? 'Something went wrong. Please try again.');
         return;
       }
-      onSuccess();
+      const { lead } = await res.json() as { lead: LeadData };
+      onSuccess(lead);
     } catch {
       setServerError('Network error. Please try again.');
     } finally {

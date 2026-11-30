@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { SessionRow } from '@/app/chat/constants';
+import type { LeadData } from '@/lib/types';
 
 const LS_GUEST_ID = 'chat:guestId';
 
@@ -31,9 +32,8 @@ interface ContextValue {
   sessionsLoaded: boolean;
   activeSessionId: string | null;
   setActiveSessionId: Dispatch<SetStateAction<string | null>>;
-  leadSubmitted: boolean | null;
-  setLeadSubmitted: Dispatch<SetStateAction<boolean | null>>;
-  leadName: string | null;
+  lead: LeadData | null | undefined;
+  setLead: (lead: LeadData) => void;
   // Signal for layout → chat page navigation. 'new' = new chat, string = session id.
   pendingSession: string | 'new' | null;
   setPendingSession: Dispatch<SetStateAction<string | 'new' | null>>;
@@ -46,9 +46,9 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [leadSubmitted, setLeadSubmitted] = useState<boolean | null>(null);
-  const [leadName, setLeadName] = useState<string | null>(null);
+  const [lead, setLead] = useState<LeadData | null>();
   const [pendingSession, setPendingSession] = useState<string | 'new' | null>(null);
+  const hasLead = Boolean(lead);
 
   useEffect(() => {
     const gid = getOrCreateGuestId();
@@ -57,30 +57,37 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
     const { signal } = ac;
 
     fetch(`/api/guest/${gid}/lead`, { signal })
-      .then(async (r) => {
-        if (!r.ok) { setLeadSubmitted(false); return; }
-        setLeadSubmitted(true);
-        const lead = await r.json() as { name?: string };
-        if (lead?.name) setLeadName(lead.name);
+      .then((r) => (r.ok ? r.json() as Promise<LeadData> : null))
+      .then((record) => {
+        if (!signal.aborted) setLead(record);
       })
-      .catch((err) => { if (err?.name !== 'AbortError') setLeadSubmitted(false); });
-
-    fetch(`/api/guest/${gid}/sessions`, { signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list: SessionRow[]) => {
-        setSessions(Array.isArray(list) ? list : []);
-        setSessionsLoaded(true);
-      })
-      .catch((err) => { if (err?.name !== 'AbortError') setSessionsLoaded(true); });
+      .catch(() => { if (!signal.aborted) setLead(null); });
 
     return () => ac.abort();
   }, []);
+
+  useEffect(() => {
+    if (!guestId || !hasLead) return;
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    fetch(`/api/guest/${guestId}/sessions`, { signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: SessionRow[]) => {
+        if (signal.aborted) return;
+        setSessions(Array.isArray(list) ? list : []);
+        setSessionsLoaded(true);
+      })
+      .catch(() => { if (!signal.aborted) setSessionsLoaded(true); });
+
+    return () => ac.abort();
+  }, [guestId, hasLead]);
 
   return (
     <Ctx.Provider value={{
       guestId, sessions, setSessions, sessionsLoaded,
       activeSessionId, setActiveSessionId,
-      leadSubmitted, setLeadSubmitted, leadName,
+      lead, setLead,
       pendingSession, setPendingSession,
     }}>
       {children}

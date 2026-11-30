@@ -103,7 +103,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           if (s.mode === 'requested' && prevModesRef.current[s.id] !== 'requested') {
             new Notification('Support requested', {
               body: `${s.name || `Guest #${s.guestId.slice(0, 8)}`} needs a human agent`,
-              icon: '/favicon.ico',
+              icon: '/icon.png',
             });
           }
         });

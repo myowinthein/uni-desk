@@ -6,10 +6,11 @@ import {
 } from './lead-form-data';
 import { useLeadForm } from './use-lead-form';
 import { ThemeToggle } from './ThemeToggle';
+import type { LeadData } from '@/lib/types';
 
 interface LeadFormProps {
   guestId: string;
-  onComplete: () => void;
+  onComplete: (lead: LeadData) => void;
 }
 
 const req = <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>;

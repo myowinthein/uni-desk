@@ -44,5 +44,5 @@ export async function POST(req: NextRequest) {
     redis.zadd(LEADS_ALL_KEY, { score: Date.now(), member: guestId }),
   ]);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, lead });
 }

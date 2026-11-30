@@ -12,7 +12,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     sessions,
     sessionsLoaded,
     activeSessionId,
-    leadSubmitted, leadName,
+    lead,
     setPendingSession,
   } = useUserArea();
   const router = useRouter();
@@ -21,7 +21,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const isProfile = pathname === '/profile';
 
   // Lead form: full-screen, no sidebar or nav
-  if (isChat && leadSubmitted === false) {
+  if (isChat && lead === null) {
     return (
       <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
         {children}
@@ -34,8 +34,8 @@ function Shell({ children }: { children: React.ReactNode }) {
       <ChatSidebar
         sessions={sessions}
         sessionId={isChat ? activeSessionId : null}
-        name={leadName}
-        loading={!sessionsLoaded}
+        name={lead?.name}
+        loading={lead === undefined || Boolean(lead && !sessionsLoaded)}
         onNewChat={() => {
           setPendingSession('new');
           if (!isChat) router.push('/chat');
@@ -48,7 +48,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <div className="app-shell-content">
         <nav className="app-nav" aria-label="Student navigation">
           <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>💬 Chat</Link>
-          {leadSubmitted === true && (
+          {lead && (
             <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>👤 Profile</Link>
           )}
           <ThemeToggle />
