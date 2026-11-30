@@ -1,5 +1,5 @@
 name: Share feedback
-description: Suggest an improvement or clearer guidance for the 24edu demo.
+description: Suggest an improvement or clearer guidance for the Uni Desk demo.
 body:
   - type: markdown
     attributes:

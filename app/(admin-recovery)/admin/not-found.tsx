@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import NotFoundPage from '@/app/components/NotFoundPage';
 
 export const metadata = {
-  title: 'Page not found | 24edu Admin',
+  title: 'Page not found | Uni Desk Admin',
 } satisfies Metadata;
 
 export default function AdminNotFound() {

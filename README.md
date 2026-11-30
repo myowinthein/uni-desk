@@ -1,8 +1,10 @@
-# 24edu _(24edu-demo)_
+# Uni Desk
 
-University-information chatbot with guest lead capture, Gemini answers and live admin takeover.
+University Q&A showcase with AI answers and live staff handoff.
 
-24edu is an internal demo built with Next.js 14, React 18 and TypeScript. It uses Upstash Redis/Vector for conversation storage, retrieval and live updates. The application displays "24edu"; the repository and package are named `24edu-demo`.
+Uni Desk shows how Gemini, vector retrieval from uploaded spreadsheets, and web grounding work together in a university chatbot. I use this project to evaluate new integrations that could improve answer quality, make sources easier to verify, or help staff support students.
+
+The demo uses Next.js 14, React 18, and TypeScript. Upstash Redis stores conversations and supports live updates, and Upstash Vector provides retrieval.
 
 ## Table of Contents
 
@@ -97,7 +99,7 @@ Project boundaries and implementation contracts are documented in [AGENTS.md](AG
 
 ## Contributing
 
-Use the repository's [issue chooser](https://github.com/myowinthein/24edu-demo/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private conversations and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
+Use the repository's [issue chooser](https://github.com/myowinthein/uni-desk/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private conversations and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
 
 ## License
 
