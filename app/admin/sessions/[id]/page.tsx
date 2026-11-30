@@ -22,7 +22,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const historyRef = useMessageScroll(messages);
+  const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastTypingSentRef = useRef(0);
   const snapshotRequest = useRef<AbortController | null>(null);
@@ -86,6 +86,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       textareaRef.current?.focus();
       return;
     }
+    followLatest();
     setSending(true);
     setInputText('');
     setActionError(null);
@@ -191,7 +192,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       )}
 
       {/* Messages */}
-      <div ref={historyRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div ref={historyRef} onScroll={onHistoryScroll} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {messages.map((msg) => (
             <div
