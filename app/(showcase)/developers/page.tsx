@@ -1,0 +1,138 @@
+import type { Metadata } from 'next';
+import styles from '../showcase.module.css';
+
+export const metadata: Metadata = {
+  title: 'Developer guide | Uni Desk',
+  description: 'Run Uni Desk locally and explore its spreadsheet retrieval, Gemini grounding, and live handoff architecture.',
+  alternates: { canonical: '/developers' },
+};
+
+const commands = [
+  ['npm run dev', 'Start the development server on port 3000.'],
+  ['npm run build', 'Create and type-check the production build.'],
+  ['npm start', 'Serve the production build locally after building.'],
+  ['npm test', 'Run the Vitest suite with mocked integrations.'],
+  ['npm test -- tests/api/chat.test.ts', 'Run only the public chat API tests.'],
+  ['npm run test:watch', 'Rerun tests as files change.'],
+  ['npm run test:coverage', 'Generate a coverage report.'],
+  ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
+  ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
+];
+
+export default function DeveloperGuide() {
+  return (
+    <>
+      <section className={styles.developerIntro} aria-labelledby="developer-title">
+        <h1 id="developer-title">Inside Uni Desk</h1>
+        <p className={styles.lede}>
+          Follow a question from spreadsheet retrieval to a Gemini answer, then see how a live conversation moves between AI and staff.
+        </p>
+        <nav className={styles.contents} aria-label="Developer guide sections">
+          <a href="#answer-pipeline">AI pipeline</a>
+          <a href="#stack">Tech stack</a>
+          <a href="#local-setup">Local setup</a>
+          <a href="#environment">Environment</a>
+          <a href="#commands">Commands</a>
+        </nav>
+      </section>
+
+      <section className={styles.guideSection} id="answer-pipeline" aria-labelledby="pipeline-title">
+        <h2 id="pipeline-title">How an answer is built</h2>
+        <div className={styles.guideCopy}>
+          <ol className={styles.steps}>
+            <li>
+              <strong>Retrieve evidence.</strong> When an admin uploads a CSV or Excel file, Uni Desk indexes it in Upstash Vector so public chat can retrieve relevant excerpts.
+              The Demo Workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Text search can still run if vector retrieval fails.
+            </li>
+            <li>
+              <strong>Generate and cite.</strong> Gemini draws on retrieved evidence and recent conversation context.
+              The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
+              Workspace answers use the uploaded rows and cite the supporting file, sheet, and row when available.
+            </li>
+            <li>
+              <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
+              Redis publishes updates and server-sent events deliver them to the views. Returning the conversation to AI resumes generation for new questions.
+            </li>
+          </ol>
+          <details className={styles.disclosure}>
+            <summary>Where to look in the code</summary>
+            <div className={styles.detailBody}>
+              <p><code>app/api/chat/route.ts</code> handles guest turns and grounding. It uses a client message ID to recognize a retry of a saved turn.</p>
+              <p><code>lib/workspace/sources.ts</code> and <code>lib/workspace/answer.ts</code> handle the workspace’s retrieval and citations.</p>
+              <p><code>app/workspace/(authenticated)/layout.tsx</code> shares the signed-in view across the Student and Staff routes, keeping the chat data and live connection in place when switching.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section className={styles.guideSection} id="stack" aria-labelledby="stack-title">
+        <h2 id="stack-title">Tech stack</h2>
+        <dl className={styles.reference}>
+          <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
+          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, and SheetJS for Excel.</dd></div>
+          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Demo Workspace data. Production uses Neon for PostgreSQL.</dd></div>
+          <div><dt>Workspace sign-in</dt><dd>Better Auth verifies email sign-in links sent by Resend.</dd></div>
+          <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
+        </dl>
+      </section>
+
+      <section className={styles.guideSection} id="local-setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Run it locally</h2>
+        <div className={styles.guideCopy}>
+          <h3>Requirements</h3>
+          <p>Use Node.js 22.12 or newer in the 22.x series and npm. You’ll need a Gemini API key, an Upstash Vector index with text embeddings, and Redis REST and TCP access to the same database.</p>
+          <ol className={styles.steps}>
+            <li>
+              <strong>Install from a clean checkout.</strong>
+              <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
+            </li>
+            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL and Resend if you want to try Demo Workspace.</li>
+            <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Try the public chat at <code>/chat</code>, or sign in at <code>/admin/login</code> to upload a sample source.</li>
+          </ol>
+          <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
+        </div>
+      </section>
+
+      <section className={styles.guideSection} id="environment" aria-labelledby="environment-title">
+        <h2 id="environment-title">Environment files</h2>
+        <div className={styles.guideCopy}>
+          <p><code>.env.local.example</code> lists variable names and placeholders. Put real values in the Git-ignored <code>.env.local</code>. Use development service credentials if you want to keep test data separate from production.</p>
+          <details className={styles.disclosure}>
+            <summary>Core variables</summary>
+            <div className={styles.detailBody}>
+              <dl className={styles.reference}>
+                <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>The admin username and the SHA-256 hexadecimal digest of its password.</dd></div>
+                <div><dt><code>GEMINI_API_KEY</code></dt><dd>Access to the Gemini models in <code>app/chat/constants.ts</code>.</dd></div>
+                <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> names also work.</dd></div>
+                <div><dt><code>REDIS_URL</code></dt><dd>The TCP URL for subscribers. It must point to the same Redis database as the REST credentials.</dd></div>
+                <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>The vector index endpoint and token for indexing and search.</dd></div>
+              </dl>
+              <p>Supply Redis REST and Vector credentials for the production build as well as runtime.</p>
+            </div>
+          </details>
+          <details className={styles.disclosure}>
+            <summary>Optional Demo Workspace setup</summary>
+            <div className={styles.detailBody}>
+              <p>Run <code>db/001-demo-workspaces.sql</code> once in the SQL console for a new PostgreSQL database before enabling workspace sign-in.</p>
+              <dl className={styles.reference}>
+                <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
+                <div><dt><code>WORKSPACE_AUTH_URL</code></dt><dd>The origin used in emailed links. Use <code>http://localhost:3000</code> locally and the deployed HTTPS origin on Vercel.</dd></div>
+                <div><dt><code>WORKSPACE_AUTH_SECRET</code></dt><dd>A private random value of at least 32 characters for Better Auth.</dd></div>
+                <div><dt><code>WORKSPACE_EMAIL_FROM</code> and <code>RESEND_API_KEY</code></dt><dd>The sender address on a Resend-verified domain and its API key.</dd></div>
+              </dl>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section className={styles.guideSection} id="commands" aria-labelledby="commands-title">
+        <h2 id="commands-title">Command reference</h2>
+        <dl className={styles.reference}>
+          {commands.map(([command, purpose]) => (
+            <div key={command}><dt><code>{command}</code></dt><dd>{purpose}</dd></div>
+          ))}
+        </dl>
+      </section>
+    </>
+  );
+}
