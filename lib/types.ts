@@ -25,6 +25,7 @@ export interface SessionMessage {
   role: 'guest' | 'ai' | 'admin';
   text: string;
   timestamp: string;
+  clientMessageId?: string;
 }
 
 export interface SessionRow {

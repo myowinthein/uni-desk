@@ -50,6 +50,7 @@ import type { SessionMessage, SessionMode } from '@/lib/types'
 
 const VALID_SESSION = '550e8400-e29b-41d4-a716-446655440000'
 const VALID_GUEST   = '6ba7b810-9dad-11d1-80b4-00c04fd430c8'
+const CLIENT_MESSAGE = 'ea66f45d-eefa-4fa6-bf9c-da8d1aadc129'
 
 function makeReq(body: unknown) {
   return new NextRequest('http://localhost/api/chat', {
@@ -370,12 +371,17 @@ describe('POST /api/chat — Gemini error handling', () => {
         sendMessage: vi.fn().mockRejectedValue(new Error('Gemini overloaded')),
       }),
     })
-    const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION }))
+    const res = await POST(makeReq({
+      message: 'hello', sessionId: VALID_SESSION, clientMessageId: CLIENT_MESSAGE,
+    }))
     expect(res.status).toBe(503)
     const body = await res.json()
     expect(body.error).toMatch(/temporarily unavailable/i)
+    expect(body).toMatchObject({ code: 'AI_UNAVAILABLE', messageSaved: true })
     expect(mockGetGenerativeModel).toHaveBeenCalledTimes(MODELS.length)
-    const guestOnly = [{ role: 'guest', text: 'hello', timestamp: expect.any(String) }]
+    const guestOnly = [{
+      role: 'guest', text: 'hello', timestamp: expect.any(String), clientMessageId: CLIENT_MESSAGE,
+    }]
     expect(redisMocks.set.mock.calls.filter(([key]) => key === 'session:' + VALID_SESSION + ':messages'))
       .toEqual([['session:' + VALID_SESSION + ':messages', guestOnly]])
     expect(publishSession).toHaveBeenCalledExactlyOnceWith(VALID_SESSION, { messages: guestOnly, mode: 'ai' })
@@ -393,6 +399,7 @@ describe('POST /api/chat — Gemini error handling', () => {
     expect(res.status).toBe(503)
     const body = await res.json()
     expect(body.error).toMatch(/request limit reached/i)
+    expect(body).toMatchObject({ code: 'AI_RATE_LIMITED', messageSaved: true })
   })
 
   it('falls through to the next model in MODELS when the first attempt fails', async () => {
@@ -409,6 +416,35 @@ describe('POST /api/chat — Gemini error handling', () => {
     expect(body.text).toBe('fallback response')
     expect(mockGetGenerativeModel).toHaveBeenCalledTimes(2)
   })
+})
+
+it('rejects an already saved send without writing or generating another turn', async () => {
+  const messages: SessionMessage[] = [
+    { role: 'guest', text: 'hello', timestamp: '2026-01-01T00:00:00.000Z', clientMessageId: CLIENT_MESSAGE },
+  ]
+  redisMocks.get.mockImplementation(async (key: string) =>
+    key === `session:${VALID_SESSION}:messages` ? structuredClone(messages) : 'ai'
+  )
+
+  const retry = await POST(makeReq({
+    message: 'hello', sessionId: VALID_SESSION, clientMessageId: CLIENT_MESSAGE,
+  }))
+  expect(retry.status).toBe(409)
+  expect(await retry.json()).toMatchObject({ messageSaved: true })
+  expect(redisMocks.set).not.toHaveBeenCalled()
+  expect(publishSession).not.toHaveBeenCalled()
+  expect(mockGetGenerativeModel).not.toHaveBeenCalled()
+
+  const newMessageId = '10a1eb90-1254-41cc-9006-d966838638f8'
+  const next = await POST(makeReq({
+    message: 'hello', sessionId: VALID_SESSION, clientMessageId: newMessageId,
+  }))
+  expect(next.status).toBe(200)
+  expect(redisMocks.set).toHaveBeenCalledWith(`session:${VALID_SESSION}:messages`, [
+    ...messages,
+    { role: 'guest', text: 'hello', timestamp: expect.any(String), clientMessageId: newMessageId },
+    { role: 'ai', text: 'AI response', timestamp: expect.any(String) },
+  ])
 })
 
 describe('POST /api/chat — model validation', () => {

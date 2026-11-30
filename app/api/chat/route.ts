@@ -52,12 +52,13 @@ const genAI = process.env.GEMINI_API_KEY
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
-  const { message, sessionId, guestId, model, deviceInfo } = (await req.json()) as {
+  const { message, sessionId, guestId, model, deviceInfo, clientMessageId } = (await req.json()) as {
     message: string;
     sessionId: string;
     guestId?: string;
     model?: string;
     deviceInfo?: Record<string, string>;
+    clientMessageId?: unknown;
   };
 
   if (!message || typeof message !== 'string' || message.length > MAX_MESSAGE_LENGTH) {
@@ -68,6 +69,9 @@ export async function POST(req: NextRequest) {
   }
   if (guestId && !UUID_RE.test(guestId)) {
     return NextResponse.json({ error: 'Invalid guestId' }, { status: 400 });
+  }
+  if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !UUID_RE.test(clientMessageId))) {
+    return NextResponse.json({ error: 'Invalid clientMessageId' }, { status: 400 });
   }
 
   const now = Date.now();
@@ -80,11 +84,20 @@ export async function POST(req: NextRequest) {
   const mode = storedMode ?? 'ai';
   const isFirstMessage = messages.length === 0;
 
+  if (clientMessageId && messages.some((entry) => entry.role === 'guest' && entry.clientMessageId === clientMessageId)) {
+    return NextResponse.json({ error: 'Message already saved', messageSaved: true }, { status: 409 });
+  }
+
   if (mode === 'ai' && !genAI) {
     return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 });
   }
 
-  messages.push({ role: 'guest', text: message, timestamp: new Date().toISOString() });
+  messages.push({
+    role: 'guest',
+    text: message,
+    timestamp: new Date().toISOString(),
+    ...(clientMessageId ? { clientMessageId } : {}),
+  });
 
   const extraWrites: Promise<unknown>[] = [];
   if (guestId) {
@@ -210,7 +223,11 @@ export async function POST(req: NextRequest) {
     const message = isQuota
       ? 'Request limit reached. Please wait a moment and try again.'
       : 'AI temporarily unavailable, please try again.';
-    return NextResponse.json({ error: message }, { status: 503 });
+    return NextResponse.json({
+      error: message,
+      code: isQuota ? 'AI_RATE_LIMITED' : 'AI_UNAVAILABLE',
+      messageSaved: true,
+    }, { status: 503 });
   }
 
   messages.push({ role: 'ai', text, timestamp: new Date().toISOString() });
