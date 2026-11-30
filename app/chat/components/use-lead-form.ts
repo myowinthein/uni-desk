@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { validate, type FormFields, type FieldKey, type FormErrors } from './lead-form-data';
 
 const EMPTY_FIELDS: FormFields = {
@@ -13,6 +13,15 @@ export function useLeadForm(guestId: string | null, onSuccess: () => void) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const formId = useId();
+  const fieldId = (key: FieldKey) => `${formId}-${key}`;
+  const errorId = (key: FieldKey) => `${fieldId(key)}-error`;
+  const fieldProps = (key: FieldKey) => ({
+    id: fieldId(key),
+    required: true,
+    'aria-invalid': errors[key] ? true : undefined,
+    'aria-describedby': errors[key] ? errorId(key) : undefined,
+  });
 
   const set = (key: FieldKey) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -60,5 +69,5 @@ export function useLeadForm(guestId: string | null, onSuccess: () => void) {
     }
   };
 
-  return { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit };
+  return { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps };
 }

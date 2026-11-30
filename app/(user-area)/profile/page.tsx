@@ -12,12 +12,12 @@ import {
 import { useLeadForm } from '@/app/chat/components/use-lead-form';
 import { parsePhone, parseIntake } from './parsers';
 
-const req = <span style={{ color: 'var(--danger)' }}>*</span>;
+const req = <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>;
 
 export default function ProfilePage() {
   const { guestId } = useUserArea();
   const [status, setStatus] = useState<'loading' | 'no-data' | 'ready' | 'saved'>('loading');
-  const { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit } =
+  const { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps } =
     useLeadForm(guestId, () => setStatus('saved'));
 
   useEffect(() => {
@@ -84,75 +84,78 @@ export default function ProfilePage() {
 
         {status === 'ready' && (
           <form onSubmit={handleSubmit} noValidate>
+            <p className="required-fields-note">Fields marked with an asterisk (*) are required.</p>
             {/* Row 1: Name + Email */}
             <div className="lead-field-grid" style={{ marginBottom: 16 }}>
               <div>
-                <label style={labelStyle}>Full name {req}</label>
-                <input style={{ ...inputStyle, borderColor: border(!!errors.name) }} type="text" value={fields.name} onChange={set('name')} placeholder="e.g. Ahmad Firdaus" />
-                {errors.name && <p style={errStyle}>{errors.name}</p>}
+                <label htmlFor={fieldId('name')} style={labelStyle}>Full name {req}</label>
+                <input style={{ ...inputStyle, borderColor: border(!!errors.name) }} type="text" {...fieldProps('name')} value={fields.name} onChange={set('name')} placeholder="e.g. Ahmad Firdaus" />
+                {errors.name && <p id={errorId('name')} style={errStyle}>{errors.name}</p>}
               </div>
               <div>
-                <label style={labelStyle}>Email {req}</label>
-                <input style={{ ...inputStyle, borderColor: border(!!errors.email) }} type="email" value={fields.email} onChange={set('email')} placeholder="you@example.com" />
-                {errors.email && <p style={errStyle}>{errors.email}</p>}
+                <label htmlFor={fieldId('email')} style={labelStyle}>Email {req}</label>
+                <input style={{ ...inputStyle, borderColor: border(!!errors.email) }} type="email" {...fieldProps('email')} value={fields.email} onChange={set('email')} placeholder="you@example.com" />
+                {errors.email && <p id={errorId('email')} style={errStyle}>{errors.email}</p>}
               </div>
             </div>
 
             {/* Row 2: Phone (full width) */}
             <div style={{ marginBottom: 16 }}>
-              <label style={labelStyle}>Phone / WhatsApp {req}</label>
+              <label htmlFor={fieldId('phoneNumber')} style={labelStyle}>Phone / WhatsApp {req}</label>
               <div className="lead-split-field">
-                <select value={fields.phoneCountry} onChange={set('phoneCountry')} style={{ ...inputStyle, paddingRight: 8, borderColor: border(!!errors.phoneCountry), cursor: 'pointer' }}>
+                <select aria-label="Phone country code" {...fieldProps('phoneCountry')} value={fields.phoneCountry} onChange={set('phoneCountry')} style={{ ...inputStyle, paddingRight: 8, borderColor: border(!!errors.phoneCountry), cursor: 'pointer' }}>
                   {COUNTRY_CODES.map((c) => (
                     <option key={`${c.name}-${c.dial}`} value={c.dial}>{c.flag} {c.name} ({c.dial})</option>
                   ))}
                 </select>
-                <input style={{ ...inputStyle, borderColor: border(!!errors.phoneNumber) }} type="tel" value={fields.phoneNumber} onChange={setPhoneNumber} placeholder="12 345 6789" />
+                <input style={{ ...inputStyle, borderColor: border(!!errors.phoneNumber) }} type="tel" {...fieldProps('phoneNumber')} value={fields.phoneNumber} onChange={setPhoneNumber} placeholder="12 345 6789" />
               </div>
-              {(errors.phoneCountry || errors.phoneNumber) && <p style={errStyle}>{errors.phoneCountry ?? errors.phoneNumber}</p>}
+              {errors.phoneCountry && <p id={errorId('phoneCountry')} style={errStyle}>{errors.phoneCountry}</p>}
+              {errors.phoneNumber && <p id={errorId('phoneNumber')} style={errStyle}>{errors.phoneNumber}</p>}
             </div>
 
             {/* Row 3: Country + Education */}
             <div className="lead-field-grid" style={{ marginBottom: 16 }}>
               <div>
-                <label style={labelStyle}>Nationality / Country {req}</label>
-                <select value={fields.country} onChange={set('country')} style={{ ...inputStyle, borderColor: border(!!errors.country), cursor: 'pointer' }}>
+                <label htmlFor={fieldId('country')} style={labelStyle}>Nationality / Country {req}</label>
+                <select {...fieldProps('country')} value={fields.country} onChange={set('country')} style={{ ...inputStyle, borderColor: border(!!errors.country), cursor: 'pointer' }}>
                   <option value="">Select…</option>
                   {COUNTRIES.map((c) => <option key={c.name} value={c.name}>{c.flag} {c.name}</option>)}
                 </select>
-                {errors.country && <p style={errStyle}>{errors.country}</p>}
+                {errors.country && <p id={errorId('country')} style={errStyle}>{errors.country}</p>}
               </div>
               <div>
-                <label style={labelStyle}>Highest education level {req}</label>
-                <select value={fields.educationLevel} onChange={set('educationLevel')} style={{ ...inputStyle, borderColor: border(!!errors.educationLevel), cursor: 'pointer' }}>
+                <label htmlFor={fieldId('educationLevel')} style={labelStyle}>Highest education level {req}</label>
+                <select {...fieldProps('educationLevel')} value={fields.educationLevel} onChange={set('educationLevel')} style={{ ...inputStyle, borderColor: border(!!errors.educationLevel), cursor: 'pointer' }}>
                   <option value="">Select…</option>
                   {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
-                {errors.educationLevel && <p style={errStyle}>{errors.educationLevel}</p>}
+                {errors.educationLevel && <p id={errorId('educationLevel')} style={errStyle}>{errors.educationLevel}</p>}
               </div>
             </div>
 
             {/* Row 4: Program + Intake */}
             <div className="lead-field-grid" style={{ marginBottom: 24 }}>
               <div>
-                <label style={labelStyle}>Program of interest {req}</label>
-                <input style={{ ...inputStyle, borderColor: border(!!errors.programOfInterest) }} type="text" value={fields.programOfInterest} onChange={set('programOfInterest')} placeholder="e.g. Computer Science, Business…" />
-                {errors.programOfInterest && <p style={errStyle}>{errors.programOfInterest}</p>}
+                <label htmlFor={fieldId('programOfInterest')} style={labelStyle}>Program of interest {req}</label>
+                <input style={{ ...inputStyle, borderColor: border(!!errors.programOfInterest) }} type="text" {...fieldProps('programOfInterest')} value={fields.programOfInterest} onChange={set('programOfInterest')} placeholder="e.g. Computer Science, Business…" />
+                {errors.programOfInterest && <p id={errorId('programOfInterest')} style={errStyle}>{errors.programOfInterest}</p>}
               </div>
               <div>
-                <label style={labelStyle}>Intended intake {req}</label>
+                <label htmlFor={fieldId('intakeMonth')} style={labelStyle}>Intended intake {req}</label>
                 <div className="lead-split-field">
-                  <select value={fields.intakeMonth} onChange={set('intakeMonth')} style={{ ...inputStyle, borderColor: border(!!errors.intakeMonth), cursor: 'pointer' }}>
+                  <select {...fieldProps('intakeMonth')} value={fields.intakeMonth} onChange={set('intakeMonth')} style={{ ...inputStyle, borderColor: border(!!errors.intakeMonth), cursor: 'pointer' }}>
                     <option value="">Month…</option>
                     {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
-                  <input style={{ ...inputStyle, width: 88, flexShrink: 0, borderColor: border(!!errors.intakeYear) }} type="number" value={fields.intakeYear} onChange={set('intakeYear')} placeholder={String(CURRENT_YEAR)} min={CURRENT_YEAR} max={CURRENT_YEAR + 6} />
+                  <input style={{ ...inputStyle, width: 88, flexShrink: 0, borderColor: border(!!errors.intakeYear) }} type="number" aria-label="Intended intake year" {...fieldProps('intakeYear')} value={fields.intakeYear} onChange={set('intakeYear')} placeholder={String(CURRENT_YEAR)} min={CURRENT_YEAR} max={CURRENT_YEAR + 6} />
                 </div>
-                {(errors.intakeMonth || errors.intakeYear) && <p style={errStyle}>{errors.intakeMonth ?? errors.intakeYear}</p>}
+                {errors.intakeMonth && <p id={errorId('intakeMonth')} style={errStyle}>{errors.intakeMonth}</p>}
+                {errors.intakeYear && <p id={errorId('intakeYear')} style={errStyle}>{errors.intakeYear}</p>}
               </div>
             </div>
 
-            {serverError && <p style={{ ...errStyle, marginBottom: 12 }}>{serverError}</p>}
+            {serverError && <p role="alert" style={{ ...errStyle, marginBottom: 12 }}>{serverError}</p>}
 
             <button
               type="submit"

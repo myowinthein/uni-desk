@@ -3,20 +3,16 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import styles from '../not-found.module.css';
+import { ThemeSync } from '@/lib/use-theme';
 
 export default function NotFoundPage({ href, linkLabel, title }: { href: string; linkLabel: string; title: string }) {
   useEffect(() => {
-    // Next.js can render a nested 404 on the client without running the root layout's theme script.
     document.title = title;
-    try {
-      document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
-    } catch {
-      // Keep the current appearance if storage is unavailable.
-    }
   }, [title]);
 
   return (
     <main className={styles.page}>
+      <ThemeSync />
       <div className={styles.content}>
         <p className={styles.code}>404</p>
         <h1 className={styles.title}>Page not found</h1>

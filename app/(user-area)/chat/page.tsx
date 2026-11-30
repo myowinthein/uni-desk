@@ -43,6 +43,7 @@ export default function ChatPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const confirmedMessages = useRef<SessionMessage[]>([]);
   const sendRequest = useRef<AbortController | null>(null);
+  const summaryRequest = useRef<AbortController | null>(null);
   const retryTurn = useRef<{ id: string; text: string } | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
@@ -82,7 +83,6 @@ export default function ChatPage() {
         setMessages([]);
         setMode('ai');
         setInputText('');
-        setSummary(null);
         if (textareaRef.current) {
           textareaRef.current.style.height = 'auto';
           setTimeout(() => textareaRef.current?.focus(), 0);
@@ -90,7 +90,6 @@ export default function ChatPage() {
       } else if (p !== sessionId) {
         setSessionId(p);
         setInputText('');
-        setSummary(null);
         if (textareaRef.current) textareaRef.current.style.height = 'auto';
       }
     }
@@ -122,6 +121,8 @@ export default function ChatPage() {
     setMessages([]);
     setMode('ai');
     setIsLoading(false);
+    setSummarizing(false);
+    setSummary(null);
     setActionError(null);
     const ac = new AbortController();
     fetchSession(sessionId, ac.signal).catch(() => {});
@@ -129,6 +130,8 @@ export default function ChatPage() {
       ac.abort();
       sendRequest.current?.abort();
       sendRequest.current = null;
+      summaryRequest.current?.abort();
+      summaryRequest.current = null;
       retryTurn.current = null;
     };
   }, [sessionId, fetchSession]);
@@ -296,18 +299,24 @@ export default function ChatPage() {
   };
 
   const summarize = async () => {
-    if (!sessionId || summarizing) return;
+    if (!sessionId || summaryRequest.current) return;
+    const controller = new AbortController();
+    summaryRequest.current = controller;
     setSummarizing(true);
     setSummary(null);
+    setActionError(null);
     try {
-      const res = await fetch(`/api/session/${sessionId}/summary`);
+      const res = await fetch(`/api/session/${sessionId}/summary`, { signal: controller.signal });
       if (!res.ok) throw new Error('Failed');
       const data = await res.json();
-      setSummary(data.summary);
+      if (summaryRequest.current === controller) setSummary(data.summary);
     } catch {
-      setSummary('Could not generate summary. Please try again.');
+      if (summaryRequest.current === controller) setActionError('Could not generate a summary. Try again.');
     } finally {
-      setSummarizing(false);
+      if (summaryRequest.current === controller) {
+        summaryRequest.current = null;
+        setSummarizing(false);
+      }
     }
   };
 

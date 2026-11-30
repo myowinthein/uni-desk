@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
+import { TabList, TabPanel } from '@/app/components/Tabs';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
@@ -20,15 +22,12 @@ function SheetTable({ headers, rows }: { headers: string[]; rows: string[][] }) 
 
   return (
     <>
-      <div style={{ flex: 1, overflow: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, tableLayout: 'fixed' }}>
-          <colgroup>
-            {headers.map((_, i) => <col key={i} style={{ minWidth: 120 }} />)}
-          </colgroup>
+      <div className="source-preview-rows" role="region" aria-label="Source rows" tabIndex={0} style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+        <table style={{ width: '100%', minWidth: headers.length * 120, borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
               {headers.map((h, i) => (
-                <th key={i} title={h} style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', zIndex: 1, padding: '9px 12px', textAlign: 'left', fontWeight: 600, fontSize: 12, color: 'var(--text-2)', borderBottom: '1px solid var(--border)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <th key={i} scope="col" style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', zIndex: 1, padding: '9px 12px', textAlign: 'left', fontWeight: 600, fontSize: 12, color: 'var(--text-2)', borderBottom: '1px solid var(--border)', overflowWrap: 'anywhere' }}>
                   {h}
                 </th>
               ))}
@@ -40,7 +39,7 @@ function SheetTable({ headers, rows }: { headers: string[]; rows: string[][] }) 
                 {headers.map((_, ci) => {
                   const cell = row[ci] ?? '';
                   return (
-                    <td key={ci} title={cell} style={{ padding: '8px 12px', color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 0 }}>
+                    <td key={ci} style={{ padding: '8px 12px', color: 'var(--text-2)', overflowWrap: 'anywhere', verticalAlign: 'top' }}>
                       {cell}
                     </td>
                   );
@@ -69,84 +68,95 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const tabId = useId();
+
   useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError('');
     setActiveSheet(0);
-    fetch(`/api/sources/${src.id}/rows`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.error) { setError(data.error); return; }
-        if (data.type === 'multi-sheet') {
-          setSheets(data.sheets);
-        } else {
-          setSheets([{ name: '', headers: data.headers, rows: data.rows }]);
-        }
+    fetch(`/api/sources/${src.id}/rows`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not load source rows');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        setSheets(data.type === 'multi-sheet' ? data.sheets : [{ name: '', headers: data.headers, rows: data.rows }]);
       })
-      .catch(() => setError('Failed to load rows.'))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Could not load source rows. Close the preview and try again.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [src.id]);
 
   const current = sheets[activeSheet];
-  const totalRows = sheets.reduce((s, sh) => s + sh.rows.length, 0);
+  const totalRows = sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0);
+  const table = current?.rows.length
+    ? <SheetTable key={activeSheet} headers={current.headers} rows={current.rows} />
+    : <p style={{ padding: 24, color: 'var(--text-3)' }}>No rows found.</p>;
 
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 24 }}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{ background: 'var(--bg)', borderRadius: 12, width: '100%', maxWidth: 1100, maxHeight: '90vh', boxShadow: '0 8px 40px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-      >
-        {/* header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>{src.filename}</div>
-            {!loading && !error && (
-              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                {formatRows(totalRows)} rows total · {sheets.length} sheet{sheets.length !== 1 ? 's' : ''}
-              </div>
-            )}
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', fontSize: 22, lineHeight: 1, padding: '0 4px' }}>×</button>
+    <dialog
+      ref={dialog}
+      className="source-preview"
+      aria-labelledby={`${tabId}-title`}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+        <div style={{ minWidth: 0 }}>
+          <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
+          {!loading && !error && (
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+              {formatRows(totalRows)} rows total · {sheets.length} sheet{sheets.length !== 1 ? 's' : ''}
+            </div>
+          )}
         </div>
-
-        {/* sheet tabs */}
-        {!loading && !error && sheets.length > 1 && (
-          <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border)', flexShrink: 0, overflowX: 'auto' }}>
-            {sheets.map((sh, i) => (
-              <button
-                key={i}
-                onClick={() => setActiveSheet(i)}
-                style={{
-                  padding: '8px 16px', fontSize: 13, border: 'none', background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
-                  borderBottom: i === activeSheet ? '2px solid #2563eb' : '2px solid transparent',
-                  color: i === activeSheet ? '#2563eb' : '#6b7280', fontWeight: i === activeSheet ? 600 : 400,
-                }}
-              >
-                {sh.name} <span style={{ fontSize: 11, color: '#9ca3af' }}>({formatRows(sh.rows.length)})</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 32, color: '#6b7280', fontSize: 14 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
-              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-            </svg>
-            Loading rows…
-          </div>
-        ) : error ? (
-          <div style={{ padding: 32, color: '#b91c1c', fontSize: 14 }}>{error}</div>
-        ) : !current || current.rows.length === 0 ? (
-          <div style={{ padding: 32, color: '#6b7280', fontSize: 14 }}>No rows found.</div>
-        ) : (
-          <SheetTable key={activeSheet} headers={current.headers} rows={current.rows} />
-        )}
+        <button
+          type="button"
+          aria-label="Close source preview"
+          onClick={() => dialog.current?.close()}
+          style={{ minWidth: 28, minHeight: 28, border: 'none', background: 'transparent', color: 'var(--text-3)', fontSize: 22, lineHeight: 1 }}
+        >
+          ×
+        </button>
       </div>
-    </div>
+
+      {loading ? (
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 24, color: 'var(--text-3)', fontSize: 14 }}>
+          <SpinnerIcon />
+          Loading rows…
+        </div>
+      ) : error ? (
+        <p className="admin-action-error" role="alert">{error}</p>
+      ) : sheets.length > 1 ? (
+        <>
+          <TabList
+            id={tabId}
+            label="Workbook sheets"
+            labels={sheets.map((sheet) => `${sheet.name} (${formatRows(sheet.rows.length)})`)}
+            selected={activeSheet}
+            onSelect={setActiveSheet}
+          />
+          {sheets.map((_, index) => (
+            <TabPanel key={index} id={tabId} index={index} selected={activeSheet}>
+              {index === activeSheet ? table : null}
+            </TabPanel>
+          ))}
+        </>
+      ) : table}
+    </dialog>
   );
 }
-
 
 export default function SourcesPage() {
   const [sources, setSources] = useState<SourceEntry[]>([]);
@@ -270,9 +280,7 @@ export default function SourcesPage() {
 
         {isLoadingSources ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: '#6b7280', fontSize: 14 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
-              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-            </svg>
+            <SpinnerIcon />
             Loading sources…
           </div>
         ) : sources.length > 0 ? (

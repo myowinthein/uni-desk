@@ -32,9 +32,9 @@ function SkeletonSession() {
   return (
     <div style={{ marginBottom: 6, border: '1px solid var(--border)', borderRadius: 9, background: 'var(--bg)', overflow: 'hidden' }}>
       <div style={{ padding: '9px 10px' }}>
-        <div style={{ width: 48, height: 9, borderRadius: 4, background: 'var(--border)', marginBottom: 6, animation: 'pulse 1.5s ease-in-out infinite' }} />
-        <div style={{ width: '80%', height: 12, borderRadius: 4, background: 'var(--border)', marginBottom: 5, animation: 'pulse 1.5s ease-in-out infinite' }} />
-        <div style={{ width: 72, height: 9, borderRadius: 4, background: 'var(--bg-surface)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+        <div className="animate-pulse" style={{ width: 48, height: 9, borderRadius: 4, background: 'var(--border)', marginBottom: 6 }} />
+        <div className="animate-pulse" style={{ width: '80%', height: 12, borderRadius: 4, background: 'var(--border)', marginBottom: 5 }} />
+        <div className="animate-pulse" style={{ width: 72, height: 9, borderRadius: 4, background: 'var(--bg-surface)' }} />
       </div>
     </div>
   );
@@ -86,13 +86,13 @@ export function ChatSidebar({
               return (
                 <div
                   key={s.id}
+                  className={idx === 0 ? 'animate-fade-in' : undefined}
                   style={{
                     marginBottom: 6,
                     border: isActive ? '1px solid var(--accent-br)' : '1px solid var(--border)',
                     borderRadius: 9,
                     background: isActive ? 'var(--accent-bg)' : 'var(--bg)',
                     overflow: 'hidden',
-                    animation: idx === 0 ? 'fadeIn 0.18s ease' : undefined,
                   }}
                 >
                   <button
