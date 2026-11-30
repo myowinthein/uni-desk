@@ -11,7 +11,7 @@ interface LeadFormProps {
   onComplete: () => void;
 }
 
-const req = <span style={{ color: '#dc2626' }}>*</span>;
+const req = <span style={{ color: 'var(--danger)' }}>*</span>;
 
 export function LeadForm({ guestId, onComplete }: LeadFormProps) {
   const { fields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit } =
@@ -22,7 +22,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
       style={{
         flex: 1,
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
         padding: '24px 16px',
         overflowY: 'auto',
@@ -32,11 +32,12 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
       <div
         style={{
           width: '100%',
+          marginBlock: 'auto',
           maxWidth: 500,
           background: 'var(--bg)',
           borderRadius: 14,
           border: '1px solid var(--border)',
-          padding: '32px 32px 28px',
+          padding: 'clamp(16px, 6vw, 32px)',
           boxShadow: '0 2px 16px rgba(0,0,0,0.06)',
         }}
       >
@@ -77,14 +78,12 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
             {/* Phone — country code + number */}
             <div>
               <label style={labelStyle}>Phone / WhatsApp {req}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="lead-split-field">
                 <select
                   value={fields.phoneCountry}
                   onChange={set('phoneCountry')}
                   style={{
                     ...inputStyle,
-                    width: 'auto',
-                    flexShrink: 0,
                     paddingRight: 8,
                     borderColor: border(!!errors.phoneCountry),
                     cursor: 'pointer',
@@ -97,7 +96,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                   ))}
                 </select>
                 <input
-                  style={{ ...inputStyle, flex: 1, borderColor: border(!!errors.phoneNumber) }}
+                  style={{ ...inputStyle, borderColor: border(!!errors.phoneNumber) }}
                   type="tel" value={fields.phoneNumber}
                   onChange={setPhoneNumber}
                   placeholder="12 345 6789"
@@ -152,13 +151,12 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
             {/* Intended intake — month + year */}
             <div>
               <label style={labelStyle}>Intended intake {req}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="lead-split-field">
                 <select
                   value={fields.intakeMonth}
                   onChange={set('intakeMonth')}
                   style={{
                     ...inputStyle,
-                    flex: 1,
                     borderColor: border(!!errors.intakeMonth),
                     cursor: 'pointer',
                   }}

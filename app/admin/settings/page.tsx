@@ -94,7 +94,7 @@ export default function AdminSettingsPage() {
         ))}
       </div>
 
-      {tab === 'Data' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, maxWidth: 900 }}>
+      {tab === 'Data' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 21rem), 1fr))', gap: 20, maxWidth: 900 }}>
 
         {/* Sessions */}
         <SettingCard

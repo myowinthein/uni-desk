@@ -47,14 +47,15 @@ export function ChatInput({
   const [modelOpen, setModelOpen] = useState(false);
   const [composing, setComposing] = useState(false);
   const modelContainerRef = useRef<HTMLDivElement>(null);
+  const modelToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!modelOpen) return;
-    const handler = (e: MouseEvent) => {
+    const handler = (e: PointerEvent) => {
       if (!modelContainerRef.current?.contains(e.target as Node)) setModelOpen(false);
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
   }, [modelOpen]);
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -143,9 +144,9 @@ export function ChatInput({
             flex: 1,
             padding: '10px 14px',
             fontSize: 15,
-            border: '1px solid var(--border-md)',
+            minWidth: 0,
+            border: '1px solid var(--field-border)',
             borderRadius: 8,
-            outline: 'none',
             resize: 'none',
             fontFamily: 'inherit',
             lineHeight: 1.5,
@@ -160,7 +161,7 @@ export function ChatInput({
           onClick={send}
           disabled={isLoading || !inputText.trim()}
           style={{
-            padding: '0 18px',
+            padding: '8px 18px',
             fontSize: 14,
             fontWeight: 500,
             background: '#2563eb',
@@ -170,7 +171,7 @@ export function ChatInput({
             cursor: isLoading || !inputText.trim() ? 'not-allowed' : 'pointer',
             opacity: isLoading || !inputText.trim() ? 0.6 : 1,
             flexShrink: 0,
-            height: 42,
+            minHeight: 42,
           }}
         >
           Send
@@ -179,7 +180,7 @@ export function ChatInput({
 
       <MessageLengthHint id="guest-message-limit" value={inputText} composing={composing} />
 
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <div className="chat-toolbar">
         {hasMessages && <button
           onClick={onSummarize}
           disabled={summarizing}
@@ -218,27 +219,43 @@ export function ChatInput({
 
         <button
           onClick={onEnd}
-          style={{ ...toolbarBtnStyle, color: '#ef4444', borderColor: '#fecaca' }}
+          style={{ ...toolbarBtnStyle, color: 'var(--danger)', borderColor: 'var(--danger-br)' }}
         >
           End chat
         </button>
 
-        <div ref={modelContainerRef} style={{ position: 'relative' }}>
+        <div
+          ref={modelContainerRef}
+          className="chat-model-control"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && modelOpen) {
+              setModelOpen(false);
+              modelToggleRef.current?.focus();
+            }
+          }}
+        >
+          <button
+            ref={modelToggleRef}
+            aria-expanded={modelOpen}
+            onClick={() => setModelOpen((p) => !p)}
+            style={{
+              ...toolbarBtnStyle,
+              borderColor: modelOpen ? 'var(--text-3)' : 'var(--field-border)',
+              color: modelOpen ? 'var(--text)' : 'var(--text-3)',
+              whiteSpace: 'normal',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
+            </svg>
+            {selectedModel}
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
           {modelOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 'calc(100% + 8px)',
-                left: 0,
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-                boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-                minWidth: 230,
-                padding: 6,
-                zIndex: 20,
-              }}
-            >
+            <div className="chat-model-popover">
               <div
                 style={{
                   padding: '6px 12px 8px',
@@ -254,7 +271,11 @@ export function ChatInput({
               {MODELS.map((m) => (
                 <button
                   key={m}
-                  onClick={() => { onModelSelect(m); setModelOpen(false); }}
+                  onClick={() => {
+                    onModelSelect(m);
+                    setModelOpen(false);
+                    modelToggleRef.current?.focus();
+                  }}
                   style={{
                     ...popoverItemStyle,
                     display: 'flex',
@@ -269,7 +290,7 @@ export function ChatInput({
                       width: 14,
                       height: 14,
                       borderRadius: '50%',
-                      border: `2px solid ${m === selectedModel ? 'var(--accent)' : 'var(--border-md)'}`,
+                      border: `2px solid ${m === selectedModel ? 'var(--accent)' : 'var(--field-border)'}`,
                       background: m === selectedModel ? 'var(--accent)' : 'transparent',
                       flexShrink: 0,
                       display: 'flex',
@@ -278,7 +299,7 @@ export function ChatInput({
                     }}
                   >
                     {m === selectedModel && (
-                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#ffffff', display: 'block' }} />
+                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--bg)', display: 'block' }} />
                     )}
                   </span>
                   {m}
@@ -286,23 +307,6 @@ export function ChatInput({
               ))}
             </div>
           )}
-          <button
-            onClick={() => setModelOpen((p) => !p)}
-            style={{
-              ...toolbarBtnStyle,
-              borderColor: modelOpen ? 'var(--text-3)' : 'var(--border-md)',
-              color: modelOpen ? 'var(--text)' : 'var(--text-3)',
-            }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
-            </svg>
-            {selectedModel}
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
         </div>
       </div>
     </div>

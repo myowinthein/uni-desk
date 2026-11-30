@@ -7,7 +7,7 @@ export const toolbarBtnStyle: CSSProperties = {
   padding: '5px 11px',
   fontSize: 12,
   background: 'transparent',
-  border: '1px solid var(--border-md)',
+  border: '1px solid var(--field-border)',
   borderRadius: 20,
   cursor: 'pointer',
   color: 'var(--text-3)',
@@ -30,7 +30,6 @@ export const popoverItemStyle: CSSProperties = {
 };
 
 export const navLinkStyle = (active: boolean): CSSProperties => ({
-  padding: '7px 13px',
   borderRadius: 6,
   fontSize: 14,
   color: active ? 'var(--text)' : 'var(--text-3)',

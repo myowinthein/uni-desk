@@ -144,10 +144,11 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
         <div
           style={{
             flexShrink: 0,
-            background: '#fffbeb',
-            borderBottom: '1px solid #fde68a',
+            background: 'var(--requested-bg)',
+            borderBottom: '1px solid var(--requested-br)',
             padding: '12px 20px',
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
@@ -155,7 +156,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 16 }}>🙋</span>
-            <span style={{ fontSize: 14, color: '#92400e', fontWeight: 500 }}>
+            <span style={{ fontSize: 14, color: 'var(--requested-text)', fontWeight: 500 }}>
               Guest requested human support
             </span>
           </div>
@@ -165,7 +166,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
               padding: '7px 16px',
               fontSize: 13,
               fontWeight: 600,
-              background: '#d97706',
+              background: '#92400e',
               color: '#ffffff',
               border: 'none',
               borderRadius: 7,
@@ -192,8 +193,9 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
             style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-start' : 'flex-end' }}
           >
             <div
+              className="chat-message"
               style={{
-                maxWidth: 520, padding: '9px 13px', borderRadius: 10,
+                padding: '9px 13px', borderRadius: 10,
                 fontSize: 14, lineHeight: 1.5,
                 background: msg.role === 'guest' ? 'var(--msg-self)' : msg.role === 'ai' ? 'var(--bg)' : 'var(--accent-bg)',
                 border: msg.role === 'guest' ? 'none' : msg.role === 'ai' ? '1px solid var(--border)' : '1px solid var(--accent-br)',
@@ -252,7 +254,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
         }}
       >
         {actionError && (
-          <div style={{ fontSize: 12, color: '#dc2626', padding: '0 2px' }}>
+          <div style={{ fontSize: 12, color: 'var(--danger)', padding: '0 2px' }}>
             {actionError}
           </div>
         )}
@@ -276,8 +278,8 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
             rows={1}
             style={{
               flex: 1, padding: '10px 14px', fontSize: 14,
-              border: '1px solid var(--border-md)', borderRadius: 8,
-              outline: 'none', resize: 'none', fontFamily: 'inherit',
+              minWidth: 0, border: '1px solid var(--field-border)', borderRadius: 8,
+              resize: 'none', fontFamily: 'inherit',
               lineHeight: 1.5, minHeight: 42, maxHeight: 120, overflowY: 'auto',
               color: 'var(--text)', background: mode !== 'human' ? 'var(--bg-surface)' : 'var(--bg)',
             }}
@@ -286,9 +288,9 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
             onClick={sendMessage}
             disabled={sending || !inputText.trim() || mode !== 'human'}
             style={{
-              padding: '0 18px', fontSize: 14, fontWeight: 500,
+              padding: '8px 18px', fontSize: 14, fontWeight: 500,
               background: '#2563eb', color: '#ffffff', border: 'none',
-              borderRadius: 8, flexShrink: 0, height: 42, fontFamily: 'inherit',
+              borderRadius: 8, flexShrink: 0, minHeight: 42, fontFamily: 'inherit',
               cursor: sending || !inputText.trim() || mode !== 'human' ? 'not-allowed' : 'pointer',
               opacity: sending || !inputText.trim() || mode !== 'human' ? 0.5 : 1,
             }}
@@ -300,7 +302,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
         <MessageLengthHint id="admin-message-limit" value={inputText} composing={composing} />
 
         {/* Toolbar */}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="chat-toolbar">
           <button
             onClick={summarize}
             disabled={summarizing}

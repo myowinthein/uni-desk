@@ -12,7 +12,7 @@ import {
 import { useLeadForm } from '@/app/chat/components/use-lead-form';
 import { parsePhone, parseIntake } from './parsers';
 
-const req = <span style={{ color: '#dc2626' }}>*</span>;
+const req = <span style={{ color: 'var(--danger)' }}>*</span>;
 
 export default function ProfilePage() {
   const { guestId } = useUserArea();
@@ -42,7 +42,7 @@ export default function ProfilePage() {
   }, [guestId]);
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: 'var(--bg)' }}>
+    <div style={{ flex: 1, overflowY: 'auto', padding: '28px clamp(16px, 5vw, 32px)', background: 'var(--bg)' }}>
       <div style={{ maxWidth: 780 }}>
 
         <div style={{ marginBottom: 24 }}>
@@ -85,7 +85,7 @@ export default function ProfilePage() {
         {status === 'ready' && (
           <form onSubmit={handleSubmit} noValidate>
             {/* Row 1: Name + Email */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 24px', marginBottom: 16 }}>
+            <div className="lead-field-grid" style={{ marginBottom: 16 }}>
               <div>
                 <label style={labelStyle}>Full name {req}</label>
                 <input style={{ ...inputStyle, borderColor: border(!!errors.name) }} type="text" value={fields.name} onChange={set('name')} placeholder="e.g. Ahmad Firdaus" />
@@ -101,19 +101,19 @@ export default function ProfilePage() {
             {/* Row 2: Phone (full width) */}
             <div style={{ marginBottom: 16 }}>
               <label style={labelStyle}>Phone / WhatsApp {req}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <select value={fields.phoneCountry} onChange={set('phoneCountry')} style={{ ...inputStyle, width: 'auto', flexShrink: 0, paddingRight: 8, borderColor: border(!!errors.phoneCountry), cursor: 'pointer' }}>
+              <div className="lead-split-field">
+                <select value={fields.phoneCountry} onChange={set('phoneCountry')} style={{ ...inputStyle, paddingRight: 8, borderColor: border(!!errors.phoneCountry), cursor: 'pointer' }}>
                   {COUNTRY_CODES.map((c) => (
                     <option key={`${c.name}-${c.dial}`} value={c.dial}>{c.flag} {c.name} ({c.dial})</option>
                   ))}
                 </select>
-                <input style={{ ...inputStyle, flex: 1, borderColor: border(!!errors.phoneNumber) }} type="tel" value={fields.phoneNumber} onChange={setPhoneNumber} placeholder="12 345 6789" />
+                <input style={{ ...inputStyle, borderColor: border(!!errors.phoneNumber) }} type="tel" value={fields.phoneNumber} onChange={setPhoneNumber} placeholder="12 345 6789" />
               </div>
               {(errors.phoneCountry || errors.phoneNumber) && <p style={errStyle}>{errors.phoneCountry ?? errors.phoneNumber}</p>}
             </div>
 
             {/* Row 3: Country + Education */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 24px', marginBottom: 16 }}>
+            <div className="lead-field-grid" style={{ marginBottom: 16 }}>
               <div>
                 <label style={labelStyle}>Nationality / Country {req}</label>
                 <select value={fields.country} onChange={set('country')} style={{ ...inputStyle, borderColor: border(!!errors.country), cursor: 'pointer' }}>
@@ -133,7 +133,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Row 4: Program + Intake */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 24px', marginBottom: 24 }}>
+            <div className="lead-field-grid" style={{ marginBottom: 24 }}>
               <div>
                 <label style={labelStyle}>Program of interest {req}</label>
                 <input style={{ ...inputStyle, borderColor: border(!!errors.programOfInterest) }} type="text" value={fields.programOfInterest} onChange={set('programOfInterest')} placeholder="e.g. Computer Science, Business…" />
@@ -141,8 +141,8 @@ export default function ProfilePage() {
               </div>
               <div>
                 <label style={labelStyle}>Intended intake {req}</label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select value={fields.intakeMonth} onChange={set('intakeMonth')} style={{ ...inputStyle, flex: 1, borderColor: border(!!errors.intakeMonth), cursor: 'pointer' }}>
+                <div className="lead-split-field">
+                  <select value={fields.intakeMonth} onChange={set('intakeMonth')} style={{ ...inputStyle, borderColor: border(!!errors.intakeMonth), cursor: 'pointer' }}>
                     <option value="">Month…</option>
                     {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
