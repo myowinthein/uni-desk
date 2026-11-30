@@ -150,9 +150,9 @@ export default function LeadsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, email, country or program…"
           style={{
-            flex: 1, padding: '8px 12px', fontSize: 13,
-            border: '1px solid var(--border-md)', borderRadius: 7, outline: 'none',
-            fontFamily: 'inherit', color: 'var(--text)',
+            flex: 1, minWidth: 0, padding: '8px 12px', fontSize: 13,
+            border: '1px solid var(--field-border)', borderRadius: 7,
+            fontFamily: 'inherit', color: 'var(--text)', background: 'var(--bg)',
           }}
         />
         <button type="submit" style={{ ...btnStyle, background: '#2563eb', color: '#ffffff', border: 'none' }}>

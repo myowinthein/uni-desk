@@ -29,8 +29,6 @@ interface ContextValue {
   sessions: SessionRow[];
   setSessions: Dispatch<SetStateAction<SessionRow[]>>;
   sessionsLoaded: boolean;
-  sidebarOpen: boolean;
-  setSidebarOpen: Dispatch<SetStateAction<boolean>>;
   activeSessionId: string | null;
   setActiveSessionId: Dispatch<SetStateAction<string | null>>;
   leadSubmitted: boolean | null;
@@ -47,7 +45,6 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const [guestId, setGuestId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [leadSubmitted, setLeadSubmitted] = useState<boolean | null>(null);
   const [leadName, setLeadName] = useState<string | null>(null);
@@ -82,7 +79,6 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{
       guestId, sessions, setSessions, sessionsLoaded,
-      sidebarOpen, setSidebarOpen,
       activeSessionId, setActiveSessionId,
       leadSubmitted, setLeadSubmitted, leadName,
       pendingSession, setPendingSession,

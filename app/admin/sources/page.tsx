@@ -238,29 +238,32 @@ export default function SourcesPage() {
           maxWidth: 820, width: '100%', margin: '0 auto', boxSizing: 'border-box',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ fontSize: 16, fontWeight: 600 }}>Sources</div>
-          <label
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
             style={{
               padding: '9px 16px', fontSize: 14, fontWeight: 500,
-              background: isUploading ? '#93c5fd' : '#2563eb',
-              color: '#ffffff', borderRadius: 8,
+              background: '#2563eb', opacity: isUploading ? 0.6 : 1,
+              color: '#ffffff', border: 'none', borderRadius: 8,
               cursor: isUploading ? 'not-allowed' : 'pointer',
             }}
           >
             {uploadLabel}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".csv,.xlsx,.xls"
-              onChange={handleFileSelected}
-              disabled={isUploading}
-              style={{ display: 'none' }}
-            />
-          </label>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.xlsx,.xls"
+            onChange={handleFileSelected}
+            disabled={isUploading}
+            hidden
+          />
         </div>
         {uploadError && (
-          <div style={{ fontSize: 13, color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 7, padding: '8px 12px' }}>
+          <div role="alert" style={{ fontSize: 13, color: 'var(--danger)', background: 'var(--danger-bg)', border: '1px solid var(--danger-br)', borderRadius: 7, padding: '8px 12px', overflowWrap: 'anywhere' }}>
             {uploadError}
           </div>
         )}
@@ -273,28 +276,28 @@ export default function SourcesPage() {
             Loading sources…
           </div>
         ) : sources.length > 0 ? (
-          <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px 110px 140px', padding: '10px 16px', background: 'var(--bg-surface)', fontSize: 12, color: 'var(--text-3)', fontWeight: 500 }}>
+          <div className="sources-list">
+            <div className="source-list-row source-list-header">
               <div>Filename</div><div>Upload date</div><div>Rows</div><div />
             </div>
             {sources.map((src) => (
               <div
                 key={src.id}
-                style={{ display: 'grid', gridTemplateColumns: '1fr 160px 110px 140px', padding: '12px 16px', alignItems: 'center', borderTop: '1px solid var(--border)', fontSize: 14 }}
+                className="source-list-row"
               >
-                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 12 }}>{src.filename}</div>
-                <div style={{ color: 'var(--text-3)' }}>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                <div style={{ color: 'var(--text-3)' }}>{formatRows(src.rowCount)}</div>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <div className="source-list-filename">{src.filename}</div>
+                <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+                <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
+                <div className="source-list-actions">
                   <button onClick={() => setViewSource(src)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>View</button>
                   {pendingRemoveId === src.id ? (
                     <>
-                      <span style={{ fontSize: 12, color: '#6b7280', alignSelf: 'center' }}>Sure?</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Sure?</span>
                       <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: '#b91c1c', color: '#ffffff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>Yes</button>
                       <button onClick={() => setPendingRemoveId(null)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--text-2)', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>No</button>
                     </>
                   ) : (
-                    <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: '#b91c1c', border: '1px solid var(--border-md)', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
+                    <button onClick={() => handleRemove(src.id)} style={{ padding: '6px 12px', fontSize: 13, background: 'var(--bg)', color: 'var(--danger)', border: '1px solid var(--field-border)', borderRadius: 6, cursor: 'pointer' }}>Remove</button>
                   )}
                 </div>
               </div>

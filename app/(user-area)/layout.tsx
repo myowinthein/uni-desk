@@ -11,7 +11,6 @@ function Shell({ children }: { children: React.ReactNode }) {
   const {
     sessions,
     sessionsLoaded,
-    sidebarOpen, setSidebarOpen,
     activeSessionId,
     leadSubmitted, leadName,
     setPendingSession,
@@ -31,10 +30,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+    <div className="app-shell">
       <ChatSidebar
-        sidebarOpen={sidebarOpen}
-        onToggle={() => setSidebarOpen((o) => !o)}
         sessions={sessions}
         sessionId={isChat ? activeSessionId : null}
         name={leadName}
@@ -48,26 +45,14 @@ function Shell({ children }: { children: React.ReactNode }) {
           if (!isChat) router.push('/chat');
         }}
       />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        {/* Shared top nav — active state derived from pathname */}
-        <div style={{
-          flexShrink: 0,
-          height: 56,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          padding: '0 20px',
-          borderBottom: '1px solid var(--border)',
-          background: 'var(--bg)',
-        }}>
-          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Link href="/chat" className="nav-link" style={navLinkStyle(isChat)}>💬 Chat</Link>
-            {leadSubmitted === true && (
-              <Link href="/profile" className="nav-link" style={navLinkStyle(isProfile)}>👤 Profile</Link>
-            )}
-            <ThemeToggle />
-          </div>
-        </div>
+      <div className="app-shell-content">
+        <nav className="app-nav" aria-label="Student navigation">
+          <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>💬 Chat</Link>
+          {leadSubmitted === true && (
+            <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>👤 Profile</Link>
+          )}
+          <ThemeToggle />
+        </nav>
         {children}
       </div>
     </div>

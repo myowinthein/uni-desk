@@ -13,6 +13,11 @@ export function ReferenceMarkdown({ children }: { children: string }) {
 
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+      table: ({ node: _node, ...props }) => (
+        <div className="md-table-scroll" role="region" aria-label="Table" tabIndex={0}>
+          <table {...props} />
+        </div>
+      ),
       a: ({ node: _node, children: label, href, ...props }) => {
         const external = isExternalReference(href, origin);
         return (

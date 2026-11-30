@@ -38,8 +38,10 @@ export default function AdminLoginPage() {
       style={{
         flex: 1,
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
+        padding: 16,
+        overflowY: 'auto',
         background: 'var(--bg)',
       }}
     >
@@ -49,23 +51,25 @@ export default function AdminLoginPage() {
           background: 'var(--bg)',
           border: '1px solid var(--border)',
           borderRadius: 10,
-          padding: 32,
+          padding: 'clamp(20px, 6vw, 32px)',
           width: 340,
+          maxWidth: '100%',
+          marginBlock: 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: 14,
         }}
       >
-        <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>Admin login</div>
+        <h1 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 4px', color: 'var(--text)' }}>Admin login</h1>
 
         {error && (
           <div
             role="alert"
             style={{
               fontSize: 13,
-              color: '#b91c1c',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
+              color: 'var(--danger)',
+              background: 'var(--danger-bg)',
+              border: '1px solid var(--danger-br)',
               borderRadius: 6,
               padding: '8px 12px',
             }}
@@ -74,22 +78,28 @@ export default function AdminLoginPage() {
           </div>
         )}
 
-        <input
-          type="text"
-          placeholder="Username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
-          style={inputStyle}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={inputStyle}
-        />
+        <label className="login-field">
+          Username
+          <input
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </label>
+        <label className="login-field">
+          Password
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </label>
         <button
           type="submit"
           disabled={loading}
@@ -97,8 +107,8 @@ export default function AdminLoginPage() {
             padding: '10px 0',
             fontSize: 14,
             fontWeight: 500,
-            background: '#111827',
-            color: '#ffffff',
+            background: 'var(--text)',
+            color: 'var(--bg)',
             border: 'none',
             borderRadius: 8,
             cursor: loading ? 'not-allowed' : 'pointer',
@@ -113,11 +123,12 @@ export default function AdminLoginPage() {
 }
 
 const inputStyle: React.CSSProperties = {
+  width: '100%',
+  minWidth: 0,
   padding: '10px 12px',
   fontSize: 14,
-  border: '1px solid var(--border-md)',
+  border: '1px solid var(--field-border)',
   borderRadius: 8,
-  outline: 'none',
   color: 'var(--text)',
   fontFamily: 'inherit',
   background: 'var(--bg-surface)',

@@ -192,11 +192,11 @@ export function validate(f: FormFields): FormErrors {
 
 export const inputStyle: CSSProperties = {
   width: '100%',
+  minWidth: 0,
   padding: '10px 12px',
   fontSize: 14,
-  border: '1px solid var(--border-md)',
+  border: '1px solid var(--field-border)',
   borderRadius: 8,
-  outline: 'none',
   fontFamily: 'inherit',
   color: 'var(--text)',
   background: 'var(--bg)',
@@ -207,8 +207,8 @@ export const labelStyle: CSSProperties = {
   display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--text-2)', marginBottom: 6,
 };
 
-export const errStyle: CSSProperties = { fontSize: 12, color: '#dc2626', marginTop: 4 };
+export const errStyle: CSSProperties = { fontSize: 12, color: 'var(--danger)', marginTop: 4 };
 
 export function border(hasError: boolean): string {
-  return hasError ? '#dc2626' : 'var(--border-md)';
+  return hasError ? 'var(--danger-br)' : 'var(--field-border)';
 }

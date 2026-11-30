@@ -3,6 +3,7 @@
 import { formatDate, formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
 import type { SessionMode } from '@/lib/types';
+import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 
 const modeDot: Record<SessionMode, string> = {
   ai:        '#9ca3af',
@@ -19,8 +20,6 @@ const modeLabel: Record<SessionMode, string> = {
 };
 
 interface ChatSidebarProps {
-  sidebarOpen: boolean;
-  onToggle: () => void;
   sessions: SessionRow[];
   sessionId: string | null;
   name?: string | null;
@@ -42,8 +41,6 @@ function SkeletonSession() {
 }
 
 export function ChatSidebar({
-  sidebarOpen,
-  onToggle,
   sessions,
   sessionId,
   name,
@@ -52,62 +49,15 @@ export function ChatSidebar({
   onSwitchSession,
 }: ChatSidebarProps) {
   return (
-    <div
-      style={{
-        width: sidebarOpen ? 260 : 48,
-        flexShrink: 0,
-        borderRight: '1px solid var(--border)',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--bg-surface)',
-        transition: 'width 0.2s ease',
-        overflow: 'hidden',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: sidebarOpen ? 'space-between' : 'center',
-          padding: '0 12px',
-          height: 56,
-          flexShrink: 0,
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        {sidebarOpen && (
-          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }}>
-            {name ?? 'Student'}
-          </span>
-        )}
-        <button
-          onClick={onToggle}
-          title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 28,
-            height: 28,
-            border: '1px solid var(--border)',
-            borderRadius: 6,
-            background: 'var(--bg)',
-            cursor: 'pointer',
-            flexShrink: 0,
-            color: 'var(--text-3)',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            {sidebarOpen ? <path d="M15 18l-6-6 6-6" /> : <path d="M9 18l6-6-6-6" />}
-          </svg>
-        </button>
-      </div>
-
-      {sidebarOpen && (
+    <ConversationSidebar title={name ?? 'Student'}>
+      {(closeCompact) => (
         <>
           <div style={{ padding: '10px 10px 6px' }}>
             <button
-              onClick={onNewChat}
+              onClick={() => {
+                closeCompact();
+                onNewChat();
+              }}
               style={{
                 width: '100%',
                 padding: '8px 0',
@@ -146,7 +96,11 @@ export function ChatSidebar({
                   }}
                 >
                   <button
-                    onClick={() => onSwitchSession(s.id)}
+                    className="sidebar-session-action"
+                    onClick={() => {
+                      closeCompact();
+                      onSwitchSession(s.id);
+                    }}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -192,6 +146,6 @@ export function ChatSidebar({
           </div>
         </>
       )}
-    </div>
+    </ConversationSidebar>
   );
 }

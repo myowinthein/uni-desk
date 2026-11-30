@@ -12,15 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}" }} />
       </head>
       <body>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            height: '100vh',
-            background: 'var(--bg)',
-            color: 'var(--text)',
-          }}
-        >
+        <div className="app-viewport">
           {children}
         </div>
       </body>

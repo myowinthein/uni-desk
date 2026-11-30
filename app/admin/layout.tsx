@@ -7,6 +7,7 @@ import { formatRelativeTime } from '@/lib/format';
 import { navLinkStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
 
@@ -35,31 +36,37 @@ function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () =>
     ['Program of interest',group.programOfInterest],
     ['Intended intake',    group.intendedIntake],
   ];
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
   return (
-    <div
-      onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 24 }}
+    <dialog
+      ref={dialog}
+      className="guest-info-dialog"
+      aria-labelledby="guest-info-title"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{ background: '#fff', borderRadius: 12, padding: 28, width: 420, boxShadow: '0 8px 32px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Guest info</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 20, lineHeight: 1 }}>×</button>
+      <div className="guest-info-content">
+        <div className="guest-info-header">
+          <h2 id="guest-info-title">Guest info</h2>
+          <button type="button" aria-label="Close guest info" onClick={() => dialog.current?.close()}>×</button>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
+        <dl className="guest-info-details">
           {rows.map(([label, value]) => (
-            <div key={label} style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 8 }}>
-              <div style={{ color: '#9ca3af', fontSize: 12, fontWeight: 500, paddingTop: 1 }}>{label}</div>
-              <div style={{ color: value ? '#111827' : '#d1d5db', wordBreak: 'break-all', fontStyle: value ? 'normal' : 'italic' }}>
-                {value || '—'}
-              </div>
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value || '—'}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -74,7 +81,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const activeSessionId = pathname.match(/^\/admin\/sessions\/([^/]+)/)?.[1] ?? null;
 
   const [sessions, setSessions] = useState<AdminSession[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [readAt, setReadAt] = useState<Record<string, number>>({});
   const [viewGuest, setViewGuest] = useState<GuestGroup | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
@@ -153,63 +159,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (isLogin) return <>{children}</>;
 
   return (
-    <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+    <div className="app-shell">
       {viewGuest && <GuestInfoDialog group={viewGuest} onClose={() => setViewGuest(null)} />}
-      {/* Sidebar — full window height */}
-      <div
-        style={{
-          width: sidebarOpen ? 300 : 48,
-          flexShrink: 0,
-          borderRight: '1px solid var(--border)',
-          display: 'flex',
-          flexDirection: 'column',
-          background: 'var(--bg-surface)',
-          transition: 'width 0.2s ease',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Brand row — aligns with top nav height */}
-        <div
-          style={{
-            height: 56,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: sidebarOpen ? 'space-between' : 'center',
-            padding: sidebarOpen ? '0 12px 0 14px' : '0',
-            borderBottom: '1px solid var(--border)',
-          }}
-        >
-          {sidebarOpen && (
-            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap' }}>
-              Admin
-            </span>
-          )}
-          <button
-            onClick={() => setSidebarOpen((o) => !o)}
-            title={sidebarOpen ? 'Collapse' : 'Expand'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 28,
-              height: 28,
-              border: '1px solid var(--border)',
-              borderRadius: 6,
-              background: 'var(--bg)',
-              cursor: 'pointer',
-              color: 'var(--text-3)',
-              flexShrink: 0,
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              {sidebarOpen ? <path d="M15 18l-6-6 6-6" /> : <path d="M9 18l6-6-6-6" />}
-            </svg>
-          </button>
-        </div>
-
-        {/* Sessions list */}
-        {sidebarOpen && (
+      <ConversationSidebar title="Admin" admin>
+        {(closeCompact) => (
           <>
             {acceptError && (
               <div
@@ -217,8 +170,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   margin: '8px 14px 0',
                   padding: '8px 10px',
                   fontSize: 12,
-                  color: '#dc2626',
-                  background: 'rgba(220,38,38,0.08)',
+                  color: 'var(--danger)',
+                  background: 'var(--danger-bg)',
                   borderRadius: 6,
                 }}
               >
@@ -260,6 +213,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     >
                       {/* Guest header — click to view full info */}
                       <button
+                        className="sidebar-session-action"
                         onClick={() => setViewGuest(group)}
                         style={{
                           display: 'flex', alignItems: 'center', gap: 7,
@@ -317,7 +271,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             >
                               <Link
                                 href={`/admin/sessions/${s.id}`}
-                                className="nav-link"
+                                className="nav-link sidebar-session-action"
+                                onClick={closeCompact}
                                 style={{
                                   display: 'flex',
                                   alignItems: 'center',
@@ -361,7 +316,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                     padding: '3px 8px',
                                     fontSize: 11,
                                     fontWeight: 600,
-                                    background: '#d97706',
+                                    background: '#92400e',
                                     color: '#ffffff',
                                     border: 'none',
                                     borderRadius: 5,
@@ -384,46 +339,33 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </>
         )}
-      </div>
+      </ConversationSidebar>
 
-      {/* Right column */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-        {/* Top bar — links right-aligned */}
-        <div
-          style={{
-            height: 56,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            padding: '0 20px',
-            gap: 4,
-            borderBottom: '1px solid var(--border)',
-            background: 'var(--bg)',
-          }}
-        >
-          <Link href={latestSessionId ? `/admin/sessions/${latestSessionId}` : '/admin'} className="nav-link" style={navLinkStyle(isChats)}>💬 Chats</Link>
-          <Link href="/admin/leads" className="nav-link" style={navLinkStyle(isLeads)}>🎯 Leads</Link>
-          <Link href="/admin/sources" className="nav-link" style={navLinkStyle(isSources)}>📂 Sources</Link>
-          <Link href="/admin/settings" className="nav-link" style={navLinkStyle(isSettings)}>⚙ Settings</Link>
+      <div className="app-shell-content">
+        <nav className="app-nav" aria-label="Admin navigation">
+          <Link href={latestSessionId ? `/admin/sessions/${latestSessionId}` : '/admin'} className="nav-link" aria-current={isChats ? 'page' : undefined} style={navLinkStyle(isChats)}>💬 Chats</Link>
+          <Link href="/admin/leads" className="nav-link" aria-current={isLeads ? 'page' : undefined} style={navLinkStyle(isLeads)}>🎯 Leads</Link>
+          <Link href="/admin/sources" className="nav-link" aria-current={isSources ? 'page' : undefined} style={navLinkStyle(isSources)}>📂 Sources</Link>
+          <Link href="/admin/settings" className="nav-link" aria-current={isSettings ? 'page' : undefined} style={navLinkStyle(isSettings)}>⚙ Settings</Link>
           <ThemeToggle />
-          <div style={{ width: 1, height: 18, background: 'var(--border)', margin: '0 8px' }} />
+          <div className="app-nav-divider" aria-hidden="true" />
           <button
             onClick={handleLogout}
             style={{
               padding: '6px 13px',
               fontSize: 13,
               background: 'transparent',
-              border: '1px solid var(--border-md)',
+              border: '1px solid var(--field-border)',
               borderRadius: 6,
               cursor: 'pointer',
               color: 'var(--text-3)',
               fontFamily: 'inherit',
+              whiteSpace: 'nowrap',
             }}
           >
             Log out
           </button>
-        </div>
+        </nav>
 
         {/* Main content */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>

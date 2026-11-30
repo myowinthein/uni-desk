@@ -83,8 +83,8 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
             style={{ display: 'flex', justifyContent: msg.role === 'guest' ? 'flex-end' : 'flex-start' }}
           >
             <div
+              className="chat-message"
               style={{
-                maxWidth: 520,
                 padding: '10px 14px',
                 borderRadius: 10,
                 fontSize: 15,
