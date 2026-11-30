@@ -1,14 +1,19 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { LeadData } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
-import { LEAD_COLUMNS as COLUMNS, leadsToCSV } from '@/lib/leads-csv';
+import { LEAD_COLUMNS as COLUMNS, LEAD_SORT_KEYS, leadsToCSV } from '@/lib/leads-csv';
+import { AdminWorkspaceContext } from '../workspace';
+
+type LeadResults = { leads: LeadData[]; total: number; totalPages: number };
 
 export default function LeadsPage() {
   const router = useRouter();
+  const sessions = useContext(AdminWorkspaceContext)?.sessions;
   const [leads, setLeads] = useState<LeadData[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -20,12 +25,25 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportStatus, setExportStatus] = useState('');
   const limit = 20;
 
-  const fetchIdRef = useRef(0);
+  const latestChat = useMemo(() => {
+    const latest = new Map<string, string>();
+    for (const session of sessions ?? []) {
+      if (!latest.has(session.guestId)) latest.set(session.guestId, session.id);
+    }
+    return latest;
+  }, [sessions]);
+
+  const request = useRef<AbortController | null>(null);
 
   const fetchLeads = useCallback(async () => {
-    const requestId = ++fetchIdRef.current;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
     setLoading(true);
     setLoadError(false);
     try {
@@ -33,23 +51,31 @@ export default function LeadsPage() {
         page: String(page), limit: String(limit),
         sort, order, search,
       });
-      const res = await fetch(`/api/admin/leads?${params}`);
-      if (requestId !== fetchIdRef.current) return; // a newer request has since started
-      if (res.status === 401) { router.push('/admin/login'); return; }
+      const res = await fetch(`/api/admin/leads?${params}`, { signal });
+      if (signal.aborted) return;
+      if (res.status === 401) { router.replace('/admin/login'); return; }
       if (!res.ok) throw new Error('Leads request failed');
-      const data = await res.json();
-      if (requestId !== fetchIdRef.current) return;
+      const data = await res.json() as LeadResults;
+      if (signal.aborted) return;
+      const lastPage = Math.max(1, data.totalPages);
+      if (page > lastPage) { setPage(lastPage); return; }
       setLeads(data.leads);
       setTotal(data.total);
       setTotalPages(data.totalPages);
     } catch {
-      if (requestId === fetchIdRef.current) setLoadError(true);
+      if (!signal.aborted) setLoadError(true);
     } finally {
-      if (requestId === fetchIdRef.current) setLoading(false);
+      if (request.current === controller && !signal.aborted) {
+        request.current = null;
+        setLoading(false);
+      }
     }
   }, [page, sort, order, search, router]);
 
-  useEffect(() => { fetchLeads(); }, [fetchLeads]);
+  useEffect(() => {
+    void fetchLeads();
+    return () => request.current?.abort();
+  }, [fetchLeads]);
 
   const handleSort = (key: keyof LeadData) => {
     if (sort === key) setOrder((o) => o === 'asc' ? 'desc' : 'asc');
@@ -59,7 +85,7 @@ export default function LeadsPage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearch(searchInput);
+    setSearch(searchInput.trim());
     setPage(1);
   };
 
@@ -68,26 +94,39 @@ export default function LeadsPage() {
     const all: LeadData[] = [];
     let exportPage = 1;
     let pages = 1;
+    let expectedTotal: number | undefined;
     do {
       const params = new URLSearchParams({
         page: String(exportPage), limit: String(exportLimit), sort, order, search,
       });
       const res = await fetch(`/api/admin/leads?${params}`);
-      if (!res.ok) break;
-      const data = await res.json();
+      if (res.status === 401) router.replace('/admin/login');
+      if (!res.ok) throw new Error('Lead export request failed');
+      const data = await res.json() as LeadResults;
+      expectedTotal ??= data.total;
+      if (data.total !== expectedTotal) throw new Error('Lead count changed during export');
       all.push(...data.leads);
       pages = data.totalPages;
       exportPage += 1;
     } while (exportPage <= pages);
+    if (all.length !== expectedTotal || new Set(all.map(({ guestId }) => guestId)).size !== all.length) {
+      throw new Error('Lead results changed during export');
+    }
     return all;
   };
 
   const withExportedLeads = async (run: (all: LeadData[]) => void | Promise<void>) => {
     if (exporting) return;
     setExporting(true);
+    setExportError('');
+    setExportStatus('Preparing download…');
     try {
       const all = total > leads.length ? await fetchAllLeadsForExport() : leads;
       await run(all);
+      setExportStatus(`Download started for ${all.length} ${all.length === 1 ? 'lead' : 'leads'}.`);
+    } catch {
+      setExportStatus('');
+      setExportError('Could not prepare the full download. Try exporting again.');
     } finally {
       setExporting(false);
     }
@@ -132,17 +171,19 @@ export default function LeadsPage() {
         <div>
           <h1>Leads</h1>
           {showResults && <p>
-            {total} {total === 1 ? 'lead' : 'leads'} captured
+            {total} {total === 1 ? 'lead' : 'leads'} {search ? 'match your search' : 'captured'}
           </p>}
         </div>
-        <div role="group" aria-label="Download leads" className="staff-page-actions">
-          <button type="button" onClick={exportCSV} disabled={exporting || !showResults} className="staff-button">CSV</button>
-          <button type="button" onClick={exportJSON} disabled={exporting || !showResults} className="staff-button">JSON</button>
-          <button type="button" onClick={exportExcel} disabled={exporting || !showResults} className="staff-button">Excel</button>
+        <div role="group" aria-label={search ? 'Download matching leads' : 'Download all leads'} className="staff-page-actions">
+          <button type="button" onClick={exportCSV} disabled={exporting || !showResults || total === 0} className="staff-button">CSV</button>
+          <button type="button" onClick={exportJSON} disabled={exporting || !showResults || total === 0} className="staff-button">JSON</button>
+          <button type="button" onClick={exportExcel} disabled={exporting || !showResults || total === 0} className="staff-button">Excel</button>
         </div>
       </header>
 
-      {/* Search */}
+      {exportError && <p className="admin-action-error" role="alert">{exportError}</p>}
+      <p className={exportStatus ? 'staff-inline-status' : 'sr-only'} role="status">{exportStatus}</p>
+
       <form onSubmit={handleSearch} className="staff-leads-search">
         <input
           type="search"
@@ -194,14 +235,16 @@ export default function LeadsPage() {
                   aria-sort={sort === col.key ? (order === 'asc' ? 'ascending' : 'descending') : undefined}
                   style={{ padding: 0, textAlign: 'left', color: 'var(--text-2)' }}
                 >
-                  <button
-                    type="button"
-                    className="lead-sort-button"
-                    onClick={() => handleSort(col.key)}
-                    onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
-                  >
-                    {col.label}{sortIcon(col.key)}
-                  </button>
+                  {LEAD_SORT_KEYS.includes(col.key) ? (
+                    <button
+                      type="button"
+                      className="lead-sort-button"
+                      onClick={() => handleSort(col.key)}
+                      onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+                    >
+                      {col.label}{sortIcon(col.key)}
+                    </button>
+                  ) : <span className="staff-lead-column">{col.label}</span>}
                 </th>
               ))}
             </tr>
@@ -211,25 +254,31 @@ export default function LeadsPage() {
               <tr><td colSpan={COLUMNS.length} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-4)' }}>
                 {search ? 'No leads match your search.' : 'No leads yet.'}
               </td></tr>
-            ) : leads.map((lead, i) => (
-              <tr
-                key={lead.guestId}
-                style={{ borderBottom: '1px solid var(--border)', background: i % 2 === 0 ? 'var(--bg)' : 'var(--bg-hover)' }}
-              >
-                {COLUMNS.map((col) => (
-                  <td key={col.key} style={{ padding: '10px 14px', color: 'var(--text)', whiteSpace: col.key === 'submittedAt' ? 'nowrap' : 'normal' }}>
-                    {col.key === 'submittedAt' ? formatDate(lead[col.key], { day: '2-digit', month: 'short', year: 'numeric' }) : lead[col.key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            ) : leads.map((lead, i) => {
+              const threadId = latestChat.get(lead.guestId);
+              return (
+                <tr
+                  key={lead.guestId}
+                  style={{ borderBottom: '1px solid var(--border)', background: i % 2 === 0 ? 'var(--bg)' : 'var(--bg-hover)' }}
+                >
+                  {COLUMNS.map((col) => (
+                    <td key={col.key} style={{ padding: '10px 14px', color: 'var(--text)', whiteSpace: col.key === 'submittedAt' ? 'nowrap' : 'normal' }}>
+                      {col.key === 'submittedAt' ? formatDate(lead[col.key], { day: '2-digit', month: 'short', year: 'numeric' }) : lead[col.key]}
+                      {col.key === 'name' && threadId && (
+                        <Link className="staff-text-link staff-lead-chat" href={`/admin/sessions/${threadId}`}
+                          aria-label={`Latest chat for ${lead.name || 'guest'}`}>Latest chat</Link>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>}
         </table>
       </div>
 
-      {/* Pagination */}
-      {!loadError && totalPages > 1 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, color: 'var(--text-3)' }}>
+      {showResults && totalPages > 1 && (
+        <div className="staff-pagination">
           <span>Page {page} of {totalPages}</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <button onClick={() => setPage(1)} disabled={page === 1} aria-label="First page" className="staff-button">«</button>

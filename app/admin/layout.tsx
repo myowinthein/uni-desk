@@ -9,9 +9,7 @@ import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
-
-
-import { AdminWorkspaceContext, staffModeLabel } from './workspace';
+import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from './workspace';
 import './admin.css';
 
 function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () => void }) {
@@ -70,12 +68,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const [sessions, setSessions] = useState<AdminSession[]>([]);
   const [inboxState, setInboxState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [inboxView, setInboxView] = useState(initialInboxView);
+  const [inboxRefreshing, setInboxRefreshing] = useState(false);
+  const [connection, setConnection] = useState<'connecting' | 'live' | 'reconnecting'>('connecting');
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | null>(null);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [readAt, setReadAt] = useState<Record<string, number>>({});
   const [viewGuest, setViewGuest] = useState<GuestGroup | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  const prevModesRef = useRef<Record<string, SessionMode>>({});
+  const prevModesRef = useRef<Record<string, SessionMode> | null>(null);
   const sessionsRequest = useRef<AbortController | null>(null);
   const sessionsRefreshQueued = useRef(false);
 
@@ -87,6 +90,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const controller = new AbortController();
     const { signal } = controller;
     sessionsRequest.current = controller;
+    setInboxRefreshing(true);
     try {
       const res = await fetch('/api/admin/sessions', { signal, cache: 'no-store' });
       if (signal.aborted) return;
@@ -99,16 +103,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const data = (await res.json()) as AdminSession[];
       if (signal.aborted) return;
 
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href;
-        data.forEach((s) => {
-          if (s.mode === 'requested' && prevModesRef.current[s.id] !== 'requested') {
-            new Notification('Support requested', {
-              body: `${s.name || `Guest #${s.guestId.slice(0, 8)}`} needs a human agent`,
-              icon,
+      const previousModes = prevModesRef.current;
+      if (previousModes && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const newRequests = data.filter((s) => s.mode === 'requested' && previousModes[s.id] !== 'requested');
+        if (newRequests.length) {
+          try {
+            new Notification('Uni Desk', {
+              body: newRequests.length === 1 ? 'A guest is waiting for staff.' : `${newRequests.length} guests are waiting for staff.`,
             });
+          } catch {
+            // The inbox remains available when the browser cannot display a notification.
           }
-        });
+        }
       }
       prevModesRef.current = Object.fromEntries(data.map((s) => [s.id, s.mode]));
       setSessions(data);
@@ -124,16 +130,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         if (sessionsRefreshQueued.current) {
           sessionsRefreshQueued.current = false;
           void fetchLatestSessions();
+        } else {
+          setInboxRefreshing(false);
         }
       }
     }
   }, [router]);
 
   useEffect(() => {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      Notification.requestPermission();
+    if (!isLogin && typeof Notification !== 'undefined') {
+      setNotificationPermission(Notification.permission);
     }
-  }, []);
+  }, [isLogin]);
+
+  const enableNotifications = async () => {
+    try {
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+      return permission;
+    } catch {
+      return 'denied' as const;
+    }
+  };
 
   useEffect(() => {
     if (activeSessionId) {
@@ -142,7 +160,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [activeSessionId]);
 
   useEffect(() => {
-    if (isLogin) return;
+    if (isLogin) {
+      prevModesRef.current = null;
+      setSessions([]);
+      setReadAt({});
+      setViewGuest(null);
+      setAcceptError(null);
+      setInboxRefreshing(false);
+      setInboxView(initialInboxView);
+      setConnection('connecting');
+      return;
+    }
     setInboxState('loading');
     void fetchSessions();
     return () => {
@@ -152,7 +180,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
   }, [isLogin, fetchSessions]);
 
-  useEventSource(isLogin ? null : '/api/admin/sessions/stream', fetchSessions, fetchSessions);
+  useEventSource(isLogin ? null : '/api/admin/sessions/stream', fetchSessions, fetchSessions, true, setConnection);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -170,14 +198,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const handleAccept = async (sessionId: string, closeCompact: () => void) => {
+    if (acceptingId) return;
+    setAcceptingId(sessionId);
     setAcceptError(null);
     try {
       const res = await fetch(`/api/admin/sessions/${sessionId}/join`, { method: 'POST' });
-      if (!res.ok) { setAcceptError('Failed to accept session. Please try again.'); return; }
+      if (res.status === 401) { router.replace('/admin/login'); return; }
+      if (!res.ok) throw new Error('Could not accept request');
       closeCompact();
       router.push(`/admin/sessions/${sessionId}`);
     } catch {
-      setAcceptError('Network error. Failed to accept session.');
+      setAcceptError('Could not confirm the handoff. Open the conversation to check who is replying.');
+    } finally {
+      setAcceptingId(null);
+      void fetchSessions();
     }
   };
 
@@ -186,7 +220,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (isLogin) return <div className="desk-theme staff-login-shell">{children}</div>;
 
   return (
-    <AdminWorkspaceContext.Provider value={{ sessions, inboxState, refreshInbox: fetchSessions }}>
+    <AdminWorkspaceContext.Provider value={{
+      sessions, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
+      canEnableNotifications: notificationPermission === 'default', enableNotifications,
+    }}>
       <div className="app-shell desk-theme staff-workspace">
         {viewGuest && <GuestInfoDialog group={viewGuest} onClose={() => setViewGuest(null)} />}
         <ConversationSidebar title="Chat history" admin>
@@ -203,7 +240,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </p>
                 )}
                 {guestGroups.map((group) => {
-                  const guestName = group.name || (group.guestId === '__unknown__' ? 'Unknown guest' : `Guest #${group.guestId.slice(0, 8)}`);
+                  const guestName = staffGuestName(group);
                   return (
                     <section className="staff-guest-group" key={group.guestId}>
                       <button
@@ -243,8 +280,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                 </span>
                               </Link>
                               {isRequested && (
-                                <button type="button" onClick={() => handleAccept(session.id, closeCompact)} title="Accept request" className="staff-button staff-accept">
-                                  Accept
+                                <button type="button" onClick={() => handleAccept(session.id, closeCompact)} disabled={acceptingId !== null}
+                                  aria-label={`Accept request for ${session.title || guestName}`} className="staff-button staff-accept">
+                                  {acceptingId === session.id ? 'Joining…' : 'Accept'}
                                 </button>
                               )}
                             </li>

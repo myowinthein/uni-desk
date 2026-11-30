@@ -12,6 +12,10 @@ export const LEAD_COLUMNS: { key: keyof LeadData; label: string }[] = [
   { key: 'submittedAt',       label: 'Submitted' },
 ];
 
+export const LEAD_SORT_KEYS: readonly (keyof LeadData)[] = [
+  'name', 'email', 'country', 'programOfInterest', 'intendedIntake', 'submittedAt',
+];
+
 export function leadsToCSV(leads: LeadData[]): string {
   const header = LEAD_COLUMNS.map((c) => c.label).join(',');
   const rows = leads.map((l) =>

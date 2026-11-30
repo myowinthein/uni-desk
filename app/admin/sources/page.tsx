@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useId, useRef } from 'react';
+import { useState, useEffect, useCallback, useId, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { formatDate } from '@/lib/format';
@@ -67,6 +68,7 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
   const [activeSheet, setActiveSheet] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   const dialog = useRef<HTMLDialogElement>(null);
   const tabId = useId();
@@ -88,13 +90,13 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
         setSheets(data.type === 'multi-sheet' ? data.sheets : [{ name: '', headers: data.headers, rows: data.rows }]);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError('Could not load source rows. Close the preview and try again.');
+        if (!controller.signal.aborted) setError('Could not load source rows.');
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [src.id]);
+  }, [src.id, attempt]);
 
   const current = sheets[activeSheet];
   const totalRows = sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0);
@@ -137,7 +139,10 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
           Loading rows…
         </div>
       ) : error ? (
-        <p className="admin-action-error" role="alert">{error}</p>
+        <div className="admin-action-error" role="alert">
+          {error}{' '}
+          <button type="button" className="staff-button" onClick={() => setAttempt((count) => count + 1)}>Retry</button>
+        </div>
       ) : sheets.length > 1 ? (
         <>
           <TabList
@@ -159,62 +164,102 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
 }
 
 export default function SourcesPage() {
+  const router = useRouter();
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading'>('idle');
-  const [uploadError, setUploadError] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [actionStatus, setActionStatus] = useState('');
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [viewSource, setViewSource] = useState<SourceEntry | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const focusRemoveId = useRef<string | null>(null);
 
-  const isUploading = uploadStatus !== 'idle';
+  const request = useRef<AbortController | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null;
+
+  const loadSources = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setIsLoadingSources(true);
+    setLoadError(false);
+    try {
+      const res = await fetch('/api/sources', { signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('Source list request failed');
+      const data = await res.json() as SourceEntry[];
+      if (!Array.isArray(data)) throw new Error('Invalid source list');
+      if (!signal.aborted) setSources(data);
+      return data;
+    } catch {
+      if (!signal.aborted) setLoadError(true);
+    } finally {
+      if (!signal.aborted) setIsLoadingSources(false);
+    }
+  }, []);
 
   useEffect(() => {
-    setIsLoadingSources(true);
-    fetch('/api/sources')
-      .then((r) => r.json())
-      .then((data) => { if (Array.isArray(data)) setSources(data); })
-      .catch(() => {})
-      .finally(() => setIsLoadingSources(false));
-  }, []);
+    void loadSources();
+    return () => request.current?.abort();
+  }, [loadSources]);
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError('');
+    if (!file || isBusy) return;
+    setActionError('');
+    setActionStatus('');
 
     if (sources.some((s) => s.filename === file.name)) {
-      setUploadError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
+      setActionError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
+    let uploading = false;
     try {
+      setUploadStatus('converting');
       let csv: string;
       if (file.name.toLowerCase().endsWith('.csv')) {
-        setUploadStatus('converting');
         csv = await file.text();
       } else {
-        setUploadStatus('converting');
         const XLSX = await import('xlsx');
         const arrayBuffer = await file.arrayBuffer();
         const workbook = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
         csv = xlsxToCSV(XLSX, workbook);
       }
 
+      if (!csv.trim()) {
+        setActionError('This file has no data. Choose a CSV or Excel file with admissions information.');
+        return;
+      }
+      uploading = true;
       setUploadStatus('uploading');
       const resp = await fetch('/api/sources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filename: file.name, csv }),
       });
-      if (!resp.ok) { setUploadError('Upload failed. Please try again.'); return; }
-      const updated = await resp.json();
-      if (Array.isArray(updated)) setSources(updated);
-    } catch (err) {
-      console.error('Upload error:', err);
-      setUploadError('Upload failed. Please try again.');
+      if (resp.status === 401) { router.replace('/admin/login'); return; }
+      if (!resp.ok) throw new Error('Could not confirm upload');
+      const updated = await resp.json() as SourceEntry[];
+      if (!Array.isArray(updated)) throw new Error('Invalid source list');
+      setSources(updated);
+      setActionStatus(`${file.name} uploaded.`);
+    } catch {
+      if (uploading) {
+        const latest = await loadSources();
+        if (latest?.some((source) => source.filename === file.name)) {
+          setActionStatus(`${file.name} uploaded.`);
+        } else {
+          setActionError(`Could not confirm the upload of ${file.name}. Check the source list before trying again.`);
+        }
+      } else {
+        setActionError(`Could not read ${file.name}. Check the file and try again.`);
+      }
     } finally {
       setUploadStatus('idle');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -227,21 +272,36 @@ export default function SourcesPage() {
     button.focus();
   };
 
-  const handleRemove = async (id: string) => {
+  const handleRemove = async (source: SourceEntry) => {
+    if (isBusy) return;
+    const { id, filename } = source;
     if (pendingRemoveId !== id) {
       focusRemoveId.current = id;
       setPendingRemoveId(id);
       return;
     }
-    setPendingRemoveId(null);
-    setUploadError('');
+    setRemovingId(id);
+    setActionError('');
+    setActionStatus('');
     try {
       const resp = await fetch(`/api/sources/${id}`, { method: 'DELETE' });
-      if (!resp.ok) { setUploadError('Failed to remove source. Please try again.'); return; }
-      const updated = await resp.json();
-      if (Array.isArray(updated)) setSources(updated);
+      if (resp.status === 401) { router.replace('/admin/login'); return; }
+      if (!resp.ok) throw new Error('Could not confirm removal');
+      const updated = await resp.json() as SourceEntry[];
+      if (!Array.isArray(updated)) throw new Error('Invalid source list');
+      setSources(updated);
+      setActionStatus(`Removed ${filename}.`);
+      headingRef.current?.focus();
     } catch {
-      setUploadError('Network error. Failed to remove source.');
+      setActionError(`Could not confirm removal of ${filename}. Check the source list before trying again.`);
+      const latest = await loadSources();
+      if (latest && !latest.some((entry) => entry.id === id)) {
+        setActionError(`${filename} is no longer listed. Could not confirm that its indexed rows were removed.`);
+      }
+      headingRef.current?.focus();
+    } finally {
+      setPendingRemoveId(null);
+      setRemovingId(null);
     }
   };
 
@@ -255,12 +315,12 @@ export default function SourcesPage() {
       <main className="staff-page staff-sources">
         <header className="staff-page-heading">
           <div>
-            <h1>Sources</h1>
-            <p>Upload CSV or Excel files and review the rows available to the AI.</p>
+            <h1 ref={headingRef} tabIndex={-1}>Sources</h1>
+            <p>Upload CSV or Excel files with program details, entry requirements or intake dates.</p>
           </div>
           <button
             type="button"
-            disabled={isUploading}
+            disabled={isBusy || loadError}
             onClick={() => fileInputRef.current?.click()}
             className="desk-primary"
           >
@@ -271,54 +331,64 @@ export default function SourcesPage() {
             type="file"
             accept=".csv,.xlsx,.xls"
             onChange={handleFileSelected}
-            disabled={isUploading}
+            disabled={isBusy || loadError}
             hidden
           />
         </header>
-        {uploadError && (
-          <div role="alert" style={{ fontSize: 13, color: 'var(--danger)', background: 'var(--danger-bg)', border: '1px solid var(--danger-br)', borderRadius: 7, padding: '8px 12px', overflowWrap: 'anywhere' }}>
-            {uploadError}
+        {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
+        <p className={actionStatus ? 'staff-inline-status' : 'sr-only'} role="status">{actionStatus}</p>
+
+        {loadError && (
+          <div className="staff-inbox-state" role="alert">
+            <p>Could not load the source list.</p>
+            <button type="button" className="staff-button" onClick={loadSources}>Retry</button>
           </div>
         )}
-
         {isLoadingSources ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: 'var(--text-4)', fontSize: 14 }}>
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: 'var(--text-4)', fontSize: 14 }}>
             <SpinnerIcon />
             Loading sources…
           </div>
         ) : sources.length > 0 ? (
-          <div className="sources-list">
-            <div className="source-list-row source-list-header">
-              <div>Filename</div><div>Upload date</div><div>Rows</div><div />
-            </div>
-            {sources.map((src) => (
-              <div
-                key={src.id}
-                className="source-list-row"
-              >
-                <div className="source-list-filename">{src.filename}</div>
-                <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
-                <div className="source-list-actions">
-                  <button onClick={() => setViewSource(src)} className="staff-button">View</button>
-                  {pendingRemoveId === src.id ? (
-                    <>
-                      <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
-                      <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
-                        focusRemoveId.current = src.id;
-                        setPendingRemoveId(null);
-                      }} className="staff-button">Cancel</button>
-                      <button onClick={() => handleRemove(src.id)} className="staff-button staff-danger">Remove</button>
-                    </>
-                  ) : (
-                    <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src.id)} className="staff-button staff-danger">Remove</button>
-                  )}
-                </div>
+          <>
+            <p className="staff-inline-status">{sources.length} {sources.length === 1 ? 'source' : 'sources'} uploaded</p>
+            <div className="sources-list">
+              <div className="source-list-row source-list-header">
+                <div>Filename</div><div>Upload date</div><div>Rows</div><div />
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="staff-inbox-state">No sources uploaded yet. Use Add source to upload a workbook.</p>
+              {sources.map((src) => (
+                <div
+                  key={src.id}
+                  className="source-list-row"
+                >
+                  <div className="source-list-filename">{src.filename}</div>
+                  <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+                  <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
+                  <div className="source-list-actions">
+                    <button type="button" onClick={() => setViewSource(src)} className="staff-button"
+                      aria-label={`Preview ${src.filename}`}>Preview</button>
+                    {pendingRemoveId === src.id ? (
+                      <>
+                        <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
+                        <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
+                          focusRemoveId.current = src.id;
+                          setPendingRemoveId(null);
+                        }} disabled={isBusy} className="staff-button">Cancel</button>
+                        <button type="button" onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger">
+                          {removingId === src.id ? 'Removing…' : 'Remove source'}
+                        </button>
+                      </>
+                    ) : (
+                      <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger"
+                        aria-label={`Remove ${src.filename}`}>Remove</button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : !loadError && (
+          <p className="staff-inbox-state">No sources uploaded yet. Add a CSV or Excel file to give the AI admissions information to reference.</p>
         )}
       </main>
     </>

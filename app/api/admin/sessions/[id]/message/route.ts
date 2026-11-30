@@ -3,6 +3,7 @@ import { redis, sessionMessagesKey, sessionModeKey, SESSIONS_ACTIVE_KEY } from '
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import type { SessionMessage, SessionMode } from '@/lib/types';
+import { UUID_RE } from '@/lib/guest-auth';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 
 export async function POST(
@@ -15,8 +16,9 @@ export async function POST(
 
   const { id } = params;
   let text: unknown;
+  let clientMessageId: unknown;
   try {
-    ({ text } = (await req.json()) as { text: unknown });
+    ({ text, clientMessageId } = await req.json());
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
@@ -24,12 +26,29 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid text' }, { status: 400 });
   }
 
+  if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !UUID_RE.test(clientMessageId))) {
+    return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
+  }
+
   const [messages, currentMode] = await Promise.all([
     redis.get<SessionMessage[]>(sessionMessagesKey(id)),
     redis.get<SessionMode>(sessionModeKey(id)),
   ]);
 
-  const updated = [...(messages ?? []), { role: 'admin' as const, text, timestamp: new Date().toISOString() }];
+  if (clientMessageId) {
+    const saved = messages?.find((message) => message.role === 'admin' && message.clientMessageId === clientMessageId);
+    if (saved) {
+      return saved.text === text
+        ? NextResponse.json({ ok: true })
+        : NextResponse.json({ error: 'Message ID already used' }, { status: 409 });
+    }
+  }
+
+  const reply: SessionMessage = {
+    role: 'admin', text, timestamp: new Date().toISOString(),
+    ...(clientMessageId ? { clientMessageId } : {}),
+  };
+  const updated = [...(messages ?? []), reply];
   const mode = currentMode ?? 'human';
   const now = Date.now();
 

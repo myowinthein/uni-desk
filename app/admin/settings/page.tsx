@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { demoAdmissionsPrompt } from '@/lib/demo-admissions';
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
@@ -83,7 +84,7 @@ function useClearResource(url: string, reload: () => Promise<void>) {
   };
 }
 
-const TABS = ['Data', 'Prompts'] as const;
+const TABS = ['Data', 'AI behavior'] as const;
 
 export default function AdminSettingsPage() {
   const [tab, setTab] = useState(0);
@@ -102,7 +103,7 @@ export default function AdminSettingsPage() {
       <header className="staff-page-heading">
         <div>
           <h1>Settings</h1>
-          <p>Manage stored data and review the instructions used by the AI.</p>
+          <p>Manage stored data and see which instructions guide AI answers.</p>
         </div>
       </header>
 
@@ -115,7 +116,7 @@ export default function AdminSettingsPage() {
           {/* Sessions */}
           <SettingCard
             title="Chat sessions"
-            description="All chat sessions and message history stored in Redis"
+            description="Conversation history across the admissions desk."
           >
             {sessionStats.loadError ? (
               <CountLoadError label="sessions" onRetry={sessionStats.load} />
@@ -128,10 +129,10 @@ export default function AdminSettingsPage() {
                     <StatCard label="Total" value={sessionStats.data?.total ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>}
                       iconColor="var(--text-3)" bg="var(--bg-surface)" />
-                    <StatCard label="AI handled" value={sessionStats.data?.ai ?? 0}
+                    <StatCard label="AI handling" value={sessionStats.data?.ai ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>}
                       iconColor="var(--accent)" bg="var(--bg)" />
-                    <StatCard label="Human involved" value={sessionStats.data?.human ?? 0}
+                    <StatCard label="Staff or waiting" value={sessionStats.data?.human ?? 0}
                       icon={<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>}
                       iconColor="var(--success-text)" bg="var(--bg-surface)" />
                   </>
@@ -150,7 +151,7 @@ export default function AdminSettingsPage() {
           {/* Sources */}
           <SettingCard
             title="Data sources"
-            description="Uploaded CSV / Excel files and their vector embeddings in Upstash"
+            description="Uploaded CSV and Excel files used to answer admissions questions."
           >
             {sourceStats.loadError ? (
               <CountLoadError label="sources" onRetry={sourceStats.load} />
@@ -201,21 +202,34 @@ export default function AdminSettingsPage() {
       </TabPanel>
 
       <TabPanel id={tabId} index={1} selected={tab}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 900 }}>
-          <SettingCard title="Cedarbridge demo" description="Used for conversations about the fictional university.">
-            <PromptBlock value={demoAdmissionsPrompt()} />
+        <div className="staff-ai-settings">
+          <SettingCard title="Where answers come from" description="Uni Desk uses Gemini to answer admissions questions.">
+            <dl className="staff-ai-routes">
+              <div>
+                <dt>Cedarbridge demo</dt>
+                <dd>When a guest asks about Cedarbridge, the AI uses the fictional campus dataset for that conversation.</dd>
+              </div>
+              <div>
+                <dt>Uploaded sources</dt>
+                <dd>For other questions, the AI looks for relevant rows in your CSV and Excel files. <Link className="staff-text-link" href="/admin/sources">Manage sources</Link></dd>
+              </div>
+              <div>
+                <dt>Web search</dt>
+                <dd>For education questions, the AI can search the web when there are no relevant rows or the guest asks for contact details.</dd>
+              </div>
+              <div>
+                <dt>Staff handoff</dt>
+                <dd>AI replies pause when a guest requests staff. Staff can take over and hand the conversation back to AI.</dd>
+              </div>
+            </dl>
           </SettingCard>
-          <SettingCard title="Local data (no web search)" description="Used when vector search returns results. Chunks are appended at runtime.">
-            <PromptBlock value={PROMPT_LOCAL_DATA + PROMPT_LOCAL_DATA_SUFFIX_FOUND} />
-          </SettingCard>
-          <SettingCard title="Local data (no results)" description="Used when vector search returns nothing and grounding is not triggered.">
-            <PromptBlock value={PROMPT_LOCAL_DATA + PROMPT_LOCAL_DATA_SUFFIX_EMPTY} />
-          </SettingCard>
-          <SettingCard title="Web search (grounding only)" description="Used when no local chunks exist but the question is education-related.">
-            <PromptBlock value={PROMPT_GROUNDING_ONLY} />
-          </SettingCard>
-          <SettingCard title="Web search + local context" description="Used for contact-info queries when local chunks exist. Chunks are appended at runtime.">
-            <PromptBlock value={PROMPT_GROUNDING_WITH_CONTEXT} />
+
+          <SettingCard title="System prompts" description="Review the read-only instructions used for each answer path.">
+            <PromptBlock label="Cedarbridge demo" value={demoAdmissionsPrompt()} />
+            <PromptBlock label="Uploaded sources with matching rows" value={PROMPT_LOCAL_DATA + PROMPT_LOCAL_DATA_SUFFIX_FOUND} />
+            <PromptBlock label="No matching rows or web search" value={PROMPT_LOCAL_DATA + PROMPT_LOCAL_DATA_SUFFIX_EMPTY} />
+            <PromptBlock label="Web search only" value={PROMPT_GROUNDING_ONLY} />
+            <PromptBlock label="Web search with matching rows" value={PROMPT_GROUNDING_WITH_CONTEXT} />
           </SettingCard>
         </div>
       </TabPanel>
@@ -313,19 +327,12 @@ function StatCard({ label, value, icon, iconColor, bg }: { label: string; value:
   );
 }
 
-function PromptBlock({ value }: { value: string }) {
+function PromptBlock({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      style={{
-        width: '100%', boxSizing: 'border-box',
-        padding: '10px 12px', fontSize: 12, fontFamily: 'ui-monospace, monospace',
-        lineHeight: 1.6, color: 'var(--text-2)', background: 'var(--bg-surface)',
-        border: '1px solid var(--border)', borderRadius: 7,
-        whiteSpace: 'pre-wrap', wordBreak: 'break-word', userSelect: 'text',
-      }}
-    >
-      {value}
-    </div>
+    <details className="staff-prompt">
+      <summary>{label}</summary>
+      <pre>{value}</pre>
+    </details>
   );
 }
 
