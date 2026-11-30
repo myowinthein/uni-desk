@@ -1,26 +1,27 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, type Ref, type UIEventHandler } from 'react';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import type { SessionMessage, SessionMode } from '@/lib/types';
-import { useMessageScroll } from './use-message-scroll';
 
 const roleLabel: Record<SessionMessage['role'], string> = {
   guest: 'You',
   ai: 'AI',
   admin: 'Support',
 };
+const typingLabel = 'Support is typing';
 
 interface MessageListProps {
   messages: SessionMessage[];
   mode: SessionMode;
-  isLoading: boolean;
-  adminTyping: boolean;
+  pendingStatus: 'typing' | 'thinking' | null;
+  historyRef: Ref<HTMLDivElement>;
+  onHistoryScroll: UIEventHandler<HTMLDivElement>;
 }
 
-export const MessageList = memo(function MessageList({ messages, mode, isLoading, adminTyping }: MessageListProps) {
-  const historyRef = useMessageScroll(messages, isLoading);
-
+export const MessageList = memo(function MessageList({
+  messages, mode, pendingStatus, historyRef, onHistoryScroll,
+}: MessageListProps) {
   return (
     <>
       {mode === 'requested' && (
@@ -69,8 +70,10 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
         </div>
       )}
 
+      <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : ''}</div>
       <div
         ref={historyRef}
+        onScroll={onHistoryScroll}
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -117,40 +120,18 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
           </div>
         ))}
 
-        {adminTyping && mode === 'human' && (
-          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 10,
-                fontSize: 15,
-                background: 'var(--accent-bg)',
-                border: '1px solid var(--accent-br)',
-                color: 'var(--text-4)',
-              }}
-            >
-              <div style={{ fontSize: 11, color: 'var(--text-4)', marginBottom: 6 }}>Support</div>
-              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                {[0, 200, 400].map((delay) => (
-                  <span
-                    key={delay}
-                    className="animate-pulse typing-dot"
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      background: '#93c5fd',
-                      display: 'inline-block',
-                      animationDelay: `${delay}ms`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
+        {pendingStatus === 'typing' && (
+          <div className="chat-typing" aria-hidden="true">
+            {typingLabel}
+            <span className="chat-typing-dots">
+              {[0, 200, 400].map((delay) => (
+                <span key={delay} className="animate-pulse typing-dot" style={{ animationDelay: `${delay}ms` }} />
+              ))}
+            </span>
           </div>
         )}
 
-        {isLoading && mode === 'ai' && (
+        {pendingStatus === 'thinking' && (
           <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
             <div
               style={{

@@ -744,7 +744,28 @@ a:hover {
 
 .animate-spin { animation: spin 1s linear infinite; }
 .animate-pulse { animation: pulse var(--pulse-duration, 1.5s) ease-in-out infinite; }
-.typing-dot { --pulse-duration: 1.2s; }
+.chat-typing {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--accent-br);
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.chat-typing-dots { display: flex; gap: 4px; }
+
+.typing-dot {
+  --pulse-duration: 1.2s;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .animate-fade-in { animation: fadeIn 0.18s ease; }
 
 @media (prefers-reduced-motion: reduce) {

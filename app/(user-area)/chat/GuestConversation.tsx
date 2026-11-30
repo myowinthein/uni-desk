@@ -8,6 +8,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { DEFAULT_MODEL, type ModelId, type SessionRow } from '@/app/chat/constants';
 import { MessageList } from '@/app/chat/components/MessageList';
+import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { messageTooLong } from '@/lib/message-limits';
 import { useUserArea } from '../UserAreaContext';
@@ -33,10 +34,14 @@ export default function GuestConversation({ guestId, hasSources }: {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState<ModelId>(DEFAULT_MODEL);
   const [deviceInfo, setDeviceInfo] = useState<Partial<DeviceInfo>>({});
-  const [adminTyping, setAdminTyping] = useState(false);
+  const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
+    ? 'typing'
+    : mode === 'ai' && isLoading ? 'thinking' : null;
+  const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(sessionId, messages, pendingStatus);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const confirmedMessages = useRef<SessionMessage[]>([]);
@@ -133,11 +138,14 @@ export default function GuestConversation({ guestId, hasSources }: {
     setMessages([]);
     setMode('ai');
     setIsLoading(false);
+    setTypingSessionId(null);
     setSummarizing(false);
     setSummary(null);
     setActionError(null);
     if (!session.fresh) refreshSession(session.id);
     return () => {
+      clearTimeout(typingTimeoutRef.current ?? undefined);
+      typingTimeoutRef.current = null;
       snapshotRequest.current?.abort();
       snapshotRequest.current = null;
       sendRequest.current?.abort();
@@ -148,23 +156,20 @@ export default function GuestConversation({ guestId, hasSources }: {
     };
   }, [session, refreshSession]);
 
-  useEffect(() => {
-    return () => { if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current); };
-  }, [sessionId]);
-
   useEventSource(sessionId ? `/api/session/${sessionId}/stream` : null, (e) => {
     try {
       const data = JSON.parse(e.data);
       if (data.typing) {
-        setAdminTyping(true);
-        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = setTimeout(() => setAdminTyping(false), 3000);
+        setTypingSessionId(sessionId);
+        clearTimeout(typingTimeoutRef.current ?? undefined);
+        typingTimeoutRef.current = setTimeout(() => setTypingSessionId(null), 3000);
       } else if (Array.isArray(data.messages)) {
         confirmedMessages.current = data.messages;
         setMessages(data.messages);
         setMode(data.mode);
-        setAdminTyping(false);
-        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        setTypingSessionId(null);
+        clearTimeout(typingTimeoutRef.current ?? undefined);
+        typingTimeoutRef.current = null;
       }
     } catch (err) { console.error('SSE parse error', err); }
   }, () => {
@@ -181,6 +186,7 @@ export default function GuestConversation({ guestId, hasSources }: {
     const text = inputText.trim();
     if (!text || messageTooLong(text) || sendRequest.current || !sessionId) return;
 
+    followLatest();
     const retry = retryTurn.current?.text === text ? retryTurn.current : null;
     const clientMessageId = retry?.id ?? crypto.randomUUID();
     const controller = new AbortController();
@@ -370,8 +376,9 @@ export default function GuestConversation({ guestId, hasSources }: {
           <MessageList
             messages={messages}
             mode={mode}
-            isLoading={isLoading}
-            adminTyping={adminTyping}
+            pendingStatus={pendingStatus}
+            historyRef={historyRef}
+            onHistoryScroll={onHistoryScroll}
           />
           {actionError && (
             <div
