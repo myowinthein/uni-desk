@@ -40,8 +40,8 @@ export default function Home() {
               Uni Desk is a demo of how AI can answer questions about admissions,
               programs, and deadlines, with the option to ask a staff member for help.
             </p>
-            <Link href="/chat" className={styles.primary}>Try the demo</Link>
-            <p className={styles.formNote}>Use fictional details in the demo form.</p>
+            <Link href="/chat" className={styles.primary} aria-describedby="demo-instructions">Try the demo</Link>
+            <p id="demo-instructions" className={styles.formNote}>The demo asks for a name and contact details. Use fictional information.</p>
           </div>
 
           <figure className={styles.example}>
@@ -73,7 +73,7 @@ export default function Home() {
             </div>
             <div>
               <dt>Google Search grounding</dt>
-              <dd>Adds web sources when the chatbot needs more context or looks up contact details.</dd>
+              <dd>Gemini can search the web for university questions when there’s no spreadsheet match or when a student asks for contact details.</dd>
             </div>
             <div>
               <dt>Live staff handoff</dt>
