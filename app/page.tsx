@@ -13,7 +13,7 @@ const shareImage = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://24edu-demo.vercel.app'),
+  metadataBase: new URL('https://uni-desk-showcase.vercel.app'),
   title,
   description,
   alternates: { canonical: '/' },
