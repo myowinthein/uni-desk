@@ -46,7 +46,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
             Before we chat
           </h2>
           <p style={{ margin: 0, fontSize: 14, color: 'var(--text-3)' }}>
-            Help us personalise your experience by sharing a little about yourself.
+            This is a demo. Use a fictional name and test contact details to start chatting.
           </p>
         </div>
 

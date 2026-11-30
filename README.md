@@ -59,7 +59,7 @@ npm run dev
 Open [admin login](http://localhost:3000/admin/login) and sign in with the configured username and the password whose digest is stored in `ADMIN_PASSWORD_HASH`.
 
 1. Open **Sources** and upload a CSV or Excel workbook (`.csv`, `.xlsx` or `.xls`) containing university information. CSV input should have a header row followed by data rows; Excel conversion processes sheets separately.
-2. Open [guest chat](http://localhost:3000/chat), submit the lead form, and ask a question about the uploaded information. Guest identity and session selection are stored in the browser.
+2. Open [guest chat](http://localhost:3000/chat), fill in the form with fictional details, and ask about the uploaded information. Uni Desk saves a guest ID in your browser to load your conversations on later visits.
 3. Use the chat controls to choose a model, request human assistance or generate a conversation summary. Education-related questions can use web grounding when local context is missing or contact information is requested.
 4. In the admin **Chats** view, open the conversation and select **Take over chat** to reply. Leaving returns it to AI mode. Guest messages remain stored while a human is requested or handling the conversation.
 5. Use **Leads** to search and export captured leads as CSV, JSON or Excel. The guest **Profile** page edits the same lead information.

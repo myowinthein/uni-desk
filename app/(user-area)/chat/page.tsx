@@ -274,7 +274,11 @@ export default function ChatPage() {
     setActionError(null);
     try {
       const res = await fetch(`/api/session/${sessionId}/switch-ai`, { method: 'POST' });
-      if (!res.ok) setActionError('Failed to switch back to AI. Please try again.');
+      if (res.status === 401) {
+        setActionError('Only an admin can switch this conversation back to AI.');
+      } else if (!res.ok) {
+        setActionError('Could not switch back to AI. Try again.');
+      }
     } catch {
       setActionError('Network error. Failed to switch back to AI.');
     }
