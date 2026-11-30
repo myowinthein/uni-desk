@@ -117,7 +117,7 @@ export default function AdminSettingsPage() {
             {sessionStats.loadError ? (
               <CountLoadError label="sessions" onRetry={sessionStats.load} />
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, background: 'var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 13ch), 1fr))', gap: 1, background: 'var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 16 }}>
                 {sessionStats.loading ? (
                   <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
                 ) : (
@@ -288,7 +288,7 @@ function ClearRow({
 
 function StatCard({ label, value, icon, iconColor, bg }: { label: string; value: number; icon: React.ReactNode; iconColor: string; bg: string; }) {
   return (
-    <div style={{ background: bg, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ minWidth: 0, overflowWrap: 'anywhere', background: bg, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ color: iconColor }}>{icon}</div>
       <div>
         <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>{value}</div>

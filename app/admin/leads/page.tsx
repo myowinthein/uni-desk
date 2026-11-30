@@ -142,7 +142,7 @@ export default function LeadsPage() {
             {total} {total === 1 ? 'lead' : 'leads'} captured
           </p>}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button onClick={exportCSV} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ CSV</button>
           <button onClick={exportJSON} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ JSON</button>
           <button onClick={exportExcel} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ Excel</button>
@@ -230,9 +230,9 @@ export default function LeadsPage() {
 
       {/* Pagination */}
       {!loadError && totalPages > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, color: '#6b7280' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, color: 'var(--text-3)' }}>
           <span>Page {page} of {totalPages}</span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <button onClick={() => setPage(1)} disabled={page === 1} style={{ ...btnStyle, opacity: page === 1 ? 0.4 : 1 }}>«</button>
             <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} style={{ ...btnStyle, opacity: page === 1 ? 0.4 : 1 }}>‹ Prev</button>
             <button onClick={() => setPage((p) => p + 1)} disabled={page === totalPages} style={{ ...btnStyle, opacity: page === totalPages ? 0.4 : 1 }}>Next ›</button>

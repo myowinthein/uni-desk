@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { getDeviceInfo, type DeviceInfo } from '@/lib/device-info';
 import { useEventSource } from '@/lib/use-event-source';
 import type { SessionMessage, SessionMode } from '@/lib/types';
@@ -393,33 +393,7 @@ export default function ChatPage() {
               {actionError}
             </div>
           )}
-          {summary !== null && (
-            <div
-              style={{
-                flexShrink: 0,
-                margin: '0 16px 4px',
-                background: 'var(--info-bg)',
-                border: '1px solid var(--info-br)',
-                borderRadius: 10,
-                padding: '10px 14px 12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--info-text)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  Conversation Summary
-                </span>
-                <button
-                  onClick={() => setSummary(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: '0 2px', fontSize: 18, lineHeight: 1, fontFamily: 'inherit' }}
-                >
-                  ×
-                </button>
-              </div>
-              <div className="md-body" style={{ fontSize: 13, color: 'var(--info-body)' }}>
-                <ReferenceMarkdown>{summary}</ReferenceMarkdown>
-              </div>
-            </div>
-          )}
+          {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
           <ChatInput
             inputText={inputText}
             isLoading={isLoading}
