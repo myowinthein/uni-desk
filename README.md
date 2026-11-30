@@ -1,4 +1,4 @@
-# Uni Desk
+# <img src="./app/icon.png" width="32" height="32" alt=""> Uni Desk
 
 University Q&A showcase with AI answers and live staff handoff.
 
