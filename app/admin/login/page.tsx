@@ -21,11 +21,13 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ username, password }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        setError(data.error ?? 'Login failed');
+        const data = await res.json().catch(() => null);
+        setError(typeof data?.error === 'string' ? data.error : 'Could not sign in. Please try again.');
         return;
       }
       router.push('/admin');
+    } catch {
+      setError('Could not connect to sign in. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -58,9 +60,10 @@ export default function AdminLoginPage() {
 
         {error && (
           <div
+            role="alert"
             style={{
               fontSize: 13,
-              color: '#dc2626',
+              color: '#b91c1c',
               background: '#fef2f2',
               border: '1px solid #fecaca',
               borderRadius: 6,

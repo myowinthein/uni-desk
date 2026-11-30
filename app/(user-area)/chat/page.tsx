@@ -41,6 +41,9 @@ export default function ChatPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const confirmedMessages = useRef<SessionMessage[]>([]);
+  const sendRequest = useRef<AbortController | null>(null);
+  const retryTurn = useRef<{ id: string; text: string } | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
 
@@ -99,20 +102,35 @@ export default function ChatPage() {
   }, [sessionId, setActiveSessionId]);
 
   const fetchSession = useCallback(async (id: string, signal?: AbortSignal) => {
-    const res = await fetch(`/api/session/${id}`, { signal });
-    if (!res.ok) return;
+    const previous = confirmedMessages.current;
+    const res = await fetch(`/api/session/${id}`, { signal, cache: 'no-store' });
+    if (!res.ok) return null;
     const data = (await res.json()) as { messages: SessionMessage[]; mode: SessionMode };
-    setMessages(data.messages);
-    setMode(data.mode);
+    if (!Array.isArray(data?.messages)) return null;
+    // Keep any live update received while the snapshot request was in flight.
+    if (!signal?.aborted && confirmedMessages.current === previous) {
+      confirmedMessages.current = data.messages;
+      setMessages(data.messages);
+      setMode(data.mode);
+    }
+    return data.messages;
   }, []);
 
   useEffect(() => {
     if (!sessionId) return;
+    confirmedMessages.current = [];
     setMessages([]);
     setMode('ai');
+    setIsLoading(false);
+    setActionError(null);
     const ac = new AbortController();
     fetchSession(sessionId, ac.signal).catch(() => {});
-    return () => ac.abort();
+    return () => {
+      ac.abort();
+      sendRequest.current?.abort();
+      sendRequest.current = null;
+      retryTurn.current = null;
+    };
   }, [sessionId, fetchSession]);
 
   useEffect(() => {
@@ -126,7 +144,8 @@ export default function ChatPage() {
         setAdminTyping(true);
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
         typingTimeoutRef.current = setTimeout(() => setAdminTyping(false), 3000);
-      } else {
+      } else if (Array.isArray(data.messages)) {
+        confirmedMessages.current = data.messages;
         setMessages(data.messages);
         setMode(data.mode);
         setAdminTyping(false);
@@ -148,39 +167,90 @@ export default function ChatPage() {
 
   const sendMessage = async () => {
     const text = inputText.trim();
-    if (!text || messageTooLong(text) || isLoading || !sessionId || !guestId) return;
+    if (!text || messageTooLong(text) || sendRequest.current || !sessionId || !guestId) return;
 
-    const optimistic: SessionMessage = { role: 'guest', text, timestamp: new Date().toISOString() };
-    setMessages((prev) => [...prev, optimistic]);
-    setInputText('');
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    const retry = retryTurn.current?.text === text ? retryTurn.current : null;
+    const clientMessageId = retry?.id ?? crypto.randomUUID();
+    const controller = new AbortController();
+    const { signal } = controller;
+    const checkHistory = () => fetchSession(sessionId, signal).catch(() => null);
+    const hasSavedTurn = (history: SessionMessage[] | null) => {
+      const matchesTurn = (entry: SessionMessage) => entry.role === 'guest' && entry.clientMessageId === clientMessageId;
+      return history?.some(matchesTurn) || confirmedMessages.current.some(matchesTurn);
+    };
+    const unknownDelivery = 'Could not check whether your message was saved. Try sending again to check its status.';
+    sendRequest.current = controller;
+    setActionError(null);
     setIsLoading(true);
 
-    const isNewSession = !sessions.find((s) => s.id === sessionId);
-    if (isNewSession && sessionId) {
-      const now = new Date().toISOString();
-      setSessions((prev) => [
-        { id: sessionId, title: text.length > 50 ? text.slice(0, 47) + '…' : text, createdAt: now, lastActiveAt: now, mode: 'ai' },
-        ...prev,
-      ]);
-    }
     try {
+      if (retry) {
+        const history = await checkHistory();
+        if (signal.aborted) return;
+        if (hasSavedTurn(history)) {
+          retryTurn.current = null;
+          setInputText('');
+          setActionError('Your message was already saved.');
+          fetchSessions().catch(console.error);
+          return;
+        }
+        if (history === null) {
+          setActionError(unknownDelivery);
+          return;
+        }
+      }
+
+      const now = new Date().toISOString();
+      const optimistic: SessionMessage = { role: 'guest', text, timestamp: now, clientMessageId };
+      retryTurn.current = { id: clientMessageId, text };
+      setMessages((prev) => [...prev, optimistic]);
+      setInputText('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+
+      const isNewSession = !sessions.some((s) => s.id === sessionId);
+      const optimisticSession: SessionRow | null = isNewSession ? {
+        id: sessionId, title: text.length > 50 ? text.slice(0, 47) + '…' : text, createdAt: now, lastActiveAt: now, mode: 'ai',
+      } : null;
+      if (optimisticSession) setSessions((prev) => [optimisticSession, ...prev]);
+
       const resp = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, sessionId, guestId, model: selectedModel, deviceInfo }),
-      });
-      if (!resp.ok) throw new Error('API error');
-      await resp.json();
-      if (isNewSession) fetchSessions().catch(console.error);
-    } catch {
+        body: JSON.stringify({ message: text, sessionId, guestId, model: selectedModel, deviceInfo, clientMessageId }),
+        signal,
+      }).catch(() => null);
+      if (signal.aborted) return;
+      if (resp?.ok) {
+        retryTurn.current = null;
+        if (isNewSession) fetchSessions().catch(console.error);
+        return;
+      }
+
+      const failure = await resp?.json().catch(() => null);
+      const history = await checkHistory();
+      if (signal.aborted) return;
+      const savedByApi = (resp?.status === 503 || resp?.status === 409) && failure?.messageSaved === true;
+      if (savedByApi || hasSavedTurn(history)) {
+        retryTurn.current = null;
+        const unavailable = failure?.code === 'AI_RATE_LIMITED'
+          ? 'Your message was saved, but the AI reached its request limit.'
+          : 'Your message was saved, but the AI is temporarily unavailable.';
+        setActionError(resp?.status === 503 && savedByApi ? unavailable : 'Your message was saved.');
+        fetchSessions().catch(console.error);
+        return;
+      }
+
+      setMessages((prev) => prev.filter((entry) => entry !== optimistic));
+      if (optimisticSession && !history?.length && confirmedMessages.current.length === 0) {
+        setSessions((prev) => prev.filter((entry) => entry !== optimisticSession));
+      }
       setInputText((current) => current || inputText);
-      setMessages((prev) => [
-        ...prev,
-        { role: 'ai', text: 'Something went wrong. Please try again.', timestamp: new Date().toISOString() },
-      ]);
+      setActionError(history === null ? unknownDelivery : 'Could not send your message. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (sendRequest.current === controller) {
+        sendRequest.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -296,12 +366,13 @@ export default function ChatPage() {
           />
           {actionError && (
             <div
+              role="alert"
               style={{
                 flexShrink: 0,
                 margin: '0 16px 4px',
                 padding: '8px 12px',
                 fontSize: 13,
-                color: '#dc2626',
+                color: 'var(--text)',
                 background: 'rgba(220,38,38,0.08)',
                 borderRadius: 8,
               }}
