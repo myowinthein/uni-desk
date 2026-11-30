@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalReferenceIcon } from '@/app/components/ReferenceMarkdown';
+import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import type { AnswerSource } from '@/lib/types';
 
 export function AnswerSources({ sources }: { sources?: AnswerSource[] }) {
