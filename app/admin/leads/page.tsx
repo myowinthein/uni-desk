@@ -7,12 +7,6 @@ import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { LEAD_COLUMNS as COLUMNS, leadsToCSV } from '@/lib/leads-csv';
 
-const btnStyle: React.CSSProperties = {
-  padding: '6px 13px', fontSize: 12, fontWeight: 500, border: '1px solid var(--border-md)',
-  borderRadius: 6, background: 'var(--bg)', color: 'var(--text-2)',
-  fontFamily: 'inherit', whiteSpace: 'nowrap',
-};
-
 export default function LeadsPage() {
   const router = useRouter();
   const [leads, setLeads] = useState<LeadData[]>([]);
@@ -133,43 +127,43 @@ export default function LeadsPage() {
   const showResults = !loading && !loadError;
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, padding: '20px 24px', gap: 16, overflowY: 'auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+    <main className="staff-page staff-leads">
+      <header className="staff-page-heading">
         <div>
-          <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>Leads</h1>
-          {showResults && <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-3)' }}>
+          <h1>Leads</h1>
+          {showResults && <p>
             {total} {total === 1 ? 'lead' : 'leads'} captured
           </p>}
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button onClick={exportCSV} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ CSV</button>
-          <button onClick={exportJSON} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ JSON</button>
-          <button onClick={exportExcel} disabled={exporting || !showResults} style={{ ...btnStyle, opacity: exporting ? 0.6 : 1 }}>↓ Excel</button>
+        <div role="group" aria-label="Download leads" className="staff-page-actions">
+          <button type="button" onClick={exportCSV} disabled={exporting || !showResults} className="staff-button">CSV</button>
+          <button type="button" onClick={exportJSON} disabled={exporting || !showResults} className="staff-button">JSON</button>
+          <button type="button" onClick={exportExcel} disabled={exporting || !showResults} className="staff-button">Excel</button>
         </div>
-      </div>
+      </header>
 
       {/* Search */}
-      <form onSubmit={handleSearch} style={{ display: 'flex', gap: 8 }}>
+      <form onSubmit={handleSearch} className="staff-leads-search">
         <input
-          type="text"
+          type="search"
+          aria-label="Search leads"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, email, country or program…"
           style={{
-            flex: 1, minWidth: 0, padding: '8px 12px', fontSize: 13,
+            minWidth: 0, padding: '8px 12px', fontSize: 13,
             border: '1px solid var(--field-border)', borderRadius: 7,
             fontFamily: 'inherit', color: 'var(--text)', background: 'var(--bg)',
           }}
         />
-        <button type="submit" style={{ ...btnStyle, background: '#2563eb', color: '#ffffff', border: 'none' }}>
+        <button type="submit" className="desk-primary">
           Search
         </button>
         {search && (
           <button
             type="button"
             onClick={() => { setSearchInput(''); setSearch(''); setPage(1); }}
-            style={btnStyle}
+            className="staff-button"
           >
             Clear
           </button>
@@ -186,10 +180,10 @@ export default function LeadsPage() {
       {loadError && (
         <div className="admin-action-error" role="alert">
           Could not load leads.{' '}
-          <button type="button" onClick={fetchLeads} style={btnStyle}>Retry</button>
+          <button type="button" onClick={fetchLeads} className="staff-button">Retry</button>
         </div>
       )}
-      <div style={{ flex: 1, overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10, minHeight: 0 }}>
+      <div className="staff-leads-table" role="region" aria-label="Lead results" tabIndex={0}>
         <table aria-busy={loading} style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border)' }}>
@@ -238,13 +232,13 @@ export default function LeadsPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, color: 'var(--text-3)' }}>
           <span>Page {page} of {totalPages}</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <button onClick={() => setPage(1)} disabled={page === 1} style={{ ...btnStyle, opacity: page === 1 ? 0.4 : 1 }}>«</button>
-            <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} style={{ ...btnStyle, opacity: page === 1 ? 0.4 : 1 }}>‹ Prev</button>
-            <button onClick={() => setPage((p) => p + 1)} disabled={page === totalPages} style={{ ...btnStyle, opacity: page === totalPages ? 0.4 : 1 }}>Next ›</button>
-            <button onClick={() => setPage(totalPages)} disabled={page === totalPages} style={{ ...btnStyle, opacity: page === totalPages ? 0.4 : 1 }}>»</button>
+            <button onClick={() => setPage(1)} disabled={page === 1} aria-label="First page" className="staff-button">«</button>
+            <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} className="staff-button">‹ Prev</button>
+            <button onClick={() => setPage((p) => p + 1)} disabled={page === totalPages} className="staff-button">Next ›</button>
+            <button onClick={() => setPage(totalPages)} disabled={page === totalPages} aria-label="Last page" className="staff-button">»</button>
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

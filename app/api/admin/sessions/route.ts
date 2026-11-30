@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
     const mode = results[i * 2 + 1] as SessionMode | null;
     return {
       id,
+      title: meta?.title ?? '',
       mode: mode ?? 'ai',
       guestId: meta?.guestId ?? '',
       createdAt: meta?.createdAt ?? '',

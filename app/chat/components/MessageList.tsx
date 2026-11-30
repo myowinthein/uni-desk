@@ -2,7 +2,8 @@
 
 import { memo, type Ref, type UIEventHandler } from 'react';
 import Link from 'next/link';
-import { ExternalReferenceIcon, ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { AnswerSources } from './AnswerSources';
 import { DEMO_CAMPUS, demoStarterQuestions } from '@/lib/demo-admissions';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 
@@ -118,23 +119,7 @@ export const MessageList = memo(function MessageList({
               ) : (
                 msg.text
               )}
-              {!!msg.sources?.length && (
-                <details className="desk-answer-sources">
-                  <summary>Sources ({msg.sources.length})</summary>
-                  <ul>
-                    {msg.sources.map((source) => source.kind === 'sample' ? (
-                      <li key={source.id}>
-                        <strong>[{source.id}] {source.title}</strong>
-                        <p>{source.excerpt}</p>
-                      </li>
-                    ) : (
-                      <li key={source.url}>
-                        <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} <ExternalReferenceIcon /></a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              <AnswerSources sources={msg.sources} />
             </div>
           </div>
         ))}

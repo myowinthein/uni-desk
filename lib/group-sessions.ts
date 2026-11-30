@@ -4,6 +4,7 @@ type LeadFields = Omit<LeadData, 'guestId' | 'submittedAt'>;
 
 export interface AdminSession extends LeadFields {
   id: string;
+  title?: string;
   mode: SessionMode;
   guestId: string;
   createdAt: string;
