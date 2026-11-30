@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import packageInfo from '@/package.json';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
@@ -39,8 +40,8 @@ export default function ShowcaseLayout({ children }: { children: React.ReactNode
       <footer className={`${styles.wrap} ${styles.footer}`}>
         <nav aria-label="Footer">
           <a href={`${repository}/issues/new/choose`}>Report an issue <ExternalReferenceIcon /></a>
-          <a href={`${repository}/blob/main/legal/privacy-policy.md`}>Privacy Notice <ExternalReferenceIcon /></a>
-          <a href={`${repository}/blob/main/legal/disclaimer.md`}>Disclaimer <ExternalReferenceIcon /></a>
+          <Link href="/legal/privacy">Privacy Notice</Link>
+          <Link href="/legal/disclaimer">Disclaimer</Link>
           <a href={repository}>GitHub <ExternalReferenceIcon /></a>
         </nav>
       </footer>

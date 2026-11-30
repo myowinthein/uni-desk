@@ -1,0 +1,51 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { isExternalReference } from '@/lib/reference-links';
+import styles from './legal-document.module.css';
+
+const routesByFilename = {
+  'privacy-policy.md': '/legal/privacy',
+  'disclaimer.md': '/legal/disclaimer',
+} as const;
+type LegalFilename = keyof typeof routesByFilename;
+
+function isLegalFilename(value: string): value is LegalFilename {
+  return Object.hasOwn(routesByFilename, value);
+}
+
+export async function LegalDocument({ file }: { file: LegalFilename }) {
+  const markdown = await readFile(join(process.cwd(), 'legal', file), 'utf8');
+
+  return (
+    <article className={styles.document}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ node: _node, href, children, ...props }) => {
+            if (href && isLegalFilename(href)) {
+              return <Link href={routesByFilename[href]}>{children}</Link>;
+            }
+
+            return (
+              <a {...props} href={href}>
+                {children}
+                {isExternalReference(href, '') && <> <ExternalReferenceIcon /></>}
+              </a>
+            );
+          },
+          table: ({ node: _node, ...props }) => (
+            <div className={styles.tableScroll} role="region" aria-label="Document table" tabIndex={0}>
+              <table {...props} />
+            </div>
+          ),
+        }}
+      >
+        {markdown}
+      </ReactMarkdown>
+    </article>
+  );
+}
