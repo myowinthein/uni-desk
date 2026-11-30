@@ -131,13 +131,13 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
                 {[0, 200, 400].map((delay) => (
                   <span
                     key={delay}
+                    className="animate-pulse typing-dot"
                     style={{
                       width: 6,
                       height: 6,
                       borderRadius: '50%',
                       background: '#93c5fd',
                       display: 'inline-block',
-                      animation: 'pulse 1.2s ease-in-out infinite',
                       animationDelay: `${delay}ms`,
                     }}
                   />

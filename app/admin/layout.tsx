@@ -84,6 +84,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [readAt, setReadAt] = useState<Record<string, number>>({});
   const [viewGuest, setViewGuest] = useState<GuestGroup | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const prevModesRef = useRef<Record<string, SessionMode>>({});
   const isRefetchingRef = useRef(false);
 
@@ -133,10 +135,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEventSource(isLogin ? null : '/api/admin/sessions/stream', () => fetchSessions());
 
-  const handleLogout = () => {
-    fetch('/api/admin/logout', { method: 'POST' })
-      .catch(console.error)
-      .finally(() => router.push('/admin/login'));
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      const response = await fetch('/api/admin/logout', { method: 'POST' });
+      if (!response.ok && response.status !== 401) throw new Error('Logout failed');
+      router.replace('/admin/login');
+    } catch {
+      setLogoutError('Could not confirm that you signed out. Try again.');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleAccept = async (sessionId: string) => {
@@ -351,21 +362,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="app-nav-divider" aria-hidden="true" />
           <button
             onClick={handleLogout}
+            disabled={loggingOut}
             style={{
               padding: '6px 13px',
               fontSize: 13,
               background: 'transparent',
               border: '1px solid var(--field-border)',
               borderRadius: 6,
-              cursor: 'pointer',
               color: 'var(--text-3)',
               fontFamily: 'inherit',
               whiteSpace: 'nowrap',
             }}
           >
-            Log out
+            {loggingOut ? 'Signing out…' : 'Log out'}
           </button>
         </nav>
+        {logoutError && <p className="admin-action-error" role="alert">{logoutError}</p>}
 
         {/* Main content */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
