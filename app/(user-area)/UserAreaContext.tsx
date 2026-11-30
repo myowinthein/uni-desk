@@ -5,9 +5,12 @@ import {
   useContext,
   useState,
   useEffect,
+  useCallback,
+  useRef,
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import type { SessionRow } from '@/app/chat/constants';
 import type { LeadData } from '@/lib/types';
 
@@ -42,29 +45,65 @@ interface ContextValue {
 const Ctx = createContext<ContextValue | null>(null);
 
 export function UserAreaProvider({ children }: { children: React.ReactNode }) {
+  const isProfile = usePathname() === '/profile';
   const [guestId, setGuestId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [lead, setLead] = useState<LeadData | null>();
+  const [lead, setLeadRecord] = useState<LeadData | null>();
   const [pendingSession, setPendingSession] = useState<string | 'new' | null>(null);
   const hasLead = Boolean(lead);
+  const leadRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const gid = getOrCreateGuestId();
-    setGuestId(gid);
-    const ac = new AbortController();
-    const { signal } = ac;
-
-    fetch(`/api/guest/${gid}/lead`, { signal })
-      .then((r) => (r.ok ? r.json() as Promise<LeadData> : null))
-      .then((record) => {
-        if (!signal.aborted) setLead(record);
-      })
-      .catch(() => { if (!signal.aborted) setLead(null); });
-
-    return () => ac.abort();
+    setGuestId(getOrCreateGuestId());
   }, []);
+
+  const setLead = useCallback((record: LeadData) => {
+    leadRequest.current?.abort();
+    leadRequest.current = null;
+    setLeadRecord(record);
+  }, []);
+
+  const refreshLead = useCallback(async () => {
+    if (!guestId || leadRequest.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    leadRequest.current = controller;
+
+    try {
+      const response = await fetch(`/api/guest/${guestId}/lead`, { signal, cache: 'no-store' });
+      if (!response.ok && response.status !== 404) throw new Error('Could not load profile');
+      const record = response.ok ? await response.json() as LeadData : null;
+      if (!signal.aborted) setLeadRecord(record);
+    } catch {
+      if (!signal.aborted) setLeadRecord((current) => current === undefined ? null : current);
+    } finally {
+      if (leadRequest.current === controller) leadRequest.current = null;
+    }
+  }, [guestId]);
+
+  useEffect(() => {
+    void refreshLead();
+    return () => {
+      leadRequest.current?.abort();
+      leadRequest.current = null;
+    };
+  }, [refreshLead]);
+
+  useEffect(() => {
+    if (!isProfile) return;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshLead();
+    };
+    refreshWhenVisible();
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [isProfile, refreshLead]);
 
   useEffect(() => {
     if (!guestId || !hasLead) return;

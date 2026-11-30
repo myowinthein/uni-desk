@@ -40,6 +40,7 @@ export default function GuestConversation({ guestId, hasSources }: {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const confirmedMessages = useRef<SessionMessage[]>([]);
+  const snapshotRequest = useRef<AbortController | null>(null);
   const sendRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
   const retryTurn = useRef<{ id: string; text: string } | null>(null);
@@ -92,7 +93,7 @@ export default function GuestConversation({ guestId, hasSources }: {
     setActiveSessionId(sessionId);
   }, [sessionId, setActiveSessionId]);
 
-  const fetchSession = useCallback(async (id: string, signal?: AbortSignal) => {
+  const fetchSession = useCallback(async (id: string, signal?: AbortSignal, preserveOptimistic = false) => {
     const previous = confirmedMessages.current;
     const res = await fetch(`/api/session/${id}`, { signal, cache: 'no-store' });
     if (!res.ok) return null;
@@ -101,11 +102,30 @@ export default function GuestConversation({ guestId, hasSources }: {
     // Keep any live update received while the snapshot request was in flight.
     if (!signal?.aborted && confirmedMessages.current === previous) {
       confirmedMessages.current = data.messages;
-      setMessages(data.messages);
+      if (preserveOptimistic) {
+        const previousIds = new Set(previous.map((message) => message.clientMessageId));
+        const savedIds = new Set(data.messages.map((message) => message.clientMessageId));
+        setMessages((current) => [
+          ...data.messages,
+          ...current.filter(({ role, clientMessageId }) =>
+            role === 'guest' && clientMessageId && !previousIds.has(clientMessageId) && !savedIds.has(clientMessageId)),
+        ]);
+      } else {
+        setMessages(data.messages);
+      }
       setMode(data.mode);
     }
     return data.messages;
   }, []);
+
+  const refreshSession = useCallback((id: string, preserveOptimistic = false) => {
+    snapshotRequest.current?.abort();
+    const controller = new AbortController();
+    snapshotRequest.current = controller;
+    fetchSession(id, controller.signal, preserveOptimistic).catch(() => {}).finally(() => {
+      if (snapshotRequest.current === controller) snapshotRequest.current = null;
+    });
+  }, [fetchSession]);
 
   useEffect(() => {
     if (!session) return;
@@ -116,17 +136,17 @@ export default function GuestConversation({ guestId, hasSources }: {
     setSummarizing(false);
     setSummary(null);
     setActionError(null);
-    const ac = new AbortController();
-    if (!session.fresh) fetchSession(session.id, ac.signal).catch(() => {});
+    if (!session.fresh) refreshSession(session.id);
     return () => {
-      ac.abort();
+      snapshotRequest.current?.abort();
+      snapshotRequest.current = null;
       sendRequest.current?.abort();
       sendRequest.current = null;
       summaryRequest.current?.abort();
       summaryRequest.current = null;
       retryTurn.current = null;
     };
-  }, [session, fetchSession]);
+  }, [session, refreshSession]);
 
   useEffect(() => {
     return () => { if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current); };
@@ -147,6 +167,8 @@ export default function GuestConversation({ guestId, hasSources }: {
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       }
     } catch (err) { console.error('SSE parse error', err); }
+  }, () => {
+    if (sessionId) refreshSession(sessionId, true);
   });
 
   const fetchSessions = useCallback(async () => {

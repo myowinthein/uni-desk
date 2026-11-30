@@ -3,21 +3,46 @@ import { useEffect, useRef } from 'react';
 
 const RECONNECT_DELAY_MS = 3000;
 
-export function useEventSource(url: string | null, onMessage: (e: MessageEvent) => void) {
-  const handlerRef = useRef(onMessage);
-  handlerRef.current = onMessage;
+export function useEventSource(
+  url: string | null,
+  onMessage: (e: MessageEvent) => void,
+  onReconnect?: () => void,
+) {
+  const handlers = useRef({ onMessage, onReconnect });
+  handlers.current = { onMessage, onReconnect };
 
   useEffect(() => {
     if (!url) return;
-    let active = true;
-    let es: EventSource | null = null;
+    let source: EventSource | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let reconnecting = false;
+
     const connect = () => {
-      if (!active) return;
-      es = new EventSource(url);
-      es.onmessage = (e) => handlerRef.current(e);
-      es.onerror = () => { es?.close(); if (active) setTimeout(connect, RECONNECT_DELAY_MS); };
+      const connection = new EventSource(url);
+      source = connection;
+      connection.onmessage = (event) => {
+        if (source === connection) handlers.current.onMessage(event);
+      };
+      connection.onopen = () => {
+        if (source !== connection || !reconnecting) return;
+        reconnecting = false;
+        handlers.current.onReconnect?.();
+      };
+      connection.onerror = () => {
+        if (source !== connection) return;
+        source = undefined;
+        connection.close();
+        reconnecting = true;
+        retry = setTimeout(connect, RECONNECT_DELAY_MS);
+      };
     };
+
     connect();
-    return () => { active = false; es?.close(); };
+    return () => {
+      clearTimeout(retry);
+      const connection = source;
+      source = undefined;
+      connection?.close();
+    };
   }, [url]);
 }

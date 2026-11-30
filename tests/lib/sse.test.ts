@@ -35,15 +35,18 @@ afterEach(async () => {
 })
 
 describe('createChannelSSE', () => {
-  it('subscribes to the selected channel and delivers ordered SSE frames with streaming headers', async () => {
+  it('opens an idle subscription and delivers ordered SSE frames without caching or buffering', async () => {
     const { subscriber, response } = openStream()
     expect(mockCreateSubscriber).toHaveBeenCalledOnce()
     expect(subscriber.subscribe).toHaveBeenCalledExactlyOnceWith(channel)
     expect(response.headers.get('content-type')).toBe('text/event-stream')
-    expect(response.headers.get('cache-control')).toBe('no-cache, no-transform')
+    expect(response.headers.get('cache-control')).toBe('private, no-store, no-transform')
     expect(response.headers.get('connection')).toBe('keep-alive')
     expect(response.headers.get('x-accel-buffering')).toBe('no')
     const reader = response.body!.getReader()
+    const openingFrame = await reader.read()
+    expect(openingFrame.done).toBe(false)
+    expect(new TextDecoder().decode(openingFrame.value)).toBe(': connected\n\n')
     const messages = ['{"messages":[],"mode":"human"}', '{"typing":true}']
     for (const message of messages) subscriber.emit('message', channel, message)
     for (const message of messages) {
