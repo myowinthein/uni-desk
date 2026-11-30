@@ -247,6 +247,14 @@ function ClearRow({
   onConfirm: () => void; onClear: () => void; onCancel: () => void;
 }) {
   const canClear = available && count > 0 && !clearing;
+  const focusReplacement = useRef(false);
+
+  const setActionRef = (button: HTMLButtonElement | null) => {
+    if (!button || !focusReplacement.current) return;
+    focusReplacement.current = false;
+    button.focus();
+  };
+
   return (
     <>
       {cleared !== null && (
@@ -257,7 +265,11 @@ function ClearRow({
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
       {!confirming ? (
         <button
-          onClick={onConfirm}
+          ref={setActionRef}
+          onClick={() => {
+            focusReplacement.current = true;
+            onConfirm();
+          }}
           disabled={!canClear}
           style={{
             padding: '7px 14px', fontSize: 13, fontWeight: 500,
@@ -272,13 +284,16 @@ function ClearRow({
       ) : (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Delete all {count} {clearedLabel}{count !== 1 ? 's' : ''}?</span>
+          <button ref={setActionRef} onClick={() => {
+            focusReplacement.current = true;
+            onCancel();
+          }} disabled={clearing}
+            style={{ padding: '7px 14px', fontSize: 13, background: 'transparent', border: '1px solid #d1d5db', borderRadius: 7, color: 'var(--text-3)', fontFamily: 'inherit' }}>
+            Cancel
+          </button>
           <button onClick={onClear} disabled={!canClear}
             style={{ padding: '7px 14px', fontSize: 13, fontWeight: 500, background: '#dc2626', color: '#ffffff', border: 'none', borderRadius: 7, opacity: canClear ? 1 : 0.7, fontFamily: 'inherit' }}>
             {clearing ? 'Clearing…' : 'Confirm'}
-          </button>
-          <button onClick={onCancel} disabled={clearing}
-            style={{ padding: '7px 14px', fontSize: 13, background: 'transparent', border: '1px solid #d1d5db', borderRadius: 7, color: 'var(--text-3)', fontFamily: 'inherit' }}>
-            Cancel
           </button>
         </div>
       )}

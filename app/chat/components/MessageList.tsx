@@ -1,8 +1,9 @@
 'use client';
 
-import { memo, type RefObject } from 'react';
+import { memo } from 'react';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import type { SessionMessage, SessionMode } from '@/lib/types';
+import { useMessageScroll } from './use-message-scroll';
 
 const roleLabel: Record<SessionMessage['role'], string> = {
   guest: 'You',
@@ -15,10 +16,11 @@ interface MessageListProps {
   mode: SessionMode;
   isLoading: boolean;
   adminTyping: boolean;
-  messagesEndRef: RefObject<HTMLDivElement>;
 }
 
-export const MessageList = memo(function MessageList({ messages, mode, isLoading, adminTyping, messagesEndRef }: MessageListProps) {
+export const MessageList = memo(function MessageList({ messages, mode, isLoading, adminTyping }: MessageListProps) {
+  const historyRef = useMessageScroll(messages, isLoading);
+
   return (
     <>
       {mode === 'requested' && (
@@ -68,6 +70,7 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
       )}
 
       <div
+        ref={historyRef}
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -165,7 +168,6 @@ export const MessageList = memo(function MessageList({ messages, mode, isLoading
             </div>
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
     </>
   );

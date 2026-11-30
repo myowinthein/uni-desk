@@ -227,6 +227,9 @@ export function ChatInput({
         <div
           ref={modelContainerRef}
           className="chat-model-control"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setModelOpen(false);
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && modelOpen) {
               setModelOpen(false);

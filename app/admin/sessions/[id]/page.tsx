@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
+import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
@@ -21,7 +22,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const historyRef = useMessageScroll(messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastTypingSentRef = useRef(0);
 
@@ -50,10 +51,6 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       setMode(data.mode);
     } catch (err) { console.error('SSE parse error', err); }
   });
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInputText(e.target.value);
@@ -181,7 +178,7 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
       )}
 
       {/* Messages */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div ref={historyRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {messages.map((msg) => (
             <div
@@ -209,7 +206,6 @@ export default function AdminSessionPage({ params }: { params: { id: string } })
               </div>
             </div>
           ))}
-          <div ref={messagesEndRef} />
         </div>
       </div>
 
