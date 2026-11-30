@@ -77,6 +77,8 @@ Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector
 
 ## Rules
 
+When planning a change or review, consider both the public site and the admin workspace. Follow any scope limits the user specifies.
+
 This project follows the rules shipped in agent-helm:
 
 - `.claude/rules/git.md`
