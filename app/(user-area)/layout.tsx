@@ -23,14 +23,14 @@ function Shell({ children }: { children: React.ReactNode }) {
   // Lead form: full-screen, no sidebar or nav
   if (isChat && lead === null) {
     return (
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+      <div className="desk-theme" style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
         {children}
       </div>
     );
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell desk-theme">
       <ChatSidebar
         sessions={sessions}
         sessionId={isChat ? activeSessionId : null}
@@ -46,10 +46,11 @@ function Shell({ children }: { children: React.ReactNode }) {
         }}
       />
       <div className="app-shell-content">
-        <nav className="app-nav" aria-label="Student navigation">
-          <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>💬 Chat</Link>
+        <nav className="app-nav desk-nav" aria-label="Student navigation">
+          <Link href="/" className="nav-link desk-nav-home"><span className="desk-mark" aria-hidden="true" />Uni Desk</Link>
+          <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>Chat</Link>
           {lead && (
-            <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>👤 Profile</Link>
+            <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>Profile</Link>
           )}
           <ThemeToggle />
         </nav>
