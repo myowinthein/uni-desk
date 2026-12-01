@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
 
-export function DeskShell({ staff = false, sidebar, navigation, children }: {
+export function DeskShell({ staff = false, sidebar, navigation, menu, children }: {
   staff?: boolean;
   sidebar?: ReactNode;
   navigation?: ReactNode;
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className={`app-shell desk-theme${staff ? ' staff-workspace' : ''}`}>
-      {sidebar}
-      <div className="app-shell-content">
-        {navigation}
-        {staff ? <div className="staff-workspace-content">{children}</div> : children}
+      {navigation}
+      <div className="desk-shell-body">
+        {menu}
+        {sidebar}
+        <div className="app-shell-content">
+          {staff ? <div className="staff-workspace-content">{children}</div> : children}
+        </div>
       </div>
     </div>
   );

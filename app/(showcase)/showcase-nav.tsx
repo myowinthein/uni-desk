@@ -1,19 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { useId, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import styles from './showcase.module.css';
 
 export function ShowcaseNav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const links = [['/', 'Guide'], ['/developers', 'Developers'], ['/chat', 'Guest chat'], ['/workspace', 'Workspace'], ['/admin', 'Admin']];
 
-  return (
-    <nav className={styles.headerNav} aria-label="Showcase">
-      <Link href="/" aria-current={pathname === '/' ? 'page' : undefined}>For users</Link>
-      <Link href="/developers" aria-current={pathname === '/developers' ? 'page' : undefined}>For developers</Link>
+  return <div className={styles.headerMenu} data-open={open}>
+    <button type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
+      aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Close menu' : 'Menu'}</button>
+    <nav id={menuId} className={styles.headerNav} aria-label="Showcase">
+      {links.map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
+        onClick={() => setOpen(false)}>{label}</Link>)}
     </nav>
-  );
+  </div>;
 }
 
 export function ShowcaseFooterNav({ repository }: { repository: string }) {

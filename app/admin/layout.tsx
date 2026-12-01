@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatRelativeTime } from '@/lib/format';
 import { useEventSource } from '@/lib/use-event-source';
-import { DeskNavigation } from '@/app/components/DeskNavigation';
+import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
+import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { DeskShell } from '@/app/components/DeskShell';
 import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
@@ -227,8 +228,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       sessions, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
-      <DeskShell staff navigation={
-        <DeskNavigation staff brandInSidebar home="/admin" links={[
+      <DeskShell staff menu={
+        <DeskSectionMenu title="Admin navigation" home="/admin" waiting={sessions.filter(session => session.mode === 'requested').length} links={[
           { href: '/admin', label: 'Dashboard', current: pathname === '/admin' },
           { href: '/admin/chats', label: 'Chats', current: isChats },
           { href: '/admin/leads', label: 'Leads', current: isLeads },
@@ -236,14 +237,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/admin/settings', label: 'Settings', current: isSettings },
         ]} actions={<>
           <WorkspaceSwitcher />
+          <ThemeToggle />
           <button type="button" onClick={handleLogout} disabled={loggingOut} className="staff-button">
             {loggingOut ? 'Signing out…' : 'Log out'}
           </button>
         </>} />
-      } sidebar={<>
+      } sidebar={activeSessionId ? <>
 
         {viewGuest && <GuestInfoDialog group={viewGuest} onClose={() => setViewGuest(null)} />}
-        <ConversationSidebar title="Chat history" admin home="/admin">
+        <ConversationSidebar title="Guest chats" admin>
           {(closeCompact) => (
             <>
               {acceptError && <p className="admin-action-error" role="alert">{acceptError}</p>}
@@ -314,7 +316,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           )}
         </ConversationSidebar>
 
-      </>}>
+      </> : undefined}>
         {logoutError && <p className="admin-action-error" role="alert">{logoutError}</p>}
         {children}
       </DeskShell>

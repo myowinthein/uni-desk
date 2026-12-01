@@ -116,7 +116,7 @@
 
 .workspace-shell h1 {
   margin: 0;
-  font: 400 clamp(2rem, 1.4rem + 2vw, 3rem) / 1.1 var(--desk-display);
+  font: 500 clamp(2rem, 1.4rem + 2vw, 3rem) / 1.1 var(--desk-display);
 }
 
 .workspace-shell h2 {
@@ -186,7 +186,7 @@
   border-radius: 0.5rem;
   background: transparent;
   color: var(--text);
-  font: 650 0.8125rem / 1.4 system-ui, sans-serif;
+  font: 600 0.875rem / 1.4 var(--font-sans), system-ui, sans-serif;
 }
 
 .workspace-button:not(:disabled):is(:hover, :active) {
@@ -339,7 +339,7 @@
 }
 
 .workspace-message[data-role='guest'] {
-  justify-self: end;
+  justify-self: start;
   background: var(--msg-self);
 }
 
@@ -503,7 +503,7 @@
   flex-shrink: 0;
 }
 .desk-nav-actions { display: flex; align-items: center; }
-.desk-nav [aria-current="page"] { color: var(--accent); background: var(--accent-bg); }
+.desk-nav [aria-current="page"] { color: var(--text); background: var(--bg-surface); }
 .desk-scope, .desk-model-picker { display: grid; gap: .3rem; font-size: .875rem; min-width: 0; }
 .desk-scope select, .desk-model-picker :is(input, select), .desk-key-field {
   min-height: 38px;
@@ -557,6 +557,20 @@
 }
 
 .workspace-heading-row .chat-end-confirm { top: calc(100% + .375rem); bottom: auto; }
-.workspace-message[data-role='ai'] { background: var(--accent-bg); border-color: var(--accent-br); }
+.workspace-message[data-role='ai'] { background: var(--bg-card); border-color: var(--border); }
 .workspace-message[data-role='summary'] { background: var(--bg); }
 .workspace-message[data-role='admin'] { border-color: var(--success-br); }
+
+.staff-workspace-content > .workspace-thread { margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
+.workspace-thread > .workspace-heading-row { padding: 0.875rem clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); }
+.workspace-thread .workspace-history { min-height: 0; border: 0; border-radius: 0; padding: clamp(0.875rem, 3vw, 2rem); gap: 1rem; background: var(--bg); }
+.workspace-thread > .workspace-composer { margin: 0; padding: 0.75rem clamp(0.875rem, 3vw, 2rem) 1.5rem; }
+.workspace-message { max-width: min(100%, 35rem); padding: 0.75rem 1rem; border-radius: 0.875rem; background: var(--bg-card); }
+.workspace-message[data-role='summary'] { background: var(--bg-surface); }
+.workspace-card { background: var(--bg-card); }
+.workspace-mode { border-radius: 999px; }
+.workspace-content > .workspace-card { max-width: 48rem; margin-inline: auto; }
+.desk-metrics div { background: var(--bg-card); border-radius: 0.875rem; }
+.desk-metrics dd { font: 500 2.125rem / 1.1 var(--desk-display); }
+.workspace-session .workspace-button { background: var(--bg-card); }
+.workspace-thread h2 { font: 700 1rem / 1.4 var(--font-sans), system-ui, sans-serif; }

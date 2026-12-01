@@ -6,7 +6,6 @@ import type { SessionMode } from '@/lib/types';
 import { MODELS, type ModelId } from '../constants';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { SpinnerIcon } from './SpinnerIcon';
-import { ConversationEndAction } from './ConversationEndAction';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
 
@@ -21,14 +20,10 @@ interface ChatInputProps {
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
   onSend: () => void;
-  onRequestHuman: () => void;
-  onSwitchToAI: () => void;
   onModelSelect: (model?: ModelId) => void;
   onSummarize: () => void;
-  onEnd: () => void;
   onNewChat?: () => void;
   onResume?: () => void;
-  ending?: boolean;
 }
 
 export function ChatInput({
@@ -42,14 +37,10 @@ export function ChatInput({
   textareaRef,
   onInputChange,
   onSend,
-  onRequestHuman,
-  onSwitchToAI,
   onModelSelect,
   onSummarize,
-  onEnd,
   onNewChat,
   onResume,
-  ending,
 }: ChatInputProps) {
   const modelId = useId();
   const [modelOpen, setModelOpen] = useState(false);
@@ -128,10 +119,10 @@ export function ChatInput({
 
   return (
     <div className="desk-composer">
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+      <div className="desk-composer-input" style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
         <textarea
           ref={textareaRef}
-          placeholder="Ask about university…"
+          placeholder={mode === 'ai' ? 'Ask about a university…' : 'Add a note for staff…'}
           value={inputText}
           aria-label="Message"
           aria-describedby="guest-message-keys guest-message-limit"
@@ -177,50 +168,6 @@ export function ChatInput({
       <MessageLengthHint id="guest-message-limit" value={inputText} composing={composing} />
 
       <div className="chat-toolbar">
-        {hasMessages && <button
-          onClick={onSummarize}
-          disabled={summarizing || Boolean(onResume && isLoading)}
-          style={{ ...toolbarBtnStyle, opacity: summarizing ? 0.6 : 1, cursor: summarizing ? 'not-allowed' : 'pointer' }}
-        >
-          {summarizing ? (
-            <>
-              <SpinnerIcon style={{ width: 12, height: 12 }} />
-              Summarizing…
-            </>
-          ) : (
-            <>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="8" y1="6" x2="21" y2="6" />
-                <line x1="8" y1="12" x2="21" y2="12" />
-                <line x1="8" y1="18" x2="21" y2="18" />
-                <line x1="3" y1="6" x2="3.01" y2="6" />
-                <line x1="3" y1="12" x2="3.01" y2="12" />
-                <line x1="3" y1="18" x2="3.01" y2="18" />
-              </svg>
-              Summary
-            </>
-          )}
-        </button>}
-
-        {hasMessages && mode === 'ai' && (
-          <button onClick={onRequestHuman} style={toolbarBtnStyle}>
-            💬 Talk to human
-          </button>
-        )}
-        {(mode === 'requested' || mode === 'human') && (
-          <button onClick={onSwitchToAI} style={toolbarBtnStyle}>
-            🤖 Switch to AI
-          </button>
-        )}
-
-        {hasMessages && onResume && <ConversationEndAction disabled={isLoading || summarizing} ending={ending} onEnd={onEnd} />}
-        {hasMessages && !onResume && <button
-          onClick={onEnd}
-          style={{ ...toolbarBtnStyle, color: 'var(--danger)', borderColor: 'var(--danger-br)' }}
-        >
-          End chat
-        </button>}
-
         <div
           ref={modelContainerRef}
           className="chat-model-control"

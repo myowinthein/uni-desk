@@ -68,7 +68,7 @@ export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number
   return (
     <div className={styles.workspaceAction} data-resuming={minutesLeft > 0}>
       <Link href="/workspace" className={styles.workspaceLink} aria-describedby="guide-workspace-note">
-        {minutesLeft ? 'Resume school workspace' : 'Explore a school workspace'}
+        {minutesLeft ? 'Resume school workspace' : 'Open a school workspace'}
       </Link>
       <p className={styles.formNote} id="guide-workspace-note">
         {minutesLeft ? (

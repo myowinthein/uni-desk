@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { passkeyRequest } from '../passkey-client';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 
@@ -56,11 +57,10 @@ export default function AdminLoginPage() {
     <main className="staff-login">
       <div className="staff-login-layout">
         <div className="staff-login-brand">
-          <div className="staff-brand">
+          <Link href="/" className="staff-brand">
             <span className="desk-mark" aria-hidden="true" />
             Uni Desk
-          </div>
-          <div className="staff-login-photo" aria-hidden="true" />
+          </Link>
         </div>
         <form onSubmit={handleSubmit} className="staff-login-card">
           <header>
@@ -72,11 +72,6 @@ export default function AdminLoginPage() {
           </header>
 
           {error && <div role="alert" className="admin-action-error">{error}</div>}
-
-          <button type="button" className="desk-primary" disabled={loading || passkeyBusy} onClick={signInWithPasskey}>
-            {passkeyBusy ? 'Waiting for passkey…' : 'Sign in with passkey'}
-          </button>
-          <p className="workspace-muted">You can also sign in with your password.</p>
 
           <label className="login-field">
             Username
@@ -100,8 +95,12 @@ export default function AdminLoginPage() {
               style={inputStyle}
             />
           </label>
-          <button type="submit" disabled={loading || passkeyBusy} className="staff-button">
+          <button type="submit" disabled={loading || passkeyBusy} className="desk-primary">
             {loading ? 'Signing in…' : 'Sign in with password'}
+          </button>
+          <p className="staff-login-divider">or</p>
+          <button type="button" className="workspace-button" disabled={loading || passkeyBusy} onClick={signInWithPasskey}>
+            {passkeyBusy ? 'Waiting for passkey…' : 'Sign in with a passkey'}
           </button>
         </form>
       </div>

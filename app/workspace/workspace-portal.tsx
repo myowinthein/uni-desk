@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
+import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
@@ -14,6 +15,7 @@ import type { ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
+import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
@@ -183,14 +185,18 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   }
 
   if (!staff) return <>
+    <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
+      summarizing={summarizing} ending={busy === 'end'} onSummarize={summarize}
+      onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
+      onEnd={() => void changeMode('end')} />
     <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <ChatInput inputText={draft} isLoading={busy !== undefined} summarizing={summarizing} hasMessages={hasMessages}
       selectedModel={model} defaultModelLabel="Workspace default" mode={mode} textareaRef={draftRef} onInputChange={draft => update({ draft })} onSend={send}
-      onRequestHuman={() => changeMode('request')} onSwitchToAI={() => changeMode('leave')} onModelSelect={model => update({ model })}
-      onSummarize={summarize} onEnd={() => changeMode('end')} ending={busy === 'end'} onResume={() => changeMode('resume')} />
+      onModelSelect={model => update({ model })}
+      onSummarize={summarize} onResume={() => changeMode('resume')} />
   </>;
 
   return (
@@ -459,10 +465,13 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   return (
     <DeskShell staff={staff}
-      sidebar={<ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
-        loading={!data && !error} creating={busy} staff={staff} home={workspaceId ? '/admin' : '/'} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
-      navigation={<DeskNavigation staff={staff} brandInSidebar home={workspaceId ? '/admin' : '/'} links={staff
-        ? sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))
+      menu={staff && <DeskSectionMenu title="Staff sections"
+        waiting={sessions.filter(session => session.mode === 'requested').length}
+        links={sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))} />}
+      sidebar={(!staff || section === 'chats') && <ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
+        loading={!data && !error} creating={busy} staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
+      navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} links={staff
+        ? [{ href: studentHref, label: 'Student View' }, { href: staffHref, label: 'Staff View', current: true }]
         : [
           { href: studentHref, label: 'Chat', current: section === 'chats' },
           { href: href('profile'), label: 'Profile', current: section === 'profile' },
@@ -472,7 +481,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           {data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
             setData(current => current ? { ...current, lifetime } : current);
           }} />}
-          {workspaceId ? <WorkspaceSwitcher selected={workspaceId} /> : staff && <Link href={studentHref}>Student View</Link>}
+          {workspaceId && <WorkspaceSwitcher selected={workspaceId} />}
         </>} />}
     >
       {workspaceId && <div className="desk-workspace-status">
@@ -507,6 +516,18 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           <button type="button" className="staff-button" onClick={refresh}>Refresh</button>
         </header>
         {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
+        {data.conversations.length > 0 && <section className="staff-dashboard-section">
+          <div className="workspace-heading-row"><h2>Recent conversations</h2><Link href={staffHref}>Open inbox</Link></div>
+          <div className="workspace-table" role="region" aria-label="Recent conversations" tabIndex={0}>
+            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Status</th><th scope="col">Last message</th></tr></thead>
+              <tbody>{data.conversations.slice(0, 5).map(conversation => <tr key={conversation.id}>
+                <th scope="row"><Link href={href('chats', conversation.id)}>{conversation.title}</Link></th>
+                <td><span className="staff-status" data-mode={conversation.mode}>{statusLabel[conversation.mode]}</span></td>
+                <td><time dateTime={conversation.updatedAt}>{new Date(conversation.updatedAt).toLocaleString()}</time></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </section>}
         {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
         {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
       </main>}

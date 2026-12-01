@@ -64,19 +64,14 @@ function SheetTable({ headers, rows }: { headers: string[]; rows: string[][] }) 
   );
 }
 
-function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }) {
+function SourcePreview({ src }: { src: SourceEntry }) {
   const [sheets, setSheets] = useState<SheetData[]>([]);
   const [activeSheet, setActiveSheet] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
-  const dialog = useRef<HTMLDialogElement>(null);
   const tabId = useId();
-
-  useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,15 +101,7 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
     : <p style={{ padding: 24, color: 'var(--text-3)' }}>No rows found.</p>;
 
   return (
-    <dialog
-      ref={dialog}
-      className="source-preview"
-      aria-labelledby={`${tabId}-title`}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-    >
+    <section className="source-detail" aria-labelledby={`${tabId}-title`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div style={{ minWidth: 0 }}>
           <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
@@ -128,14 +115,7 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
           const suffix = current.name ? ` - ${current.name}` : '';
           downloadCsv(`${src.filename.replace(/\.[^.]+$/, '')}${suffix}.csv`, [current.headers, ...current.rows]);
         }}>Export CSV</button>}
-        <button
-          type="button"
-          aria-label="Close source preview"
-          onClick={() => dialog.current?.close()}
-          style={{ minWidth: 28, minHeight: 28, border: 'none', background: 'transparent', color: 'var(--text-3)', fontSize: 22, lineHeight: 1 }}
-        >
-          ×
-        </button>
+
       </div>
 
       {loading ? (
@@ -164,7 +144,7 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
           ))}
         </>
       ) : table}
-    </dialog>
+    </section>
   );
 }
 
@@ -186,6 +166,7 @@ export default function SourcesPage() {
   const request = useRef<AbortController | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const filteredSources = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
+  const selectedSource = sources.find(source => source.id === viewSource?.id) ?? sources[0];
   const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null;
 
   const loadSources = useCallback(async () => {
@@ -318,7 +299,6 @@ export default function SourcesPage() {
 
   return (
     <>
-      {viewSource && <SourceModal src={viewSource} onClose={() => setViewSource(null)} />}
       <main className="staff-page staff-sources">
         <header className="staff-page-heading">
           <div>
@@ -342,65 +322,73 @@ export default function SourcesPage() {
             hidden
           />
         </header>
-        {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
-        <p className={actionStatus ? 'staff-inline-status' : 'sr-only'} role="status">{actionStatus}</p>
+        <div className="sources-workbench">
+          <section className="sources-browser" aria-label="Source files">
+            {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
+            <p className={actionStatus ? 'staff-inline-status' : 'sr-only'} role="status">{actionStatus}</p>
 
-        {loadError && (
-          <div className="staff-inbox-state" role="alert">
-            <p>Could not load the source list.</p>
-            <button type="button" className="staff-button" onClick={loadSources}>Retry</button>
-          </div>
-        )}
-        {isLoadingSources ? (
-          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: 'var(--text-4)', fontSize: 14 }}>
-            <SpinnerIcon />
-            Loading sources…
-          </div>
-        ) : sources.length > 0 ? (
-          <>
-            <p className="staff-inline-status">{sources.length} {sources.length === 1 ? 'source' : 'sources'} uploaded</p>
-            <label className="desk-model-picker">Search sources
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </label>
-            {!filteredSources.length && <p>No sources match your search.</p>}
-            {filteredSources.length > 0 && <div className="sources-list">
-              <div className="source-list-row source-list-header">
-                <div>Filename</div><div>Upload date</div><div>Rows</div><div />
+            {loadError && (
+              <div className="staff-inbox-state" role="alert">
+                <p>Could not load the source list.</p>
+                <button type="button" className="staff-button" onClick={loadSources}>Retry</button>
               </div>
-              {filteredSources.map((src) => (
-                <div
-                  key={src.id}
-                  className="source-list-row"
-                >
-                  <div className="source-list-filename">{src.filename}</div>
-                  <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                  <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
-                  <div className="source-list-actions">
-                    <button type="button" onClick={() => setViewSource(src)} className="staff-button"
-                      aria-label={`Preview ${src.filename}`}>Preview</button>
-                    {pendingRemoveId === src.id ? (
-                      <>
-                        <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
-                        <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
-                          focusRemoveId.current = src.id;
-                          setPendingRemoveId(null);
-                        }} disabled={isBusy} className="staff-button">Cancel</button>
-                        <button type="button" onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger">
-                          {removingId === src.id ? 'Removing…' : 'Remove source'}
-                        </button>
-                      </>
-                    ) : (
-                      <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger"
-                        aria-label={`Remove ${src.filename}`}>Remove</button>
-                    )}
+            )}
+            {isLoadingSources ? (
+              <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '24px 0', color: 'var(--text-4)', fontSize: 14 }}>
+                <SpinnerIcon />
+                Loading sources…
+              </div>
+            ) : sources.length > 0 ? (
+              <>
+                <p className="staff-inline-status">{sources.length} {sources.length === 1 ? 'source' : 'sources'} uploaded</p>
+                <label className="desk-model-picker">Search sources
+                  <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+                </label>
+                {!filteredSources.length && <p>No sources match your search.</p>}
+                {filteredSources.length > 0 && <div className="sources-list">
+                  <div className="source-list-row source-list-header">
+                    <div>Filename</div><div>Upload date</div><div>Rows</div><div />
                   </div>
-                </div>
-              ))}
-            </div>}
-          </>
-        ) : !loadError && (
-          <p className="staff-inbox-state">No sources uploaded yet. Add a CSV or Excel file to give the AI admissions information to reference.</p>
-        )}
+                  {filteredSources.map((src) => (
+                    <div
+                      key={src.id}
+                      className="source-list-row"
+                      data-active={selectedSource?.id === src.id}
+                    >
+                      <button type="button" className="source-list-filename source-file-select"
+                        aria-pressed={selectedSource?.id === src.id} onClick={() => setViewSource(src)}>{src.filename}</button>
+                      <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+                      <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
+                      <div className="source-list-actions">
+                        <button type="button" onClick={() => setViewSource(src)} className="staff-button"
+                          aria-label={`Preview ${src.filename}`}>Preview</button>
+                        {pendingRemoveId === src.id ? (
+                          <>
+                            <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
+                            <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
+                              focusRemoveId.current = src.id;
+                              setPendingRemoveId(null);
+                            }} disabled={isBusy} className="staff-button">Cancel</button>
+                            <button type="button" onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger">
+                              {removingId === src.id ? 'Removing…' : 'Remove source'}
+                            </button>
+                          </>
+                        ) : (
+                          <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger"
+                            aria-label={`Remove ${src.filename}`}>Remove</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>}
+              </>
+            ) : !loadError && (
+              <p className="staff-inbox-state">No sources uploaded yet. Add a CSV or Excel file to give the AI admissions information to reference.</p>
+            )}
+          </section>
+        {selectedSource ? <SourcePreview key={selectedSource.id} src={selectedSource} />
+          : <section className="source-detail source-detail-empty"><p>Select a source to preview its sheets and rows.</p></section>}
+        </div>
       </main>
     </>
   );
