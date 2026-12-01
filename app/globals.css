@@ -1056,16 +1056,12 @@ a:where(:hover) {
   line-height: 1.3;
 }
 
-.desk-message-role .desk-mark {
-  width: 1rem;
-  height: 1rem;
-}
-
+.desk-message-role .desk-mark,
 .desk-message-role .desk-staff-icon {
   display: block;
-  flex: 0 0 1.25rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
 }
 
 .desk-composer {
