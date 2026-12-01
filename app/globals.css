@@ -1186,6 +1186,24 @@ a:where(:hover) {
   background: var(--success-bg);
 }
 
+.desk-summary-card {
+  width: min(100%, 46rem);
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.desk-summary-card .desk-message-role {
+  margin-bottom: 0.5rem;
+  color: var(--text-2);
+}
+
 .desk-message-role {
   display: flex;
   align-items: center;
@@ -1332,7 +1350,6 @@ a:where(:hover) {
 .chat-sidebar-mode { display: inline-flex; align-items: center; gap: .3rem; }
 .chat-sidebar-mode-dot { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
 .chat-sidebar-mode[data-mode="ai"] { color: var(--accent); }
-.desk-message-row[data-role='summary'] .desk-message { background: var(--bg-surface); border-color: var(--border-md); }
 .app-shell { flex-direction: column; }
 .desk-shell-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .desk-section-menu {

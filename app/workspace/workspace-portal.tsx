@@ -250,7 +250,8 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
         <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
         {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}
         {messages.map((message) => (
-          <article key={message.id} className="workspace-message" data-role={message.kind ?? message.role}>
+          <article key={message.id} className={message.kind === 'summary' ? 'desk-summary-card' : 'workspace-message'}
+            data-role={message.kind ?? message.role}>
             {message.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
               : <ChatMessageIdentity role={message.role} staffView />}
             {message.role === 'ai'
