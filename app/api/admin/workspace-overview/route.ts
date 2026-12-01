@@ -38,11 +38,12 @@ export async function GET(request: NextRequest) {
     if (request.nextUrl.searchParams.has('directory')) {
       return workspaceJson({ workspaces: configured ? await workspaceDirectory() : [] });
     }
-    const [guest, demo] = await Promise.all([
+    const [guest, demo, workspaces] = await Promise.all([
       guestMetrics(),
       configured ? activeWorkspaceMetrics() : null,
+      configured ? workspaceDirectory() : [],
     ]);
-    return workspaceJson({ guest, demo });
+    return workspaceJson({ guest, demo, workspaces });
   } catch (error) {
     return workspaceFailure(error);
   }

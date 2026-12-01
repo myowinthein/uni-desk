@@ -8,11 +8,6 @@ import { AnswerSources } from './AnswerSources';
 import { DEMO_CAMPUS, demoStarterQuestions } from '@/lib/demo-admissions';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 
-const roleLabel: Record<SessionMessage['role'], string> = {
-  guest: 'You',
-  ai: 'Uni Desk · AI assistant',
-  admin: 'Support',
-};
 const typingLabel = 'Support is typing';
 
 interface MessageListProps {
@@ -33,33 +28,13 @@ export const MessageList = memo(function MessageList({
   return (
     <>
       {mode === 'requested' && (
-        <div
-          style={{
-            flexShrink: 0,
-            background: 'var(--requested-bg)',
-            borderBottom: '1px solid var(--requested-br)',
-            padding: '8px 20px',
-            fontSize: 13,
-            color: 'var(--requested-text)',
-            textAlign: 'center',
-          }}
-        >
+        <div className="desk-banner" data-tone="requested">
           Waiting for a support agent to join…
           {staffHref && <> <Link href={staffHref}>Open Staff View</Link> to accept the request.</>}
         </div>
       )}
       {mode === 'human' && (
-        <div
-          style={{
-            flexShrink: 0,
-            background: 'var(--success-bg)',
-            borderBottom: '1px solid var(--success-br)',
-            padding: '8px 20px',
-            fontSize: 13,
-            color: 'var(--success-text)',
-            textAlign: 'center',
-          }}
-        >
+        <div className="desk-banner" data-tone="human">
           You are now chatting with a support agent.
         </div>
       )}
@@ -111,11 +86,7 @@ export const MessageList = memo(function MessageList({
           >
             <div className="chat-message desk-message">
               {msg.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
-                : staffHref ? <ChatMessageIdentity role={msg.role} />
-                  : <div className="desk-message-role">
-                    {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
-                    {msg.role === 'ai' ? <span className="sr-only">{roleLabel.ai}</span> : roleLabel[msg.role]}
-                  </div>}
+                : <ChatMessageIdentity role={msg.role} />}
               {msg.role === 'ai' || msg.role === 'admin' ? (
                 <div className="md-body">
                   <ReferenceMarkdown>{msg.text}</ReferenceMarkdown>

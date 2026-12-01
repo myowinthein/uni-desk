@@ -34,6 +34,7 @@ export default function Home() {
     <>
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
+          <p className={styles.demoLabel}>Demo with a fictional university</p>
           <h1 id="guide-title">From a question to a conversation.</h1>
           <p className={styles.lede}>
             Ask a university question as a guest, or explore a temporary school workspace with sample data, a student chat, and a staff console.
@@ -64,24 +65,12 @@ export default function Home() {
 
       <section className={styles.guideSection} id="ask" aria-labelledby="ask-title">
         <h2 id="ask-title">Ask as a guest</h2>
-        <div className={styles.guideCopy}>
-          <h3>Start with a university question</h3>
-          <p>
-            Ask about programs, entry requirements, application documents, intake dates, or who to contact.
-            The starter questions use a fictional university, Cedarbridge, so you can see how answers cite a sample admissions guide.
-          </p>
-          <h3>See where an answer came from</h3>
-          <p>
-            Gemini can answer using matching material from university spreadsheets. For real university questions, it can
-            also use Google Search when it needs a source or you ask for contact details. Open the sources shown with an answer when available.
-          </p>
-          <h3>Keep the conversation going</h3>
-          <p>
-            Reopen a chat from the sidebar during your one-hour guest session. Extend it up to four hours, switch Gemini models, or generate a summary. Ask staff when you want a person to join, then return to AI or end the chat. If AI is temporarily unavailable, Uni Desk tells you when your message was saved.
-          </p>
-          <h3>Update your details</h3>
-          <p>Use <Link href="/profile">Profile</Link> to edit your sample name and add a program of interest. You can start chatting without giving contact details.</p>
-        </div>
+        <dl className={styles.guideFeatures}>
+          <div><dt>Start with a university question</dt><dd>Programs, entry requirements, documents, intake dates, or who to contact. Starter questions use the fictional Cedarbridge.</dd></div>
+          <div><dt>See where an answer came from</dt><dd>Answers cite matching spreadsheet rows. For real universities, Google Search can add a source or contact details.</dd></div>
+          <div><dt>Keep the conversation going</dt><dd>Reopen chats from the sidebar for one hour, extend up to four, switch models, or generate a summary. Ask for staff when you need a person to join.</dd></div>
+          <div><dt>Update your details</dt><dd>Edit your sample name and program of interest in <Link href="/profile">Profile</Link>. You can chat without giving contact details.</dd></div>
+        </dl>
       </section>
 
       <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">

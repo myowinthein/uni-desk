@@ -5,9 +5,12 @@ import { useEffect, useState } from 'react';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { PlatformDataControls } from './platform-data-controls';
 import { RouteLoading } from '@/app/components/RouteLoading';
+import type { ActiveWorkspace } from './workspace-switcher';
+
+type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
 
 export default function AdminDashboardPage() {
-  const [data, setData] = useState<{ guest: DeskMetrics; demo: DeskMetrics | null }>();
+  const [data, setData] = useState<{ guest: DeskMetrics; demo: DeskMetrics | null; workspaces: WorkspaceRow[] }>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -40,7 +43,18 @@ export default function AdminDashboardPage() {
         <section className="staff-dashboard-section">
           <h2>School workspaces</h2>
           {data.demo
-            ? <DeskMetricsCards metrics={data.demo} peopleLabel="Active workspaces" />
+            ? <>
+              <DeskMetricsCards metrics={data.demo} peopleLabel="Active workspaces" />
+              {data.workspaces.length ? <div className="workspace-table" role="region" aria-label="Active school workspaces" tabIndex={0}>
+                <table><thead><tr><th scope="col">Workspace</th><th scope="col">Open chats</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
+                  <tbody>{data.workspaces.map(workspace => <tr key={workspace.id}>
+                    <th scope="row">{workspace.name}</th><td>{workspace.openChats}</td>
+                    <td><span className="staff-status" data-mode={workspace.waiting ? 'requested' : 'ai'}>{workspace.waiting ? `${workspace.waiting} waiting` : 'Active'}</span></td>
+                    <td><Link className="workspace-button" href={`/admin/workspaces?workspace=${encodeURIComponent(workspace.id)}`}>View workspace</Link></td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="staff-inbox-state">Active school workspaces will appear here.</p>}
+            </>
             : <p>The workspace database is unavailable.</p>}
         </section>
       </>}

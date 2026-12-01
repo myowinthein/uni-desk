@@ -32,7 +32,7 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
 
   return <main className="workspace-content">
     <section className="workspace-card">
-      <h1>Demo profile</h1>
+      <h1>Your profile</h1>
       <p>Use a sample name. Staff can see these details alongside your public chats.</p>
       <form className="workspace-form" onSubmit={save}>
         <label>Display name<input required maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>

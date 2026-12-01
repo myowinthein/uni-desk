@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
+import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { getDeviceInfo, type DeviceInfo } from '@/lib/device-info';
 import { useEventSource } from '@/lib/use-event-source';
@@ -36,7 +36,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
-  const [confirmEnd, setConfirmEnd] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
     ? 'typing'
@@ -146,7 +145,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setTypingSessionId(null);
     setSummarizing(false);
     setSummary(null);
-    setConfirmEnd(false);
     setActionError(null);
     if (!session.fresh) refreshSession(session.id);
     return () => {
@@ -352,6 +350,9 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
 
   return (
     <>
+      <ChatHeader title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
+        hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing} summarizing={summarizing}
+        onSummarize={summarize} onRequestHuman={requestHuman} onSwitchToAI={switchToAI} onEnd={endChat} />
       <MessageList
         messages={messages}
         mode={mode}
@@ -376,7 +377,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
           {actionError}
         </div>
       )}
-      {confirmEnd && <ConfirmEndChat onCancel={() => setConfirmEnd(false)} onConfirm={() => { setConfirmEnd(false); void endChat(); }} />}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
       <ChatInput
         inputText={inputText}
@@ -388,11 +388,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         textareaRef={textareaRef}
         onInputChange={setInputText}
         onSend={sendMessage}
-        onRequestHuman={requestHuman}
-        onSwitchToAI={switchToAI}
         onModelSelect={setSelectedModel}
         onSummarize={summarize}
-        onEnd={() => setConfirmEnd(true)}
         onNewChat={() => setPendingSession('new')}
       />
     </>

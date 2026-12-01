@@ -2,8 +2,10 @@ import type { DeskMetrics } from '@/app/components/DeskMetrics';
 import { workspacePool } from './db';
 
 export function workspaceDirectory() {
-  return workspacePool().query<{ id: string; name: string; expiresAt: Date }>(
-    `SELECT p.owner_id AS id, p.display_name AS name, s.expires_at AS "expiresAt"
+  return workspacePool().query<{ id: string; name: string; expiresAt: Date; openChats: number; waiting: number }>(
+    `SELECT p.owner_id AS id, p.display_name AS name, s.expires_at AS "expiresAt",
+      (SELECT count(*)::int FROM workspace_conversation c WHERE c.workspace_id = p.owner_id AND c.mode <> 'ended') AS "openChats",
+      (SELECT count(*)::int FROM workspace_conversation c WHERE c.workspace_id = p.owner_id AND c.mode = 'requested') AS waiting
      FROM workspace_temporary_session s JOIN workspace_profile p ON p.owner_id = s.owner_id
      WHERE s.expires_at > now() ORDER BY s.created_at DESC`,
   ).then(({ rows }) => rows);

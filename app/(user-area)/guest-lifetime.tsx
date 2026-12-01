@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { GuestLifetime as Lifetime } from '@/lib/guest-lifetime';
 import { useUserArea } from './UserAreaContext';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 
 export function GuestLifetime() {
   const { guestId, lifetime, setLifetime, expired, setExpired, connectGuest, guestError } = useUserArea();
@@ -61,7 +62,7 @@ export function GuestLifetime() {
     </> : <>
       <p role={minutes !== null && minutes <= 10 ? 'status' : undefined}>Guest session{minutes !== null && ` · ${minutes} min left`}</p>
       {lifetime.expiresAt < lifetime.maxExpiresAt && <button type="button" className="workspace-button" onClick={extend} disabled={busy}>
-        {busy ? 'Extending…' : 'Extend one hour'}
+        {busy ? <><SpinnerIcon /> Extending…</> : 'Extend by 1 h'}
       </button>}
     </>}
     {error && !expired && <p role="alert" className="workspace-error">{error}</p>}

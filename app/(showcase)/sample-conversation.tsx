@@ -4,26 +4,26 @@ export function SampleConversation() {
   return (
     <figure className={styles.example}>
       <figcaption className={styles.transcriptHeader}>
-        <span className="desk-mark" aria-hidden="true" />
-        <div>
-          <strong>Admissions desk</strong>
-          <span>Illustrative conversation</span>
-        </div>
+        <strong>Cedarbridge University (sample)</strong>
+        <span className="staff-status" data-mode="ai">AI answering</span>
       </figcaption>
       <div className={styles.transcript}>
         <div className={styles.question}>
-          <span>Student</span>
-          <p>What should I prepare for the September intake?</p>
+          <p>What do I need to apply for the BSc in Computer Science?</p>
         </div>
         <div className={styles.answer}>
-          <span>Uni Desk · AI assistant</span>
-          <p>The sample checklist calls for your latest transcript and a copy of your ID. If your results are pending, an advisor can help you check what to submit.</p>
-          <p className={styles.source}>Sample source · Admissions checklist</p>
+          <span>Uni Desk</span>
+          <p>Per the sample admissions guide, you apply with your transcript, a personal statement and proof of English proficiency. The next intake is listed on the programs sheet.</p>
+          <div className={styles.exampleSources}>
+            <span>Admissions guide · Sheet: Programs</span>
+            <span>Admissions guide · Sheet: Intakes</span>
+          </div>
         </div>
-        <div className={styles.handoff}>An admissions advisor joins</div>
-        <div className={`${styles.answer} ${styles.advisor}`}>
-          <span>Admissions advisor</span>
-          <p>Which program are you applying for? I can check the requirements with you.</p>
+        <div className={styles.question}>
+          <p>Can I talk to someone from admissions?</p>
+        </div>
+        <div className={styles.handoff}>
+          <p><strong>Request sent.</strong> A staff member can join this chat. You can return to AI at any time.</p>
         </div>
       </div>
     </figure>
