@@ -105,10 +105,7 @@
 
 .footerLinks a:is(:hover, [aria-current='page']) {
   color: var(--accent);
-}
-
-.footerLinks a[aria-current='page'] {
-  text-decoration-line: none;
+  text-decoration-line: underline;
 }
 
 @media (max-width: 42rem) {
