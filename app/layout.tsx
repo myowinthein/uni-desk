@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './admin/admin.css';
+import './workspace/workspace.css';
 import { themeInitScript } from '@/lib/theme-preference';
 import { ThemeSync } from '@/lib/use-theme';
 

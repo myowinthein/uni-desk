@@ -1,0 +1,28 @@
+import type { DeskMetrics } from '@/app/components/DeskMetrics';
+import { workspacePool } from './db';
+
+export function workspaceDirectory() {
+  return workspacePool().query<{ id: string; name: string; expiresAt: Date }>(
+    `SELECT p.owner_id AS id, p.display_name AS name, s.expires_at AS "expiresAt"
+     FROM workspace_temporary_session s JOIN workspace_profile p ON p.owner_id = s.owner_id
+     WHERE s.expires_at > now() ORDER BY s.created_at DESC`,
+  ).then(({ rows }) => rows);
+}
+
+export async function activeWorkspaceMetrics(ownerId?: string) {
+  const { rows: [metrics] } = await workspacePool().query<DeskMetrics>(
+    `WITH active AS (
+       SELECT owner_id AS id FROM workspace_temporary_session
+       WHERE expires_at > now() AND ($1::text IS NULL OR owner_id = $1)
+     )
+     SELECT
+       (SELECT count(*)::int FROM active) AS people,
+       (SELECT count(*)::int FROM workspace_conversation c JOIN active a ON c.workspace_id = a.id) AS conversations,
+       (SELECT count(*)::int FROM workspace_source s JOIN active a ON s.workspace_id = a.id) AS sources,
+       (SELECT count(*)::int FROM workspace_message m JOIN active a ON m.workspace_id = a.id) AS messages,
+       (SELECT count(*)::int FROM workspace_message m JOIN active a ON m.workspace_id = a.id WHERE m.role = 'ai' AND m.sources->>'kind' IS DISTINCT FROM 'summary') AS "aiReplies",
+       (SELECT count(*)::int FROM workspace_activity e JOIN active a ON e.workspace_id = a.id WHERE e.kind = 'handoff') AS handoffs`,
+    [ownerId ?? null],
+  );
+  return metrics;
+}

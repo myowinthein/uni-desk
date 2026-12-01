@@ -47,7 +47,7 @@ export default function LeadsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const params = new URLSearchParams({
+      const params = new URLSearchParams({ active: '1',
         page: String(page), limit: String(limit),
         sort, order, search,
       });
@@ -96,7 +96,7 @@ export default function LeadsPage() {
     let pages = 1;
     let expectedTotal: number | undefined;
     do {
-      const params = new URLSearchParams({
+      const params = new URLSearchParams({ active: '1',
         page: String(exportPage), limit: String(exportLimit), sort, order, search,
       });
       const res = await fetch(`/api/admin/leads?${params}`);

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { downloadCsv } from '@/lib/csv-export';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
@@ -123,6 +124,10 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
             </div>
           )}
         </div>
+        {current?.rows.length > 0 && <button type="button" className="staff-button" onClick={() => {
+          const suffix = current.name ? ` - ${current.name}` : '';
+          downloadCsv(`${src.filename.replace(/\.[^.]+$/, '')}${suffix}.csv`, [current.headers, ...current.rows]);
+        }}>Export CSV</button>}
         <button
           type="button"
           aria-label="Close source preview"
@@ -165,6 +170,7 @@ function SourceModal({ src, onClose }: { src: SourceEntry; onClose: () => void }
 
 export default function SourcesPage() {
   const router = useRouter();
+  const [search, setSearch] = useState('');
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading'>('idle');
@@ -179,6 +185,7 @@ export default function SourcesPage() {
 
   const request = useRef<AbortController | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const filteredSources = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null;
 
   const loadSources = useCallback(async () => {
@@ -352,11 +359,15 @@ export default function SourcesPage() {
         ) : sources.length > 0 ? (
           <>
             <p className="staff-inline-status">{sources.length} {sources.length === 1 ? 'source' : 'sources'} uploaded</p>
-            <div className="sources-list">
+            <label className="desk-model-picker">Search sources
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            {!filteredSources.length && <p>No sources match your search.</p>}
+            {filteredSources.length > 0 && <div className="sources-list">
               <div className="source-list-row source-list-header">
                 <div>Filename</div><div>Upload date</div><div>Rows</div><div />
               </div>
-              {sources.map((src) => (
+              {filteredSources.map((src) => (
                 <div
                   key={src.id}
                   className="source-list-row"
@@ -385,7 +396,7 @@ export default function SourcesPage() {
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </>
         ) : !loadError && (
           <p className="staff-inbox-state">No sources uploaded yet. Add a CSV or Excel file to give the AI admissions information to reference.</p>

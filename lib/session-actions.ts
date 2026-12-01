@@ -12,3 +12,18 @@ export async function setSessionMode(id: string, mode: SessionMode) {
     publishSessions(),
   ]);
 }
+
+export async function changeAdminGuestMode(id: string, mode: SessionMode) {
+  const { getManagedGuestSession } = await import('./guest-auth');
+  const { expired, meta } = await getManagedGuestSession(id);
+  if (expired) return 404;
+  if (meta?.guestMaxExpiresAt) {
+    const { setTimedGuestMode } = await import('./timed-guest-chat');
+    const result = await setTimedGuestMode(id, meta, mode);
+    if (result === -1) return 404;
+    if (result === -2) return 409;
+  } else {
+    await setSessionMode(id, mode);
+  }
+  return null;
+}

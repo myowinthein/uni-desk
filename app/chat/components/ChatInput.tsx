@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { MODELS, type ModelId } from '../constants';
-import { toolbarBtnStyle, popoverItemStyle } from '@/lib/ui-styles';
+import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { SpinnerIcon } from './SpinnerIcon';
+import { ConversationEndAction } from './ConversationEndAction';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
 
@@ -14,17 +15,20 @@ interface ChatInputProps {
   isLoading: boolean;
   summarizing: boolean;
   hasMessages: boolean;
-  selectedModel: ModelId;
+  selectedModel?: ModelId;
+  defaultModelLabel?: string;
   mode: SessionMode;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
   onSend: () => void;
   onRequestHuman: () => void;
   onSwitchToAI: () => void;
-  onModelSelect: (model: ModelId) => void;
+  onModelSelect: (model?: ModelId) => void;
   onSummarize: () => void;
   onEnd: () => void;
-  onNewChat: () => void;
+  onNewChat?: () => void;
+  onResume?: () => void;
+  ending?: boolean;
 }
 
 export function ChatInput({
@@ -33,6 +37,7 @@ export function ChatInput({
   summarizing,
   hasMessages,
   selectedModel,
+  defaultModelLabel = 'Default model',
   mode,
   textareaRef,
   onInputChange,
@@ -43,7 +48,10 @@ export function ChatInput({
   onSummarize,
   onEnd,
   onNewChat,
+  onResume,
+  ending,
 }: ChatInputProps) {
+  const modelId = useId();
   const [modelOpen, setModelOpen] = useState(false);
   const [composing, setComposing] = useState(false);
   const modelContainerRef = useRef<HTMLDivElement>(null);
@@ -73,6 +81,23 @@ export function ChatInput({
     onSend();
   };
 
+  if (mode === 'ended' && onResume) {
+    return (
+      <div className="desk-composer">
+        <div className="chat-toolbar" aria-label="Ended conversation actions">
+          <button type="button" className="workspace-button" disabled={isLoading || summarizing} onClick={onResume}>
+            {isLoading && !summarizing && <SpinnerIcon />}
+            {isLoading && !summarizing ? 'Resuming…' : 'Resume chat'}
+          </button>
+          {hasMessages && <button type="button" className="workspace-button" disabled={isLoading || summarizing} onClick={onSummarize}>
+            {summarizing && <SpinnerIcon />}
+            {summarizing ? 'Summarizing…' : 'Summarize'}
+          </button>}
+        </div>
+      </div>
+    );
+  }
+
   if (mode === 'ended') {
     return (
       <div
@@ -88,8 +113,9 @@ export function ChatInput({
         }}
       >
         <p style={{ margin: 0, fontSize: 13, color: 'var(--text-4)' }}>
-          You&apos;ve ended this conversation.
+          This conversation has ended.
         </p>
+        {hasMessages && <button type="button" className="workspace-button" onClick={onSummarize} disabled={summarizing}>{summarizing ? 'Summarizing…' : 'Summarize'}</button>}
         <button
           onClick={onNewChat}
           className="desk-primary"
@@ -153,7 +179,7 @@ export function ChatInput({
       <div className="chat-toolbar">
         {hasMessages && <button
           onClick={onSummarize}
-          disabled={summarizing}
+          disabled={summarizing || Boolean(onResume && isLoading)}
           style={{ ...toolbarBtnStyle, opacity: summarizing ? 0.6 : 1, cursor: summarizing ? 'not-allowed' : 'pointer' }}
         >
           {summarizing ? (
@@ -187,7 +213,8 @@ export function ChatInput({
           </button>
         )}
 
-        {hasMessages && <button
+        {hasMessages && onResume && <ConversationEndAction disabled={isLoading || summarizing} ending={ending} onEnd={onEnd} />}
+        {hasMessages && !onResume && <button
           onClick={onEnd}
           style={{ ...toolbarBtnStyle, color: 'var(--danger)', borderColor: 'var(--danger-br)' }}
         >
@@ -222,63 +249,27 @@ export function ChatInput({
               <circle cx="12" cy="12" r="3" />
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
             </svg>
-            {selectedModel}
+            {selectedModel ?? defaultModelLabel}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
           {modelOpen && (
-            <div className="chat-model-popover">
-              <div
-                style={{
-                  padding: '6px 12px 8px',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: 'var(--text-4)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                Model
-              </div>
-              {MODELS.map((m) => (
-                <button
-                  key={m}
-                  onClick={() => {
-                    onModelSelect(m);
-                    setModelOpen(false);
-                    modelToggleRef.current?.focus();
-                  }}
-                  style={{
-                    ...popoverItemStyle,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    fontWeight: m === selectedModel ? 600 : 400,
-                    color: m === selectedModel ? 'var(--accent)' : 'var(--text)',
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      border: `2px solid ${m === selectedModel ? 'var(--accent)' : 'var(--field-border)'}`,
-                      background: m === selectedModel ? 'var(--accent)' : 'transparent',
-                      flexShrink: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {m === selectedModel && (
-                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--bg)', display: 'block' }} />
-                    )}
-                  </span>
-                  {m}
-                </button>
+            <fieldset className="chat-model-popover chat-model-options">
+              <legend className="sr-only">Gemini model</legend>
+              {[undefined, ...MODELS].map(model => (
+                <label key={model ?? 'default'} className="chat-model-option">
+                  <input type="radio" name={modelId} value={model ?? 'default'}
+                    checked={model === selectedModel}
+                    onChange={() => onModelSelect(model)}
+                    onClick={() => {
+                      setModelOpen(false);
+                      modelToggleRef.current?.focus();
+                    }} />
+                  {model ?? `Use ${defaultModelLabel.toLowerCase()}`}
+                </label>
               ))}
-            </div>
+            </fieldset>
           )}
         </div>
       </div>

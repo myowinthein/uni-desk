@@ -31,14 +31,14 @@ export function WorkspaceProfile({ profile, onSave }: {
 
   return (
     <section className="workspace-card">
-      <h2>{profile.displayName ? 'Profile' : 'Set up your workspace'}</h2>
+      <h2>{profile.displayName ? 'Profile' : 'Set up your school workspace'}</h2>
       <form className="workspace-form" onSubmit={save}>
-        <p>Verified email <strong>{profile.email}</strong></p>
+        <p>Use a fictional name for your demo school.</p>
         <label htmlFor={nameId}>Display name</label>
         <input id={nameId} required maxLength={80} autoComplete="nickname"
           value={name} onChange={(event) => setName(event.target.value)} />
         <button type="submit" className="desk-primary" disabled={saving}>
-          {saving ? 'Saving…' : profile.displayName ? 'Save profile' : 'Open workspace'}
+          {saving ? 'Saving…' : profile.displayName ? 'Save profile' : 'Open School Workspace'}
         </button>
         {error && <p className="workspace-error" role="alert">{error}</p>}
         <p role="status">{status}</p>

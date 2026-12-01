@@ -7,10 +7,13 @@ import { publishWorkspace } from '@/lib/workspace/events';
 export async function POST(request: NextRequest) {
   return withWorkspace(request, async (ownerId) => {
     const body = await workspaceBody(request);
-    const id = body?.fromGuest === true
-      ? await copyLatestGuestChat(request, ownerId)
-      : (await createWorkspaceConversation(ownerId)).id;
+    if (body?.fromGuest === true) {
+      const id = await copyLatestGuestChat(request, ownerId);
+      await publishWorkspace(ownerId);
+      return workspaceJson({ id }, 201);
+    }
+    const conversation = await createWorkspaceConversation(ownerId);
     await publishWorkspace(ownerId);
-    return workspaceJson({ id }, 201);
+    return workspaceJson({ id: conversation.id, conversation }, 201);
   });
 }

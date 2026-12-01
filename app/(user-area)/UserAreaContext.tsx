@@ -12,17 +12,21 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import type { SessionRow } from '@/app/chat/constants';
+import type { GuestLifetime } from '@/lib/guest-lifetime';
 import type { LeadData } from '@/lib/types';
 
 async function startGuest() {
   const response = await fetch('/api/guest', { method: 'POST' });
   if (!response.ok) throw new Error('Could not start guest chat');
-  const data: { guestId: string } = await response.json();
-  return data.guestId;
+  return await response.json() as { guestId: string } & Partial<GuestLifetime>;
 }
 
 interface ContextValue {
   guestId: string | null;
+  lifetime: GuestLifetime | null;
+  setLifetime: (lifetime: GuestLifetime) => void;
+  expired: boolean;
+  setExpired: (expired: boolean) => void;
   guestError: boolean;
   connectGuest: () => void;
   sessions: SessionRow[];
@@ -42,6 +46,8 @@ const Ctx = createContext<ContextValue | null>(null);
 export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const isProfile = usePathname() === '/profile';
   const [guestId, setGuestId] = useState<string | null>(null);
+  const [lifetime, setLifetime] = useState<GuestLifetime | null>(null);
+  const [expired, setExpired] = useState(false);
   const [guestError, setGuestError] = useState(false);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -50,6 +56,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const [pendingSession, setPendingSession] = useState<string | 'new' | null>(null);
   const leadRequest = useRef<AbortController | null>(null);
   const connecting = useRef(false);
+  const currentGuest = useRef<string>();
 
   const connectGuest = useCallback(async () => {
     if (connecting.current) return;
@@ -57,10 +64,20 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
     setGuestError(false);
     // First visits in multiple tabs should share the same newly issued cookie.
     try {
-      const id = navigator.locks
+      const session = navigator.locks
         ? await navigator.locks.request('uni-desk-guest', startGuest)
         : await startGuest();
-      setGuestId(id);
+      if (session.guestId !== currentGuest.current) {
+        currentGuest.current = session.guestId;
+        setSessions([]);
+        setSessionsLoaded(false);
+        setLeadRecord(undefined);
+        setActiveSessionId(null);
+        setPendingSession(null);
+      }
+      setGuestId(session.guestId);
+      setLifetime(session.expiresAt && session.maxExpiresAt ? { expiresAt: session.expiresAt, maxExpiresAt: session.maxExpiresAt } : null);
+      setExpired(false);
     } catch {
       setGuestError(true);
     } finally {
@@ -137,7 +154,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider value={{
-      guestId, guestError, connectGuest, sessions, setSessions, sessionsLoaded,
+      guestId, guestError, connectGuest, lifetime, setLifetime, expired, setExpired, sessions, setSessions, sessionsLoaded,
       activeSessionId, setActiveSessionId,
       lead, setLead,
       pendingSession, setPendingSession,

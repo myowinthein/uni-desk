@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI, type Tool } from '@google/generative-ai';
+import { type Tool } from '@google/generative-ai';
 import {
   redis,
   SESSIONS_ACTIVE_KEY,
@@ -11,9 +11,12 @@ import {
 } from '@/lib/redis';
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import { queryRelevantChunks } from '@/lib/vector';
-import { resolveModel, getModelsToTry } from '@/app/chat/constants';
+import { isModel, getModelsToTry } from '@/app/chat/constants';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
-import { getGuestId, sessionNotFound, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
+import { getGuestAccess, sessionNotFound, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
+import { saveTimedGuestMessages } from '@/lib/timed-guest-chat';
+import { platformGemini } from '@/lib/gemini-settings';
+import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { demoAdmissionsPrompt, demoAnswerSources, mentionsDemoCampus } from '@/lib/demo-admissions';
 import { webAnswerSources } from '@/lib/answer-sources';
@@ -48,11 +51,6 @@ function isEducationRelated(msg: string): boolean {
   return /\buni\b/.test(lower) || EDU_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
-const genAI = process.env.GEMINI_API_KEY
-  ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
-  : null;
-
-
 const deviceFields = ['browser', 'browserVersion', 'os', 'osVersion', 'device', 'timezone'];
 // The installed SDK passes tools through, but its declarations predate Google Search for newer models.
 const googleSearchTool = { googleSearch: {} } as Tool;
@@ -84,8 +82,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid clientMessageId' }, { status: 400 });
   }
 
-  const guestId = await getGuestId(req);
-  if (!guestId) return signInAsGuest();
+  const guest = await getGuestAccess(req);
+  if (!guest) return signInAsGuest();
+  const guestId = guest.id;
+  const expiry = guest.maxExpiresAt ? guestExpiryOption(guest.maxExpiresAt) : undefined;
   if (requestedGuest && requestedGuest !== guestId) return sessionNotFound();
   const now = Date.now();
   const [stored, storedMode, metadata] = await Promise.all([
@@ -104,7 +104,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Message already saved', messageSaved: true }, { status: 409 });
   }
 
-  if (mode === 'ai' && !genAI) {
+  if (mode === 'ended' && expiry) {
+    return NextResponse.json({ error: 'This conversation has ended. Start a new chat.' }, { status: 409 });
+  }
+  const gemini = mode === 'ai' ? await platformGemini() : null;
+  if (mode === 'ai' && !gemini?.client) {
     return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 });
   }
   if (mode === 'ai') {
@@ -123,7 +127,8 @@ export async function POST(req: NextRequest) {
       title,
       createdAt: new Date(now).toISOString(),
       guestId,
-    }, { nx: true });
+      ...(guest.maxExpiresAt ? { guestMaxExpiresAt: guest.maxExpiresAt } : {}),
+    }, expiry ? { nx: true, ...expiry } : { nx: true });
     if (!created) {
       const owner = await redis.get<SessionMeta>(sessionMetaKey(sessionId));
       return owner?.guestId === guestId
@@ -145,12 +150,18 @@ export async function POST(req: NextRequest) {
     ? queryRelevantChunks(message).catch(() => [])
     : Promise.resolve([]);
 
-  await Promise.all([
-    redis.set(sessionMessagesKey(sessionId), messages),
-    redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: sessionId }),
-    ...(!storedMode ? [redis.set(sessionModeKey(sessionId), 'ai')] : []),
-    redis.zadd(guestSessionsKey(guestId), { score: now, member: sessionId }),
-  ]);
+  if (guest.maxExpiresAt) {
+    if (!await saveTimedGuestMessages(sessionId, guestId, guest.maxExpiresAt, mode, messages.length - 1, messages, true)) {
+      return NextResponse.json({ error: 'This conversation changed. Refresh and try sending again.' }, { status: 409 });
+    }
+  } else {
+    await Promise.all([
+      redis.set(sessionMessagesKey(sessionId), messages),
+      redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: sessionId }),
+      ...(!storedMode ? [redis.set(sessionModeKey(sessionId), 'ai')] : []),
+      redis.zadd(guestSessionsKey(guestId), { score: now, member: sessionId }),
+    ]);
+  }
 
   await Promise.all([publishSession(sessionId, { messages, mode }), publishSessions()]);
 
@@ -200,8 +211,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const modelName = resolveModel(model);
-  await redis.set(sessionModelKey(sessionId), modelName);
+  const modelName = isModel(model) ? model : gemini!.model;
+  await redis.set(sessionModelKey(sessionId), modelName, ...(expiry ? [expiry] : []));
 
   // Build Gemini history from stored messages (exclude the message just sent)
   const geminiHistory = messages
@@ -215,13 +226,13 @@ export async function POST(req: NextRequest) {
 
   // Silently retry with the remaining models in order if the selected one fails,
   // same one-attempt-per-model pattern as job-buddy's modelsToTry.
-  const modelsToTry = getModelsToTry(modelName);
+  const modelsToTry = getModelsToTry(modelName, gemini!.model);
 
   let text: string | undefined;
   let sources: AnswerSource[] = [];
   let lastErr: unknown;
   for (const tryModel of modelsToTry) {
-    const geminiModel = genAI!.getGenerativeModel({
+    const geminiModel = gemini!.client!.getGenerativeModel({
       model: tryModel,
       systemInstruction,
       ...(useGrounding ? { tools: [googleSearchTool] } : {}),
@@ -241,7 +252,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (text === undefined) {
-    console.error('[chat] Gemini error:', lastErr);
+    console.error('Chat generation failed');
     const isQuota = String(lastErr).includes('429') || String(lastErr).includes('quota');
     const message = isQuota
       ? 'Request limit reached. Please wait a moment and try again.'
@@ -257,7 +268,13 @@ export async function POST(req: NextRequest) {
     role: 'ai', text, timestamp: new Date().toISOString(),
     ...(sources.length ? { sources } : {}),
   });
-  await redis.set(sessionMessagesKey(sessionId), messages);
+  if (guest.maxExpiresAt) {
+    if (!await saveTimedGuestMessages(sessionId, guestId, guest.maxExpiresAt, 'ai', messages.length - 1, messages, false)) {
+      return NextResponse.json({ waiting: true });
+    }
+  } else {
+    await redis.set(sessionMessagesKey(sessionId), messages);
+  }
   await Promise.all([publishSession(sessionId, { messages, mode: 'ai' }), publishSessions()]);
 
   return NextResponse.json({ text });

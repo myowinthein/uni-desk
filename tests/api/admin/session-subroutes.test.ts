@@ -29,6 +29,7 @@ vi.mock('@/lib/redis', () => ({
     set: redisMocks.set,
     zadd: redisMocks.zadd,
   },
+  sessionMetaKey: (id: string) => `session:${id}:meta`,
   sessionMessagesKey: (id: string) => `session:${id}:messages`,
   sessionModeKey:     (id: string) => `session:${id}:mode`,
   SESSIONS_ACTIVE_KEY: 'sessions:active',
@@ -141,6 +142,7 @@ describe('POST /api/admin/sessions/[id]/message', () => {
   it('appends message, publishes, and returns ok', async () => {
     const existing = [{ role: 'guest', text: 'Hello', timestamp: '2024-01-01T00:00:00Z' }]
     redisMocks.get
+      .mockResolvedValueOnce(null)     // sessionMeta
       .mockResolvedValueOnce(existing) // sessionMessages
       .mockResolvedValueOnce('human')  // sessionMode
     const res = await messagePOST(makeReq('message', { text: 'Reply here' }), makeParams())
@@ -255,6 +257,7 @@ describe('GET /api/admin/sessions/[id]', () => {
   it('returns messages and mode from Redis', async () => {
     const msgs = [{ role: 'guest', text: 'hi', timestamp: '2024-01-01T00:00:00Z' }]
     redisMocks.get
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(msgs)
       .mockResolvedValueOnce('ai')
     const res = await sessionGET(makeReq(''), makeParams())

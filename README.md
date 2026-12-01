@@ -105,4 +105,17 @@ Use the repository's [issue chooser](https://github.com/myowinthein/uni-desk/iss
 
 ## License
 
-[Package metadata](package.json) declares MIT. This checkout does not include a project license text or verified copyright attribution, so the intended licensing terms remain unresolved.
+Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
+
+## Temporary School Workspaces
+
+Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional profile and sample source, lasts one hour, and can be extended to a maximum of four hours. Start fresh hard-deletes its records and vector namespace.
+
+Apply the SQL files in `db/` in order. Existing databases need only unapplied migrations. Migration `003-workspace-preferences.sql` enables workspace model and student profile editing. Set WORKSPACE_DATABASE_URL and CRON_SECRET for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
+
+
+Public chat opens with a sample name and an optional program field. It expires after one hour, with extensions up to four hours from start. The platform console lists current demo sessions. Older public records keep their existing retention and are excluded from the active view.
+
+The staff console opens in Platform mode. Use **View workspace** to inspect an active workspace, then **Assist as staff** to act on it. The session stays scoped to that workspace. The student and staff demos use the same temporary workspace cookie, so opening Staff View requires no second sign-in.
+
+To configure a Gemini key in Settings, set a per-environment `GEMINI_SETTINGS_SECRET` of at least 32 characters. Keep it stable to preserve access to previously saved keys. The environment key remains available when there is no usable saved key. Set `ADMIN_PASSKEY_ORIGIN` to the exact canonical HTTPS origin (or `http://localhost:<port>` for local testing), then enroll a passkey under **Settings → Account & security** after signing in with the admin password.

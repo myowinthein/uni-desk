@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
+import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
 
-function SourcePreview({ source, onClose }: { source: WorkspaceSource; onClose: () => void }) {
+function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSource; workspaceId?: string; onClose: () => void }) {
   const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -19,11 +20,11 @@ function SourcePreview({ source, onClose }: { source: WorkspaceSource; onClose: 
   useEffect(() => {
     const controller = new AbortController();
     setError('');
-    workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${source.id}`, { signal: controller.signal })
+    workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${source.id}`, { workspaceId, signal: controller.signal })
       .then(({ sheets }) => setSheets(sheets))
       .catch(() => { if (!controller.signal.aborted) setError('Could not load the source rows.'); });
     return () => controller.abort();
-  }, [source.id, attempt]);
+  }, [source.id, attempt, workspaceId]);
 
   return (
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
@@ -35,6 +36,10 @@ function SourcePreview({ source, onClose }: { source: WorkspaceSource; onClose: 
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
       </p>}
       {!error && !sheets && <p role="status">Loading rows…</p>}
+      {sheets?.[tab] && <button type="button" className="workspace-button" onClick={() => {
+        const sheet = sheets[tab];
+        downloadCsv(`${source.filename.replace(/\.[^.]+$/, '')}${sheets.length > 1 ? ` - ${sheet.name}` : ''}.csv`, [sheet.headers, ...sheet.rows]);
+      }}>Export CSV</button>}
       {sheets && (sheets.length === 1
         ? <SheetRows sheet={sheets[0]} />
         : <>
@@ -80,7 +85,9 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   );
 }
 
-export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSource[]; onUpdate: () => Promise<void> }) {
+export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, readOnly = false }: { sources: WorkspaceSource[]; onUpdate: () => Promise<void>; workspaceId?: string; assistToken?: string; readOnly?: boolean }) {
+  const [search, setSearch] = useState('');
+  const visible = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
   const [pending, setPending] = useState(false);
@@ -106,7 +113,7 @@ export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSour
         csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
       }
       setStatus('Uploading source…');
-      await workspaceApi('/sources', { method: 'POST', body: { filename: file.name, csv } });
+      await workspaceApi('/sources', { workspaceId, assistToken, method: 'POST', body: { filename: file.name, csv } });
       await onUpdate();
       setStatus(`${file.name} is ready to use.`);
     } catch (error) {
@@ -124,7 +131,7 @@ export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSour
     setStatus('');
     setError('');
     try {
-      await workspaceApi(`/sources/${source.id}`, { method: 'DELETE' });
+      await workspaceApi(`/sources/${source.id}`, { workspaceId, assistToken, method: 'DELETE' });
       await onUpdate();
       setStatus(`Removed ${source.filename}.`);
     } catch {
@@ -141,8 +148,8 @@ export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSour
     <section className="workspace-card" aria-labelledby="workspace-sources-heading">
       <div className="workspace-heading-row">
         <h2 id="workspace-sources-heading">Sources</h2>
-        <button ref={actions} type="button" className="desk-primary" disabled={pending || sources.length >= WORKSPACE_MAX_SOURCES}
-          onClick={() => fileInput.current?.click()}>Upload source</button>
+        {!readOnly && <button ref={actions} type="button" className="desk-primary" disabled={pending || sources.length >= WORKSPACE_MAX_SOURCES}
+          onClick={() => fileInput.current?.click()}>Upload source</button>}
         <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
       </div>
       <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
@@ -150,13 +157,17 @@ export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSour
       <p role="status">{status}</p>
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
+      {sources.length > 0 && <label className="desk-model-picker">Search sources
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>}
+      {sources.length > 0 && !visible.length && <p>No sources match your search.</p>}
       <ul className="workspace-source-list">
-        {sources.map((source) => (
+        {visible.map((source) => (
           <li key={source.id}>
             <div><strong>{source.filename}</strong><p>{source.rowCount} {source.rowCount === 1 ? 'row' : 'rows'}</p></div>
             <div className="workspace-actions">
               <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
-              {remove?.id === source.id ? (
+              {!readOnly && (remove?.id === source.id ? (
                 <>
                   <button type="button" className="workspace-button" disabled={pending} onClick={() => setRemove(null)}>Cancel</button>
                   <button type="button" className="workspace-button workspace-danger" disabled={pending}
@@ -165,12 +176,12 @@ export function WorkspaceSources({ sources, onUpdate }: { sources: WorkspaceSour
               ) : (
                 <button type="button" className="workspace-button" disabled={pending}
                   aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
-              )}
+              ))}
             </div>
           </li>
         ))}
       </ul>
-      {preview && <SourcePreview source={preview} onClose={() => setPreview(null)} />}
+      {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}
     </section>
   );
 }

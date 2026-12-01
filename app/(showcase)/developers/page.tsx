@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import styles from '../showcase.module.css';
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ const commands = [
 
 export default function DeveloperGuide() {
   return (
-    <>
+    <div className={styles.developerGuide}>
       <section className={styles.developerIntro} aria-labelledby="developer-title">
         <h1 id="developer-title">Inside Uni Desk</h1>
         <p className={styles.lede}>
@@ -42,12 +43,13 @@ export default function DeveloperGuide() {
           <ol className={styles.steps}>
             <li>
               <strong>Retrieve evidence.</strong> When an admin uploads a CSV or Excel file, Uni Desk indexes it in Upstash Vector so public chat can retrieve relevant excerpts.
-              The Demo Workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Text search can still run if vector retrieval fails.
+              Each school workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Text search can still run if vector retrieval fails.
             </li>
             <li>
               <strong>Generate and cite.</strong> Gemini draws on retrieved evidence and recent conversation context.
               The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
               Workspace answers use the uploaded rows and cite the supporting file, sheet, and row when available.
+            The public sample campus has its own fictional knowledge base. School Workspace answers use only that workspace’s uploaded rows.
             </li>
             <li>
               <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
@@ -70,8 +72,8 @@ export default function DeveloperGuide() {
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
           <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, and SheetJS for Excel.</dd></div>
-          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Demo Workspace data. Production uses Neon for PostgreSQL.</dd></div>
-          <div><dt>Workspace sign-in</dt><dd>Better Auth verifies email sign-in links sent by Resend.</dd></div>
+          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for School Workspace data. Production uses Neon for PostgreSQL.</dd></div>
+          <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>
       </section>
@@ -86,10 +88,11 @@ export default function DeveloperGuide() {
               <strong>Install from a clean checkout.</strong>
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
             </li>
-            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL and Resend if you want to try Demo Workspace.</li>
+            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL to enable temporary School Workspaces.</li>
             <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Try the public chat at <code>/chat</code>, or sign in at <code>/admin/login</code> to upload a sample source.</li>
           </ol>
           <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
+          <p>Uni Desk is available under the <a href="https://github.com/myowinthein/uni-desk/blob/main/LICENSE">MIT License <ExternalReferenceIcon /></a>.</p>
         </div>
       </section>
 
@@ -102,7 +105,9 @@ export default function DeveloperGuide() {
             <div className={styles.detailBody}>
               <dl className={styles.reference}>
                 <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>The admin username and the SHA-256 hexadecimal digest of its password.</dd></div>
-                <div><dt><code>GEMINI_API_KEY</code></dt><dd>Access to the Gemini models in <code>app/chat/constants.ts</code>.</dd></div>
+                <div><dt><code>GEMINI_API_KEY</code></dt><dd>Fallback access to the Gemini models in <code>app/chat/constants.ts</code>.</dd></div>
+                <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Optional. Encrypts API keys saved in platform Settings.</dd></div>
+                <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>Optional. The exact site origin used for admin passkey enrollment and sign-in.</dd></div>
                 <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> names also work.</dd></div>
                 <div><dt><code>REDIS_URL</code></dt><dd>The TCP URL for subscribers. It must point to the same Redis database as the REST credentials.</dd></div>
                 <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>The vector index endpoint and token for indexing and search.</dd></div>
@@ -111,14 +116,12 @@ export default function DeveloperGuide() {
             </div>
           </details>
           <details className={styles.disclosure}>
-            <summary>Optional Demo Workspace setup</summary>
+            <summary>Optional School Workspace setup</summary>
             <div className={styles.detailBody}>
-              <p>Run <code>db/001-demo-workspaces.sql</code> once in the SQL console for a new PostgreSQL database before enabling workspace sign-in.</p>
+              <p>For a new PostgreSQL database, apply <code>db/001-demo-workspaces.sql</code>, then <code>db/002-temporary-workspaces.sql</code>. Then apply <code>db/003-workspace-preferences.sql</code> for student profiles and workspace model settings. Existing databases need only unapplied migrations.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
-                <div><dt><code>WORKSPACE_AUTH_URL</code></dt><dd>The origin used in emailed links. Use <code>http://localhost:3000</code> locally and the deployed HTTPS origin on Vercel.</dd></div>
-                <div><dt><code>WORKSPACE_AUTH_SECRET</code></dt><dd>A private random value of at least 32 characters for Better Auth.</dd></div>
-                <div><dt><code>WORKSPACE_EMAIL_FROM</code> and <code>RESEND_API_KEY</code></dt><dd>The sender address on a Resend-verified domain and its API key.</dd></div>
+                <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
               </dl>
             </div>
           </details>
@@ -133,6 +136,6 @@ export default function DeveloperGuide() {
           ))}
         </dl>
       </section>
-    </>
+    </div>
   );
 }

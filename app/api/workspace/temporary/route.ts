@@ -1,0 +1,74 @@
+import { createHash } from 'node:crypto';
+import { type NextRequest } from 'next/server';
+import { redis } from '@/lib/redis';
+import { publishWorkspace } from '@/lib/workspace/events';
+import { workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import {
+  cleanupTemporaryWorkspaces, createTemporaryWorkspace, deleteTemporaryWorkspace,
+  extendTemporaryWorkspace, temporarySession, temporaryWorkspaceTimeLeft, TEMPORARY_COOKIE, TEMPORARY_MAX_SECONDS,
+} from '@/lib/workspace/temporary';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: NextRequest) {
+  try {
+    return workspaceJson({ expiresInMs: await temporaryWorkspaceTimeLeft(request.headers) });
+  } catch (error) { return workspaceFailure(error); }
+}
+
+export async function POST(request: NextRequest) {
+  if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to start a workspace.' }, 403);
+  try {
+    const previous = await temporarySession(request.headers, true);
+    if (previous && previous.expiresAt > new Date()) return workspaceJson({ ready: true });
+    const ip = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for') ?? 'local';
+    const identity = createHash('sha256').update(ip).digest('hex');
+    const hour = Math.floor(Date.now() / 3600000);
+    const day = Math.floor(Date.now() / 86400000);
+    const limited = await redis.eval(
+      `for i, key in ipairs(KEYS) do
+         if tonumber(redis.call('GET', key) or '0') >= tonumber(ARGV[i * 2 - 1]) then return 1 end
+       end
+       for i, key in ipairs(KEYS) do
+         if redis.call('INCR', key) == 1 then redis.call('EXPIRE', key, ARGV[i * 2]) end
+       end
+       return 0`,
+      [`limit:{temporary-workspace}:${identity}:${hour}`, `limit:{temporary-workspace}:site:${hour}`, `limit:{temporary-workspace}:site-day:${day}`],
+      [5, 3600, 50, 3600, 200, 86400],
+    );
+    if (Number(limited)) return workspaceJson({ error: 'The demo has reached its workspace creation limit. Please try again later.' }, 429);
+    // Expired records can also be removed during traffic between scheduled runs.
+    await cleanupTemporaryWorkspaces(3).catch(() => {});
+    const token = await createTemporaryWorkspace();
+    const response = workspaceJson({ ready: true }, 201);
+    response.cookies.set(TEMPORARY_COOKIE, token, {
+      httpOnly: true, sameSite: 'lax', secure: request.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
+      path: '/', maxAge: TEMPORARY_MAX_SECONDS,
+    });
+    return response;
+  } catch (error) { return workspaceFailure(error); }
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to extend a workspace.' }, 403);
+  try {
+    const lifetime = await extendTemporaryWorkspace(request.headers);
+    if (!lifetime) return workspaceJson({ error: 'This workspace has expired or reached its four-hour limit.' }, 409);
+    const { ownerId, ...result } = lifetime;
+    await publishWorkspace(ownerId);
+    return workspaceJson(result);
+  } catch (error) { return workspaceFailure(error); }
+}
+
+export async function DELETE(request: NextRequest) {
+  if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk before deleting a workspace.' }, 403);
+  try {
+    const current = await temporarySession(request.headers, true);
+    if (current) {
+      await deleteTemporaryWorkspace(current.email);
+    }
+    const response = workspaceJson({ removed: true });
+    response.cookies.set(TEMPORARY_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+    return response;
+  } catch (error) { return workspaceFailure(error); }
+}

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import packageInfo from '@/package.json';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
-import { ShowcaseNav } from './showcase-nav';
+import { ShowcaseFooterNav, ShowcaseNav } from './showcase-nav';
 import styles from './showcase.module.css';
 
 export const metadata: Metadata = {
@@ -38,12 +37,8 @@ export default function ShowcaseLayout({ children }: { children: React.ReactNode
       </header>
       <main className={styles.wrap}>{children}</main>
       <footer className={`${styles.wrap} ${styles.footer}`}>
-        <nav aria-label="Footer">
-          <a href={`${repository}/issues/new/choose`}>Report an issue <ExternalReferenceIcon /></a>
-          <Link href="/legal/privacy">Privacy Notice</Link>
-          <Link href="/legal/disclaimer">Disclaimer</Link>
-          <a href={repository}>GitHub <ExternalReferenceIcon /></a>
-        </nav>
+        <p className={styles.copyright}>© 2026 Myo Win Thein</p>
+        <ShowcaseFooterNav repository={repository} />
       </footer>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { LeadData } from './types';
+import { csvCell } from './csv-export';
 import { formatDate } from './format';
 
 export const LEAD_COLUMNS: { key: keyof LeadData; label: string }[] = [
@@ -21,7 +22,7 @@ export function leadsToCSV(leads: LeadData[]): string {
   const rows = leads.map((l) =>
     LEAD_COLUMNS.map((c) => {
       const v = c.key === 'submittedAt' ? formatDate(l[c.key], { day: '2-digit', month: 'short', year: 'numeric' }) : l[c.key];
-      return `"${String(v ?? '').replace(/"/g, '""')}"`;
+      return csvCell(v);
     }).join(',')
   );
   return [header, ...rows].join('\n');

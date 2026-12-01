@@ -1,3 +1,5 @@
+import { WorkspacePortal } from '../../workspace-portal';
+
 export default function WorkspaceStaffPage() {
-  return null;
+  return <WorkspacePortal staff />;
 }

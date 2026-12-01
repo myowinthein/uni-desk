@@ -13,6 +13,7 @@ export interface SessionMeta {
   title: string;
   createdAt: string;
   guestId: string;
+  guestMaxExpiresAt?: number;
   browser?: string;
   browserVersion?: string;
   os?: string;
@@ -51,4 +52,5 @@ export interface LeadData {
   programOfInterest: string;
   intendedIntake: string;
   submittedAt: string;
+  temporary?: boolean;
 }

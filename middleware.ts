@@ -7,7 +7,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/admin/sources', req.url));
   }
 
-  if (pathname === '/admin/login' || pathname === '/api/admin/login') {
+  if (pathname === '/admin/login' || pathname === '/api/admin/login' || (pathname === '/api/admin/passkeys' && req.method === 'POST')) {
     return NextResponse.next();
   }
 

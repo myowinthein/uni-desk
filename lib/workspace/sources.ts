@@ -1,18 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Index } from '@upstash/vector';
 import type { PoolClient } from 'pg';
-import { workspacePool } from './db';
+import { workspacePool, workspaceTransaction } from './db';
 import { formatWorkspaceRow } from './spreadsheet';
 import type { WorkspaceSheet, WorkspaceSource } from './contracts';
+import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
 
 type Evidence = { id: string; title: string; excerpt: string };
 
 function workspaceVector(workspaceId: string) {
-  const url = process.env.UPSTASH_VECTOR_REST_URL;
-  const token = process.env.UPSTASH_VECTOR_REST_TOKEN;
-  return url && token ? new Index({
-    url, token, retry: { retries: 0 }, signal: () => AbortSignal.timeout(1500),
-  }).namespace(`workspace-${workspaceId}`) : null;
+  return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }
 
 export async function storeWorkspaceSource(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) {
@@ -39,14 +35,19 @@ export async function indexWorkspaceSource(workspaceId: string, sourceId: string
   try {
     const vector = workspaceVector(workspaceId);
     if (!vector) return;
-    for (let index = 0; index < rows.length; index += 100) {
-      await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt }) => ({
-        id, data: excerpt.slice(0, 800), metadata: { sourceId },
-      })));
-    }
-    // A concurrent removal can commit before an in-flight indexing request finishes.
-    const exists = await workspacePool().query('SELECT 1 FROM workspace_source WHERE workspace_id = $1 AND id = $2', [workspaceId, sourceId]);
-    if (!exists.rowCount) await vector.delete({ filter: `sourceId = '${sourceId}'` });
+    await workspaceTransaction(async (client) => {
+      // Account deletion holds an exclusive lock until its namespace and SQL rows are gone.
+      const owner = await client.query('SELECT 1 FROM workspace_auth_user WHERE id = $1 FOR KEY SHARE', [workspaceId]);
+      if (!owner.rowCount) return;
+      for (let index = 0; index < rows.length; index += 100) {
+        await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt }) => ({
+          id, data: excerpt.slice(0, 800), metadata: { sourceId },
+        })));
+      }
+      // A concurrent source removal can still commit during indexing.
+      const exists = await client.query('SELECT 1 FROM workspace_source WHERE workspace_id = $1 AND id = $2', [workspaceId, sourceId]);
+      if (!exists.rowCount) await vector.delete({ filter: `sourceId = '${sourceId}'` });
+    });
   } catch {
     // The stored rows remain searchable when the embedding service is unavailable.
   }

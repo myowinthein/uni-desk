@@ -1,151 +1,71 @@
 'use client';
 
-import { formatDate, formatRelativeTime } from '@/lib/format';
+import { useState } from 'react';
+import { formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
 import type { SessionMode } from '@/lib/types';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
-
-const modeDot: Record<SessionMode, string> = {
-  ai:        '#9ca3af',
-  requested: '#f59e0b',
-  human:     '#10b981',
-  ended:     '#e5e7eb',
-};
+import { SpinnerIcon } from './SpinnerIcon';
 
 const modeLabel: Record<SessionMode, string> = {
-  ai:        'Talking to AI',
-  requested: 'Human requested',
-  human:     'Talking to a person',
-  ended:     'Ended',
+  ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
+type SidebarSession = SessionRow & { preview?: string | null };
+
 interface ChatSidebarProps {
-  sessions: SessionRow[];
+  sessions: SidebarSession[];
   sessionId: string | null;
   name?: string | null;
   loading?: boolean;
-  onNewChat: () => void;
+  creating?: boolean;
+  staff?: boolean;
+  home?: string;
+  onNewChat?: () => void;
   onSwitchSession: (id: string) => void;
 }
 
-function SkeletonSession() {
-  return (
-    <div style={{ marginBottom: 6, border: '1px solid var(--border)', borderRadius: 9, background: 'var(--bg)', overflow: 'hidden' }}>
-      <div style={{ padding: '9px 10px' }}>
-        <div className="animate-pulse" style={{ width: 48, height: 9, borderRadius: 4, background: 'var(--border)', marginBottom: 6 }} />
-        <div className="animate-pulse" style={{ width: '80%', height: 12, borderRadius: 4, background: 'var(--border)', marginBottom: 5 }} />
-        <div className="animate-pulse" style={{ width: 72, height: 9, borderRadius: 4, background: 'var(--bg-surface)' }} />
-      </div>
-    </div>
-  );
-}
-
 export function ChatSidebar({
-  sessions,
-  sessionId,
-  name,
-  loading = false,
-  onNewChat,
-  onSwitchSession,
+  sessions, sessionId, name, loading = false, creating = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
+  const [query, setQuery] = useState('');
+  const matches = sessions.filter(({ title, preview }) =>
+    !query.trim() || `${title} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <ConversationSidebar title={name ?? 'Student'}>
-      {(closeCompact) => (
-        <>
-          <div style={{ padding: '10px 10px 6px' }}>
-            <button
-              onClick={() => {
-                closeCompact();
-                onNewChat();
-              }}
-              style={{
-                width: '100%',
-                padding: '8px 0',
-                fontSize: 13,
-                fontWeight: 500,
-                background: 'var(--text)',
-                color: 'var(--bg)',
-                border: 'none',
-                borderRadius: 7,
-                cursor: 'pointer',
-              }}
-            >
-              + New chat
-            </button>
-          </div>
-
-          <div style={{ flex: 1, overflowY: 'auto', padding: '4px 8px 8px' }}>
-            {loading && sessions.length === 0 ? (
-              <>
-                <SkeletonSession />
-                <SkeletonSession />
-                <SkeletonSession />
-              </>
-            ) : sessions.map((s, idx) => {
-              const isActive = s.id === sessionId;
-              return (
-                <div
-                  key={s.id}
-                  className={idx === 0 ? 'animate-fade-in' : undefined}
-                  style={{
-                    marginBottom: 6,
-                    border: isActive ? '1px solid var(--accent-br)' : '1px solid var(--border)',
-                    borderRadius: 9,
-                    background: isActive ? 'var(--accent-bg)' : 'var(--bg)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <button
-                    className="sidebar-session-action"
-                    onClick={() => {
-                      closeCompact();
-                      onSwitchSession(s.id);
-                    }}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 3,
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '9px 10px',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span
-                        title={modeLabel[s.mode]}
-                        style={{ width: 6, height: 6, borderRadius: '50%', background: modeDot[s.mode], flexShrink: 0 }}
-                      />
-                      <span style={{ fontFamily: 'monospace', fontSize: 10, color: 'var(--text-4)', letterSpacing: '0.03em' }}>
-                        #{s.id.slice(0, 8)}
-                      </span>
-                    </span>
-                    <span
-                      style={{
-                        fontWeight: 500,
-                        fontSize: 13,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        display: 'block',
-                        color: isActive ? 'var(--accent)' : 'var(--text-2)',
-                      }}
-                    >
-                      {s.title}
-                    </span>
-                    <span style={{ fontSize: 11, color: 'var(--text-4)' }}>
-                      {formatDate(s.createdAt, { month: 'short', day: 'numeric', year: 'numeric' })} · {formatRelativeTime(s.lastActiveAt)}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+    <ConversationSidebar title={name ?? 'Chats'} admin={staff} home={home}>
+      {(closeCompact) => <>
+        <div className="chat-sidebar-tools">
+          <p className="chat-sidebar-heading">{staff ? 'Conversation inbox' : 'Your conversations'}</p>
+          {name && <p className="chat-sidebar-name">{name}</p>}
+          {onNewChat && <button type="button" className="chat-sidebar-new" disabled={creating || loading}
+            onClick={() => { closeCompact(); onNewChat(); }}>
+            {creating ? <><SpinnerIcon /> Opening chat…</> : '+ New chat'}
+          </button>}
+          {(sessions.length > 5 || query) && <input type="search" className="chat-sidebar-search"
+            aria-label="Search conversations" placeholder="Search conversations" value={query}
+            onChange={event => setQuery(event.target.value)} />}
+        </div>
+        <div className="chat-sidebar-scroll">
+          {loading && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading conversations…</p>}
+          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching conversations.' : 'Your chats will appear here.'}</p>}
+          <ul className="chat-sidebar-list">
+            {matches.map(session => <li key={session.id}>
+              <button type="button" className="sidebar-session-action chat-sidebar-item"
+                aria-current={sessionId === session.id ? 'page' : undefined}
+                onClick={() => { closeCompact(); onSwitchSession(session.id); }}>
+                <strong>{session.title || 'New conversation'}</strong>
+                {session.preview && <span className="chat-sidebar-preview">{session.preview}</span>}
+                <span className="chat-sidebar-meta">
+                  <span className="chat-sidebar-mode" data-mode={session.mode}>
+                    <span className="chat-sidebar-mode-dot" aria-hidden="true" />{modeLabel[session.mode]}
+                  </span>
+                  <time dateTime={session.lastActiveAt}>{formatRelativeTime(session.lastActiveAt)}</time>
+                </span>
+              </button>
+            </li>)}
+          </ul>
+        </div>
+      </>}
     </ConversationSidebar>
   );
 }

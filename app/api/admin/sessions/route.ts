@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, SESSIONS_ACTIVE_KEY, sessionModeKey, sessionMetaKey, leadKey } from '@/lib/redis';
+import { activeGuestIds } from '@/lib/guest-lifetime';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import type { SessionMode, SessionMeta, LeadData } from '@/lib/types';
 
@@ -31,6 +32,9 @@ export async function GET(req: NextRequest) {
   }
   const results = await p.exec();
 
+  const activeOnly = req.nextUrl.searchParams.has('active');
+  const hasManaged = sessionIds.some((_, i) => Boolean((results[i * 2] as SessionMeta | null)?.guestMaxExpiresAt));
+  const active = activeOnly || hasManaged ? await activeGuestIds() : null;
   const sessions = sessionIds.map((id, i) => {
     const score = scoreById.get(id) ?? null;
     const meta = results[i * 2] as SessionMeta | null;
@@ -40,10 +44,13 @@ export async function GET(req: NextRequest) {
       title: meta?.title ?? '',
       mode: mode ?? 'ai',
       guestId: meta?.guestId ?? '',
+      temporary: Boolean(meta?.guestMaxExpiresAt),
       createdAt: meta?.createdAt ?? '',
       lastActiveAt: score ? new Date(score).toISOString() : '',
     };
-  });
+  }).filter(({ guestId, temporary }) => !(activeOnly || temporary) || active?.has(guestId))
+    .map(({ temporary, ...session }) => session);
+  if (!sessions.length) return NextResponse.json([]);
 
   // Fetch lead info for each unique guestId
   type LeadFields = Omit<LeadData, 'guestId' | 'submittedAt'>;

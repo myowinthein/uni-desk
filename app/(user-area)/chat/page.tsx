@@ -13,5 +13,5 @@ export default function ChatPage() {
   const { guestId, guestError, connectGuest } = useUserArea();
   if (guestError) return <GuestConnectionError onRetry={connectGuest} />;
   if (!guestId) return <ChatLoading />;
-  return <GuestConversation guestId={guestId} />;
+  return <GuestConversation key={guestId} guestId={guestId} />;
 }

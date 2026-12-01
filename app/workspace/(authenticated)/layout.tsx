@@ -1,10 +1,13 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { workspaceUser } from '@/lib/workspace/auth';
-import { WorkspacePortal } from '../workspace-portal';
+import { temporaryToken } from '@/lib/workspace/temporary';
 
 export default async function AuthenticatedWorkspaceLayout({ children }: { children: React.ReactNode }) {
-  if (!await workspaceUser(headers())) redirect('/workspace/sign-in');
+  const requestHeaders = headers();
+  if (!await workspaceUser(requestHeaders)) {
+    redirect(temporaryToken(requestHeaders) ? '/workspace/start?expired=1' : '/workspace/start');
+  }
 
-  return <><WorkspacePortal />{children}</>;
+  return children;
 }
