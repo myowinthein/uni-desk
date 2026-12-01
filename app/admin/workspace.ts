@@ -11,10 +11,33 @@ export const staffModeLabel: Record<SessionMode, string> = {
   ended: 'Ended',
 };
 
-export function staffGuestLabel({ name, guestId }: Pick<GuestGroup, 'name' | 'guestId'>) {
-  if (!guestId || guestId === '__unknown__') return name || 'Unknown guest';
-  const reference = `Guest ${guestId.slice(0, 8).toUpperCase()}`;
-  return name ? `${name} · ${reference}` : reference;
+export function staffGuestReference(guestId: string) {
+  return guestId && guestId !== '__unknown__' ? guestId.slice(0, 8).toUpperCase() : '';
+}
+
+function staffGuestDisplayName(name: string) {
+  return name?.trim().replace(/\s+/g, ' ') ?? '';
+}
+
+export function repeatedStaffGuestNames(groups: readonly GuestGroup[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { name, guestId } of groups) {
+    const normalized = staffGuestDisplayName(name).toLowerCase();
+    if (!normalized || !staffGuestReference(guestId)) continue;
+    if (seen.has(normalized)) repeated.add(normalized);
+    seen.add(normalized);
+  }
+  return repeated;
+}
+
+export function staffGuestLabel({ name, guestId }: Pick<GuestGroup, 'name' | 'guestId'>, repeatedNames?: ReadonlySet<string>) {
+  const reference = staffGuestReference(guestId);
+  const displayName = staffGuestDisplayName(name);
+  if (!displayName) return reference ? `Guest ${reference}` : 'Unknown guest';
+  return reference && repeatedNames?.has(displayName.toLowerCase())
+    ? `${displayName} · Guest ${reference}`
+    : displayName;
 }
 
 type InboxView = { query: string; filter: SessionMode | 'all'; page: number };
@@ -23,6 +46,7 @@ export const initialInboxView: InboxView = { query: '', filter: 'all', page: 1 }
 
 export const AdminWorkspaceContext = createContext<{
   sessions: AdminSession[];
+  repeatedGuestNames: ReadonlySet<string>;
   inboxState: 'loading' | 'ready' | 'error';
   inboxRefreshing: boolean;
   inboxView: InboxView;

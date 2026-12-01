@@ -12,11 +12,12 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
-import { AdminWorkspaceContext, initialInboxView, staffGuestLabel, staffModeLabel } from './workspace';
+import { AdminWorkspaceContext, initialInboxView, repeatedStaffGuestNames, staffGuestLabel, staffGuestReference, staffModeLabel } from './workspace';
 
 function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () => void }) {
   const rows: [string, string][] = [
     ['Name',               group.name],
+    ['Guest ID',           staffGuestReference(group.guestId)],
     ['Email',              group.email],
     ['Phone',              group.phone],
     ['Country',            group.country],
@@ -219,13 +220,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const guestGroups = useMemo<GuestGroup[]>(() => groupSessionsByGuest(sessions), [sessions]);
+  const repeatedGuestNames = useMemo(() => repeatedStaffGuestNames(guestGroups), [guestGroups]);
 
   if (pathname === '/admin/workspaces') return <>{children}</>;
   if (isLogin) return <div className="desk-theme staff-login-shell">{children}</div>;
 
   return (
     <AdminWorkspaceContext.Provider value={{
-      sessions, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
+      sessions, repeatedGuestNames, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
       <DeskShell staff menu={
@@ -259,7 +261,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </p>
                 )}
                 {guestGroups.map((group) => {
-                  const guestLabel = staffGuestLabel(group);
+                  const guestLabel = staffGuestLabel(group, repeatedGuestNames);
                   return (
                     <section className="staff-guest-group" key={group.guestId}>
                       <button

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createDemoStudent } from '@/lib/demo-profile';
 import { workspacePool, workspaceTransaction } from './db';
 import { parseWorkspaceSpreadsheet, STARTER_SOURCE_CSV, STARTER_SOURCE_NAME } from './spreadsheet';
 import { storeWorkspaceSource } from './sources';
@@ -40,6 +41,7 @@ export async function temporaryWorkspaceTimeLeft(headers: Headers) {
 export async function createTemporaryWorkspace() {
   const token = randomBytes(32).toString('base64url');
   const ownerId = randomUUID();
+  const student = createDemoStudent();
   await workspaceTransaction(async (client) => {
     await client.query(
       `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
@@ -47,7 +49,10 @@ export async function createTemporaryWorkspace() {
       [ownerId, `${ownerId}@temporary.invalid`],
     );
     await client.query('INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)', [ownerId, hash(token)]);
-    await client.query("INSERT INTO workspace_profile (owner_id, display_name) VALUES ($1, 'Demo school')", [ownerId]);
+    await client.query(
+      "INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program) VALUES ($1, 'Demo school', $2, $3)",
+      [ownerId, student.name, student.program],
+    );
     await storeWorkspaceSource(client, ownerId, STARTER_SOURCE_NAME, parseWorkspaceSpreadsheet(STARTER_SOURCE_CSV));
     await client.query(
       "INSERT INTO workspace_conversation (id, workspace_id, title) VALUES ($1, $2, 'New conversation')",

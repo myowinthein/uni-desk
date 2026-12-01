@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/guest/route';
+import { DEMO_PROGRAMS } from '@/lib/demo-admissions';
+import type { LeadData } from '@/lib/types';
 
 const mockRedis = vi.hoisted(() => {
   const store = new Map<string, unknown>();
@@ -29,7 +31,7 @@ function request(headers: HeadersInit = {}) {
   return new NextRequest('https://uni-desk.example/api/guest', { method: 'POST', headers });
 }
 
-it('issues a private cookie and resumes the same identity on a return visit', async () => {
+it('issues a private cookie and preserves an edited sample profile on a return visit', async () => {
   const response = await POST(request());
   const session = await response.json();
   const { guestId } = session;
@@ -38,8 +40,16 @@ it('issues a private cookie and resumes the same identity on a return visit', as
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
   expect([...mockRedis.store.keys()][0]).not.toContain(cookie.value);
 
+  const profileKey = `lead:${guestId}`;
+  const profile = mockRedis.store.get(profileKey) as LeadData;
+  expect(profile).toMatchObject({ guestId, name: expect.stringMatching(/\S/), temporary: true });
+  expect(Object.values(DEMO_PROGRAMS)).toContain(profile.programOfInterest);
+  const editedProfile = { ...profile, name: 'Test student', programOfInterest: '' };
+  mockRedis.store.set(profileKey, editedProfile);
+
   const resumed = await POST(request({ Cookie: `uni_desk_guest=${cookie.value}` }));
   expect(await resumed.json()).toEqual(session);
+  expect(mockRedis.store.get(profileKey)).toEqual(editedProfile);
   expect(session.maxExpiresAt - session.expiresAt).toBe(3 * 3_600_000);
 })
 

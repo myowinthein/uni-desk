@@ -1,20 +1,31 @@
 export const DEMO_CAMPUS = 'Cedarbridge University';
 
+export const DEMO_PROGRAMS = {
+  computerScience: 'Computer Science',
+  businessManagement: 'Business Management',
+  design: 'Design',
+} as const;
+
 const records = [
   {
     id: 'S1',
-    title: 'Program guide · Computer Science',
+    title: `Program guide · ${DEMO_PROGRAMS.computerScience}`,
     excerpt: 'BSc Computer Science takes three years. The next intake in the sample catalog is September 2027. Entry requires a secondary school qualification with mathematics. Applicants submit a transcript and a copy of an identity document.',
   },
   {
     id: 'S2',
-    title: 'Program guide · Business Management',
+    title: `Program guide · ${DEMO_PROGRAMS.businessManagement}`,
     excerpt: 'BA Business Management takes three years. Sample intakes are January and September 2027. Entry requires a secondary school qualification. Applicants submit a transcript and a short statement of interest.',
   },
   {
     id: 'S3',
     title: 'Admissions checklist · Pending results',
     excerpt: 'Applicants with pending results can submit a current transcript for preliminary review. A final transcript is required before enrollment. The sample guide does not list application deadlines, fees, or scholarships.',
+  },
+  {
+    id: 'S4',
+    title: `Program guide · ${DEMO_PROGRAMS.design}`,
+    excerpt: 'Design takes three years. The next intake in the sample catalog is September 2027. Entry requires a secondary school qualification. Applicants submit a transcript and a portfolio.',
   },
 ];
 

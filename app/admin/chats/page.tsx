@@ -17,7 +17,7 @@ const filters = [
 
 const PAGE_SIZE = 15;
 
-function ConversationList({ sessions }: { sessions: AdminSession[] }) {
+function ConversationList({ sessions, repeatedGuestNames }: { sessions: AdminSession[]; repeatedGuestNames: ReadonlySet<string> }) {
   return (
     <ul className="staff-inbox-list">
       {sessions.map((session) => (
@@ -26,7 +26,7 @@ function ConversationList({ sessions }: { sessions: AdminSession[] }) {
             <span className="staff-inbox-conversation">
               <strong>{session.title || `Conversation #${session.id.slice(0, 8)}`}</strong>
               <span>
-                {staffGuestLabel(session)}
+                {staffGuestLabel(session, repeatedGuestNames)}
                 {session.lastActiveAt && ` · ${formatRelativeTime(session.lastActiveAt)}`}
               </span>
             </span>
@@ -44,6 +44,7 @@ export default function AdminChatsPage() {
   const [notificationMessage, setNotificationMessage] = useState('');
 
   const sessions = workspace?.sessions;
+  const repeatedGuestNames = workspace?.repeatedGuestNames;
   const { query, filter, page } = workspace?.inboxView ?? initialInboxView;
   const { counts, matches } = useMemo(() => {
     const counts = { all: sessions?.length ?? 0, requested: 0, human: 0, ai: 0, ended: 0 };
@@ -53,12 +54,12 @@ export default function AdminChatsPage() {
     for (const session of sessions ?? []) {
       counts[session.mode] += 1;
       if (filter !== 'all' && session.mode !== filter) continue;
-      if (search && ![session.title, staffGuestLabel(session), session.email, session.id, session.guestId]
+      if (search && ![session.title, staffGuestLabel(session, repeatedGuestNames), session.email, session.id, session.guestId]
         .some((value) => value?.toLowerCase().includes(search))) continue;
       (session.mode === 'requested' ? waiting : others).push(session);
     }
     return { counts, matches: [...waiting, ...others] };
-  }, [sessions, filter, query]);
+  }, [sessions, repeatedGuestNames, filter, query]);
 
   if (!workspace) return null;
   const { inboxState, connection, inboxRefreshing, refreshInbox, canEnableNotifications, setInboxView } = workspace;
@@ -126,7 +127,7 @@ export default function AdminChatsPage() {
             </div>
             {matches.length > 0 ? (
               <>
-                <ConversationList sessions={matches.slice(start, start + PAGE_SIZE)} />
+                <ConversationList sessions={matches.slice(start, start + PAGE_SIZE)} repeatedGuestNames={workspace.repeatedGuestNames} />
                 {pages > 1 && (
                   <div className="staff-pagination">
                     <span>Page {currentPage} of {pages} · {matches.length} conversations</span>

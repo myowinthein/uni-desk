@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { createDemoStudent } from './demo-profile';
 import { LEADS_ALL_KEY, leadKey, redis, sessionMetaKey } from '@/lib/redis';
 import type { LeadData, SessionMeta } from '@/lib/types';
 import { ACTIVE_GUESTS_KEY, activeGuestExpiry, GUEST_HOUR_MS, GUEST_MAX_MS, guestExpiryOption } from './guest-lifetime';
@@ -10,7 +11,6 @@ export { UUID_RE } from '@/lib/uuid';
 
 type GuestToken = { guestId: string; maxExpiresAt: number };
 type GuestAccess = { id: string; expiresAt?: number; maxExpiresAt?: number };
-const guestName = 'Jamie';
 
 function tokenKey(token: string) {
   return `guest:token:${createHash('sha256').update(token).digest('hex')}`;
@@ -22,9 +22,10 @@ export async function createGuestIdentity() {
   const now = Date.now();
   const expiresAt = now + GUEST_HOUR_MS;
   const maxExpiresAt = now + GUEST_MAX_MS;
+  const { name, program } = createDemoStudent();
   const profile: LeadData = {
-    guestId, name: guestName, email: '', phone: '', country: '', educationLevel: '',
-    programOfInterest: '', intendedIntake: '', submittedAt: new Date(now).toISOString(),
+    guestId, name, email: '', phone: '', country: '', educationLevel: '',
+    programOfInterest: program, intendedIntake: '', submittedAt: new Date(now).toISOString(),
     temporary: true,
   };
   const transaction = redis.multi();

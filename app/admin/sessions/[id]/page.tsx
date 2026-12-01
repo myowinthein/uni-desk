@@ -207,7 +207,7 @@ function AdminThread({ id }: { id: string }) {
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
         <div>
           <h1>{session?.title || 'Conversation'}</h1>
-          <p>{session ? staffGuestLabel(session) : `Conversation #${id.slice(0, 8)}`}</p>
+          <p>{session ? staffGuestLabel(session, workspace?.repeatedGuestNames) : `Conversation #${id.slice(0, 8)}`}</p>
         </div>
         {snapshotState === 'ready' && (
           <div className="staff-thread-actions">
