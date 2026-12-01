@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { RefObject } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
@@ -12,6 +12,8 @@ interface ChatInputProps {
   isLoading: boolean;
   sending?: boolean;
   mode: SessionMode;
+  placeholder?: string;
+  inputLabel?: string;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
   onSend: () => void;
@@ -22,21 +24,25 @@ export function ChatInput({
   isLoading,
   sending = isLoading,
   mode,
+  placeholder = mode === 'ai' ? 'Ask about a university…' : 'Add a note for staff…',
+  inputLabel = 'Message',
   textareaRef,
   onInputChange,
   onSend,
 }: ChatInputProps) {
   const [composing, setComposing] = useState(false);
+  const id = useId();
+  const overLimit = messageTooLong(inputText);
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    onInputChange(e.target.value);
-    const ta = e.target;
-    ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
-  };
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${textarea.scrollHeight}px`;
+  }, [inputText, mode, textareaRef]);
 
   const send = () => {
-    if (messageTooLong(inputText)) {
+    if (overLimit) {
       textareaRef.current?.focus();
       return;
     }
@@ -47,17 +53,17 @@ export function ChatInput({
 
   return (
     <div className="desk-composer">
-      <div className="desk-composer-input" style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+      <div className="desk-composer-input">
         <textarea
           ref={textareaRef}
-          placeholder={mode === 'ai' ? 'Ask about a university…' : 'Add a note for staff…'}
+          placeholder={placeholder}
           value={inputText}
-          aria-label="Message"
-          aria-describedby="guest-message-keys guest-message-limit"
-          aria-invalid={!composing && messageTooLong(inputText) || undefined}
+          aria-label={inputLabel}
+          aria-describedby={`${id}-keys ${id}-limit`}
+          aria-invalid={(!composing && overLimit) || undefined}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
-          onChange={handleChange}
+          onChange={(e) => onInputChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -66,26 +72,10 @@ export function ChatInput({
           }}
           disabled={isLoading}
           rows={1}
-          style={{
-            flex: 1,
-            padding: '10px 14px',
-            fontSize: 15,
-            minWidth: 0,
-            border: '1px solid var(--field-border)',
-            borderRadius: 8,
-            resize: 'none',
-            fontFamily: 'inherit',
-            lineHeight: 1.5,
-            minHeight: 42,
-            maxHeight: 120,
-            overflowY: 'auto',
-            color: 'var(--text)',
-            background: 'var(--bg)',
-          }}
         />
         <PendingButton
           onClick={send}
-          disabled={isLoading || !inputText.trim()}
+          disabled={isLoading || !inputText.trim() || overLimit}
           pending={sending}
           pendingLabel="Sending…"
           className="desk-primary"
@@ -94,8 +84,8 @@ export function ChatInput({
         </PendingButton>
       </div>
 
-      <span id="guest-message-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
-      <MessageLengthHint id="guest-message-limit" value={inputText} composing={composing} />
+      <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
+      <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />
     </div>
   );
 }

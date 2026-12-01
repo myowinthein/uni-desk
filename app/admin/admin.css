@@ -637,15 +637,8 @@
   background: var(--success-bg);
 }
 
-.staff-reply-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-}
-
 .staff-sources .admin-action-error,
-.staff-leads .admin-action-error,
-.staff-composer .admin-action-error {
+.staff-leads .admin-action-error {
   margin: 0;
 }
 
@@ -834,8 +827,8 @@
 @media (max-height: 29rem) {
   .staff-thread-header { padding-block: 0.375rem; }
   .staff-thread-header p { display: none; }
-  .staff-composer { padding-block: 0.375rem; }
-  .staff-composer .desk-primary { min-height: 38px; }
+  .staff-thread > .desk-composer { padding-block: 0.375rem; }
+  .staff-thread > .desk-composer .desk-primary { min-height: 38px; }
 }
 
 .staff-workspace-counts {

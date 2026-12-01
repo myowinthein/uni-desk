@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ChatInput } from '@/app/chat/components/ChatInput';
@@ -15,7 +15,6 @@ import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
-import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
@@ -75,9 +74,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   const model = isModel(conversation.geminiModel) ? conversation.geminiModel : undefined;
   const summarizing = busy === 'summary';
   const hasMessages = thread.messages.some(message => message.kind !== 'summary');
-  const [composing, setComposing] = useState(false);
   const draftRef = useRef<HTMLTextAreaElement>(null);
-  const hintId = useId();
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, busy);
   const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
 
@@ -134,7 +131,6 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
         id: requestId, clientMessageId: requestId, role: staff ? 'admin' : 'guest',
         text, timestamp: new Date().toISOString(),
       } });
-      if (draftRef.current) draftRef.current.style.height = 'auto';
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
         workspaceId, assistToken, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text },
       });
@@ -229,7 +225,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   </>;
 
   return (
-    <section className="workspace-card workspace-thread" aria-labelledby="workspace-thread-title">
+    <section className="workspace-thread" aria-labelledby="workspace-thread-title">
       <header className="desk-chat-header">
         <div className="desk-chat-heading">
           <h2 id="workspace-thread-title" title={conversation.title}>{conversation.title}</h2>
@@ -265,25 +261,9 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
         ))}
       </div>
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      {canReply && (
-        <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="workspace-composer">
-          <div className="workspace-input-row">
-            <textarea ref={draftRef} aria-label={staff ? 'Staff reply' : 'Question'} aria-describedby={hintId}
-              rows={2} placeholder={staff ? 'Reply as staff…' : 'Ask about your sources…'} disabled={busy !== undefined}
-              value={draft} onChange={(event) => update({ draft: event.target.value })}
-              onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  void send();
-                }
-              }} />
-            <PendingButton type="submit" className="desk-primary" disabled={busy !== undefined || !draft.trim() || messageTooLong(draft)}
-              pending={busy === 'message'} pendingLabel="Sending…">Send</PendingButton>
-          </div>
-          <MessageLengthHint id={hintId} value={draft} composing={composing} />
-        </form>
-      )}
+      {canReply && <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'}
+        mode={mode} placeholder="Reply as staff…" inputLabel="Staff reply" textareaRef={draftRef}
+        onInputChange={draft => update({ draft })} onSend={send} />}
     </section>
   );
 }

@@ -114,14 +114,10 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         setMessages([]);
         setMode('ai');
         setInputText('');
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-          setTimeout(() => textareaRef.current?.focus(), 0);
-        }
+        if (textareaRef.current) setTimeout(() => textareaRef.current?.focus(), 0);
       } else if (p !== sessionId) {
         setSession({ id: p, fresh: false });
         setInputText('');
-        if (textareaRef.current) textareaRef.current.style.height = 'auto';
       }
     }
   }, [sessionsLoaded, sessions, pendingSession, setPendingSession, sessionId]);
@@ -260,7 +256,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       retryTurn.current = { id: clientMessageId, text };
       setMessages((prev) => [...prev, optimistic]);
       setInputText('');
-      if (textareaRef.current) textareaRef.current.style.height = 'auto';
 
       const isNewSession = !sessions.some((s) => s.id === sessionId);
       const optimisticSession: SessionRow | null = isNewSession ? {

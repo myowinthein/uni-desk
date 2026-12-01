@@ -7,10 +7,10 @@ import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
+import { ChatInput } from '@/app/chat/components/ChatInput';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
-import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { PendingButton } from '@/app/components/PendingButton';
 import { messageTooLong } from '@/lib/message-limits';
 import { AdminWorkspaceContext, staffGuestLabel, staffModeLabel } from '../../workspace';
@@ -27,7 +27,6 @@ function AdminThread({ id }: { id: string }) {
   const [snapshotState, setSnapshotState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
-  const [composing, setComposing] = useState(false);
   const [sending, setSending] = useState(false);
   const [changingMode, setChangingMode] = useState<'human' | 'ai' | 'end'>();
   const [retrying, setRetrying] = useState(false);
@@ -102,12 +101,9 @@ function AdminThread({ id }: { id: string }) {
     } catch (err) { console.error('SSE parse error', err); }
   }, fetchSession, true);
 
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputText(e.target.value);
+  const handleReplyChange = (value: string) => {
+    setInputText(value);
     setActionStatus('');
-    const ta = e.target;
-    ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
     if (mode === 'human') {
       const now = Date.now();
       if (now - lastTypingSentRef.current > 1500) {
@@ -151,7 +147,6 @@ function AdminThread({ id }: { id: string }) {
         pendingReply.current = null;
         setInputText('');
         setActionStatus('Reply sent.');
-        if (textareaRef.current) textareaRef.current.style.height = 'auto';
         refreshInbox?.();
       } else {
         setActionError('Could not confirm the reply. Your draft is still here.');
@@ -281,46 +276,9 @@ function AdminThread({ id }: { id: string }) {
 
       {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
       <span role="status" className="sr-only">{actionStatus}</span>
-      {mode !== 'ended' && <div className="desk-composer staff-composer">
-        <div className="staff-reply-row">
-          <textarea
-            ref={textareaRef}
-            placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
-            value={inputText}
-            aria-label="Reply as admin"
-            aria-describedby="staff-reply-keys admin-message-limit"
-            aria-invalid={!composing && messageTooLong(inputText) || undefined}
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={() => setComposing(false)}
-            onChange={handleTextareaChange}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
-            }}
-            disabled={updatingChat || snapshotState !== 'ready' || mode !== 'human'}
-            rows={1}
-            style={{
-              flex: 1, padding: '10px 14px', fontSize: 14,
-              minWidth: 0, border: '1px solid var(--field-border)', borderRadius: 8,
-              resize: 'none', fontFamily: 'inherit',
-              lineHeight: 1.5, minHeight: 42, maxHeight: 120, overflowY: 'auto',
-              color: 'var(--text)', background: mode !== 'human' ? 'var(--bg-surface)' : 'var(--bg)',
-            }}
-          />
-          <PendingButton
-            onClick={sendMessage}
-            disabled={updatingChat || snapshotState !== 'ready' || !inputText.trim() || mode !== 'human'}
-            pending={sending}
-            pendingLabel="Sending…"
-            className="desk-primary"
-          >
-            Send
-          </PendingButton>
-        </div>
-
-        <span id="staff-reply-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
-        <MessageLengthHint id="admin-message-limit" value={inputText} composing={composing} />
-
-      </div>}
+      <ChatInput inputText={inputText} isLoading={updatingChat || snapshotState !== 'ready' || mode !== 'human'}
+        sending={sending} mode={mode} placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
+        inputLabel="Reply as admin" textareaRef={textareaRef} onInputChange={handleReplyChange} onSend={sendMessage} />
     </main>
   );
 }

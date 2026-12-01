@@ -69,7 +69,7 @@ button[aria-disabled="true"] {
 
 .action-toast-dismiss:hover { background: var(--bg-hover); color: var(--text); }
 
-body:has(.desk-composer, .workspace-composer) .action-toast {
+body:has(.desk-composer) .action-toast {
   inset-block-end: max(7rem, env(safe-area-inset-bottom) + 7rem);
 }
 
@@ -1436,11 +1436,32 @@ a:where(:hover) {
 .desk-chat-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; min-width: 0; }
 .desk-chat-header .desk-chat-heading > :is(h1, h2) { margin: 0; font: 700 1rem / 1.4 var(--font-sans), system-ui, sans-serif; overflow-wrap: anywhere; }
 .desk-composer { gap: 0.75rem; border-top: 0; }
-.desk-composer-input { padding: 0.625rem; border: 1px solid var(--field-border); border-radius: 0.875rem; background: var(--bg-card); }
+.desk-composer-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0.625rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.875rem;
+  background: var(--bg-card);
+}
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
 .desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
 .desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-offset: 2px; }
-.desk-composer-input textarea { border: 0 !important; background: transparent !important; outline: none; }
+.desk-composer-input textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 120px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: 15px / 1.5 var(--font-sans), system-ui, sans-serif;
+}
 .desk-banner { flex-shrink: 0; width: min(calc(100% - 2rem), 52rem); margin: 0.875rem auto 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; color: var(--text-2); background: var(--bg-surface); font-size: 0.875rem; line-height: 1.5; }
 .desk-banner[data-tone='requested'] { border-color: var(--requested-br); color: var(--requested-text); background: var(--requested-bg); }
 .desk-banner[data-tone='human'] { border-color: var(--success-br); color: var(--success-text); background: var(--success-bg); }

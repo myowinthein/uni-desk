@@ -233,7 +233,7 @@
   justify-self: start;
 }
 
-.workspace-shell :is(input:not([type='file'], [type='checkbox']), textarea),
+.workspace-shell input:not([type='file'], [type='checkbox']),
 .workspace-profile-form input {
   min-width: 0;
   padding: 0.65rem 0.75rem;
@@ -341,21 +341,6 @@
   display: grid;
   justify-items: start;
   gap: 0.375rem;
-}
-
-.workspace-composer {
-  margin-block-start: 0.625rem;
-}
-
-.workspace-input-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-}
-
-.workspace-input-row textarea {
-  flex: 1;
-  resize: vertical;
 }
 
 .workspace-import {
@@ -488,18 +473,15 @@
 }
 .workspace-lifetime-compact p { margin: 0; }
 .workspace-lifetime-compact .workspace-button { display: inline-flex; align-items: center; gap: .375rem; min-height: 36px; padding-block: .25rem; }
-.staff-workspace-content > .workspace-thread {
+.workspace-thread {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  margin: 1rem;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
-.workspace-thread > .workspace-composer {
-  flex-shrink: 0;
-}
 .desk-nav [aria-current="page"] { color: var(--text); background: var(--bg-surface); }
 .desk-scope, .desk-model-picker { display: grid; gap: .3rem; font-size: .875rem; min-width: 0; }
 .desk-scope select, .desk-model-picker :is(input, select), .desk-key-field {
@@ -555,12 +537,10 @@
 .workspace-message[data-role='summary'] { background: var(--bg); }
 .workspace-message[data-role='admin'] { border-color: var(--success-br); }
 
-.staff-workspace-content > .workspace-thread { margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
 @media (width > 52rem) {
   .workspace-thread .desk-chat-heading { flex: 1 1 9rem; }
 }
 .workspace-thread .workspace-history { min-height: 0; border: 0; border-radius: 0; padding: clamp(0.875rem, 3vw, 2rem); gap: 1rem; background: var(--bg); }
-.workspace-thread > .workspace-composer { margin: 0; padding: 0.75rem clamp(0.875rem, 3vw, 2rem) 1.5rem; }
 .workspace-message { max-width: min(100%, 35rem); padding: 0.75rem 1rem; border-radius: 0.875rem; background: var(--bg-card); }
 .workspace-message[data-role='summary'] { background: var(--bg-surface); }
 .workspace-card { background: var(--bg-card); }
