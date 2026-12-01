@@ -109,7 +109,7 @@ Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
 ## Temporary School Workspaces
 
-Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional profile and sample source, lasts one hour, and can be extended to a maximum of four hours. Start fresh hard-deletes its records and vector namespace.
+Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional profile and sample source, lasts one hour, and can be extended to a maximum of four hours. End workspace hard-deletes its records and vector namespace. The confirmation also offers the option to open a new workspace.
 
 Apply the SQL files in `db/` in order. Existing databases need only unapplied migrations. Migration `003-workspace-preferences.sql` enables workspace model and student profile editing. Migration `004-workspace-conversation-model.sql` enables saved model overrides for individual chats. Set WORKSPACE_DATABASE_URL and CRON_SECRET for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
 

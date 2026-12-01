@@ -136,7 +136,7 @@ body {
   outline-offset: 2px;
 }
 
-:where(button:not(.source-file-select, .workspace-session-restart),
+:where(button:not(.source-file-select, .workspace-session-end),
   input:not([type="checkbox"], [type="radio"]), select, textarea,
   .workspace-button, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
   outline-offset: var(--border-focus-offset);

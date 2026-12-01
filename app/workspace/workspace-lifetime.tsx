@@ -11,10 +11,13 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const keepWorkspace = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState<number | null>(null);
-  const [busy, setBusy] = useState<'extend' | 'restart' | null>(null);
+  const [busy, setBusy] = useState<'extend' | 'end' | null>(null);
+  const [startAnother, setStartAnother] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState('');
+  const [endError, setEndError] = useState('');
   const expires = Date.parse(lifetime.expiresAt);
   const minutes = now === null ? null : Math.max(0, Math.ceil((expires - now) / 60000));
   const canExtend = expires < Date.parse(lifetime.maxExpiresAt);
@@ -22,7 +25,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
   useEffect(() => {
     const tick = () => {
       setNow(Date.now());
-      if (Date.now() >= expires) {
+      if (Date.now() >= expires && !lock.current) {
         router.replace('/workspace/start?expired=1');
         router.refresh();
       }
@@ -48,18 +51,23 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     }
   }
 
-  async function restart() {
+  function openEndDialog() {
+    setStartAnother(false);
+    setEndError('');
+    dialog.current?.showModal();
+    keepWorkspace.current?.focus();
+  }
+
+  async function endWorkspace() {
     if (lock.current) return;
     lock.current = true;
-    setBusy('restart');
-    setError('');
+    setBusy('end');
+    setEndError('');
     try {
       await workspaceApi('/temporary', { method: 'DELETE' });
-      router.replace('/workspace/start');
-      router.refresh();
+      window.location.replace(startAnother ? '/workspace/start' : '/');
     } catch (failure) {
-      dialog.current?.close();
-      setError(failure instanceof Error ? failure.message : 'Could not delete the workspace.');
+      setEndError(failure instanceof Error ? failure.message : 'Could not end this workspace. Try again.');
       lock.current = false;
       setBusy(null);
     }
@@ -77,21 +85,32 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         </svg>
         {timeLabel}
       </p>
-      {canExtend && <PendingButton className="workspace-button" disabled={busy === 'restart'}
+      {canExtend && <PendingButton className="workspace-button" disabled={busy === 'end'}
         pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend()}>Extend 1 hr</PendingButton>}
-      <button type="button" className="workspace-session-restart" aria-haspopup="dialog"
-        disabled={busy !== null} onClick={() => dialog.current?.showModal()}>Start fresh</button>
+      <button type="button" className="workspace-session-end" aria-haspopup="dialog"
+        disabled={busy !== null} onClick={openEndDialog}>End workspace</button>
       {minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
         {canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your four-hour workspace limit is approaching.'}
       </span>}
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      <dialog ref={dialog} className="workspace-dialog" aria-labelledby="workspace-restart-title">
-        <h2 id="workspace-restart-title">Delete this workspace and start fresh?</h2>
-        <p>This permanently deletes your uploaded sources, conversations, and profile.</p>
+      <dialog ref={dialog} className="workspace-dialog workspace-end-dialog"
+        aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
+        onCancel={(event) => { if (lock.current) event.preventDefault(); }}>
+        <h2 id="workspace-end-title">End this workspace?</h2>
+        <p id="workspace-end-description">This permanently deletes your uploaded sources, conversations, and profile.</p>
+        <label className="workspace-end-option">
+          <input type="checkbox" checked={startAnother} disabled={busy !== null}
+            onChange={(event) => setStartAnother(event.target.checked)} />
+          Start a new workspace afterward
+        </label>
+        {endError && <p className="workspace-error" role="alert">{endError}</p>}
         <div className="workspace-actions">
-          <button className="workspace-button" disabled={busy !== null} onClick={() => dialog.current?.close()}>Keep workspace</button>
-          <PendingButton className="desk-primary" disabled={busy === 'extend'} pending={busy === 'restart'}
-            pendingLabel="Deleting…" onClick={() => void restart()}>Delete and start fresh</PendingButton>
+          <button ref={keepWorkspace} type="button" className="workspace-button" disabled={busy !== null}
+            onClick={() => dialog.current?.close()}>Keep workspace</button>
+          <PendingButton className="workspace-button workspace-danger" disabled={busy === 'extend'} pending={busy === 'end'}
+            pendingLabel="Ending workspace…" onClick={() => void endWorkspace()}>
+            {startAnother ? 'End and start a new workspace' : 'End workspace'}
+          </PendingButton>
         </div>
       </dialog>
     </section>
