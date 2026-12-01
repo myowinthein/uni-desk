@@ -29,8 +29,9 @@ export const MessageList = memo(function MessageList({
     <>
       {mode === 'requested' && (
         <div className="desk-banner" data-tone="requested">
-          Waiting for a support agent to join…
-          {staffHref && <> <Link href={staffHref}>Open Staff View</Link> to accept the request.</>}
+          {staffHref
+            ? <><Link href={staffHref}>Open Staff View</Link> to accept this request.</>
+            : 'Waiting for a support agent to join…'}
         </div>
       )}
       <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : pendingStatus === 'thinking' ? 'AI is preparing a reply' : ''}</div>
