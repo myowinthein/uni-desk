@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { PendingButton } from '@/app/components/PendingButton';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
 import { downloadCsv } from '@/lib/csv-export';
@@ -90,7 +91,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const visible = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<'upload' | 'remove'>();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -99,7 +100,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file || pending) return;
-    setPending(true);
+    setPending('upload');
     setStatus('Reading spreadsheet…');
     setError('');
     try {
@@ -121,13 +122,13 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
       setStatus('');
       setError(error instanceof Error ? error.message : 'Could not upload the file.');
     } finally {
-      setPending(false);
+      setPending(undefined);
       if (fileInput.current) fileInput.current.value = '';
     }
   }
 
   async function removeSource(source: WorkspaceSource) {
-    setPending(true);
+    setPending('remove');
     setStatus('');
     setError('');
     try {
@@ -139,7 +140,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
       setError('Could not confirm removal. Check the source list before trying again.');
     } finally {
       setRemove(null);
-      setPending(false);
+      setPending(undefined);
       actions.current?.focus();
     }
   }
@@ -148,8 +149,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     <section className="workspace-card" aria-labelledby="workspace-sources-heading">
       <div className="workspace-heading-row">
         <h2 id="workspace-sources-heading">Sources</h2>
-        {!readOnly && <button ref={actions} type="button" className="desk-primary" disabled={pending || sources.length >= WORKSPACE_MAX_SOURCES}
-          onClick={() => fileInput.current?.click()}>Upload source</button>}
+        {!readOnly && <PendingButton ref={actions} className="desk-primary" disabled={Boolean(pending) || sources.length >= WORKSPACE_MAX_SOURCES}
+          pending={pending === 'upload'} pendingLabel="Uploading…" onClick={() => fileInput.current?.click()}>Upload source</PendingButton>}
         <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
       </div>
       <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
@@ -169,12 +170,12 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
               <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
               {!readOnly && (remove?.id === source.id ? (
                 <>
-                  <button type="button" className="workspace-button" disabled={pending} onClick={() => setRemove(null)}>Cancel</button>
-                  <button type="button" className="workspace-button workspace-danger" disabled={pending}
-                    onClick={() => removeSource(source)}>Confirm removal</button>
+                  <button type="button" className="workspace-button" disabled={Boolean(pending)} onClick={() => setRemove(null)}>Cancel</button>
+                  <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
+                    pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Confirm removal</PendingButton>
                 </>
               ) : (
-                <button type="button" className="workspace-button" disabled={pending}
+                <button type="button" className="workspace-button" disabled={Boolean(pending)}
                   aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
               ))}
             </div>

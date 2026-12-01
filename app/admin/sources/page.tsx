@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { PendingButton } from '@/app/components/PendingButton';
 import { downloadCsv } from '@/lib/csv-export';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
@@ -293,10 +294,6 @@ export default function SourcesPage() {
     }
   };
 
-  const uploadLabel =
-    uploadStatus === 'converting' ? 'Converting…' :
-    uploadStatus === 'uploading'  ? 'Uploading…'  : 'Add source';
-
   return (
     <>
       <main className="staff-page staff-sources">
@@ -305,14 +302,15 @@ export default function SourcesPage() {
             <h1 ref={headingRef} tabIndex={-1}>Sources</h1>
             <p>Upload CSV or Excel files with program details, entry requirements or intake dates.</p>
           </div>
-          <button
-            type="button"
+          <PendingButton
             disabled={isBusy || loadError}
+            pending={uploadStatus !== 'idle'}
+            pendingLabel={uploadStatus === 'converting' ? 'Converting…' : 'Uploading…'}
             onClick={() => fileInputRef.current?.click()}
             className="desk-primary"
           >
-            {uploadLabel}
-          </button>
+            Add source
+          </PendingButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -369,9 +367,10 @@ export default function SourcesPage() {
                               focusRemoveId.current = src.id;
                               setPendingRemoveId(null);
                             }} disabled={isBusy} className="staff-button">Cancel</button>
-                            <button type="button" onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger">
-                              {removingId === src.id ? 'Removing…' : 'Remove source'}
-                            </button>
+                            <PendingButton onClick={() => handleRemove(src)} disabled={isBusy || loadError}
+                              pending={removingId === src.id} pendingLabel="Removing…" className="staff-button staff-danger">
+                              Remove source
+                            </PendingButton>
                           </>
                         ) : (
                           <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger"

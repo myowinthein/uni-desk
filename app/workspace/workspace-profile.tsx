@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { PendingButton } from '@/app/components/PendingButton';
 import { workspaceApi } from './client-api';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
 
@@ -39,9 +40,9 @@ export function WorkspaceProfile({ profile, onSave }: {
           <input id={nameId} required maxLength={80} autoComplete="nickname"
             value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <button type="submit" className="desk-primary" disabled={saving}>
-          {saving ? 'Saving…' : profile.displayName ? 'Save profile' : 'Open School Workspace'}
-        </button>
+        <PendingButton type="submit" className="desk-primary" pending={saving} pendingLabel="Saving…">
+          {profile.displayName ? 'Save profile' : 'Open School Workspace'}
+        </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}
         <p role="status">{status}</p>
       </form>

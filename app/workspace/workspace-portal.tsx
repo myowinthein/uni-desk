@@ -10,7 +10,6 @@ import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ConversationEndAction } from '@/app/chat/components/ConversationEndAction';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
@@ -18,6 +17,7 @@ import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
 import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
+import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
@@ -210,6 +210,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   if (!staff) return <>
     <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
       summarizing={summarizing} ending={busy === 'end'} resuming={busy === 'resume'} onSummarize={summarize}
+      handoff={busy === 'request' ? 'request' : busy === 'leave' ? 'return' : undefined}
       modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
         disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
@@ -218,7 +219,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined} mode={mode} textareaRef={draftRef}
+    <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'} mode={mode} textareaRef={draftRef}
       onInputChange={draft => update({ draft })} onSend={send} />
   </>;
 
@@ -230,21 +231,20 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
           <span className="workspace-mode" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
         <div className="workspace-actions" aria-label="Conversation actions">
-          {hasMessages && !readOnly && <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={summarize}>
-            {summarizing && <SpinnerIcon />}{summarizing ? 'Summarizing…' : 'Summary'}
-          </button>}
+          {hasMessages && !readOnly && <PendingButton className="workspace-button" disabled={busy !== undefined}
+            pending={summarizing} pendingLabel="Summarizing…" onClick={summarize}>Summary</PendingButton>}
           {!readOnly && mode !== 'ended' && <>
-            <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
+            <PendingButton className="workspace-button" disabled={busy !== undefined}
+              pending={busy === 'join' || (busy === 'leave' && mode !== 'requested')}
+              pendingLabel={busy === 'leave' ? 'Returning to AI…' : 'Joining…'} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
               {mode === 'human' ? 'Return to AI' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
-            </button>
-            {mode === 'requested' && <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={() => changeMode('leave')}>Return to AI</button>}
+            </PendingButton>
+            {mode === 'requested' && <PendingButton className="workspace-button" disabled={busy !== undefined}
+              pending={busy === 'leave'} pendingLabel="Returning to AI…" onClick={() => changeMode('leave')}>Return to AI</PendingButton>}
             <ConversationEndAction disabled={busy !== undefined} ending={busy === 'end'} onEnd={() => void changeMode('end')} />
           </>}
-          {!readOnly && mode === 'ended' && <button type="button" className="workspace-button" disabled={busy !== undefined}
-            onClick={() => void changeMode('resume')}>
-            {busy === 'resume' && <SpinnerIcon />}
-            {busy === 'resume' ? 'Resuming…' : 'Resume chat'}
-          </button>}
+          {!readOnly && mode === 'ended' && <PendingButton className="workspace-button" disabled={busy !== undefined}
+            pending={busy === 'resume'} pendingLabel="Resuming…" onClick={() => void changeMode('resume')}>Resume chat</PendingButton>}
         </div>
       </header>
         <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
@@ -274,9 +274,8 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
                   void send();
                 }
               }} />
-            <button type="submit" className="desk-primary" disabled={busy !== undefined || !draft.trim() || messageTooLong(draft)}>
-              {busy === 'message' ? 'Sending…' : 'Send'}
-            </button>
+            <PendingButton type="submit" className="desk-primary" disabled={busy !== undefined || !draft.trim() || messageTooLong(draft)}
+              pending={busy === 'message'} pendingLabel="Sending…">Send</PendingButton>
           </div>
           <MessageLengthHint id={hintId} value={draft} composing={composing} />
         </form>
@@ -303,7 +302,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [metricsError, setMetricsError] = useState(false);
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState<'new' | 'copy'>();
+  const [refreshAction, setRefreshAction] = useState<'dashboard' | 'workspace' | 'thread'>();
   const newChatLock = useRef(false);
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
   const assistUntil = assist?.expiresAt;
@@ -395,6 +395,16 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     await Promise.all([loadData(), loadThread(), loadMetrics()]);
   }, [loadData, loadThread, loadMetrics]);
 
+  async function refreshFromButton(action: NonNullable<typeof refreshAction>) {
+    if (refreshAction) return;
+    setRefreshAction(action);
+    try {
+      await (action === 'thread' ? loadThread() : refresh());
+    } finally {
+      setRefreshAction(undefined);
+    }
+  }
+
   useEventSource(data?.profile.displayName ? workspaceUrl('/stream', workspaceId) : null, refresh, refresh, true, setConnection);
 
   useEffect(() => {
@@ -453,7 +463,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       return;
     }
     newChatLock.current = true;
-    setBusy(true);
+    setCreating(fromGuest ? 'copy' : 'new');
     setError('');
     try {
       const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation }>('/conversations', {
@@ -473,7 +483,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       setError(failure instanceof Error ? failure.message : 'Could not open a conversation.');
     } finally {
       newChatLock.current = false;
-      setBusy(false);
+      setCreating(undefined);
     }
   }
 
@@ -492,7 +502,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         waiting={sessions.filter(session => session.mode === 'requested').length}
         links={sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))} />}
       sidebar={(!staff || section === 'chats') && <ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
-        loading={!data && !error} creating={busy} staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
+        loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
+        staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} links={staff
         ? [{ href: studentHref, label: 'Student View' }, { href: staffHref, label: 'Staff View', current: true }]
         : [
@@ -507,16 +518,20 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     >
       {workspaceId && <div className="desk-workspace-status">
         <p><strong>{data?.profile.displayName ?? 'School Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
-        <button type="button" className="staff-button" disabled={!hasData || assisting} onClick={toggleAssist}>
+        <PendingButton className="staff-button" disabled={!hasData} pending={assisting}
+          pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
           {readOnly ? 'Assist as staff' : 'Stop assisting'}
-        </button>
+        </PendingButton>
         <span className="workspace-muted" role="status">{connection === 'live' ? 'Live updates' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}</span>
       </div>}
-      {error && <p className="workspace-error" role="alert">{error} <button type="button" className="workspace-button" onClick={refresh}>Retry</button></p>}
+      {error && <p className="workspace-error" role="alert">{error} <PendingButton className="workspace-button"
+        disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
+        onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
       {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
       {data && section === 'chats' && (threadError
         ? <section className="workspace-card"><p role="alert">{threadError}</p>
-          <button type="button" className="workspace-button" onClick={loadThread}>Retry</button></section>
+          <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
+            pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
         : thread?.conversation.id === selected
           ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
             staffHref={staffHref} state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
@@ -528,13 +543,15 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         <WorkspaceStudentProfile student={data.student} onSave={setData} />
         <section className="workspace-card"><h2>Bring a guest chat</h2>
           <p>Copy the latest public chat from this browser into your workspace.</p>
-          <button type="button" className="workspace-button" disabled={busy} onClick={() => void newConversation(true)}>Copy latest guest chat</button>
+          <PendingButton className="workspace-button" disabled={creating === 'new'} pending={creating === 'copy'}
+            pendingLabel="Copying…" onClick={() => void newConversation(true)}>Copy latest guest chat</PendingButton>
         </section>
       </main>}
       {data && section === 'dashboard' && <main className="staff-page">
         <header className="staff-page-heading">
           <div><h1>Workspace dashboard</h1><p>{data.profile.displayName} · activity in this session</p></div>
-          <button type="button" className="staff-button" onClick={refresh}>Refresh</button>
+          <PendingButton className="staff-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'dashboard'}
+            pendingLabel="Refreshing…" onClick={() => void refreshFromButton('dashboard')}>Refresh</PendingButton>
         </header>
         {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
         {data.conversations.length > 0 && <section className="staff-dashboard-section">

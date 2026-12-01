@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PendingButton } from '@/app/components/PendingButton';
 import { passkeyRequest } from '../passkey-client';
 
 type Account = { configured: boolean; keys: { id: string; createdAt: string }[] };
@@ -56,8 +57,12 @@ export function AccountSecurity() {
       </label>
       {remove ? <div className="workspace-actions">
         <button type="button" className="staff-button" onClick={() => setRemove('')} disabled={busy}>Keep passkey</button>
-        <button type="submit" className="staff-button staff-danger" disabled={busy || !password}>Confirm removal</button>
-      </div> : <button type="submit" className="staff-button" disabled={busy || !password}>{busy ? 'Working…' : 'Add a passkey'}</button>}
+        <PendingButton type="submit" className="staff-button staff-danger" disabled={!password} pending={busy} pendingLabel="Removing…">
+          Confirm removal
+        </PendingButton>
+      </div> : <PendingButton type="submit" className="staff-button" disabled={!password} pending={busy} pendingLabel="Setting up passkey…">
+        Add a passkey
+      </PendingButton>}
       {account.keys.length > 0 && <ul className="workspace-source-list" aria-label="Saved passkeys">
         {account.keys.map(({ id, createdAt }) => <li key={id}>
           <span>Added {new Date(createdAt).toLocaleDateString()} · {id.slice(0, 8)}</span>

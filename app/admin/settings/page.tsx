@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
+import { PendingButton } from '@/app/components/PendingButton';
 import { DEFAULT_MODEL, type ModelId } from '@/app/chat/constants';
 import { AccountSecurity } from './account-security';
 
@@ -66,15 +67,17 @@ export default function AdminSettingsPage() {
           </label> : <p>Configure <code>GEMINI_SETTINGS_SECRET</code> to save a key here.</p>}
           <ModelPicker label="Default model" value={model} onChange={(value) => { if (value) setModel(value); }} disabled={busy !== null} />
           <div className="workspace-actions">
-            <button type="submit" className="desk-primary" disabled={busy !== null || (!key && model === state.model)}>{busy === 'save' ? 'Saving…' : 'Save settings'}</button>
-            <button type="button" className="staff-button" disabled={busy !== null || (!key && state.keySource === 'none')}
-              onClick={() => update('test')}>{busy === 'test' ? 'Testing…' : 'Test connection'}</button>
+            <PendingButton type="submit" className="desk-primary" disabled={busy !== null || (!key && model === state.model)}
+              pending={busy === 'save'} pendingLabel="Saving…">Save settings</PendingButton>
+            <PendingButton className="staff-button" disabled={busy !== null || (!key && state.keySource === 'none')}
+              pending={busy === 'test'} pendingLabel="Testing…" onClick={() => update('test')}>Test connection</PendingButton>
             {state.keySource === 'admin' && !confirmRemove && <button type="button" className="staff-button"
               disabled={busy !== null} onClick={() => setConfirmRemove(true)}>Remove saved key</button>}
           </div>
           {confirmRemove && <div className="workspace-actions">
             <button type="button" className="staff-button" disabled={busy !== null} onClick={() => setConfirmRemove(false)}>Keep key</button>
-            <button type="button" className="staff-button staff-danger" disabled={busy !== null} onClick={() => update('remove')}>Confirm key removal</button>
+            <PendingButton className="staff-button staff-danger" disabled={busy !== null} pending={busy === 'remove'}
+              pendingLabel="Removing…" onClick={() => update('remove')}>Confirm key removal</PendingButton>
           </div>}
         </form>}
         {!state && !error && <p role="status">Loading Gemini settings…</p>}

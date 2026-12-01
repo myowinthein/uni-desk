@@ -8,6 +8,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { DeskShell } from '@/app/components/DeskShell';
+import { PendingButton } from '@/app/components/PendingButton';
 import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
@@ -240,9 +241,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         ]} actions={<>
           <WorkspaceSwitcher />
           <ThemeToggle />
-          <button type="button" onClick={handleLogout} disabled={loggingOut} className="staff-button">
-            {loggingOut ? 'Signing out…' : 'Log out'}
-          </button>
+          <PendingButton onClick={handleLogout} pending={loggingOut} pendingLabel="Signing out…" className="staff-button">
+            Log out
+          </PendingButton>
         </>} />
       } sidebar={activeSessionId ? <>
 
@@ -301,10 +302,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                 </span>
                               </Link>
                               {isRequested && (
-                                <button type="button" onClick={() => handleAccept(session.id, closeCompact)} disabled={acceptingId !== null}
+                                <PendingButton onClick={() => handleAccept(session.id, closeCompact)} disabled={acceptingId !== null}
+                                  pending={acceptingId === session.id} pendingLabel="Joining…"
                                   aria-label={`Accept request for ${session.title || guestLabel}`} className="staff-button staff-accept">
-                                  {acceptingId === session.id ? 'Joining…' : 'Accept'}
-                                </button>
+                                  Accept
+                                </PendingButton>
                               )}
                             </li>
                           );

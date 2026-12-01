@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { PlatformDataControls } from './platform-data-controls';
 import { RouteLoading } from '@/app/components/RouteLoading';
+import { PendingButton } from '@/app/components/PendingButton';
 import type { ActiveWorkspace } from './workspace-switcher';
 
 type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
@@ -12,6 +13,7 @@ type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
 export default function AdminDashboardPage() {
   const [data, setData] = useState<{ guest: DeskMetrics; demo: DeskMetrics | null; workspaces: WorkspaceRow[] }>();
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -21,16 +23,20 @@ export default function AdminDashboardPage() {
         if (!response.ok) throw new Error();
         setData(await response.json());
       })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+      .catch(() => { if (!controller.signal.aborted) setError(true); })
+      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
     return () => controller.abort();
   }, [attempt]);
 
-  const refresh = () => setAttempt((n) => n + 1);
+  function refresh() {
+    setRefreshing(true);
+    setAttempt((n) => n + 1);
+  }
   return (
     <main className="staff-page">
       <header className="staff-page-heading">
         <div><h1>Platform dashboard</h1><p>Activity from active guest sessions and school workspaces.</p></div>
-        <button type="button" className="staff-button" onClick={refresh}>Refresh</button>
+        <PendingButton className="staff-button" onClick={refresh} pending={refreshing} pendingLabel="Refreshing…">Refresh</PendingButton>
       </header>
       {error && <p role="alert" className="admin-action-error">Could not load platform activity. Use Refresh to try again.</p>}
       {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}

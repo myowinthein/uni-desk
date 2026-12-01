@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { PendingButton } from '@/app/components/PendingButton';
 import { workspaceApi } from './client-api';
 
 export function WorkspaceLifetime({ lifetime, onUpdate }: {
@@ -77,10 +77,8 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         </svg>
         {timeLabel}
       </p>
-      {canExtend && <button type="button" className="workspace-button" disabled={busy !== null} onClick={() => void extend()}>
-        {busy === 'extend' && <SpinnerIcon />}
-        {busy === 'extend' ? 'Extending…' : 'Extend 1 hr'}
-      </button>}
+      {canExtend && <PendingButton className="workspace-button" disabled={busy === 'restart'}
+        pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend()}>Extend 1 hr</PendingButton>}
       <button type="button" className="workspace-session-restart" aria-haspopup="dialog"
         disabled={busy !== null} onClick={() => dialog.current?.showModal()}>Start fresh</button>
       {minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
@@ -92,7 +90,8 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         <p>This permanently deletes your uploaded sources, conversations, and profile.</p>
         <div className="workspace-actions">
           <button className="workspace-button" disabled={busy !== null} onClick={() => dialog.current?.close()}>Keep workspace</button>
-          <button className="desk-primary" disabled={busy !== null} onClick={() => void restart()}>{busy === 'restart' ? 'Deleting…' : 'Delete and start fresh'}</button>
+          <PendingButton className="desk-primary" disabled={busy === 'extend'} pending={busy === 'restart'}
+            pendingLabel="Deleting…" onClick={() => void restart()}>Delete and start fresh</PendingButton>
         </div>
       </dialog>
     </section>

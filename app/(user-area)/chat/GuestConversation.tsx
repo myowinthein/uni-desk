@@ -16,6 +16,12 @@ import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
 
 const guestModelStorageKey = 'uni-desk:guest-model';
+const modeActionErrors = {
+  'request-human': 'Could not request staff. Try again.',
+  'return-to-ai': 'Could not switch back to AI. Try again.',
+  end: 'Could not end the chat. Try again.',
+};
+type ModeAction = keyof typeof modeActionErrors;
 
 export default function GuestConversation({ guestId }: { guestId: string }) {
   const {
@@ -38,6 +44,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [deviceInfo, setDeviceInfo] = useState<Partial<DeviceInfo>>({});
   const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
+  const [modeAction, setModeAction] = useState<ModeAction>();
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
@@ -50,6 +57,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const snapshotRequest = useRef<AbortController | null>(null);
   const sendRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
+  const modeActionRequest = useRef<AbortController | null>(null);
   const retryTurn = useRef<{ id: string; text: string } | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
@@ -166,6 +174,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setIsLoading(false);
     setTypingSessionId(null);
     setSummarizing(false);
+    setModeAction(undefined);
     setSummary(null);
     setActionError(null);
     if (!session.fresh) refreshSession(session.id);
@@ -178,6 +187,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       sendRequest.current = null;
       summaryRequest.current?.abort();
       summaryRequest.current = null;
+      modeActionRequest.current?.abort();
+      modeActionRequest.current = null;
       retryTurn.current = null;
     };
   }, [session, refreshSession]);
@@ -307,44 +318,31 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     }
   };
 
-  const requestHuman = async () => {
-    if (!sessionId) return;
+  async function changeMode(action: ModeAction) {
+    if (!sessionId || modeActionRequest.current) return;
+    const controller = new AbortController();
+    modeActionRequest.current = controller;
+    setModeAction(action);
     setActionError(null);
     try {
-      const res = await fetch(`/api/session/${sessionId}/request-human`, {
+      const res = await fetch(`/api/session/${sessionId}/${action}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestId }),
+        signal: controller.signal,
+        ...(action === 'request-human' && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ guestId }),
+        }),
       });
-      if (!res.ok) setActionError('Failed to request a human agent. Please try again.');
+      if (!res.ok && !controller.signal.aborted) setActionError(modeActionErrors[action]);
     } catch {
-      setActionError('Network error. Failed to request a human agent.');
-    }
-  };
-
-  const switchToAI = async () => {
-    if (!sessionId) return;
-    setActionError(null);
-    try {
-      const res = await fetch(`/api/session/${sessionId}/return-to-ai`, { method: 'POST' });
-      if (!res.ok) {
-        setActionError('Could not switch back to AI. Try again.');
+      if (!controller.signal.aborted) setActionError(modeActionErrors[action]);
+    } finally {
+      if (modeActionRequest.current === controller) {
+        modeActionRequest.current = null;
+        setModeAction(undefined);
       }
-    } catch {
-      setActionError('Network error. Failed to switch back to AI.');
     }
-  };
-
-  const endChat = async () => {
-    if (!sessionId) return;
-    setActionError(null);
-    try {
-      const res = await fetch(`/api/session/${sessionId}/end`, { method: 'POST' });
-      if (!res.ok) setActionError('Failed to end the chat. Please try again.');
-    } catch {
-      setActionError('Network error. Failed to end the chat.');
-    }
-  };
+  }
 
   const summarize = async () => {
     if (!sessionId || summaryRequest.current) return;
@@ -373,10 +371,12 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   return (
     <>
       <ChatHeader title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
-        hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing} summarizing={summarizing}
+        hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing || Boolean(modeAction)} summarizing={summarizing}
+        ending={modeAction === 'end'} handoff={modeAction === 'request-human' ? 'request' : modeAction === 'return-to-ai' ? 'return' : undefined}
         modelSelector={<ChatModelSelector selectedModel={selectedModel} modelLabel="Session model"
           disabled={isLoading} onSelect={selectModel} />}
-        onSummarize={summarize} onRequestHuman={requestHuman} onSwitchToAI={switchToAI} onEnd={endChat} />
+        onSummarize={summarize} onRequestHuman={() => void changeMode('request-human')}
+        onSwitchToAI={() => void changeMode('return-to-ai')} onEnd={() => void changeMode('end')} />
       <MessageList
         messages={messages}
         mode={mode}
@@ -404,7 +404,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
       <ChatInput
         inputText={inputText}
-        isLoading={isLoading}
+        isLoading={isLoading || Boolean(modeAction)}
+        sending={isLoading}
         mode={mode}
         textareaRef={textareaRef}
         onInputChange={setInputText}

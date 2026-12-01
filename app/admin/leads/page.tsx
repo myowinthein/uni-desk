@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { LeadData } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { PendingButton } from '@/app/components/PendingButton';
 import { LEAD_COLUMNS as COLUMNS, LEAD_SORT_KEYS, leadsToCSV } from '@/lib/leads-csv';
 import { AdminWorkspaceContext } from '../workspace';
 
@@ -24,7 +25,7 @@ export default function LeadsPage() {
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'CSV' | 'JSON' | 'Excel'>();
   const [exportError, setExportError] = useState('');
   const [exportStatus, setExportStatus] = useState('');
   const limit = 20;
@@ -115,9 +116,9 @@ export default function LeadsPage() {
     return all;
   };
 
-  const withExportedLeads = async (run: (all: LeadData[]) => void | Promise<void>) => {
+  const withExportedLeads = async (format: NonNullable<typeof exporting>, run: (all: LeadData[]) => void | Promise<void>) => {
     if (exporting) return;
-    setExporting(true);
+    setExporting(format);
     setExportError('');
     setExportStatus('Preparing download…');
     try {
@@ -128,19 +129,19 @@ export default function LeadsPage() {
       setExportStatus('');
       setExportError('Could not prepare the full download. Try exporting again.');
     } finally {
-      setExporting(false);
+      setExporting(undefined);
     }
   };
 
-  const exportCSV = () => withExportedLeads((all) => {
+  const exportCSV = () => withExportedLeads('CSV', (all) => {
     download(new Blob([leadsToCSV(all)], { type: 'text/csv' }), 'leads.csv');
   });
 
-  const exportJSON = () => withExportedLeads((all) => {
+  const exportJSON = () => withExportedLeads('JSON', (all) => {
     download(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }), 'leads.json');
   });
 
-  const exportExcel = () => withExportedLeads(async (all) => {
+  const exportExcel = () => withExportedLeads('Excel', async (all) => {
     const XLSX = await import('xlsx');
     const rows = all.map((l) =>
       Object.fromEntries(COLUMNS.map((c) => [c.label, c.key === 'submittedAt' ? formatDate(l[c.key], { day: '2-digit', month: 'short', year: 'numeric' }) : l[c.key]]))
@@ -175,9 +176,12 @@ export default function LeadsPage() {
           </p>}
         </div>
         <div role="group" aria-label={search ? 'Download matching leads' : 'Download all leads'} className="staff-page-actions">
-          <button type="button" onClick={exportCSV} disabled={exporting || !showResults || total === 0} className="staff-button">CSV</button>
-          <button type="button" onClick={exportJSON} disabled={exporting || !showResults || total === 0} className="staff-button">JSON</button>
-          <button type="button" onClick={exportExcel} disabled={exporting || !showResults || total === 0} className="staff-button">Excel</button>
+          <PendingButton onClick={exportCSV} disabled={Boolean(exporting) || !showResults || total === 0}
+            pending={exporting === 'CSV'} pendingLabel="Preparing CSV…" className="staff-button">CSV</PendingButton>
+          <PendingButton onClick={exportJSON} disabled={Boolean(exporting) || !showResults || total === 0}
+            pending={exporting === 'JSON'} pendingLabel="Preparing JSON…" className="staff-button">JSON</PendingButton>
+          <PendingButton onClick={exportExcel} disabled={Boolean(exporting) || !showResults || total === 0}
+            pending={exporting === 'Excel'} pendingLabel="Preparing Excel…" className="staff-button">Excel</PendingButton>
         </div>
       </header>
 

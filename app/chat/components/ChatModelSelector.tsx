@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { MODELS, type ModelId } from '../constants';
+import { SpinnerIcon } from './SpinnerIcon';
 
 export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default model', modelLabel, disabled = false, saving = false, onSelect }: {
   selectedModel?: ModelId;
@@ -59,10 +60,10 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
           whiteSpace: 'normal',
         }}
       >
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        {saving ? <SpinnerIcon /> : <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="3" />
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
-        </svg>
+        </svg>}
         <span>{saving ? 'Saving model…' : modelLabel ? `${modelLabel} · ${modelName}` : modelName}</span>
         <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
           <path d="M6 9l6 6 6-6" />

@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import type { GuestLifetime as Lifetime } from '@/lib/guest-lifetime';
 import { useUserArea } from './UserAreaContext';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { PendingButton } from '@/app/components/PendingButton';
 
 export function GuestLifetime() {
-  const { guestId, lifetime, setLifetime, expired, setExpired, connectGuest, guestError } = useUserArea();
+  const { guestId, lifetime, setLifetime, expired, setExpired, connectGuest, guestError, guestConnecting } = useUserArea();
   const [minutes, setMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,13 +57,14 @@ export function GuestLifetime() {
   return <section className="workspace-lifetime workspace-lifetime-compact" aria-label="Guest session">
     {expired ? <>
       <p role="status">Your guest session has expired.</p>
-      <button type="button" className="desk-primary" onClick={connectGuest}>Start a new guest session</button>
+      <PendingButton className="desk-primary" onClick={connectGuest} pending={guestConnecting} pendingLabel="Starting…">
+        Start a new guest session
+      </PendingButton>
       {guestError && <p role="alert">Could not start a guest session. Try again.</p>}
     </> : <>
       <p role={minutes !== null && minutes <= 10 ? 'status' : undefined}>Guest session{minutes !== null && ` · ${minutes} min left`}</p>
-      {lifetime.expiresAt < lifetime.maxExpiresAt && <button type="button" className="workspace-button" onClick={extend} disabled={busy}>
-        {busy ? <><SpinnerIcon /> Extending…</> : 'Extend by 1 h'}
-      </button>}
+      {lifetime.expiresAt < lifetime.maxExpiresAt && <PendingButton className="workspace-button" onClick={extend}
+        pending={busy} pendingLabel="Extending…">Extend by 1 h</PendingButton>}
     </>}
     {error && !expired && <p role="alert" className="workspace-error">{error}</p>}
   </section>;

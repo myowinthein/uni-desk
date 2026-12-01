@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { useSearchParams } from 'next/navigation';
 import { WorkspacePortal } from '@/app/workspace/workspace-portal';
 import { UUID_RE } from '@/lib/uuid';
@@ -21,5 +22,5 @@ function WorkspaceSupport() {
 
 
 export default function WorkspaceSupportPage() {
-  return <Suspense fallback={<p role="status">Opening workspace…</p>}><WorkspaceSupport /></Suspense>;
+  return <Suspense fallback={<RouteLoading>Opening workspace…</RouteLoading>}><WorkspaceSupport /></Suspense>;
 }

@@ -2,6 +2,7 @@
 
 import { useContext, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { PendingButton } from '@/app/components/PendingButton';
 import { formatRelativeTime } from '@/lib/format';
 import type { AdminSession } from '@/lib/group-sessions';
 import type { SessionMode } from '@/lib/types';
@@ -42,6 +43,7 @@ function ConversationList({ sessions, repeatedGuestNames }: { sessions: AdminSes
 export default function AdminChatsPage() {
   const workspace = useContext(AdminWorkspaceContext);
   const [notificationMessage, setNotificationMessage] = useState('');
+  const [requestingNotifications, setRequestingNotifications] = useState(false);
 
   const sessions = workspace?.sessions;
   const repeatedGuestNames = workspace?.repeatedGuestNames;
@@ -72,8 +74,13 @@ export default function AdminChatsPage() {
   else if (counts.all === 0) emptyMessage = 'No conversations yet.';
 
   const enableNotifications = async () => {
-    const permission = await workspace.enableNotifications();
-    setNotificationMessage(permission === 'granted' ? 'Desktop alerts enabled.' : 'Desktop alerts are off.');
+    setRequestingNotifications(true);
+    try {
+      const permission = await workspace.enableNotifications();
+      setNotificationMessage(permission === 'granted' ? 'Desktop alerts enabled.' : 'Desktop alerts are off.');
+    } finally {
+      setRequestingNotifications(false);
+    }
   };
 
   return (
@@ -87,11 +94,12 @@ export default function AdminChatsPage() {
         </div>
         <div className="staff-page-actions">
           {canEnableNotifications && (
-            <button type="button" className="staff-button" onClick={enableNotifications}>Enable desktop alerts</button>
+            <PendingButton className="staff-button" onClick={enableNotifications} pending={requestingNotifications}
+              pendingLabel="Waiting for permission…">Enable desktop alerts</PendingButton>
           )}
-          <button type="button" className="staff-button" onClick={refreshInbox} disabled={inboxRefreshing}>
-            {inboxRefreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <PendingButton className="staff-button" onClick={refreshInbox} pending={inboxRefreshing} pendingLabel="Refreshing…">
+            Refresh
+          </PendingButton>
         </div>
       </header>
       <p className={notificationMessage ? 'staff-inline-status' : 'sr-only'} role="status">{notificationMessage}</p>

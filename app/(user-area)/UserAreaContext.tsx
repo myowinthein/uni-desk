@@ -28,6 +28,7 @@ interface ContextValue {
   expired: boolean;
   setExpired: (expired: boolean) => void;
   guestError: boolean;
+  guestConnecting: boolean;
   connectGuest: () => void;
   sessions: SessionRow[];
   setSessions: Dispatch<SetStateAction<SessionRow[]>>;
@@ -49,6 +50,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const [lifetime, setLifetime] = useState<GuestLifetime | null>(null);
   const [expired, setExpired] = useState(false);
   const [guestError, setGuestError] = useState(false);
+  const [guestConnecting, setGuestConnecting] = useState(false);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
   const connectGuest = useCallback(async () => {
     if (connecting.current) return;
     connecting.current = true;
+    setGuestConnecting(true);
     setGuestError(false);
     // First visits in multiple tabs should share the same newly issued cookie.
     try {
@@ -82,6 +85,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
       setGuestError(true);
     } finally {
       connecting.current = false;
+      setGuestConnecting(false);
     }
   }, []);
 
@@ -154,7 +158,7 @@ export function UserAreaProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider value={{
-      guestId, guestError, connectGuest, lifetime, setLifetime, expired, setExpired, sessions, setSessions, sessionsLoaded,
+      guestId, guestError, guestConnecting, connectGuest, lifetime, setLifetime, expired, setExpired, sessions, setSessions, sessionsLoaded,
       activeSessionId, setActiveSessionId,
       lead, setLead,
       pendingSession, setPendingSession,

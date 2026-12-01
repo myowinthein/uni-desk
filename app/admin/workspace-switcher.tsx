@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { PendingButton } from '@/app/components/PendingButton';
 
 export type ActiveWorkspace = { id: string; name: string; expiresAt: string };
 
@@ -11,6 +12,7 @@ export function WorkspaceSwitcher({ selected = '' }: { selected?: string }) {
   const [items, setItems] = useState<ActiveWorkspace[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -26,6 +28,8 @@ export function WorkspaceSwitcher({ selected = '' }: { selected?: string }) {
           setItems([]);
           setState('error');
         }
+      } finally {
+        if (!controller.signal.aborted) setRetrying(false);
       }
     };
     void refresh();
@@ -47,7 +51,8 @@ export function WorkspaceSwitcher({ selected = '' }: { selected?: string }) {
           <option key={id} value={id}>{name} · {id.slice(0, 5)} · {Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 60_000))} min</option>
         ))}
       </select>
-      {state === 'error' && <button className="staff-button" onClick={() => setAttempt((current) => current + 1)}>Retry workspaces</button>}
+      {state === 'error' && <PendingButton className="staff-button" pending={retrying} pendingLabel="Retrying…"
+        onClick={() => { setRetrying(true); setAttempt((current) => current + 1); }}>Retry workspaces</PendingButton>}
     </div>
   );
 }

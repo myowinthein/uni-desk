@@ -4,11 +4,13 @@ import { useState } from 'react';
 import type { RefObject } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
+import { PendingButton } from '@/app/components/PendingButton';
 import { messageTooLong } from '@/lib/message-limits';
 
 interface ChatInputProps {
   inputText: string;
   isLoading: boolean;
+  sending?: boolean;
   mode: SessionMode;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
@@ -18,6 +20,7 @@ interface ChatInputProps {
 export function ChatInput({
   inputText,
   isLoading,
+  sending = isLoading,
   mode,
   textareaRef,
   onInputChange,
@@ -80,13 +83,15 @@ export function ChatInput({
             background: 'var(--bg)',
           }}
         />
-        <button
+        <PendingButton
           onClick={send}
           disabled={isLoading || !inputText.trim()}
+          pending={sending}
+          pendingLabel="Sending…"
           className="desk-primary"
         >
           Send
-        </button>
+        </PendingButton>
       </div>
 
       <span id="guest-message-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>

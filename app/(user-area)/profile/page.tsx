@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { RouteLoading } from '@/app/components/RouteLoading';
+import { PendingButton } from '@/app/components/PendingButton';
 import type { LeadData } from '@/lib/types';
 import { useUserArea } from '../UserAreaContext';
 
@@ -38,7 +39,7 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
         <label>Display name<input required maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>
         <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => { setProgram(event.target.value); setSaved(false); }} /></label>
         <div className="workspace-actions">
-          <button type="submit" className="desk-primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+          <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
           <Link href="/chat">Back to chat</Link>
         </div>
         {error && <p className="workspace-error" role="alert">{error}</p>}

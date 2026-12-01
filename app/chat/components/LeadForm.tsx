@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PendingButton } from '@/app/components/PendingButton';
 import {
   COUNTRY_CODES, COUNTRIES, EDUCATION_LEVELS, MONTHS, CURRENT_YEAR,
   inputStyle, labelStyle, errStyle, border,
@@ -170,13 +171,14 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
               <p role="alert" style={{ ...errStyle, marginTop: 12, textAlign: 'center' }}>{serverError}</p>
             )}
 
-            <button
+            <PendingButton
               type="submit"
-              disabled={submitting}
+              pending={submitting}
+              pendingLabel="Saving…"
               className="desk-primary desk-enrollment-submit"
             >
-              {submitting ? 'Saving…' : 'Save profile'}
-            </button>
+              Save profile
+            </PendingButton>
           </form>
         </div>
       </div>

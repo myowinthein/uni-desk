@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { passkeyRequest } from '../passkey-client';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { PendingButton } from '@/app/components/PendingButton';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -95,13 +96,14 @@ export default function AdminLoginPage() {
               style={inputStyle}
             />
           </label>
-          <button type="submit" disabled={loading || passkeyBusy} className="desk-primary">
-            {loading ? 'Signing in…' : 'Sign in with password'}
-          </button>
+          <PendingButton type="submit" disabled={passkeyBusy} className="desk-primary" pending={loading} pendingLabel="Signing in…">
+            Sign in with password
+          </PendingButton>
           <p className="staff-login-divider">or</p>
-          <button type="button" className="workspace-button" disabled={loading || passkeyBusy} onClick={signInWithPasskey}>
-            {passkeyBusy ? 'Waiting for passkey…' : 'Sign in with a passkey'}
-          </button>
+          <PendingButton className="workspace-button" disabled={loading} pending={passkeyBusy}
+            pendingLabel="Waiting for passkey…" onClick={signInWithPasskey}>
+            Sign in with a passkey
+          </PendingButton>
         </form>
       </div>
     </main>

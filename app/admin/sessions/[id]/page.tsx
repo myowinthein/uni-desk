@@ -7,11 +7,11 @@ import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
+import { PendingButton } from '@/app/components/PendingButton';
 import { messageTooLong } from '@/lib/message-limits';
 import { AdminWorkspaceContext, staffGuestLabel, staffModeLabel } from '../../workspace';
 
@@ -29,12 +29,14 @@ function AdminThread({ id }: { id: string }) {
   const [inputText, setInputText] = useState('');
   const [composing, setComposing] = useState(false);
   const [sending, setSending] = useState(false);
-  const [changingMode, setChangingMode] = useState(false);
+  const [changingMode, setChangingMode] = useState<'human' | 'ai' | 'end'>();
+  const [retrying, setRetrying] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [actionStatus, setActionStatus] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const updatingChat = sending || Boolean(changingMode);
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingReply = useRef<{ id: string; text: string } | null>(null);
@@ -73,6 +75,15 @@ function AdminThread({ id }: { id: string }) {
     }
     return historyRevision.current !== revision ? liveSnapshot.current : null;
   }, [id, router]);
+
+  async function retrySession() {
+    setRetrying(true);
+    try {
+      await fetchSession();
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   useEffect(() => {
     void fetchSession();
@@ -154,7 +165,7 @@ function AdminThread({ id }: { id: string }) {
   const changeMode = async (next: 'human' | 'ai') => {
     if (actionsInFlight.current) return;
     actionsInFlight.current = true;
-    setChangingMode(true);
+    setChangingMode(next);
     setActionStatus('');
     setActionError(null);
     try {
@@ -170,7 +181,7 @@ function AdminThread({ id }: { id: string }) {
       refreshInbox?.();
     } finally {
       actionsInFlight.current = false;
-      setChangingMode(false);
+      setChangingMode(undefined);
     }
   };
 
@@ -193,13 +204,21 @@ function AdminThread({ id }: { id: string }) {
   };
 
   async function endChat() {
+    if (actionsInFlight.current) return;
+    actionsInFlight.current = true;
+    setChangingMode('end');
     setConfirmEnd(false);
     setActionError('');
     try {
       const response = await fetch(`/api/admin/sessions/${id}`, { method: 'PATCH' });
       if (!response.ok) throw new Error();
       await fetchSession();
-    } catch { setActionError('Could not end this conversation. Try again.'); }
+    } catch {
+      setActionError('Could not end this conversation. Try again.');
+    } finally {
+      actionsInFlight.current = false;
+      setChangingMode(undefined);
+    }
   }
 
   return (
@@ -212,20 +231,23 @@ function AdminThread({ id }: { id: string }) {
         {snapshotState === 'ready' && (
           <div className="staff-thread-actions">
             <span className="staff-status" data-mode={mode} role="status">{staffModeLabel[mode]}</span>
-            {messages.length > 0 && <button type="button" className="staff-button" disabled={summarizing || sending || changingMode} onClick={summarize}>
-              {summarizing && <SpinnerIcon />}{summarizing ? 'Summarizing…' : 'Summary'}
-            </button>}
+            {messages.length > 0 && <PendingButton className="staff-button" disabled={updatingChat} onClick={summarize}
+              pending={summarizing} pendingLabel="Summarizing…">Summary</PendingButton>}
             {mode !== 'ended' && (
-              <button type="button" disabled={changingMode || sending}
+              <PendingButton disabled={updatingChat}
+                pending={changingMode === 'human' || (changingMode === 'ai' && mode !== 'requested')}
+                pendingLabel={changingMode === 'ai' ? 'Returning to AI…' : 'Joining…'}
                 className={`staff-button${mode === 'requested' ? ' staff-accept' : ''}`}
                 onClick={() => changeMode(mode === 'human' ? 'ai' : 'human')}
               >
-                {changingMode ? 'Updating…' : mode === 'human' ? 'Return to AI'
+                {mode === 'human' ? 'Return to AI'
                   : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
-              </button>
+              </PendingButton>
             )}
-            {mode !== 'ended' && <button type="button" className="staff-button" disabled={changingMode || sending} onClick={() => setConfirmEnd(true)}>End chat</button>}
-            {mode === 'requested' && <button type="button" className="staff-button" disabled={changingMode || sending} onClick={() => changeMode('ai')}>Return to AI</button>}
+            {mode !== 'ended' && <PendingButton className="staff-button" disabled={updatingChat} pending={changingMode === 'end'}
+              pendingLabel="Ending…" onClick={() => setConfirmEnd(true)}>End chat</PendingButton>}
+            {mode === 'requested' && <PendingButton className="staff-button" disabled={updatingChat} pending={changingMode === 'ai'}
+              pendingLabel="Returning to AI…" onClick={() => changeMode('ai')}>Return to AI</PendingButton>}
           </div>
         )}
       </header>
@@ -236,7 +258,7 @@ function AdminThread({ id }: { id: string }) {
           {snapshotState === 'error' && (
             <div className="staff-inbox-state" role="alert">
               <p>Could not refresh this conversation.</p>
-              <button type="button" className="staff-button" onClick={fetchSession}>Retry</button>
+              <PendingButton className="staff-button" onClick={retrySession} pending={retrying} pendingLabel="Retrying…">Retry</PendingButton>
             </div>
           )}
           {snapshotState === 'ready' && messages.length === 0 && <p className="staff-inbox-state">No messages yet.</p>}
@@ -274,7 +296,7 @@ function AdminThread({ id }: { id: string }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); }
             }}
-            disabled={sending || changingMode || snapshotState !== 'ready' || mode !== 'human'}
+            disabled={updatingChat || snapshotState !== 'ready' || mode !== 'human'}
             rows={1}
             style={{
               flex: 1, padding: '10px 14px', fontSize: 14,
@@ -284,13 +306,15 @@ function AdminThread({ id }: { id: string }) {
               color: 'var(--text)', background: mode !== 'human' ? 'var(--bg-surface)' : 'var(--bg)',
             }}
           />
-          <button
+          <PendingButton
             onClick={sendMessage}
-            disabled={sending || changingMode || snapshotState !== 'ready' || !inputText.trim() || mode !== 'human'}
+            disabled={updatingChat || snapshotState !== 'ready' || !inputText.trim() || mode !== 'human'}
+            pending={sending}
+            pendingLabel="Sending…"
             className="desk-primary"
           >
-            {sending ? 'Sending…' : 'Send'}
-          </button>
+            Send
+          </PendingButton>
         </div>
 
         <span id="staff-reply-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>

@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import type { SessionMode } from '@/lib/types';
+import { PendingButton } from '@/app/components/PendingButton';
 import { ConversationEndAction } from './ConversationEndAction';
-import { SpinnerIcon } from './SpinnerIcon';
 
 const labels: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending, resuming, modelSelector, onSummarize, onRequestHuman, onSwitchToAI, onEnd, onResume }: {
+export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending, resuming, handoff, modelSelector, onSummarize, onRequestHuman, onSwitchToAI, onEnd, onResume }: {
   title: string;
   mode: SessionMode;
   hasMessages: boolean;
@@ -15,6 +15,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending
   summarizing: boolean;
   ending?: boolean;
   resuming?: boolean;
+  handoff?: 'request' | 'return';
   modelSelector?: ReactNode;
   onSummarize: () => void;
   onRequestHuman: () => void;
@@ -31,17 +32,16 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending
       {mode !== 'ended' && modelSelector}
     </div>
     {(hasMessages || (mode === 'ended' && onResume)) && <div className="chat-toolbar" aria-label="Conversation actions">
-      {hasMessages && <button type="button" className="workspace-button" disabled={busy} onClick={onSummarize}>
-        {summarizing && <SpinnerIcon />}{summarizing ? 'Summarizing…' : 'Summary'}
-      </button>}
-      {mode === 'ended' && onResume && <button type="button" className="workspace-button" disabled={busy} onClick={onResume}>
-        {resuming && <SpinnerIcon />}{resuming ? 'Resuming…' : 'Resume chat'}
-      </button>}
+      {hasMessages && <PendingButton className="workspace-button" disabled={busy}
+        pending={summarizing} pendingLabel="Summarizing…" onClick={onSummarize}>Summary</PendingButton>}
+      {mode === 'ended' && onResume && <PendingButton className="workspace-button" disabled={busy}
+        pending={Boolean(resuming)} pendingLabel="Resuming…" onClick={onResume}>Resume chat</PendingButton>}
       {mode !== 'ended' && <>
-        <button type="button" className="workspace-button" disabled={busy}
+        <PendingButton className="workspace-button" disabled={busy}
+          pending={Boolean(handoff)} pendingLabel={handoff === 'request' ? 'Requesting staff…' : 'Returning to AI…'}
           onClick={mode === 'ai' ? onRequestHuman : onSwitchToAI}>
           {mode === 'ai' ? 'Ask for staff' : 'Back to AI'}
-        </button>
+        </PendingButton>
         <ConversationEndAction disabled={busy} ending={ending} onEnd={onEnd} />
       </>}
     </div>}

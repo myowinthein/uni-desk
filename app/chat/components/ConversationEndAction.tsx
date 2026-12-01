@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { SpinnerIcon } from './SpinnerIcon';
+import { PendingButton } from '@/app/components/PendingButton';
 
 export function ConversationEndAction({ disabled, ending, onEnd }: {
   disabled?: boolean;
@@ -23,12 +23,11 @@ export function ConversationEndAction({ disabled, ending, onEnd }: {
         cancel();
       }
     }}>
-      <button ref={button} type="button" className="workspace-button chat-end-button"
-        aria-expanded={confirming} disabled={disabled || ending}
+      <PendingButton ref={button} className="workspace-button chat-end-button"
+        aria-expanded={confirming} disabled={disabled} pending={Boolean(ending)} pendingLabel="Ending…"
         onClick={() => setConfirming(value => !value)}>
-        {ending && <SpinnerIcon />}
-        {ending ? 'Ending…' : 'End chat'}
-      </button>
+        End chat
+      </PendingButton>
       {confirming && !disabled && (
         <div className="chat-end-confirm" role="group" aria-label="Confirm end chat">
           <span>Finish this conversation?</span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
+import { PendingButton } from '@/app/components/PendingButton';
 import type { ModelId } from '@/app/chat/constants';
 import { workspaceApi } from './client-api';
 
@@ -43,7 +44,8 @@ export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }
     <p>Choose the default for student chats in this workspace.</p>
     {saved && <form className="workspace-form" onSubmit={save}>
       <ModelPicker label="Default model" value={model} inherited={`Platform default · ${saved.platform}`} onChange={setModel} disabled={readOnly || busy} />
-      {!readOnly && <button type="submit" className="desk-primary" disabled={busy || model === (saved.preferred ?? '')}>{busy ? 'Saving…' : 'Save default'}</button>}
+      {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={model === (saved.preferred ?? '')}
+        pending={busy} pendingLabel="Saving…">Save default</PendingButton>}
     </form>}
     {!saved && !error && <p role="status">Loading model…</p>}
     {feedback && <p role="status">{feedback}</p>}

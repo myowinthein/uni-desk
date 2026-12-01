@@ -5,6 +5,7 @@ import { formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
 import type { SessionMode } from '@/lib/types';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
+import { PendingButton } from '@/app/components/PendingButton';
 import { SpinnerIcon } from './SpinnerIcon';
 
 const modeLabel: Record<SessionMode, string> = {
@@ -19,6 +20,7 @@ interface ChatSidebarProps {
   name?: string | null;
   loading?: boolean;
   creating?: boolean;
+  newChatDisabled?: boolean;
   staff?: boolean;
   home?: string;
   onNewChat?: () => void;
@@ -26,7 +28,7 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({
-  sessions, sessionId, name, loading = false, creating = false, staff = false, home, onNewChat, onSwitchSession,
+  sessions, sessionId, name, loading = false, creating = false, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const matches = sessions.filter(({ title, preview }) =>
@@ -37,10 +39,10 @@ export function ChatSidebar({
         <div className="chat-sidebar-tools">
           <p className="chat-sidebar-heading">{staff ? 'Conversation inbox' : 'Your conversations'}</p>
           {home && name && <p className="chat-sidebar-name">{name}</p>}
-          {onNewChat && <button type="button" className="chat-sidebar-new" disabled={creating || loading}
-            onClick={() => { closeCompact(); onNewChat(); }}>
-            {creating ? <><SpinnerIcon /> Opening chat…</> : '+ New chat'}
-          </button>}
+          {onNewChat && <PendingButton className="chat-sidebar-new" disabled={loading || newChatDisabled}
+            pending={creating} pendingLabel="Opening chat…" onClick={() => { closeCompact(); onNewChat(); }}>
+            + New chat
+          </PendingButton>}
           {(sessions.length > 5 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search conversations" placeholder="Search conversations" value={query}
             onChange={event => setQuery(event.target.value)} />}

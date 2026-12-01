@@ -1,5 +1,7 @@
 'use client';
 
+import { PendingButton } from '@/app/components/PendingButton';
+
 import { useState } from 'react';
 
 const resources = [
@@ -31,7 +33,9 @@ function ClearPlatformData({ resource, label, onUpdate }: {
     {confirm ? <>
       <p role="status">Permanently remove all {label}?</p>
       <button type="button" className="staff-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
-      <button type="button" className="staff-button staff-danger" disabled={busy} onClick={clear}>{busy ? 'Removing…' : 'Confirm removal'}</button>
+      <PendingButton className="staff-button staff-danger" pending={busy} pendingLabel="Removing…" onClick={clear}>
+        Confirm removal
+      </PendingButton>
     </> : <button type="button" className="staff-button staff-danger" onClick={() => { setConfirm(true); setStatus(''); }}>Clear all {label}</button>}
     {status && <p role="status">{status}</p>}
     {error && <p role="alert" className="admin-action-error">{error}</p>}
