@@ -323,6 +323,7 @@
 }
 
 .workspace-message[data-role='admin'] {
+  justify-self: end;
   background: var(--success-bg);
 }
 
