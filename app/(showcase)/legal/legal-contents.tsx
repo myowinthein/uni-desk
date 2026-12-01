@@ -5,11 +5,12 @@ import styles from './legal-document.module.css';
 
 type Section = { id: string; title: string };
 
-export function LegalContents({ sections }: { sections: Section[] }) {
+export function LegalContents({ sections, mobile = false }: { sections: Section[]; mobile?: boolean }) {
   const [active, setActive] = useState(sections[0]?.id);
   const navigation = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    if (mobile) return;
     let frame = 0;
 
     function update() {
@@ -52,18 +53,30 @@ export function LegalContents({ sections }: { sections: Section[] }) {
       window.removeEventListener('hashchange', schedule);
       window.removeEventListener('pageshow', schedule);
     };
-  }, [sections]);
+  }, [sections, mobile]);
+
+  const links = (
+    <nav ref={navigation} aria-label="Document sections">
+      {sections.map(section => (
+        <a key={section.id} href={`#${section.id}`} aria-current={!mobile && active === section.id ? 'location' : undefined}
+          onClick={mobile ? event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            document.getElementById(section.id)?.focus({ preventScroll: true });
+            const details = event.currentTarget.closest('details');
+            if (details) details.open = false;
+          } : undefined}>
+          {section.title}
+        </a>
+      ))}
+    </nav>
+  );
+
+  if (mobile) return <details className={styles.mobileContents}><summary>On this page</summary>{links}</details>;
 
   return (
     <aside className={styles.contents} aria-label="On this page">
       <p>On this page</p>
-      <nav ref={navigation} aria-label="Document sections">
-        {sections.map(section => (
-          <a key={section.id} href={`#${section.id}`} aria-current={active === section.id ? 'location' : undefined}>
-            {section.title}
-          </a>
-        ))}
-      </nav>
+      {links}
     </aside>
   );
 }
