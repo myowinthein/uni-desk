@@ -36,7 +36,7 @@ export function ChatSidebar({
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
           <p className="chat-sidebar-heading">{staff ? 'Conversation inbox' : 'Your conversations'}</p>
-          {name && <p className="chat-sidebar-name">{name}</p>}
+          {home && name && <p className="chat-sidebar-name">{name}</p>}
           {onNewChat && <button type="button" className="chat-sidebar-new" disabled={creating || loading}
             onClick={() => { closeCompact(); onNewChat(); }}>
             {creating ? <><SpinnerIcon /> Opening chat…</> : '+ New chat'}

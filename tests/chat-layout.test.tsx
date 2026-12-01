@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { ChatHeader } from '../app/chat/components/ChatHeader';
 import { ChatInput } from '../app/chat/components/ChatInput';
+import { ChatModelSelector } from '../app/chat/components/ChatModelSelector';
+import { ChatSidebar } from '../app/chat/components/ChatSidebar';
 import { ConversationSummary } from '../app/chat/components/ConversationSummary';
 import { MessageList } from '../app/chat/components/MessageList';
 
@@ -11,10 +13,11 @@ const header = {
   title: 'Admissions questions', mode: 'ended' as const, hasMessages: true,
   busy: false, summarizing: false, onSummarize: noop, onRequestHuman: noop,
   onSwitchToAI: noop, onEnd: noop,
+  modelSelector: createElement(ChatModelSelector, { onSelect: noop }),
 };
 const composer = {
   inputText: '', isLoading: false, mode: 'ended' as const,
-  textareaRef: { current: null }, onInputChange: noop, onSend: noop, onModelSelect: noop,
+  textareaRef: { current: null }, onInputChange: noop, onSend: noop,
 };
 
 it('keeps ended workspace recovery in the header while retaining the saved summary and hiding the composer', () => {
@@ -34,6 +37,7 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
   expect(html).toContain('The student asked about entry requirements.');
   expect(html).not.toContain('<textarea');
   expect(html).not.toContain('desk-composer');
+  expect(html).not.toContain('Default model');
 });
 
 it('keeps a guest summary readable after ending without offering an unsupported resume action', () => {
@@ -47,4 +51,24 @@ it('keeps a guest summary readable after ending without offering an unsupported 
   expect(html).toContain('aria-label="Close summary"');
   expect(html).not.toContain('Resume chat');
   expect(html).not.toContain('<textarea');
+});
+
+it('places the model selector before the actions and outside the message composer', () => {
+  const html = renderToStaticMarkup(createElement(Fragment, null,
+    createElement(ChatHeader, { ...header, mode: 'ai' }),
+    createElement(ChatInput, { ...composer, mode: 'ai' }),
+  ));
+  const model = html.indexOf('Default model');
+  expect(model).toBeGreaterThan(html.indexOf('</h1>'));
+  expect(html.indexOf('>Summary</button>')).toBeGreaterThan(model);
+  expect(html.indexOf('</header>')).toBeGreaterThan(model);
+  expect(html.indexOf('<textarea')).toBeGreaterThan(html.indexOf('</header>'));
+});
+
+it('shows the student name once when it already titles the sidebar', () => {
+  const html = renderToStaticMarkup(createElement(ChatSidebar, {
+    sessions: [], sessionId: null, name: 'Jamie Chen', onSwitchSession: noop,
+  }));
+  expect(html.match(/Jamie Chen/g)).toHaveLength(1);
+  expect(html).toContain('Your conversations');
 });

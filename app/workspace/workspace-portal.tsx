@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ChatInput } from '@/app/chat/components/ChatInput';
+import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ConversationEndAction } from '@/app/chat/components/ConversationEndAction';
@@ -209,15 +210,16 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   if (!staff) return <>
     <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
       summarizing={summarizing} ending={busy === 'end'} resuming={busy === 'resume'} onSummarize={summarize}
+      modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
+        disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
     <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined} savingModel={busy === 'model'}
-      selectedModel={model} defaultModelLabel="Workspace default" mode={mode} textareaRef={draftRef} onInputChange={draft => update({ draft })} onSend={send}
-      onModelSelect={saveModel} />
+    <ChatInput inputText={draft} isLoading={busy !== undefined} mode={mode} textareaRef={draftRef}
+      onInputChange={draft => update({ draft })} onSend={send} />
   </>;
 
   return (

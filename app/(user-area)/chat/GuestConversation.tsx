@@ -10,6 +10,7 @@ import { isModel, type ModelId, type SessionRow } from '@/app/chat/constants';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
+import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { messageTooLong } from '@/lib/message-limits';
 import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
@@ -373,6 +374,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     <>
       <ChatHeader title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
         hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing} summarizing={summarizing}
+        modelSelector={<ChatModelSelector selectedModel={selectedModel} modelLabel="Session model"
+          disabled={isLoading} onSelect={selectModel} />}
         onSummarize={summarize} onRequestHuman={requestHuman} onSwitchToAI={switchToAI} onEnd={endChat} />
       <MessageList
         messages={messages}
@@ -402,13 +405,10 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       <ChatInput
         inputText={inputText}
         isLoading={isLoading}
-        selectedModel={selectedModel}
-        modelLabel="Session model"
         mode={mode}
         textareaRef={textareaRef}
         onInputChange={setInputText}
         onSend={sendMessage}
-        onModelSelect={selectModel}
       />
     </>
   );
