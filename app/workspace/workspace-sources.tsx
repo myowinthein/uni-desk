@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
 import { downloadCsv } from '@/lib/csv-export';
@@ -91,8 +92,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const visible = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
-  const [pending, setPending] = useState<'upload' | 'remove'>();
-  const [status, setStatus] = useState('');
+  const [pending, setPending] = useState<'read' | 'upload' | 'remove'>();
+  const showToast = useToast();
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLButtonElement>(null);
@@ -100,8 +101,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file || pending) return;
-    setPending('upload');
-    setStatus('Reading spreadsheet…');
+    setPending('read');
     setError('');
     try {
       if (file.size > WORKSPACE_MAX_UPLOAD_BYTES) throw new Error('Choose a spreadsheet under 256 KB.');
@@ -113,13 +113,12 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
         csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
       }
-      setStatus('Uploading source…');
+      setPending('upload');
       await workspaceApi('/sources', { workspaceId, assistToken, method: 'POST', body: { filename: file.name, csv } });
       await onUpdate();
-      setStatus(`${file.name} is ready to use.`);
+      showToast(`${file.name} is ready to use.`);
     } catch (error) {
       await onUpdate();
-      setStatus('');
       setError(error instanceof Error ? error.message : 'Could not upload the file.');
     } finally {
       setPending(undefined);
@@ -129,12 +128,11 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
 
   async function removeSource(source: WorkspaceSource) {
     setPending('remove');
-    setStatus('');
     setError('');
     try {
       await workspaceApi(`/sources/${source.id}`, { workspaceId, assistToken, method: 'DELETE' });
       await onUpdate();
-      setStatus(`Removed ${source.filename}.`);
+      showToast(`Removed ${source.filename}.`);
     } catch {
       await onUpdate();
       setError('Could not confirm removal. Check the source list before trying again.');
@@ -150,12 +148,12 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
       <div className="workspace-heading-row">
         <h2 id="workspace-sources-heading">Sources</h2>
         {!readOnly && <PendingButton ref={actions} className="desk-primary" disabled={Boolean(pending) || sources.length >= WORKSPACE_MAX_SOURCES}
-          pending={pending === 'upload'} pendingLabel="Uploading…" onClick={() => fileInput.current?.click()}>Upload source</PendingButton>}
+          pending={pending === 'read' || pending === 'upload'} pendingLabel={pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
+          onClick={() => fileInput.current?.click()}>Upload source</PendingButton>}
         <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
       </div>
       <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
       <p className="workspace-muted">{sources.length} of {WORKSPACE_MAX_SOURCES} sources</p>
-      <p role="status">{status}</p>
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
       {sources.length > 0 && <label className="desk-model-picker">Search sources

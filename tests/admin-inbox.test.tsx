@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import AdminChatsPage from '@/app/admin/chats/page';
+import { ToastProvider } from '@/app/components/ToastProvider';
 import { AdminWorkspaceContext, initialInboxView, repeatedStaffGuestNames } from '@/app/admin/workspace';
 import { groupSessionsByGuest, type AdminSession } from '@/lib/group-sessions';
 
@@ -27,7 +28,7 @@ it('shows references only for duplicate names while still finding a unique guest
         refreshInbox: () => {}, canEnableNotifications: false,
         enableNotifications: async () => 'denied',
       }}>
-        <AdminChatsPage />
+        <ToastProvider><AdminChatsPage /></ToastProvider>
       </AdminWorkspaceContext.Provider>,
     );
   }

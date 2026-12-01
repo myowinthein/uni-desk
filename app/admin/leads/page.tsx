@@ -7,6 +7,7 @@ import type { LeadData } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { LEAD_COLUMNS as COLUMNS, LEAD_SORT_KEYS, leadsToCSV } from '@/lib/leads-csv';
 import { AdminWorkspaceContext } from '../workspace';
 
@@ -14,6 +15,7 @@ type LeadResults = { leads: LeadData[]; total: number; totalPages: number };
 
 export default function LeadsPage() {
   const router = useRouter();
+  const showToast = useToast();
   const sessions = useContext(AdminWorkspaceContext)?.sessions;
   const [leads, setLeads] = useState<LeadData[]>([]);
   const [total, setTotal] = useState(0);
@@ -27,7 +29,6 @@ export default function LeadsPage() {
   const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState<'CSV' | 'JSON' | 'Excel'>();
   const [exportError, setExportError] = useState('');
-  const [exportStatus, setExportStatus] = useState('');
   const limit = 20;
 
   const latestChat = useMemo(() => {
@@ -120,13 +121,11 @@ export default function LeadsPage() {
     if (exporting) return;
     setExporting(format);
     setExportError('');
-    setExportStatus('Preparing download…');
     try {
       const all = total > leads.length ? await fetchAllLeadsForExport() : leads;
       await run(all);
-      setExportStatus(`Download started for ${all.length} ${all.length === 1 ? 'lead' : 'leads'}.`);
+      showToast(`Download started for ${all.length} ${all.length === 1 ? 'lead' : 'leads'}.`);
     } catch {
-      setExportStatus('');
       setExportError('Could not prepare the full download. Try exporting again.');
     } finally {
       setExporting(undefined);
@@ -186,7 +185,6 @@ export default function LeadsPage() {
       </header>
 
       {exportError && <p className="admin-action-error" role="alert">{exportError}</p>}
-      <p className={exportStatus ? 'staff-inline-status' : 'sr-only'} role="status">{exportStatus}</p>
 
       <form onSubmit={handleSearch} className="staff-leads-search">
         <input

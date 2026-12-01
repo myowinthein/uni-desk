@@ -4,18 +4,19 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { DEFAULT_MODEL, type ModelId } from '@/app/chat/constants';
 import { AccountSecurity } from './account-security';
 
 type Gemini = { model: ModelId; keySource: 'admin' | 'environment' | 'none'; canSaveKey: boolean };
 
 export default function AdminSettingsPage() {
+  const showToast = useToast();
   const [state, setState] = useState<Gemini>();
   const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<'test' | 'save' | 'remove' | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -34,7 +35,7 @@ export default function AdminSettingsPage() {
   }, [attempt]);
 
   async function update(action: 'save' | 'test' | 'remove') {
-    setBusy(action); setError(''); setFeedback('');
+    setBusy(action); setError('');
     try {
       const response = await fetch('/api/admin/gemini', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -47,7 +48,7 @@ export default function AdminSettingsPage() {
         setKey('');
         setConfirmRemove(false);
       }
-      setFeedback(action === 'test' ? 'Gemini connection verified.' : action === 'remove' ? 'Saved key removed.' : 'Gemini settings saved.');
+      showToast(action === 'test' ? 'Gemini connection verified.' : action === 'remove' ? 'Saved key removed.' : 'Gemini settings saved.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not update Gemini settings.');
     } finally { setBusy(null); }
@@ -63,7 +64,7 @@ export default function AdminSettingsPage() {
           <p><strong>{state.keySource === 'admin' ? 'Saved key active' : state.keySource === 'environment' ? 'Environment key active' : 'No key configured'}</strong></p>
           {state.canSaveKey ? <label className="desk-model-picker">{state.keySource === 'admin' ? 'Replacement API key' : 'Gemini API key'}
             <input className="desk-key-field" type="password" autoComplete="off" spellCheck={false} value={key}
-              placeholder="Paste Gemini API key" onChange={(event) => { setKey(event.target.value); setFeedback(''); }} />
+              placeholder="Paste Gemini API key" onChange={(event) => setKey(event.target.value)} />
           </label> : <p>Configure <code>GEMINI_SETTINGS_SECRET</code> to save a key here.</p>}
           <ModelPicker label="Default model" value={model} onChange={(value) => { if (value) setModel(value); }} disabled={busy !== null} />
           <div className="workspace-actions">
@@ -82,7 +83,6 @@ export default function AdminSettingsPage() {
         </form>}
         {!state && !error && <p role="status">Loading Gemini settings…</p>}
         {error && <p role="alert" className="workspace-error">{error}{!state && <> <button type="button" className="staff-button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>}</p>}
-        {feedback && <p role="status">{feedback}</p>}
         <Link href="/developers#answer-pipeline">How Gemini answers work</Link>
       </section>
       <AccountSecurity />

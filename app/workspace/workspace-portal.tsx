@@ -18,6 +18,7 @@ import { DeskShell } from '@/app/components/DeskShell';
 import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
@@ -66,6 +67,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
 }) {
+  const showToast = useToast();
   const { conversation } = thread;
   const { outgoing, draft, busy, error, retry } = state;
   const messages = outgoing && !thread.messages.some(message => message.clientMessageId === outgoing.clientMessageId)
@@ -188,6 +190,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   async function saveModel(next?: ModelId) {
     if (lock.has(id) || readOnly || next === model) return;
     const requestedModel = next ?? null;
+    const confirmation = next ? 'Chat model saved.' : 'Workspace default restored.';
     lock.add(id);
     update({ busy: 'model', error: '' });
     try {
@@ -195,11 +198,14 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
         workspaceId, assistToken, method: 'POST', body: { action: 'model', model: requestedModel },
       });
       onThread(latest);
+      if (latest.conversation.geminiModel === requestedModel) showToast(confirmation);
     } catch {
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
       if (latest) onThread(latest);
       if (!latest || latest.conversation.geminiModel !== requestedModel) {
         update({ error: 'Could not save the chat model. Try again.' });
+      } else {
+        showToast(confirmation);
       }
     } finally {
       lock.delete(id);
@@ -286,6 +292,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
 
 export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolean; workspaceId?: string }) {
   staff ||= Boolean(workspaceId);
+  const showToast = useToast();
   const params = useSearchParams();
   const chatParam = params.get('chat');
   const section = staff ? sections.find(([id]) => id === params.get('view'))?.[0] ?? (chatParam ? 'chats' : 'dashboard')
@@ -303,6 +310,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
   const [creating, setCreating] = useState<'new' | 'copy'>();
+  const [importedChat, setImportedChat] = useState<{ id: string; copied: boolean }>();
   const [refreshAction, setRefreshAction] = useState<'dashboard' | 'workspace' | 'thread'>();
   const newChatLock = useRef(false);
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
@@ -386,6 +394,12 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   }, [loadThread]);
 
   useEffect(() => {
+    if (!importedChat || section !== 'chats' || selected !== importedChat.id || thread?.conversation.id !== importedChat.id || threadError) return;
+    setImportedChat(undefined);
+    showToast(importedChat.copied ? 'Guest chat copied to your workspace.' : 'Opened the existing guest chat copy.');
+  }, [importedChat, section, selected, thread, threadError, showToast]);
+
+  useEffect(() => {
     const request = new AbortController();
     void loadMetrics(request.signal);
     return () => request.abort();
@@ -466,7 +480,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     setCreating(fromGuest ? 'copy' : 'new');
     setError('');
     try {
-      const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation }>('/conversations', {
+      const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation; copied?: boolean }>('/conversations', {
         method: 'POST', body: { fromGuest },
       });
       if (result.conversation) {
@@ -478,7 +492,10 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         setThreadError('');
       }
       chooseConversation(result.id);
-      if (fromGuest) void loadData();
+      if (fromGuest) {
+        setImportedChat({ id: result.id, copied: result.copied !== false });
+        void loadData();
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not open a conversation.');
     } finally {

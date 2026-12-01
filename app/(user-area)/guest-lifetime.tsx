@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import type { GuestLifetime as Lifetime } from '@/lib/guest-lifetime';
 import { useUserArea } from './UserAreaContext';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 
 export function GuestLifetime() {
   const { guestId, lifetime, setLifetime, expired, setExpired, connectGuest, guestError, guestConnecting } = useUserArea();
+  const showToast = useToast();
   const [minutes, setMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,6 +50,7 @@ export function GuestLifetime() {
       }
       const next = await response.json() as Lifetime;
       setLifetime(next);
+      showToast('Guest session extended.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not extend your session.');
     } finally { setBusy(false); }

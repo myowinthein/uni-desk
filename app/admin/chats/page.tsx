@@ -3,6 +3,7 @@
 import { useContext, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { formatRelativeTime } from '@/lib/format';
 import type { AdminSession } from '@/lib/group-sessions';
 import type { SessionMode } from '@/lib/types';
@@ -41,6 +42,7 @@ function ConversationList({ sessions, repeatedGuestNames }: { sessions: AdminSes
 }
 
 export default function AdminChatsPage() {
+  const showToast = useToast();
   const workspace = useContext(AdminWorkspaceContext);
   const [notificationMessage, setNotificationMessage] = useState('');
   const [requestingNotifications, setRequestingNotifications] = useState(false);
@@ -75,9 +77,11 @@ export default function AdminChatsPage() {
 
   const enableNotifications = async () => {
     setRequestingNotifications(true);
+    setNotificationMessage('');
     try {
       const permission = await workspace.enableNotifications();
-      setNotificationMessage(permission === 'granted' ? 'Desktop alerts enabled.' : 'Desktop alerts are off.');
+      if (permission === 'granted') showToast('Desktop alerts enabled.');
+      else setNotificationMessage('Desktop alerts are off.');
     } finally {
       setRequestingNotifications(false);
     }

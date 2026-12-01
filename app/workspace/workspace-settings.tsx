@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import type { ModelId } from '@/app/chat/constants';
 import { workspaceApi } from './client-api';
 
@@ -10,10 +11,10 @@ export type WorkspaceModel = { preferred: ModelId | null; platform: ModelId };
 export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }: {
   workspaceId?: string; assistToken?: string; readOnly: boolean; onSave: () => void;
 }) {
+  const showToast = useToast();
   const [saved, setSaved] = useState<WorkspaceModel>();
   const [model, setModel] = useState<ModelId | ''>('');
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -28,12 +29,12 @@ export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true); setFeedback(''); setError('');
+    setBusy(true); setError('');
     try {
       const state = await workspaceApi<WorkspaceModel>('/model', { workspaceId, assistToken, method: 'PUT', body: { model: model || null } });
       setSaved(state);
       onSave();
-      setFeedback('Default model saved.');
+      showToast('Default model saved.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save the model.');
     } finally { setBusy(false); }
@@ -48,7 +49,6 @@ export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }
         pending={busy} pendingLabel="Saving…">Save default</PendingButton>}
     </form>}
     {!saved && !error && <p role="status">Loading model…</p>}
-    {feedback && <p role="status">{feedback}</p>}
     {error && <p role="alert" className="workspace-error">{error}{!saved && <> <button type="button" className="workspace-button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></>}</p>}
   </section>;
 }

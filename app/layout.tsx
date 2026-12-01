@@ -5,6 +5,7 @@ import './admin/admin.css';
 import './workspace/workspace.css';
 import { themeInitScript } from '@/lib/theme-preference';
 import { ThemeSync } from '@/lib/use-theme';
+import { ToastProvider } from '@/app/components/ToastProvider';
 
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const serif = Newsreader({ subsets: ['latin'], variable: '--font-serif', display: 'swap', adjustFontFallback: false });
@@ -21,9 +22,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <ThemeSync />
-        <div className="app-viewport">
-          {children}
-        </div>
+        <ToastProvider>
+          <div className="app-viewport">
+            {children}
+          </div>
+        </ToastProvider>
       </body>
     </html>
   );

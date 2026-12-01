@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { passkeyRequest } from '../passkey-client';
 
 type Account = { configured: boolean; keys: { id: string; createdAt: string }[] };
 
 export function AccountSecurity() {
+  const showToast = useToast();
   const [account, setAccount] = useState<Account>();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
   const [remove, setRemove] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -25,18 +26,18 @@ export function AccountSecurity() {
 
   async function changePasskey(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true); setError(''); setStatus('');
+    setBusy(true); setError('');
     try {
       if (remove) {
         await passkeyRequest({ action: 'remove', id: remove, password });
-        setStatus('Passkey removed.');
+        showToast('Passkey removed.');
       } else {
         const { startRegistration, browserSupportsWebAuthn } = await import('@simplewebauthn/browser');
         if (!browserSupportsWebAuthn()) throw new Error('Passkeys are unavailable in this browser.');
         const optionsJSON = await passkeyRequest<Parameters<typeof startRegistration>[0]['optionsJSON']>({ action: 'register-options', password });
         const response = await startRegistration({ optionsJSON });
         await passkeyRequest({ action: 'register', response });
-        setStatus('Passkey ready for your next sign-in.');
+        showToast('Passkey ready for your next sign-in.');
       }
       setRemove('');
       setAttempt((current) => current + 1);
@@ -72,6 +73,5 @@ export function AccountSecurity() {
       </ul>}
     </form>}
     {error && <p role="alert" className="workspace-error">{error}{!account && <> <button type="button" className="staff-button" onClick={() => { setError(''); setAttempt((n) => n + 1); }}>Retry</button></>}</p>}
-    {status && <p role="status">{status}</p>}
   </section>;
 }

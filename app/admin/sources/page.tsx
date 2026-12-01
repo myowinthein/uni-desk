@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { downloadCsv } from '@/lib/csv-export';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
@@ -150,6 +151,7 @@ function SourcePreview({ src }: { src: SourceEntry }) {
 }
 
 export default function SourcesPage() {
+  const showToast = useToast();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [sources, setSources] = useState<SourceEntry[]>([]);
@@ -157,7 +159,6 @@ export default function SourcesPage() {
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading'>('idle');
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [actionStatus, setActionStatus] = useState('');
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [viewSource, setViewSource] = useState<SourceEntry | null>(null);
@@ -200,7 +201,6 @@ export default function SourcesPage() {
     const file = e.target.files?.[0];
     if (!file || isBusy) return;
     setActionError('');
-    setActionStatus('');
 
     if (sources.some((s) => s.filename === file.name)) {
       setActionError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
@@ -237,12 +237,12 @@ export default function SourcesPage() {
       const updated = await resp.json() as SourceEntry[];
       if (!Array.isArray(updated)) throw new Error('Invalid source list');
       setSources(updated);
-      setActionStatus(`${file.name} uploaded.`);
+      showToast(`${file.name} uploaded.`);
     } catch {
       if (uploading) {
         const latest = await loadSources();
         if (latest?.some((source) => source.filename === file.name)) {
-          setActionStatus(`${file.name} uploaded.`);
+          showToast(`${file.name} uploaded.`);
         } else {
           setActionError(`Could not confirm the upload of ${file.name}. Check the source list before trying again.`);
         }
@@ -271,7 +271,6 @@ export default function SourcesPage() {
     }
     setRemovingId(id);
     setActionError('');
-    setActionStatus('');
     try {
       const resp = await fetch(`/api/sources/${id}`, { method: 'DELETE' });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
@@ -279,7 +278,7 @@ export default function SourcesPage() {
       const updated = await resp.json() as SourceEntry[];
       if (!Array.isArray(updated)) throw new Error('Invalid source list');
       setSources(updated);
-      setActionStatus(`Removed ${filename}.`);
+      showToast(`Removed ${filename}.`);
       headingRef.current?.focus();
     } catch {
       setActionError(`Could not confirm removal of ${filename}. Check the source list before trying again.`);
@@ -323,7 +322,6 @@ export default function SourcesPage() {
         <div className="sources-workbench">
           <section className="sources-browser" aria-label="Source files">
             {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
-            <p className={actionStatus ? 'staff-inline-status' : 'sr-only'} role="status">{actionStatus}</p>
 
             {loadError && (
               <div className="staff-inbox-state" role="alert">

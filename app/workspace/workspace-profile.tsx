@@ -2,27 +2,27 @@
 
 import { useId, useState } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import { workspaceApi } from './client-api';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
 
 export function WorkspaceProfile({ profile, onSave }: {
   profile: WorkspaceData['profile']; onSave: (data: WorkspaceData) => void;
 }) {
+  const showToast = useToast();
   const [name, setName] = useState(profile.displayName ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
   const nameId = useId();
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError('');
-    setStatus('');
     try {
       const data = await workspaceApi<WorkspaceData>('/profile', { method: 'PUT', body: { displayName: name } });
       onSave(data);
-      setStatus('Profile saved.');
+      showToast('School profile saved.');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your profile.');
     } finally {
@@ -44,7 +44,6 @@ export function WorkspaceProfile({ profile, onSave }: {
           {profile.displayName ? 'Save profile' : 'Open School Workspace'}
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}
-        <p role="status">{status}</p>
       </form>
     </section>
   );

@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
 import { PendingButton } from '@/app/components/PendingButton';
+import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { workspaceApi } from './client-api';
 
 export function WorkspaceLifetime({ lifetime, onUpdate }: {
   lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
 }) {
   const router = useRouter();
+  const showToast = useToast();
   const dialog = useRef<HTMLDialogElement>(null);
   const keepWorkspace = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState<number | null>(null);
@@ -43,6 +45,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     try {
       const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH' });
       onUpdate(next);
+      showToast('Workspace extended.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not extend the workspace.');
     } finally {
@@ -65,6 +68,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     setEndError('');
     try {
       await workspaceApi('/temporary', { method: 'DELETE' });
+      if (!startAnother) showToastOnNextPage('Workspace ended.');
       window.location.replace(startAnother ? '/workspace/start' : '/');
     } catch (failure) {
       setEndError(failure instanceof Error ? failure.message : 'Could not end this workspace. Try again.');

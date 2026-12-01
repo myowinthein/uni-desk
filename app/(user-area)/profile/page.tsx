@@ -4,19 +4,20 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useToast } from '@/app/components/ToastProvider';
 import type { LeadData } from '@/lib/types';
 import { useUserArea } from '../UserAreaContext';
 
 function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profile: LeadData | null; onSave: (lead: LeadData) => void }) {
+  const showToast = useToast();
   const [name, setName] = useState(profile?.name ?? 'Jamie');
   const [program, setProgram] = useState(profile?.programOfInterest ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true); setError(''); setSaved(false);
+    setBusy(true); setError('');
     try {
       const response = await fetch(`/api/guest/${guestId}/lead`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -25,7 +26,7 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
       onSave(payload);
-      setSaved(true);
+      showToast('Profile saved.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save your profile.');
     } finally { setBusy(false); }
@@ -36,14 +37,13 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
       <h1>Your profile</h1>
       <p>Use a sample name. Staff can see these details alongside your public chats.</p>
       <form className="workspace-form workspace-profile-form" onSubmit={save}>
-        <label>Display name<input required maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>
-        <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => { setProgram(event.target.value); setSaved(false); }} /></label>
+        <label>Display name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => setProgram(event.target.value)} /></label>
         <div className="workspace-actions">
           <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
           <Link href="/chat">Back to chat</Link>
         </div>
         {error && <p className="workspace-error" role="alert">{error}</p>}
-        {saved && <p role="status">Profile saved.</p>}
       </form>
     </section>
   </main>;

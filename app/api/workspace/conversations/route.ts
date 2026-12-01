@@ -8,9 +8,9 @@ export async function POST(request: NextRequest) {
   return withWorkspace(request, async (ownerId) => {
     const body = await workspaceBody(request);
     if (body?.fromGuest === true) {
-      const id = await copyLatestGuestChat(request, ownerId);
+      const result = await copyLatestGuestChat(request, ownerId);
       await publishWorkspace(ownerId);
-      return workspaceJson({ id }, 201);
+      return workspaceJson(result, 201);
     }
     const conversation = await createWorkspaceConversation(ownerId);
     await publishWorkspace(ownerId);

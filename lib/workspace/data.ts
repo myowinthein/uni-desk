@@ -84,7 +84,7 @@ export async function copyLatestGuestChat(request: NextRequest, ownerId: string)
         [ownerId, guestSessionId],
       );
       if (!existing.rowCount) throw new WorkspaceError('This guest chat is unavailable to import.', 409);
-      return existing.rows[0].id;
+      return { id: existing.rows[0].id, copied: false };
     }
 
     const rows = messages.map((message) => ({
@@ -97,7 +97,7 @@ export async function copyLatestGuestChat(request: NextRequest, ownerId: string)
        ORDER BY position`,
       [ownerId, id, JSON.stringify(rows)],
     );
-    return id;
+    return { id, copied: true };
   });
 }
 
