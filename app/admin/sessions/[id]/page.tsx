@@ -6,9 +6,10 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
+import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
-import { toolbarBtnStyle } from '@/lib/ui-styles';
 import { useEventSource } from '@/lib/use-event-source';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
@@ -201,10 +202,6 @@ function AdminThread({ id }: { id: string }) {
     } catch { setActionError('Could not end this conversation. Try again.'); }
   }
 
-  const roleLabel: Record<SessionMessage['role'], string> = {
-    guest: 'Guest', ai: 'Uni Desk · AI assistant', admin: 'You · Staff',
-  };
-
   return (
     <main className="staff-thread">
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
@@ -214,7 +211,10 @@ function AdminThread({ id }: { id: string }) {
         </div>
         {snapshotState === 'ready' && (
           <div className="staff-thread-actions">
-            <span className="staff-status" data-mode={mode}>{staffModeLabel[mode]}</span>
+            <span className="staff-status" data-mode={mode} role="status">{staffModeLabel[mode]}</span>
+            {messages.length > 0 && <button type="button" className="staff-button" disabled={summarizing || sending || changingMode} onClick={summarize}>
+              {summarizing && <SpinnerIcon />}{summarizing ? 'Summarizing…' : 'Summary'}
+            </button>}
             {mode !== 'ended' && (
               <button type="button" disabled={changingMode || sending}
                 className={`staff-button${mode === 'requested' ? ' staff-accept' : ''}`}
@@ -243,10 +243,7 @@ function AdminThread({ id }: { id: string }) {
           {messages.map((msg) => (
             <div key={`${msg.timestamp}-${msg.role}`} className="staff-thread-row" data-role={msg.role}>
               <div className="chat-message desk-message">
-                <div className="desk-message-role">
-                  {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
-                  {roleLabel[msg.role]}
-                </div>
+                <ChatMessageIdentity role={msg.role} guestLabel="Guest" />
                 {msg.role === 'ai' ? (
                   <div className="md-body"><ReferenceMarkdown>{msg.text}</ReferenceMarkdown></div>
                 ) : msg.text}
@@ -260,13 +257,13 @@ function AdminThread({ id }: { id: string }) {
       {confirmEnd && <ConfirmEndChat onCancel={() => setConfirmEnd(false)} onConfirm={endChat} />}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
 
-      <div className="desk-composer staff-composer">
-        {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
-        <span role="status" className="sr-only">{actionStatus}</span>
+      {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
+      <span role="status" className="sr-only">{actionStatus}</span>
+      {mode !== 'ended' && <div className="desk-composer staff-composer">
         <div className="staff-reply-row">
           <textarea
             ref={textareaRef}
-            placeholder={mode === 'human' ? 'Reply to guest…' : mode === 'ended' ? 'Conversation ended' : 'Take over to reply'}
+            placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
             value={inputText}
             aria-label="Reply as admin"
             aria-describedby="staff-reply-keys admin-message-limit"
@@ -299,36 +296,7 @@ function AdminThread({ id }: { id: string }) {
         <span id="staff-reply-keys" className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
         <MessageLengthHint id="admin-message-limit" value={inputText} composing={composing} />
 
-        {/* Toolbar */}
-        <div className="chat-toolbar">
-          <button
-            onClick={summarize}
-            disabled={summarizing || !messages.length}
-            style={{ ...toolbarBtnStyle, opacity: summarizing ? 0.6 : 1, cursor: summarizing ? 'not-allowed' : 'pointer' }}
-          >
-            {summarizing ? (
-              <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="animate-spin" aria-hidden="true">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                </svg>
-                Summarizing…
-              </>
-            ) : (
-              <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-                Summary
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      </div>}
     </main>
   );
 }

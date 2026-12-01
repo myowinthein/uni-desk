@@ -381,16 +381,12 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       <ChatInput
         inputText={inputText}
         isLoading={isLoading}
-        summarizing={summarizing}
-        hasMessages={isPersisted && messages.length > 0}
         selectedModel={selectedModel}
         mode={mode}
         textareaRef={textareaRef}
         onInputChange={setInputText}
         onSend={sendMessage}
         onModelSelect={setSelectedModel}
-        onSummarize={summarize}
-        onNewChat={() => setPendingSession('new')}
       />
     </>
   );

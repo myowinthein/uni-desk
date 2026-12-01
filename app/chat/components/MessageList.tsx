@@ -33,27 +33,6 @@ export const MessageList = memo(function MessageList({
           {staffHref && <> <Link href={staffHref}>Open Staff View</Link> to accept the request.</>}
         </div>
       )}
-      {mode === 'human' && (
-        <div className="desk-banner" data-tone="human">
-          You are now chatting with a support agent.
-        </div>
-      )}
-      {mode === 'ended' && (
-        <div
-          style={{
-            flexShrink: 0,
-            background: 'var(--bg-surface)',
-            borderBottom: '1px solid var(--border)',
-            padding: '8px 20px',
-            fontSize: 13,
-            color: 'var(--text-4)',
-            textAlign: 'center',
-          }}
-        >
-          This conversation has ended.
-        </div>
-      )}
-
       <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : pendingStatus === 'thinking' ? 'AI is preparing a reply' : ''}</div>
       <div
         ref={showWelcome ? undefined : historyRef}

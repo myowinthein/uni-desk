@@ -5,15 +5,12 @@ import type { RefObject } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { MODELS, type ModelId } from '../constants';
 import { toolbarBtnStyle } from '@/lib/ui-styles';
-import { SpinnerIcon } from './SpinnerIcon';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
 
 interface ChatInputProps {
   inputText: string;
   isLoading: boolean;
-  summarizing: boolean;
-  hasMessages: boolean;
   selectedModel?: ModelId;
   defaultModelLabel?: string;
   mode: SessionMode;
@@ -21,16 +18,11 @@ interface ChatInputProps {
   onInputChange: (value: string) => void;
   onSend: () => void;
   onModelSelect: (model?: ModelId) => void;
-  onSummarize: () => void;
-  onNewChat?: () => void;
-  onResume?: () => void;
 }
 
 export function ChatInput({
   inputText,
   isLoading,
-  summarizing,
-  hasMessages,
   selectedModel,
   defaultModelLabel = 'Default model',
   mode,
@@ -38,9 +30,6 @@ export function ChatInput({
   onInputChange,
   onSend,
   onModelSelect,
-  onSummarize,
-  onNewChat,
-  onResume,
 }: ChatInputProps) {
   const modelId = useId();
   const [modelOpen, setModelOpen] = useState(false);
@@ -72,50 +61,7 @@ export function ChatInput({
     onSend();
   };
 
-  if (mode === 'ended' && onResume) {
-    return (
-      <div className="desk-composer">
-        <div className="chat-toolbar" aria-label="Ended conversation actions">
-          <button type="button" className="workspace-button" disabled={isLoading || summarizing} onClick={onResume}>
-            {isLoading && !summarizing && <SpinnerIcon />}
-            {isLoading && !summarizing ? 'Resuming…' : 'Resume chat'}
-          </button>
-          {hasMessages && <button type="button" className="workspace-button" disabled={isLoading || summarizing} onClick={onSummarize}>
-            {summarizing && <SpinnerIcon />}
-            {summarizing ? 'Summarizing…' : 'Summarize'}
-          </button>}
-        </div>
-      </div>
-    );
-  }
-
-  if (mode === 'ended') {
-    return (
-      <div
-        style={{
-          flexShrink: 0,
-          borderTop: '1px solid var(--border)',
-          padding: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 12,
-          background: 'var(--bg-surface)',
-        }}
-      >
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-4)' }}>
-          This conversation has ended.
-        </p>
-        {hasMessages && <button type="button" className="workspace-button" onClick={onSummarize} disabled={summarizing}>{summarizing ? 'Summarizing…' : 'Summarize'}</button>}
-        <button
-          onClick={onNewChat}
-          className="desk-primary"
-        >
-          Start new conversation →
-        </button>
-      </div>
-    );
-  }
+  if (mode === 'ended') return null;
 
   return (
     <div className="desk-composer">

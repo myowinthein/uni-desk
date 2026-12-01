@@ -1061,6 +1061,13 @@ a:where(:hover) {
   height: 1rem;
 }
 
+.desk-message-role .desk-staff-icon {
+  display: block;
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .desk-composer {
   display: flex;
   flex-shrink: 0;

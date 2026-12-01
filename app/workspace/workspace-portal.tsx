@@ -186,17 +186,16 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
 
   if (!staff) return <>
     <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
-      summarizing={summarizing} ending={busy === 'end'} onSummarize={summarize}
+      summarizing={summarizing} ending={busy === 'end'} resuming={busy === 'resume'} onSummarize={summarize}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
-      onEnd={() => void changeMode('end')} />
+      onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
     <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined} summarizing={summarizing} hasMessages={hasMessages}
+    <ChatInput inputText={draft} isLoading={busy !== undefined}
       selectedModel={model} defaultModelLabel="Workspace default" mode={mode} textareaRef={draftRef} onInputChange={draft => update({ draft })} onSend={send}
-      onModelSelect={model => update({ model })}
-      onSummarize={summarize} onResume={() => changeMode('resume')} />
+      onModelSelect={model => update({ model })} />
   </>;
 
   return (
@@ -208,7 +207,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
         </div>
         <div className="workspace-actions" aria-label="Conversation actions">
           {hasMessages && !readOnly && <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={summarize}>
-            {summarizing ? 'Summarizing…' : 'Summarize'}
+            {summarizing && <SpinnerIcon />}{summarizing ? 'Summarizing…' : 'Summary'}
           </button>}
           {!readOnly && mode !== 'ended' && <>
             <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
