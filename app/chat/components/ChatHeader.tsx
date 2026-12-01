@@ -25,7 +25,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending
   return <header className="desk-chat-header">
     <div className="desk-chat-identity">
       <div className="desk-chat-heading">
-        <h1>{title}</h1>
+        <h1 title={title}>{title}</h1>
         <span className="staff-status" data-mode={mode} role="status">{labels[mode]}</span>
       </div>
       {mode !== 'ended' && modelSelector}
