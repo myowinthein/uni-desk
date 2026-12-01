@@ -1233,13 +1233,17 @@ a:where(:hover) {
 .desk-section-menu-actions .desk-scope { flex-basis: 100%; }
 .desk-section-menu-actions .desk-scope select { width: 100%; max-width: 100%; }
 .desk-section-menu .desk-menu-toggle { display: none; }
-.desk-nav { justify-content: flex-start; gap: 0.25rem; }
-.desk-nav-actions { margin-inline-start: auto; }
+.desk-nav {
+  display: grid;
+  grid-template-areas: "brand session navigation";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.375rem clamp(0.5rem, 2vw, 1.25rem);
+}
+.desk-nav > :is(.desk-nav-home, .staff-brand) { grid-area: brand; }
+.desk-nav-actions { grid-area: navigation; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 0; }
+.desk-nav-session { grid-area: session; min-width: 0; }
 .desk-nav .nav-link { border-radius: 0.5rem; color: var(--text-2); min-height: 44px; }
 .desk-nav .nav-link:hover { color: var(--accent); text-decoration: none; }
-.desk-nav-actions .workspace-lifetime { margin: 0; padding: 0; border: 0; }
-.desk-nav-actions .workspace-lifetime > p { margin: 0; font-size: 0.8125rem; }
-.desk-nav-actions .workspace-lifetime button { display: inline-flex; align-items: center; gap: 0.375rem; }
 .desk-message-row[data-role='guest'] .desk-message-role { color: inherit; }
 .desk-chat-header { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 0.75rem; min-height: var(--conversation-header-height); padding: 0.5rem clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); background: var(--bg); }
 .desk-chat-identity { display: grid; gap: 0.375rem; min-width: 0; max-width: 100%; }
@@ -1268,8 +1272,9 @@ a:where(:hover) {
   .desk-section-menu-content { padding-block: 0.75rem; }
   .desk-section-menu[data-open='false'] .desk-section-menu-content { display: none; }
   .desk-section-menu .desk-menu-toggle { display: inline-flex; }
-  .desk-nav-actions { margin-inline-start: 0; }
-  .desk-nav-actions .workspace-lifetime { flex-basis: 100%; }
+  .desk-nav { display: flex; justify-content: space-between; }
+  .desk-nav-actions { margin-inline-start: auto; }
+  .desk-nav-session { flex: 1 1 100%; border-block-start: 1px solid var(--border); padding-block-start: 0.375rem; }
   .desk-chat-header { padding-block: 0.625rem; }
   .desk-chat-identity { flex-basis: 100%; }
   .desk-chat-header > .chat-toolbar { margin-inline-start: 0; }

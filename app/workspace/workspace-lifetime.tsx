@@ -81,13 +81,8 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         {busy === 'extend' && <SpinnerIcon />}
         {busy === 'extend' ? 'Extending…' : 'Extend 1 hr'}
       </button>}
-      <details className="workspace-session-options">
-        <summary>Session options</summary>
-        <div className="workspace-session-menu">
-          <p>Use sample data. Access can last up to four hours. Expired data is removed during cleanup.</p>
-          <button type="button" className="workspace-button" disabled={busy !== null} onClick={() => dialog.current?.showModal()}>Start fresh</button>
-        </div>
-      </details>
+      <button type="button" className="workspace-session-restart" aria-haspopup="dialog"
+        disabled={busy !== null} onClick={() => dialog.current?.showModal()}>Start fresh</button>
       {minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
         {canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your four-hour workspace limit is approaching.'}
       </span>}

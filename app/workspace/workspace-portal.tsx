@@ -500,12 +500,10 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           { href: href('profile'), label: 'Profile', current: section === 'profile' },
           { href: staffHref, label: 'Staff View' },
         ]}
-        actions={<>
-          {data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
-            setData(current => current ? { ...current, lifetime } : current);
-          }} />}
-          {workspaceId && <WorkspaceSwitcher selected={workspaceId} />}
-        </>} />}
+        session={data && !workspaceId ? <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
+          setData(current => current ? { ...current, lifetime } : current);
+        }} /> : undefined}
+        actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
     >
       {workspaceId && <div className="desk-workspace-status">
         <p><strong>{data?.profile.displayName ?? 'School Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>

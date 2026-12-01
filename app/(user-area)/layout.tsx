@@ -8,7 +8,7 @@ import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { GuestLifetime } from './guest-lifetime';
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { sessions, sessionsLoaded, activeSessionId, lead, setPendingSession, expired } = useUserArea();
+  const { sessions, sessionsLoaded, activeSessionId, lead, setPendingSession, lifetime, expired } = useUserArea();
   const router = useRouter();
   const pathname = usePathname();
   const isChat = pathname === '/chat';
@@ -22,7 +22,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <DeskShell sidebar={!expired && <ChatSidebar
       sessions={sessions} sessionId={isChat ? activeSessionId : null} name={lead?.name}
       loading={!sessionsLoaded} onNewChat={() => openChat('new')} onSwitchSession={openChat}
-    />} navigation={<DeskNavigation home="/" actions={<GuestLifetime />} links={[
+    />} navigation={<DeskNavigation home="/" session={lifetime ? <GuestLifetime /> : undefined} links={[
       { href: '/chat', label: 'Chat', current: isChat },
       { href: '/profile', label: 'Profile', current: pathname === '/profile' },
       { href: '/workspace', label: 'School Workspace' },
