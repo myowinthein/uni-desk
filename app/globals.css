@@ -1187,10 +1187,11 @@ a:where(:hover) {
 }
 
 .desk-saved-summary {
-  width: min(100%, 46rem);
+  width: min(100%, 42rem);
   min-width: 0;
-  padding-block: 0.875rem;
-  border-block: 1px solid var(--border);
+  padding: 1rem clamp(0.875rem, 2vw, 1.25rem);
+  border-radius: 0.5rem;
+  background: var(--info-bg);
   color: var(--text);
   font-size: 0.9375rem;
   line-height: 1.55;
@@ -1199,7 +1200,8 @@ a:where(:hover) {
 
 .desk-saved-summary .desk-message-role {
   margin-bottom: 0.5rem;
-  color: var(--text-2);
+  color: var(--info-text);
+  font-size: 0.875rem;
 }
 
 .desk-message-role {
