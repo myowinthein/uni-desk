@@ -118,7 +118,7 @@ export default function DeveloperGuide() {
           <details className={styles.disclosure}>
             <summary>Optional School Workspace setup</summary>
             <div className={styles.detailBody}>
-              <p>For a new PostgreSQL database, apply <code>db/001-demo-workspaces.sql</code>, then <code>db/002-temporary-workspaces.sql</code>. Then apply <code>db/003-workspace-preferences.sql</code> for student profiles and workspace model settings. Existing databases need only unapplied migrations.</p>
+              <p>Apply the SQL files in <code>db/</code> in order. Existing databases need only unapplied migrations. Migration <code>004-workspace-conversation-model.sql</code> saves model overrides for individual chats.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
                 <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>

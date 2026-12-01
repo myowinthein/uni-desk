@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { isModel, type ModelId } from '@/app/chat/constants';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
@@ -17,7 +18,7 @@ export async function createWorkspaceConversation(ownerId: string) {
     const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [ownerId]);
     if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
     const { rows: [empty] } = await client.query<WorkspaceConversation>(
-      `SELECT ${conversationColumns} FROM workspace_conversation c
+      `SELECT ${conversationColumns}, to_jsonb(c)->>'gemini_model' AS "geminiModel" FROM workspace_conversation c
        WHERE workspace_id = $1 AND mode <> 'ended'
          AND NOT EXISTS (SELECT 1 FROM workspace_message m WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id)
        ORDER BY updated_at DESC LIMIT 1`,
@@ -34,13 +35,14 @@ export async function createWorkspaceConversation(ownerId: string) {
        VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
       [randomUUID(), ownerId],
     );
-    return { ...conversation, messageCount: 0, preview: null };
+    return { ...conversation, geminiModel: null, messageCount: 0, preview: null };
   });
 }
 
 export async function getWorkspaceThread(ownerId: string, id: string): Promise<WorkspaceThread> {
   const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[] }>(
     `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
+      to_jsonb(c)->>'gemini_model' AS "geminiModel",
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', m.id, 'role', m.role, 'text', m.body, 'timestamp', m.created_at,
@@ -54,8 +56,19 @@ export async function getWorkspaceThread(ownerId: string, id: string): Promise<W
     [ownerId, id],
   );
   if (!thread) throw new WorkspaceError('Conversation not found.', 404);
-  const { messages, ...conversation } = thread;
-  return { conversation: { ...conversation, messageCount: messages.length, preview: messages.at(-1)?.kind === 'summary' ? 'Conversation summary' : messages.at(-1)?.text ?? null }, messages };
+  const { messages, geminiModel, ...conversation } = thread;
+  return { conversation: { ...conversation, geminiModel: isModel(geminiModel) ? geminiModel : null, messageCount: messages.length, preview: messages.at(-1)?.kind === 'summary' ? 'Conversation summary' : messages.at(-1)?.text ?? null }, messages };
+}
+
+export async function setWorkspaceConversationModel(ownerId: string, id: string, model: ModelId | null) {
+  // Keep the turn revision unchanged so a model change cannot discard an in-flight reply.
+  const result = await workspacePool().query(
+    `UPDATE workspace_conversation SET gemini_model = $3,
+       updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
+     WHERE workspace_id = $1 AND id = $2`,
+    [ownerId, id, model],
+  );
+  if (!result.rowCount) throw new WorkspaceError('Conversation not found.', 404);
 }
 
 export async function setWorkspaceEnded(ownerId: string, id: string, ended: boolean) {
@@ -179,7 +192,7 @@ export async function saveWorkspaceAnswer(ownerId: string, id: string, revision:
        VALUES ($1, $2, $3, 'ai', $4, $5)`,
       [randomUUID(), ownerId, id, text, JSON.stringify(sources)],
     );
-    await client.query('UPDATE workspace_conversation SET updated_at = now() WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
+    await client.query('UPDATE workspace_conversation SET updated_at = GREATEST(updated_at, clock_timestamp()) WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
     return true;
   });
 }

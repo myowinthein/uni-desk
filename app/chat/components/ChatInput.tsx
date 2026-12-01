@@ -13,6 +13,8 @@ interface ChatInputProps {
   isLoading: boolean;
   selectedModel?: ModelId;
   defaultModelLabel?: string;
+  modelLabel?: string;
+  savingModel?: boolean;
   mode: SessionMode;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
@@ -25,6 +27,8 @@ export function ChatInput({
   isLoading,
   selectedModel,
   defaultModelLabel = 'Default model',
+  modelLabel,
+  savingModel = false,
   mode,
   textareaRef,
   onInputChange,
@@ -128,9 +132,12 @@ export function ChatInput({
           }}
         >
           <button
+            type="button"
             ref={modelToggleRef}
             aria-expanded={modelOpen}
-            onClick={() => setModelOpen((p) => !p)}
+            aria-disabled={isLoading || undefined}
+            aria-busy={savingModel || undefined}
+            onClick={() => { if (!isLoading) setModelOpen((p) => !p); }}
             style={{
               ...toolbarBtnStyle,
               borderColor: modelOpen ? 'var(--text-3)' : 'var(--field-border)',
@@ -142,17 +149,18 @@ export function ChatInput({
               <circle cx="12" cy="12" r="3" />
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
             </svg>
-            {selectedModel ?? defaultModelLabel}
+            {savingModel ? 'Saving model…' : [modelLabel, selectedModel ?? defaultModelLabel].filter(Boolean).join(' · ')}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
           {modelOpen && (
             <fieldset className="chat-model-popover chat-model-options">
-              <legend className="sr-only">Gemini model</legend>
+              <legend className="sr-only">{modelLabel ?? 'Gemini model'}</legend>
               {[undefined, ...MODELS].map(model => (
                 <label key={model ?? 'default'} className="chat-model-option">
                   <input type="radio" name={modelId} value={model ?? 'default'}
+                    disabled={isLoading}
                     checked={model === selectedModel}
                     onChange={() => onModelSelect(model)}
                     onClick={() => {

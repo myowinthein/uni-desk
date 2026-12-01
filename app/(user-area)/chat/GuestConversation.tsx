@@ -6,13 +6,15 @@ import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { getDeviceInfo, type DeviceInfo } from '@/lib/device-info';
 import { useEventSource } from '@/lib/use-event-source';
 import type { SessionMessage, SessionMode } from '@/lib/types';
-import { type ModelId, type SessionRow } from '@/app/chat/constants';
+import { isModel, type ModelId, type SessionRow } from '@/app/chat/constants';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { messageTooLong } from '@/lib/message-limits';
 import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
+
+const guestModelStorageKey = 'uni-desk:guest-model';
 
 export default function GuestConversation({ guestId }: { guestId: string }) {
   const {
@@ -58,6 +60,25 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   useEffect(() => {
     setDeviceInfo(getDeviceInfo());
   }, []);
+
+  useEffect(() => {
+    try {
+      const [storedGuest, model] = (sessionStorage.getItem(guestModelStorageKey) ?? '').split(':');
+      if (storedGuest === guestId && isModel(model)) setSelectedModel(model);
+    } catch {
+      // The selector still works for this visit when browser storage is unavailable.
+    }
+  }, [guestId]);
+
+  function selectModel(model?: ModelId) {
+    setSelectedModel(model);
+    try {
+      if (model) sessionStorage.setItem(guestModelStorageKey, `${guestId}:${model}`);
+      else sessionStorage.removeItem(guestModelStorageKey);
+    } catch {
+      // The choice remains available in memory.
+    }
+  }
 
   // Session initialization + pendingSession handling
   useEffect(() => {
@@ -382,11 +403,12 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         inputText={inputText}
         isLoading={isLoading}
         selectedModel={selectedModel}
+        modelLabel="Session model"
         mode={mode}
         textareaRef={textareaRef}
         onInputChange={setInputText}
         onSend={sendMessage}
-        onModelSelect={setSelectedModel}
+        onModelSelect={selectModel}
       />
     </>
   );

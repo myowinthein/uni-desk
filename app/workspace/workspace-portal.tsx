@@ -11,7 +11,7 @@ import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ConversationEndAction } from '@/app/chat/components/ConversationEndAction';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { MessageList } from '@/app/chat/components/MessageList';
-import type { ModelId } from '@/app/chat/constants';
+import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
@@ -45,10 +45,9 @@ const sections = [
 type ChatAction = 'request' | 'join' | 'leave' | 'end' | 'resume';
 type ChatState = {
   draft: string;
-  model?: ModelId;
   outgoing?: WorkspaceMessage;
   retry?: { requestId: string; text: string };
-  busy?: 'message' | 'summary' | ChatAction;
+  busy?: 'message' | 'summary' | 'model' | ChatAction;
   error: string;
 };
 const emptyChatState: ChatState = { draft: '', error: '' };
@@ -67,10 +66,11 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
 }) {
   const { conversation } = thread;
-  const { outgoing, draft, model, busy, error, retry } = state;
+  const { outgoing, draft, busy, error, retry } = state;
   const messages = outgoing && !thread.messages.some(message => message.clientMessageId === outgoing.clientMessageId)
     ? [...thread.messages, outgoing] : thread.messages;
   const { id, mode } = conversation;
+  const model = isModel(conversation.geminiModel) ? conversation.geminiModel : undefined;
   const summarizing = busy === 'summary';
   const hasMessages = thread.messages.some(message => message.kind !== 'summary');
   const [composing, setComposing] = useState(false);
@@ -134,7 +134,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
       } });
       if (draftRef.current) draftRef.current.style.height = 'auto';
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        workspaceId, assistToken, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text, model },
+        workspaceId, assistToken, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text },
       });
       onThread(latest);
       update({ retry: undefined, outgoing: undefined });
@@ -173,11 +173,33 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
     followLatest();
     try {
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        workspaceId, assistToken, method: 'POST', body: { action: 'summarize', model },
+        workspaceId, assistToken, method: 'POST', body: { action: 'summarize' },
       });
       onThread(latest);
     } catch (failure) {
       update({ error: failure instanceof Error ? failure.message : 'Could not save a summary.' });
+    } finally {
+      lock.delete(id);
+      update({ busy: undefined });
+    }
+  }
+
+  async function saveModel(next?: ModelId) {
+    if (lock.has(id) || readOnly || next === model) return;
+    const requestedModel = next ?? null;
+    lock.add(id);
+    update({ busy: 'model', error: '' });
+    try {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
+        workspaceId, assistToken, method: 'POST', body: { action: 'model', model: requestedModel },
+      });
+      onThread(latest);
+    } catch {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      if (latest) onThread(latest);
+      if (!latest || latest.conversation.geminiModel !== requestedModel) {
+        update({ error: 'Could not save the chat model. Try again.' });
+      }
     } finally {
       lock.delete(id);
       update({ busy: undefined });
@@ -193,9 +215,9 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined}
+    <ChatInput inputText={draft} isLoading={busy !== undefined} savingModel={busy === 'model'}
       selectedModel={model} defaultModelLabel="Workspace default" mode={mode} textareaRef={draftRef} onInputChange={draft => update({ draft })} onSend={send}
-      onModelSelect={model => update({ model })} />
+      onModelSelect={saveModel} />
   </>;
 
   return (
