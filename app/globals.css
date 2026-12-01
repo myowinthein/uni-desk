@@ -184,7 +184,7 @@ body {
   outline-offset: 2px;
 }
 
-:where(button:not(.source-file-select, .workspace-session-end),
+:where(button:not(.source-file-select),
   input:not([type="checkbox"], [type="radio"]), select, textarea,
   .workspace-button, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
   outline-offset: var(--border-focus-offset);
@@ -1376,7 +1376,6 @@ a:where(:hover) {
   max-width: 100%;
   text-align: center;
 }
-.desk-nav-actions > .nav-link + .desk-view-switch { margin-inline-start: 0.5rem; }
 .desk-nav .desk-view-switch:is(:hover, :active) {
   background: var(--bg-hover);
   color: var(--text);
@@ -1452,7 +1451,7 @@ a:where(:hover) {
   .desk-chat-heading .staff-status, .desk-chat-identity .chat-model-control { flex: none; }
 }
 @media (width <= 64rem) {
-  .desk-nav-section-links { display: none; }
+  .desk-nav-section-links[data-collapse] { display: none; }
   .desk-nav-sections-menu { display: block; }
 }
 @media (width <= 52rem) {
@@ -1477,11 +1476,5 @@ a:where(:hover) {
   .desk-workspace-nav .desk-nav-actions { margin-inline-start: 0; }
 }
 @media (width <= 26rem) {
-  .desk-nav-actions:has(> .nav-link + .desk-view-switch) { flex-basis: 100%; gap: 0.1875rem; }
-  .desk-nav-actions > .nav-link + .desk-view-switch {
-    margin-inline-start: 0.375rem;
-    padding-inline: 0.375rem;
-    font-size: 0.8125rem;
-  }
   .desk-workspace-nav .desk-view-switch { padding-inline: .375rem; font-size: .8125rem; }
 }

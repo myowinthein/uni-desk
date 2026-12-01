@@ -508,7 +508,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const sessions = (data?.conversations ?? []).map(({ id, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview, createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
-  const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} compact={staff} onUpdate={lifetime => {
+  const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
     setData(current => current ? { ...current, lifetime } : current);
   }} />;
 
@@ -516,11 +516,14 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   return (
     <DeskShell staff={staff}
-      sidebar={(!staff || section === 'chats') && <ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
+      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected} name={staff ? data?.profile.displayName : data?.student.name}
         loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
-        workspaceSections={staff ? { waiting: sessions.filter(session => session.mode === 'requested').length } : undefined}
+        workspaceSections={{
+          collapseOnMobile: staff,
+          waiting: staff ? sessions.filter(session => session.mode === 'requested').length : undefined,
+        }}
         links={staff
           ? sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))
           : [
@@ -530,8 +533,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         viewSwitch={workspaceId ? undefined : staff
           ? { href: studentHref, label: 'Switch to student view' }
           : { href: staffHref, label: 'Switch to staff view' }}
-        session={staff ? undefined : sessionControl}
-        sessionControl={staff ? sessionControl : undefined}
+        sessionControl={sessionControl}
         actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
     >
       {workspaceId && <div className="desk-workspace-status">

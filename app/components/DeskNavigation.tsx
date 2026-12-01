@@ -13,7 +13,7 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
   label?: string;
   actions?: ReactNode;
   session?: ReactNode;
-  workspaceSections?: { waiting: number };
+  workspaceSections?: { collapseOnMobile: boolean; waiting?: number };
   sessionControl?: ReactNode;
   brandInSidebar?: boolean;
 }) {
@@ -36,10 +36,10 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
         <span>Uni Desk{staff && <small> Staff</small>}</span>
       </Link>}
       {workspaceSections && <div className="desk-nav-sections">
-        <div className="desk-nav-section-links">{renderLinks()}</div>
-        <DeskNavDisclosure className="desk-nav-sections-menu" label={<>Sections{waitingBadge}</>}>
+        <div className="desk-nav-section-links" data-collapse={workspaceSections.collapseOnMobile || undefined}>{renderLinks()}</div>
+        {workspaceSections.collapseOnMobile && <DeskNavDisclosure className="desk-nav-sections-menu" label={<>Sections{waitingBadge}</>}>
           {renderLinks}
-        </DeskNavDisclosure>
+        </DeskNavDisclosure>}
       </div>}
       <div className="desk-nav-actions">
         {!workspaceSections && (staff ? <div className="staff-nav-links">{renderLinks()}</div> : renderLinks())}

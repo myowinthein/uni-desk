@@ -9,8 +9,8 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { workspaceApi } from './client-api';
 
-export function WorkspaceLifetime({ lifetime, onUpdate, compact = false }: {
-  lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void; compact?: boolean;
+export function WorkspaceLifetime({ lifetime, onUpdate }: {
+  lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
 }) {
   const router = useRouter();
   const showToast = useToast();
@@ -39,14 +39,14 @@ export function WorkspaceLifetime({ lifetime, onUpdate, compact = false }: {
     return () => clearInterval(timer);
   }, [expires, router]);
 
-  async function extend(close?: () => void) {
+  async function extend(close: () => void) {
     if (lock.current) return;
     lock.current = true;
     setBusy('extend');
     setError('');
     try {
       const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH' });
-      close?.();
+      close();
       onUpdate(next);
       showToast('Workspace extended.');
     } catch (failure) {
@@ -90,34 +90,27 @@ export function WorkspaceLifetime({ lifetime, onUpdate, compact = false }: {
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5h5" />
   </svg>;
 
-  const renderActions = (close?: () => void) => <>
-    {canExtend && <PendingButton className={compact ? 'desk-nav-menu-action' : 'workspace-button'} disabled={busy === 'end'}
-      pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend(close)}>Extend 1 hr</PendingButton>}
-    <button type="button" className={compact ? 'desk-nav-menu-action desk-nav-menu-danger' : 'workspace-session-end'}
-      aria-haspopup="dialog" disabled={busy !== null} onClick={() => {
-        close?.();
-        openEndDialog();
-      }}>End workspace</button>
-    {error && <p className="workspace-error" role={compact ? undefined : 'alert'}>{error}</p>}
-  </>;
-
   return (
     <section className="workspace-session" aria-label="Temporary workspace">
-      {compact ? <>
-        <DeskNavDisclosure className="workspace-countdown" contentKey={error}
-          accessibleName={`Workspace time, ${timeLabel}${busy === 'extend' ? ', extending' : error ? ', extension failed' : ''}`}
-          label={<>
-            {busy === 'extend' ? <SpinnerIcon /> : error ? <span className="workspace-countdown-error" aria-hidden="true">!</span> : clock}
-            <span className="workspace-countdown-full">{timeLabel}</span>
-            <span className="workspace-countdown-short">{shortTimeLabel}</span>
-          </>}>
-          {renderActions}
-        </DeskNavDisclosure>
-        {error && <span className="sr-only" role="alert">{error}</span>}
-      </> : <>
-        <p className="workspace-session-time">{clock}{timeLabel}</p>
-        {renderActions()}
-      </>}
+      <DeskNavDisclosure className="workspace-countdown" contentKey={error}
+        accessibleName={`Workspace time, ${timeLabel}${busy === 'extend' ? ', extending' : error ? ', extension failed' : ''}`}
+        label={<>
+          {busy === 'extend' ? <SpinnerIcon /> : error ? <span className="workspace-countdown-error" aria-hidden="true">!</span> : clock}
+          <span className="workspace-countdown-full">{timeLabel}</span>
+          <span className="workspace-countdown-short">{shortTimeLabel}</span>
+        </>}>
+        {close => <>
+          {canExtend && <PendingButton className="desk-nav-menu-action" disabled={busy === 'end'}
+            pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend(close)}>Extend 1 hr</PendingButton>}
+          <button type="button" className="desk-nav-menu-action desk-nav-menu-danger" aria-haspopup="dialog"
+            disabled={busy !== null} onClick={() => {
+              close();
+              openEndDialog();
+            }}>End workspace</button>
+          {error && <p className="workspace-error">{error}</p>}
+        </>}
+      </DeskNavDisclosure>
+      {error && <span className="sr-only" role="alert">{error}</span>}
       {minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
         {canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your four-hour workspace limit is approaching.'}
       </span>}
