@@ -1434,7 +1434,7 @@ a:where(:hover) {
 .desk-chat-header { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 0.75rem; min-height: var(--conversation-header-height); padding: 0.5rem clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); background: var(--bg); }
 .desk-chat-identity { min-width: 0; max-width: 100%; }
 .desk-chat-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; min-width: 0; }
-.desk-chat-header h1, .workspace-shell .desk-chat-header h1 { margin: 0; font: 700 1rem / 1.4 var(--font-sans), system-ui, sans-serif; overflow-wrap: anywhere; }
+.desk-chat-header .desk-chat-heading > :is(h1, h2) { margin: 0; font: 700 1rem / 1.4 var(--font-sans), system-ui, sans-serif; overflow-wrap: anywhere; }
 .desk-composer { gap: 0.75rem; border-top: 0; }
 .desk-composer-input { padding: 0.625rem; border: 1px solid var(--field-border); border-radius: 0.875rem; background: var(--bg-card); }
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
@@ -1447,7 +1447,7 @@ a:where(:hover) {
 @media (width > 52rem) {
   .desk-chat-identity { display: flex; flex: 1 1 20rem; align-items: center; gap: 0.75rem; }
   .desk-chat-heading { flex-wrap: nowrap; }
-  .desk-chat-heading h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-chat-heading > :is(h1, h2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desk-chat-heading .staff-status, .desk-chat-identity .chat-model-control { flex: none; }
 }
 @media (width <= 64rem) {
