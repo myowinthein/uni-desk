@@ -10,7 +10,7 @@ export function ShowcaseNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuId = useId();
-  const links = [['/', 'Guide'], ['/developers', 'Developers'], ['/chat', 'Guest chat'], ['/workspace', 'Workspace'], ['/admin', 'Admin']];
+  const links = [['/', 'Guide'], ['/developers', 'Developers']];
 
   return <div className={styles.headerMenu} data-open={open}>
     <button type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
