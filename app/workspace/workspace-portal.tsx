@@ -9,7 +9,7 @@ import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
-import { ConversationEndAction } from '@/app/chat/components/ConversationEndAction';
+import { ChatMoreActions } from '@/app/chat/components/ChatMoreActions';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
@@ -236,9 +236,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
           <h2 id="workspace-thread-title">{conversation.title}</h2>
           <span className="workspace-mode" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
-        <div className="workspace-actions" aria-label="Conversation actions">
-          {hasMessages && !readOnly && <PendingButton className="workspace-button" disabled={busy !== undefined}
-            pending={summarizing} pendingLabel="Summarizing…" onClick={summarize}>Summary</PendingButton>}
+        <div className="chat-toolbar" role="group" aria-label="Conversation actions">
           {!readOnly && mode !== 'ended' && <>
             <PendingButton className="workspace-button" disabled={busy !== undefined}
               pending={busy === 'join' || (busy === 'leave' && mode !== 'requested')}
@@ -247,10 +245,11 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
             </PendingButton>
             {mode === 'requested' && <PendingButton className="workspace-button" disabled={busy !== undefined}
               pending={busy === 'leave'} pendingLabel="Returning to AI…" onClick={() => changeMode('leave')}>Return to AI</PendingButton>}
-            <ConversationEndAction disabled={busy !== undefined} ending={busy === 'end'} onEnd={() => void changeMode('end')} />
           </>}
           {!readOnly && mode === 'ended' && <PendingButton className="workspace-button" disabled={busy !== undefined}
             pending={busy === 'resume'} pendingLabel="Resuming…" onClick={() => void changeMode('resume')}>Resume chat</PendingButton>}
+          {!readOnly && <ChatMoreActions disabled={busy !== undefined} summarizing={summarizing} ending={busy === 'end'}
+            onSummarize={hasMessages ? summarize : undefined} onEnd={mode !== 'ended' ? () => void changeMode('end') : undefined} />}
         </div>
       </header>
         <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>

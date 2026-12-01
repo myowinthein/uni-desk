@@ -370,7 +370,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
 
   return (
     <>
-      <ChatHeader title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
+      <ChatHeader key={sessionId} title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
         hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing || Boolean(modeAction)} summarizing={summarizing}
         ending={modeAction === 'end'} handoff={modeAction === 'request-human' ? 'request' : modeAction === 'return-to-ai' ? 'return' : undefined}
         modelSelector={<ChatModelSelector selectedModel={selectedModel} modelLabel="Session model"

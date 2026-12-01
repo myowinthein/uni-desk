@@ -1,21 +1,5 @@
 import type { CSSProperties } from 'react';
 
-export const toolbarBtnStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 5,
-  padding: '5px 11px',
-  fontSize: 12,
-  background: 'transparent',
-  border: '1px solid var(--field-border)',
-  borderRadius: 8,
-  minHeight: 36,
-  cursor: 'pointer',
-  color: 'var(--text-3)',
-  fontFamily: 'inherit',
-  whiteSpace: 'nowrap',
-};
-
 export const popoverItemStyle: CSSProperties = {
   display: 'block',
   width: '100%',

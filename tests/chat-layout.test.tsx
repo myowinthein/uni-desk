@@ -53,14 +53,21 @@ it('keeps a guest summary readable after ending without offering an unsupported 
   expect(html).not.toContain('<textarea');
 });
 
-it('places the model selector before the actions and outside the message composer', () => {
+it('keeps handoff visible and secondary actions collapsed beside the model selector', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, mode: 'ai' }),
     createElement(ChatInput, { ...composer, mode: 'ai' }),
   ));
   const model = html.indexOf('Default model');
+  const handoff = html.indexOf('>Ask for staff</button>');
+  const disclosure = html.indexOf('aria-label="More chat actions"');
+  const panel = html.match(/<div [^>]+class="chat-more-actions-panel"[^>]*>(.*?)<\/div>/);
   expect(model).toBeGreaterThan(html.indexOf('</h1>'));
-  expect(html.indexOf('>Summary</button>')).toBeGreaterThan(model);
+  expect(handoff).toBeGreaterThan(model);
+  expect(disclosure).toBeGreaterThan(handoff);
+  expect(panel?.[0]).toMatch(/hidden=""/);
+  expect(panel?.[1]).toContain('>Summary</button>');
+  expect(panel?.[1]).toContain('>End chat</button>');
   expect(html.indexOf('</header>')).toBeGreaterThan(model);
   expect(html.indexOf('<textarea')).toBeGreaterThan(html.indexOf('</header>'));
 });
