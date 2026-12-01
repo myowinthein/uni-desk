@@ -64,7 +64,7 @@ export const MessageList = memo(function MessageList({
             className="desk-message-row"
             data-role={msg.kind ?? msg.role}
           >
-            <div className={msg.kind === 'summary' ? 'desk-summary-card' : 'chat-message desk-message'}>
+            <div className={msg.kind === 'summary' ? 'desk-saved-summary' : 'chat-message desk-message'}>
               {msg.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
                 : <ChatMessageIdentity role={msg.role} />}
               {msg.role === 'ai' || msg.role === 'admin' ? (

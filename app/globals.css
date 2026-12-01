@@ -1186,20 +1186,18 @@ a:where(:hover) {
   background: var(--success-bg);
 }
 
-.desk-summary-card {
+.desk-saved-summary {
   width: min(100%, 46rem);
   min-width: 0;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg-card);
+  padding-block: 0.875rem;
+  border-block: 1px solid var(--border);
   color: var(--text);
   font-size: 0.9375rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
-.desk-summary-card .desk-message-role {
+.desk-saved-summary .desk-message-role {
   margin-bottom: 0.5rem;
   color: var(--text-2);
 }
