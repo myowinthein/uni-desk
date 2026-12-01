@@ -1243,6 +1243,7 @@ a:where(:hover) {
 .desk-nav-actions { grid-area: navigation; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 0; }
 .desk-nav-session { grid-area: session; min-width: 0; }
 .desk-nav .nav-link { border-radius: 0.5rem; color: var(--text-2); min-height: 44px; }
+.desk-nav-actions > .nav-link { display: inline-flex; align-items: center; justify-content: center; }
 .desk-nav .nav-link:hover { color: var(--accent); text-decoration: none; }
 .desk-message-row[data-role='guest'] .desk-message-role { color: inherit; }
 .desk-chat-header { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 0.75rem; min-height: var(--conversation-header-height); padding: 0.5rem clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); background: var(--bg); }
