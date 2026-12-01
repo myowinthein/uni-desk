@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { isExternalReference } from '@/lib/reference-links';
+import { LegalContents } from './legal-contents';
 import styles from './legal-document.module.css';
 
 const routesByFilename = {
@@ -24,10 +25,7 @@ export async function LegalDocument({ file }: { file: LegalFilename }) {
 
   return (
     <div className={styles.layout}>
-      <aside className={styles.contents} aria-label="On this page">
-        <p>On this page</p>
-        <nav>{sections.map(title => <a key={title} href={`#${headingId(title)}`}>{title}</a>)}</nav>
-      </aside>
+      <LegalContents sections={sections.map(title => ({ id: headingId(title), title }))} />
       <article className={styles.document}>
         <Link href="/" className={styles.backLink}>
           <span aria-hidden="true">←</span><span className={styles.backLabel}>Back to Uni Desk</span>
@@ -35,7 +33,7 @@ export async function LegalDocument({ file }: { file: LegalFilename }) {
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
-            h2: ({ node: _node, children, ...props }) => <h2 {...props} id={headingId(String(children))}>{children}</h2>,
+            h2: ({ node: _node, children, ...props }) => <h2 {...props} id={headingId(String(children))} tabIndex={-1}>{children}</h2>,
             a: ({ node: _node, href, children, ...props }) => {
               if (href && isLegalFilename(href)) {
                 return <Link href={routesByFilename[href]}>{children}</Link>;
