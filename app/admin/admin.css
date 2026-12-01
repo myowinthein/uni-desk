@@ -91,10 +91,6 @@
   color: var(--desk-paper);
 }
 
-.staff-nav :where(a, button):focus-visible {
-  outline-color: var(--desk-muted-paper);
-}
-
 .staff-nav .theme-toggle {
   min-width: 34px;
   min-height: 34px;

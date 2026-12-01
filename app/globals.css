@@ -65,6 +65,7 @@ button[aria-disabled="true"] {
   --info-text: var(--accent);
   --info-body: var(--text-2);
   --conversation-header-height: 3.5rem;
+  --border-focus-offset: -2px;
 }
 html.dark {
   color-scheme: dark;
@@ -116,13 +117,20 @@ body {
   opacity: 1;
 }
 
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+:where(button:not(.source-file-select, .workspace-session-restart),
+  input:not([type="checkbox"], [type="radio"]), select, textarea,
+  .workspace-button, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
+  outline-offset: var(--border-focus-offset);
+}
+
 :where(input, select, textarea)[aria-invalid="true"]:focus-visible {
   outline-color: var(--danger);
+  outline-offset: 2px;
 }
 
 .theme-icon-sun,
@@ -302,10 +310,6 @@ a:where(:hover) {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-
-.sidebar-session-action:focus-visible {
-  outline-offset: -3px;
 }
 
 @media (width > 52rem) {
@@ -1254,7 +1258,9 @@ a:where(:hover) {
 .desk-chat-header .chat-end-confirm { top: calc(100% + 0.5rem); bottom: auto; }
 .desk-composer { gap: 0.75rem; border-top: 0; }
 .desk-composer-input { padding: 0.625rem; border: 1px solid var(--field-border); border-radius: 0.875rem; background: var(--bg-card); }
-.desk-composer-input:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
+.desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
+.desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-offset: 2px; }
 .desk-composer-input textarea { border: 0 !important; background: transparent !important; outline: none; }
 .desk-banner { flex-shrink: 0; width: min(calc(100% - 2rem), 52rem); margin: 0.875rem auto 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; color: var(--text-2); background: var(--bg-surface); font-size: 0.875rem; line-height: 1.5; }
 .desk-banner[data-tone='requested'] { border-color: var(--requested-br); color: var(--requested-text); background: var(--requested-bg); }
