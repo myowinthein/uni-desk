@@ -12,7 +12,7 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
-import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from './workspace';
+import { AdminWorkspaceContext, initialInboxView, staffGuestLabel, staffModeLabel } from './workspace';
 
 function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () => void }) {
   const rows: [string, string][] = [
@@ -259,17 +259,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </p>
                 )}
                 {guestGroups.map((group) => {
-                  const guestName = staffGuestName(group);
+                  const guestLabel = staffGuestLabel(group);
                   return (
                     <section className="staff-guest-group" key={group.guestId}>
                       <button
                         type="button"
                         className="sidebar-session-action staff-guest-details"
                         onClick={() => setViewGuest(group)}
-                        aria-label={`Guest details for ${guestName}`}
+                        aria-label={`Guest details for ${guestLabel}`}
                       >
                         <span className="staff-guest-name">
-                          <strong>{guestName}</strong>
+                          <strong>{guestLabel}</strong>
                           {group.email && <span>{group.email}</span>}
                         </span>
                         <span aria-hidden="true">›</span>
@@ -300,7 +300,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                               </Link>
                               {isRequested && (
                                 <button type="button" onClick={() => handleAccept(session.id, closeCompact)} disabled={acceptingId !== null}
-                                  aria-label={`Accept request for ${session.title || guestName}`} className="staff-button staff-accept">
+                                  aria-label={`Accept request for ${session.title || guestLabel}`} className="staff-button staff-accept">
                                   {acceptingId === session.id ? 'Joining…' : 'Accept'}
                                 </button>
                               )}

@@ -13,7 +13,7 @@ import type { SessionMessage, SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { messageTooLong } from '@/lib/message-limits';
-import { AdminWorkspaceContext, staffGuestName, staffModeLabel } from '../../workspace';
+import { AdminWorkspaceContext, staffGuestLabel, staffModeLabel } from '../../workspace';
 
 export default function AdminSessionPage({ params }: { params: { id: string } }) {
   return <AdminThread key={params.id} id={params.id} />;
@@ -207,7 +207,7 @@ function AdminThread({ id }: { id: string }) {
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
         <div>
           <h1>{session?.title || 'Conversation'}</h1>
-          <p>{session ? staffGuestName(session) : `Conversation #${id.slice(0, 8)}`}</p>
+          <p>{session ? staffGuestLabel(session) : `Conversation #${id.slice(0, 8)}`}</p>
         </div>
         {snapshotState === 'ready' && (
           <div className="staff-thread-actions">

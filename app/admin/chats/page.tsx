@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { formatRelativeTime } from '@/lib/format';
 import type { AdminSession } from '@/lib/group-sessions';
 import type { SessionMode } from '@/lib/types';
-import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from '../workspace';
+import { AdminWorkspaceContext, initialInboxView, staffGuestLabel, staffModeLabel } from '../workspace';
 
 const filters = [
   ['all', 'All'],
@@ -26,7 +26,7 @@ function ConversationList({ sessions }: { sessions: AdminSession[] }) {
             <span className="staff-inbox-conversation">
               <strong>{session.title || `Conversation #${session.id.slice(0, 8)}`}</strong>
               <span>
-                {staffGuestName(session)}
+                {staffGuestLabel(session)}
                 {session.lastActiveAt && ` · ${formatRelativeTime(session.lastActiveAt)}`}
               </span>
             </span>
@@ -53,7 +53,7 @@ export default function AdminChatsPage() {
     for (const session of sessions ?? []) {
       counts[session.mode] += 1;
       if (filter !== 'all' && session.mode !== filter) continue;
-      if (search && ![session.title, staffGuestName(session), session.email, session.id]
+      if (search && ![session.title, staffGuestLabel(session), session.email, session.id, session.guestId]
         .some((value) => value?.toLowerCase().includes(search))) continue;
       (session.mode === 'requested' ? waiting : others).push(session);
     }
@@ -119,7 +119,7 @@ export default function AdminChatsPage() {
               <input
                 type="search"
                 aria-label="Search conversations"
-                placeholder="Search by title, guest or email"
+                placeholder="Search by title, name, guest ID, or email"
                 value={query}
                 onChange={(event) => setInboxView({ query: event.target.value, filter, page: 1 })}
               />

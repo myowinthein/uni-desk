@@ -11,8 +11,10 @@ export const staffModeLabel: Record<SessionMode, string> = {
   ended: 'Ended',
 };
 
-export function staffGuestName({ name, guestId }: Pick<GuestGroup, 'name' | 'guestId'>) {
-  return name || (guestId && guestId !== '__unknown__' ? `Guest #${guestId.slice(0, 8)}` : 'Unknown guest');
+export function staffGuestLabel({ name, guestId }: Pick<GuestGroup, 'name' | 'guestId'>) {
+  if (!guestId || guestId === '__unknown__') return name || 'Unknown guest';
+  const reference = `Guest ${guestId.slice(0, 8).toUpperCase()}`;
+  return name ? `${name} · ${reference}` : reference;
 }
 
 type InboxView = { query: string; filter: SessionMode | 'all'; page: number };
