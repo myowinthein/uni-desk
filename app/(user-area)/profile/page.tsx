@@ -30,11 +30,11 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
     } finally { setBusy(false); }
   }
 
-  return <main className="workspace-content">
+  return <main className="workspace-content desk-profile-page">
     <section className="workspace-card">
       <h1>Your profile</h1>
       <p>Use a sample name. Staff can see these details alongside your public chats.</p>
-      <form className="workspace-form" onSubmit={save}>
+      <form className="workspace-form workspace-profile-form" onSubmit={save}>
         <label>Display name<input required maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>
         <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => { setProgram(event.target.value); setSaved(false); }} /></label>
         <div className="workspace-actions">
@@ -50,8 +50,13 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
 
 export default function ProfilePage() {
   const { guestId, guestError, lead, setLead, connectGuest } = useUserArea();
-  if (guestError) return <main className="workspace-content"><p role="alert">Could not open your demo profile.</p>
-    <button type="button" className="workspace-button" onClick={connectGuest}>Retry</button></main>;
+  if (guestError) return <main className="workspace-content desk-profile-page">
+    <section className="workspace-card">
+      <h1>Your profile</h1>
+      <p role="alert">Could not open your demo profile.</p>
+      <button type="button" className="workspace-button" onClick={connectGuest}>Retry</button>
+    </section>
+  </main>;
   if (!guestId || lead === undefined) return <RouteLoading>Loading profile…</RouteLoading>;
   return <GuestProfileForm key={guestId} guestId={guestId} profile={lead} onSave={setLead} />;
 }

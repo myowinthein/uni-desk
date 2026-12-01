@@ -29,7 +29,7 @@ export function WorkspaceStudentProfile({ student, onSave }: {
   return <section className="workspace-card">
     <h1>Student profile</h1>
     <p>Use fictional details. Staff can review this profile in the workspace.</p>
-    <form className="workspace-form" onSubmit={save}>
+    <form className="workspace-form workspace-profile-form" onSubmit={save}>
       <label>Display name<input required maxLength={80} value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>
       <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => { setProgram(event.target.value); setSaved(false); }} /></label>
       <button type="submit" className="desk-primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>

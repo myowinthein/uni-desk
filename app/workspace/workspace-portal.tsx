@@ -524,7 +524,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
               ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
             }))} onThread={acceptThread} onMode={acceptMode} />
           : <RouteLoading>{selected ? 'Loading conversation…' : 'Choose a conversation.'}</RouteLoading>)}
-      {data && section === 'profile' && <main className="workspace-content">
+      {data && section === 'profile' && <main className="workspace-content desk-profile-page">
         <WorkspaceStudentProfile student={data.student} onSave={setData} />
         <section className="workspace-card"><h2>Bring a guest chat</h2>
           <p>Copy the latest public chat from this browser into your workspace.</p>
