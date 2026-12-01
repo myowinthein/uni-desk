@@ -100,8 +100,8 @@
 .contents p { margin: 0 0 0.75rem; min-height: 44px; padding-block: 0.625rem; font-size: 0.875rem; font-weight: 650; line-height: 1.5rem; }
 .contents nav { display: grid; gap: 0.25rem; padding: 3px; }
 .contents a { padding: 0.5rem 0.75rem; border-left: 2px solid var(--border); color: var(--text-2); line-height: 1.4; }
-.contents a:is(:hover, :focus-visible, [aria-current='location']) { color: var(--accent); }
-.contents a[aria-current='location'] { border-color: var(--accent); background: var(--accent-bg); }
+.contents a:is(:hover, :focus-visible, [aria-current='location']) { color: var(--accent); text-decoration-line: underline; }
+.contents a[aria-current='location'] { border-color: var(--accent); }
 .mobileContents { display: none; }
 @media (min-width: 60rem) {
   .layout { grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4rem); }
