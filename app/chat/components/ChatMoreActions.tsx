@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { SpinnerIcon } from './SpinnerIcon';
-import { useChatPopover } from './use-chat-popover';
+import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 
 export function ChatMoreActions({ disabled, summarizing, ending, onSummarize, onEnd }: {
   disabled?: boolean;
@@ -16,7 +16,7 @@ export function ChatMoreActions({ disabled, summarizing, ending, onSummarize, on
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const open = panel !== 'closed';
-  const popoverRef = useChatPopover<HTMLDivElement>(triggerRef, open, 'end', panel);
+  const popoverRef = useAnchoredPopover<HTMLDivElement>(triggerRef, open, 'end', panel);
   const pendingLabel = summarizing ? 'Summarizing…' : ending ? 'Ending…' : undefined;
   const unavailable = disabled || Boolean(pendingLabel);
 

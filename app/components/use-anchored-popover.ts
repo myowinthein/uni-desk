@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-export function useChatPopover<T extends HTMLElement>(
+export function useAnchoredPopover<T extends HTMLElement>(
   anchorRef: RefObject<HTMLButtonElement>,
   open: boolean,
   align: 'start' | 'end',
@@ -21,9 +21,9 @@ export function useChatPopover<T extends HTMLElement>(
       const above = Math.max(0, bounds.top - gap - edge);
       const below = Math.max(0, clientHeight - bounds.bottom - gap - edge);
 
-      popover.style.removeProperty('--chat-popover-room');
+      popover.style.removeProperty('--anchored-popover-room');
       const placeAbove = popover.offsetHeight > below && above > below;
-      popover.style.setProperty('--chat-popover-room', `${placeAbove ? above : below}px`);
+      popover.style.setProperty('--anchored-popover-room', `${placeAbove ? above : below}px`);
       const width = popover.offsetWidth;
       const left = align === 'start' ? bounds.left : bounds.right - width;
       const top = placeAbove ? bounds.top - gap - popover.offsetHeight : bounds.bottom + gap;

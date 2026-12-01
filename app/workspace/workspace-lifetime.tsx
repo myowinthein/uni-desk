@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { PendingButton } from '@/app/components/PendingButton';
 import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { workspaceApi } from './client-api';
 
-export function WorkspaceLifetime({ lifetime, onUpdate }: {
-  lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
+export function WorkspaceLifetime({ lifetime, onUpdate, compact = false }: {
+  lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void; compact?: boolean;
 }) {
   const router = useRouter();
   const showToast = useToast();
@@ -37,13 +39,14 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     return () => clearInterval(timer);
   }, [expires, router]);
 
-  async function extend() {
+  async function extend(close?: () => void) {
     if (lock.current) return;
     lock.current = true;
     setBusy('extend');
     setError('');
     try {
       const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH' });
+      close?.();
       onUpdate(next);
       showToast('Workspace extended.');
     } catch (failure) {
@@ -77,26 +80,47 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     }
   }
 
-  const timeLabel = minutes === null ? 'Temporary workspace'
-    : minutes === 0 ? 'Less than 1 min left'
-      : `${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)} hr ` : ''}${minutes % 60} min left`;
+  const hours = Math.floor((minutes ?? 0) / 60);
+  const remainingMinutes = (minutes ?? 0) % 60;
+  const timeLabel = minutes === null ? 'Temporary workspace' : minutes === 0 ? 'Less than 1 min left'
+    : `${hours ? `${hours} hr ` : ''}${remainingMinutes} min left`;
+  const shortTimeLabel = minutes === null ? 'Time left' : minutes === 0 ? '<1m'
+    : `${hours ? `${hours}h ` : ''}${remainingMinutes}m`;
+  const clock = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" /><path d="M12 7v5h5" />
+  </svg>;
+
+  const renderActions = (close?: () => void) => <>
+    {canExtend && <PendingButton className={compact ? 'desk-nav-menu-action' : 'workspace-button'} disabled={busy === 'end'}
+      pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend(close)}>Extend 1 hr</PendingButton>}
+    <button type="button" className={compact ? 'desk-nav-menu-action desk-nav-menu-danger' : 'workspace-session-end'}
+      aria-haspopup="dialog" disabled={busy !== null} onClick={() => {
+        close?.();
+        openEndDialog();
+      }}>End workspace</button>
+    {error && <p className="workspace-error" role={compact ? undefined : 'alert'}>{error}</p>}
+  </>;
 
   return (
     <section className="workspace-session" aria-label="Temporary workspace">
-      <p className="workspace-session-time">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" /><path d="M12 7v5h5" />
-        </svg>
-        {timeLabel}
-      </p>
-      {canExtend && <PendingButton className="workspace-button" disabled={busy === 'end'}
-        pending={busy === 'extend'} pendingLabel="Extending…" onClick={() => void extend()}>Extend 1 hr</PendingButton>}
-      <button type="button" className="workspace-session-end" aria-haspopup="dialog"
-        disabled={busy !== null} onClick={openEndDialog}>End workspace</button>
+      {compact ? <>
+        <DeskNavDisclosure className="workspace-countdown" contentKey={error}
+          accessibleName={`Workspace time, ${timeLabel}${busy === 'extend' ? ', extending' : error ? ', extension failed' : ''}`}
+          label={<>
+            {busy === 'extend' ? <SpinnerIcon /> : error ? <span className="workspace-countdown-error" aria-hidden="true">!</span> : clock}
+            <span className="workspace-countdown-full">{timeLabel}</span>
+            <span className="workspace-countdown-short">{shortTimeLabel}</span>
+          </>}>
+          {renderActions}
+        </DeskNavDisclosure>
+        {error && <span className="sr-only" role="alert">{error}</span>}
+      </> : <>
+        <p className="workspace-session-time">{clock}{timeLabel}</p>
+        {renderActions()}
+      </>}
       {minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
         {canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your four-hour workspace limit is approaching.'}
       </span>}
-      {error && <p className="workspace-error" role="alert">{error}</p>}
       <dialog ref={dialog} className="workspace-dialog workspace-end-dialog"
         aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
         onCancel={(event) => { if (lock.current) event.preventDefault(); }}>

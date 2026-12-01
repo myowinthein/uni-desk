@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { MODELS, type ModelId } from '../constants';
 import { SpinnerIcon } from './SpinnerIcon';
-import { useChatPopover } from './use-chat-popover';
+import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 
 export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default model', modelLabel, disabled = false, saving = false, onSelect }: {
   selectedModel?: ModelId;
@@ -17,7 +17,7 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useChatPopover<HTMLFieldSetElement>(toggleRef, open, 'start');
+  const popoverRef = useAnchoredPopover<HTMLFieldSetElement>(toggleRef, open, 'start');
   const modelName = selectedModel ?? defaultModelLabel;
 
   useEffect(() => {

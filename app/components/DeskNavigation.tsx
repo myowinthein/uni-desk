@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { DeskNavDisclosure } from './DeskNavDisclosure';
 
 export type DeskLink = { href: string; label: string; current?: boolean };
 
-export function DeskNavigation({ staff = false, home, links, viewSwitch, label, actions, session, brandInSidebar = false }: {
+export function DeskNavigation({ staff = false, home, links, viewSwitch, label, actions, session, workspaceSections, sessionControl, brandInSidebar = false }: {
   staff?: boolean;
   home: string;
   links: DeskLink[];
@@ -12,21 +13,37 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
   label?: string;
   actions?: ReactNode;
   session?: ReactNode;
+  workspaceSections?: { waiting: number };
+  sessionControl?: ReactNode;
   brandInSidebar?: boolean;
 }) {
-  const items = links.map(({ href, label, current }) => (
-    <Link key={href} href={href} className={staff ? undefined : 'nav-link'} aria-current={current ? 'page' : undefined}>
+  const waiting = workspaceSections?.waiting ?? 0;
+  const waitingBadge = waiting > 0 && <span className="staff-status desk-nav-waiting" data-mode="requested">
+    {waiting}<span className="sr-only"> waiting for staff</span>
+  </span>;
+  const renderLinks = (close?: () => void) => links.map(({ href, label, current }) => (
+    <Link key={href} href={href} className={staff ? undefined : 'nav-link'} aria-current={current ? 'page' : undefined}
+      prefetch={close ? false : undefined} onClick={close}>
       {label}
+      {label === 'Chats' && waitingBadge}
     </Link>
   ));
   return (
-    <nav className={staff ? 'staff-nav desk-nav' : 'app-nav desk-nav'} aria-label={label ?? (staff ? 'Staff navigation' : 'Student navigation')}>
+    <nav className={`${staff ? 'staff-nav' : 'app-nav'} desk-nav${workspaceSections ? ' desk-workspace-nav' : ''}`}
+      aria-label={label ?? (staff ? 'Staff navigation' : 'Student navigation')}>
       {!brandInSidebar && <Link href={home} className={staff ? 'staff-brand' : 'nav-link desk-nav-home'}>
         <span className="desk-mark" aria-hidden="true" />
         <span>Uni Desk{staff && <small> Staff</small>}</span>
       </Link>}
+      {workspaceSections && <div className="desk-nav-sections">
+        <div className="desk-nav-section-links">{renderLinks()}</div>
+        <DeskNavDisclosure className="desk-nav-sections-menu" label={<>Sections{waitingBadge}</>}>
+          {renderLinks}
+        </DeskNavDisclosure>
+      </div>}
       <div className="desk-nav-actions">
-        {staff ? <div className="staff-nav-links">{items}</div> : items}
+        {!workspaceSections && (staff ? <div className="staff-nav-links">{renderLinks()}</div> : renderLinks())}
+        {sessionControl}
         {viewSwitch && <Link href={viewSwitch.href} className="workspace-button desk-view-switch">{viewSwitch.label}</Link>}
         {actions}
         <ThemeToggle />

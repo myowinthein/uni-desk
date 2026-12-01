@@ -565,6 +565,16 @@
 .workspace-session-end:not(:disabled):hover { color: var(--text); text-decoration: underline; }
 .workspace-session-end:disabled { color: var(--text-4); }
 .workspace-session .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
+.workspace-countdown { font-variant-numeric: tabular-nums; }
+.workspace-countdown-short { display: none; }
+.workspace-countdown-error { color: var(--danger); }
+.workspace-countdown .workspace-error { margin-top: .375rem; }
+.workspace-countdown .desk-nav-menu-action:has(.button-progress) { color: var(--text-2); }
+@media (width <= 26rem) {
+  .workspace-countdown .desk-nav-disclosure-toggle { gap: .25rem; padding-inline: .375rem; }
+  .workspace-countdown-full { display: none; }
+  .workspace-countdown-short { display: inline; }
+}
 .staff-nav-actions { flex-wrap: wrap; }
 .staff-nav .workspace-session { color: var(--desk-paper); }
 .staff-nav .workspace-session > .workspace-button { color: inherit; border-color: var(--desk-muted-paper); }

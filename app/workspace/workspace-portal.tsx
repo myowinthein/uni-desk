@@ -15,7 +15,6 @@ import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
-import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
@@ -509,27 +508,30 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const sessions = (data?.conversations ?? []).map(({ id, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview, createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
+  const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} compact={staff} onUpdate={lifetime => {
+    setData(current => current ? { ...current, lifetime } : current);
+  }} />;
 
   if (!staff && !data && !error) return <RouteLoading fullPage>Opening your workspace…</RouteLoading>;
 
   return (
     <DeskShell staff={staff}
-      menu={staff && <DeskSectionMenu title="Staff sections"
-        waiting={sessions.filter(session => session.mode === 'requested').length}
-        links={sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))} />}
       sidebar={(!staff || section === 'chats') && <ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
         loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
-      navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined} links={staff ? [] : [
-        { href: studentHref, label: 'Chat', current: section === 'chats' },
-        { href: href('profile'), label: 'Profile', current: section === 'profile' },
-      ]}
+      navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
+        workspaceSections={staff ? { waiting: sessions.filter(session => session.mode === 'requested').length } : undefined}
+        links={staff
+          ? sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))
+          : [
+            { href: studentHref, label: 'Chat', current: section === 'chats' },
+            { href: href('profile'), label: 'Profile', current: section === 'profile' },
+          ]}
         viewSwitch={workspaceId ? undefined : staff
           ? { href: studentHref, label: 'Switch to student view' }
           : { href: staffHref, label: 'Switch to staff view' }}
-        session={data && !workspaceId ? <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
-          setData(current => current ? { ...current, lifetime } : current);
-        }} /> : undefined}
+        session={staff ? undefined : sessionControl}
+        sessionControl={staff ? sessionControl : undefined}
         actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
     >
       {workspaceId && <div className="desk-workspace-status">
