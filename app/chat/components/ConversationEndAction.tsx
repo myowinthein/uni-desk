@@ -31,13 +31,13 @@ export function ConversationEndAction({ disabled, ending, onEnd }: {
       </button>
       {confirming && !disabled && (
         <div className="chat-end-confirm" role="group" aria-label="Confirm end chat">
-          <span>End this chat?</span>
-          <button type="button" className="workspace-button" autoFocus onClick={cancel}>Cancel</button>
+          <span>Finish this conversation?</span>
+          <button type="button" className="workspace-button" autoFocus onClick={cancel}>Keep chatting</button>
           <button type="button" className="workspace-button chat-end-button" onClick={() => {
             setConfirming(false);
             button.current?.focus();
             onEnd();
-          }}>Confirm end</button>
+          }}>End chat</button>
         </div>
       )}
     </div>
