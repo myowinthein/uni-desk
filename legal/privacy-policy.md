@@ -55,7 +55,7 @@ The demo has no cookie-preference panel. Browser settings can remove or block si
 
 ## Retention and removal
 
-School Workspace opens without email registration. It stores a fictional school profile, uploaded test sources, and conversations in PostgreSQL. Matching source rows may be sent to Upstash Vector and Gemini. An HttpOnly browser cookie grants access for one hour, extendable up to four hours. Access ends at expiry. Expired workspace records and vectors are hard-deleted during daily cleanup and when encountered during new visits. If the vector service is unavailable, deletion is retried. Start fresh requests immediate deletion of the current workspace before opening another.
+School Workspace opens without email registration. It stores a fictional school profile, uploaded test sources, and conversations in PostgreSQL. Matching source rows may be sent to Upstash Vector and Gemini. An HttpOnly browser cookie grants access for one hour, extendable up to four hours. Access ends at expiry. Expired workspace records and vectors are hard-deleted during daily cleanup and when encountered during new visits. If the vector service is unavailable, deletion is retried. End workspace requests immediate deletion of the current workspace. You can choose to open a new workspace afterward.
 
 Public guest-chat lead entries, conversations and uploaded source records have no automatic expiry. They remain stored until the operator removes them. Ending a public guest chat does not delete its contents.
 
