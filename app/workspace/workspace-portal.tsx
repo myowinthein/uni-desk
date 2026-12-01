@@ -521,13 +521,13 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       sidebar={(!staff || section === 'chats') && <ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
         loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
-      navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} links={staff
-        ? [{ href: studentHref, label: 'Student View' }, { href: staffHref, label: 'Staff View', current: true }]
-        : [
-          { href: studentHref, label: 'Chat', current: section === 'chats' },
-          { href: href('profile'), label: 'Profile', current: section === 'profile' },
-          { href: staffHref, label: 'Staff View' },
-        ]}
+      navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined} links={staff ? [] : [
+        { href: studentHref, label: 'Chat', current: section === 'chats' },
+        { href: href('profile'), label: 'Profile', current: section === 'profile' },
+      ]}
+        viewSwitch={workspaceId ? undefined : staff
+          ? { href: studentHref, label: 'Switch to student view' }
+          : { href: staffHref, label: 'Switch to staff view' }}
         session={data && !workspaceId ? <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
           setData(current => current ? { ...current, lifetime } : current);
         }} /> : undefined}
