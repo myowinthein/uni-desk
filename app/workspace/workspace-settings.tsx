@@ -44,7 +44,8 @@ export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }
     <h2>Gemini</h2>
     <p>Choose the default for student chats in this workspace.</p>
     {saved && <form className="workspace-form" onSubmit={save}>
-      <ModelPicker label="Default model" value={model} inherited={`Platform default · ${saved.platform}`} onChange={setModel} disabled={readOnly || busy} />
+      <ModelPicker label="Default model" value={model} inherited="Use platform default"
+        description={`The platform default is ${saved.platform}.`} onChange={setModel} disabled={readOnly || busy} />
       {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={model === (saved.preferred ?? '')}
         pending={busy} pendingLabel="Saving…">Save default</PendingButton>}
     </form>}

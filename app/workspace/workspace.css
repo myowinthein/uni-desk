@@ -592,6 +592,8 @@
 }
 .desk-scope select { max-width: min(12rem, 48vw); }
 .desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
+.workspace-form .desk-model-picker select { font-weight: 650; }
+.desk-model-picker-description { color: var(--text-3); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .workspace-form > label > input { display: block; width: 100%; margin-top: .25rem; }
 .desk-metrics {
   display: grid;
