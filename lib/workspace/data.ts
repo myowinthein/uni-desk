@@ -6,8 +6,8 @@ import type { SessionMessage, SessionMeta } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
 import { parseWorkspaceSpreadsheet, STARTER_SOURCE_CSV, STARTER_SOURCE_NAME } from './spreadsheet';
-import { storeWorkspaceSource } from './sources';
-import type { WorkspaceData, WorkspaceConversation, WorkspaceSource } from './contracts';
+import { listWorkspaceSources, storeWorkspaceSource } from './sources';
+import type { WorkspaceData, WorkspaceConversation } from './contracts';
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {
   const pool = workspacePool();
@@ -25,10 +25,7 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
        FROM workspace_conversation c WHERE workspace_id = $1 ORDER BY updated_at DESC`,
       [ownerId],
     ),
-    pool.query<WorkspaceSource>(
-      'SELECT id, filename, row_count AS "rowCount", created_at AS "createdAt" FROM workspace_source WHERE workspace_id = $1 ORDER BY created_at DESC',
-      [ownerId],
-    ),
+    listWorkspaceSources(ownerId),
     pool.query<{ expiresAt: Date; maxExpiresAt: Date }>(
       'SELECT expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt" FROM workspace_temporary_session WHERE owner_id = $1', [ownerId],
     ),
@@ -39,7 +36,7 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
     profile: { email: '', displayName: profile.rows[0]?.display_name ?? null },
     student: { name: profile.rows[0]?.student_name ?? 'Jamie Chen', program: profile.rows[0]?.student_program ?? 'Computer Science' },
     lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
-    conversations: conversations.rows, sources: sources.rows,
+    conversations: conversations.rows, sources,
   };
 }
 

@@ -4,6 +4,7 @@ import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 import { indexWorkspaceSource, storeWorkspaceSource } from '@/lib/workspace/sources';
+import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 
 export async function POST(request: NextRequest) {
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
 
     let sheets;
     try {
-      sheets = parseWorkspaceSpreadsheet(body.csv);
+      sheets = labelWorkspaceSheets(parseWorkspaceSpreadsheet(body.csv), typeof body.institution === 'string' ? body.institution : '');
     } catch (error) {
       throw new WorkspaceError(error instanceof Error ? error.message : 'Could not read the spreadsheet.', 400);
     }

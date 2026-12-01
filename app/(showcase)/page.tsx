@@ -37,7 +37,7 @@ export default function Home() {
           <p className={styles.demoLabel}>Demo with a fictional university</p>
           <h1 id="guide-title">From a question to a conversation.</h1>
           <p className={styles.lede}>
-            Ask a university question as a guest, or explore a temporary school workspace with sample data, a student chat, and a staff console.
+            Ask a university question as a guest, or explore a temporary education workspace with sample data, a student chat, and a staff console.
           </p>
           <div className={styles.actions}>
             <div className={styles.guestAction}>
@@ -59,7 +59,7 @@ export default function Home() {
 
       <nav className={styles.contents} aria-label="User guide sections">
         <a href="#ask">Ask as a guest</a>
-        <a href="#practice">School Workspace</a>
+        <a href="#practice">Education Workspace</a>
         <a href="#admin">Admin console</a>
       </nav>
 
@@ -74,12 +74,12 @@ export default function Home() {
       </section>
 
       <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
-        <h2 id="practice-title">Explore a school workspace</h2>
+        <h2 id="practice-title">Explore an education workspace</h2>
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
-            <li><strong>Open a temporary workspace.</strong> Start immediately with a fictional school profile and sample sources. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
-            <li><strong>Add something to ask about.</strong> In Staff View, open Sources to upload, preview, export, or remove a CSV or Excel file. Use sample data. Matching rows may be sent to Gemini.</li>
-            <li><strong>Try the student side.</strong> Ask about the file and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
+            <li><strong>Open a temporary workspace.</strong> Start immediately with a fictional education organization and sample sources. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
+            <li><strong>Add something to ask about.</strong> In Staff View, open Sources to upload a CSV or Excel file or add the Discover Uni sample. Assign a file to one institution or use the Institution column to cover several.</li>
+            <li><strong>Try the student side.</strong> Ask about a course or compare institutions and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
             <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
           </ol>
           <p>Use sample spreadsheets and fictional details. Expired workspace data is hard-deleted during daily cleanup and when encountered during new visits. Choose End workspace to delete your workspace immediately. Staff can review or export the demo profile under Students, and choose a default Gemini model under Settings.</p>

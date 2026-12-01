@@ -43,14 +43,14 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
           <span aria-hidden="true">←</span>
           <span className="workspace-gate-back-label">Back to Uni Desk</span>
         </Link>
-        <h1 id="workspace-gate-title">{expired ? 'Workspace expired' : 'School Workspace'}</h1>
+        <h1 id="workspace-gate-title">{expired ? 'Workspace expired' : 'Education Workspace'}</h1>
         {configured && expired && (
           <p className="workspace-gate-summary">
-            Start a new workspace with sample school data to explore the student and staff views again.
+            Start a new workspace with sample course data to explore the student and staff views again.
           </p>
         )}
         {!configured && (
-          <p role="status">School Workspace is temporarily unavailable. You can still <Link href="/chat">try guest chat</Link>.</p>
+          <p role="status">Education Workspace is temporarily unavailable. You can still <Link href="/chat">try guest chat</Link>.</p>
         )}
         {error && <p className="workspace-error" role="alert">{error}</p>}
         {configured && (

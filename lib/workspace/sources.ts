@@ -1,11 +1,40 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { workspacePool, workspaceTransaction } from './db';
+import { workspaceInstitutionQuery } from './institutions';
 import { formatWorkspaceRow } from './spreadsheet';
 import type { WorkspaceSheet, WorkspaceSource } from './contracts';
 import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
 
-type Evidence = { id: string; title: string; excerpt: string };
+type Evidence = { id: string; title: string; excerpt: string; institution: string | null };
+
+function institutionKey(name: string) {
+  return createHash('sha256').update(name.toLowerCase()).digest('hex');
+}
+
+// Use the stored spreadsheet so existing uploads with an Institution column work
+// without changing the database or reindexing their rows.
+const institutionRows = `
+  SELECT sheet->>'name' AS sheet, data.line + 1 AS row_number, trim(data.cells->>(header.position - 1)::int) AS institution
+  FROM (
+    SELECT sheet, count(*) OVER (PARTITION BY sheet->>'name') AS matching_sheets
+    FROM jsonb_array_elements(s.sheets) AS source(sheet)
+  ) AS source
+  CROSS JOIN LATERAL jsonb_array_elements_text(sheet->'headers') WITH ORDINALITY AS header(name, position)
+  CROSS JOIN LATERAL jsonb_array_elements(sheet->'rows') WITH ORDINALITY AS data(cells, line)
+  WHERE matching_sheets = 1 AND lower(trim(header.name)) = 'institution'
+`;
+
+export async function listWorkspaceSources(workspaceId: string) {
+  const { rows } = await workspacePool().query<WorkspaceSource>(
+    `SELECT id, filename, row_count AS "rowCount", created_at AS "createdAt",
+       ARRAY(SELECT min(institution) AS name FROM (${institutionRows}) labels
+         WHERE institution <> '' GROUP BY lower(institution) ORDER BY name) AS institutions
+     FROM workspace_source s WHERE workspace_id = $1 ORDER BY created_at DESC`,
+    [workspaceId],
+  );
+  return rows;
+}
 
 function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
@@ -13,10 +42,15 @@ function workspaceVector(workspaceId: string) {
 
 export async function storeWorkspaceSource(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) {
   const sourceId = randomUUID();
-  const rows = sheets.flatMap((sheet) => sheet.rows.map((cells, index) => ({
-    id: randomUUID(), sheet: sheet.name, row_number: index + 2, excerpt: formatWorkspaceRow(sheet.headers, cells),
-  })));
-  const { rows: [source] } = await client.query<WorkspaceSource>(
+  const rows = sheets.flatMap((sheet) => {
+    const column = sheet.headers.indexOf('Institution');
+    return sheet.rows.map((cells, index) => ({
+      id: randomUUID(), sheet: sheet.name, row_number: index + 2,
+      excerpt: formatWorkspaceRow(sheet.headers, cells),
+      institution: column >= 0 ? cells[column] : '',
+    }));
+  });
+  const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
     `INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt"`,
@@ -28,10 +62,14 @@ export async function storeWorkspaceSource(client: PoolClient, workspaceId: stri
      FROM jsonb_to_recordset($3) AS line(id text, sheet text, row_number integer, excerpt text)`,
     [workspaceId, sourceId, JSON.stringify(rows)],
   );
-  return { source, rows };
+  const institutions = new Map<string, string>();
+  for (const { institution } of rows) {
+    if (institution) institutions.set(institution.toLowerCase(), institution);
+  }
+  return { source: { ...source, institutions: [...institutions.values()].sort() }, rows };
 }
 
-export async function indexWorkspaceSource(workspaceId: string, sourceId: string, rows: { id: string; excerpt: string }[]) {
+export async function indexWorkspaceSource(workspaceId: string, sourceId: string, rows: { id: string; excerpt: string; institution: string }[]) {
   try {
     const vector = workspaceVector(workspaceId);
     if (!vector) return;
@@ -40,8 +78,9 @@ export async function indexWorkspaceSource(workspaceId: string, sourceId: string
       const owner = await client.query('SELECT 1 FROM workspace_auth_user WHERE id = $1 FOR KEY SHARE', [workspaceId]);
       if (!owner.rowCount) return;
       for (let index = 0; index < rows.length; index += 100) {
-        await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt }) => ({
-          id, data: excerpt.slice(0, 800), metadata: { sourceId },
+        await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt, institution }) => ({
+          id, data: excerpt.slice(0, 800),
+          metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
         })));
       }
       // A concurrent source removal can still commit during indexing.
@@ -61,16 +100,12 @@ export async function removeWorkspaceVectors(workspaceId: string, sourceId: stri
   }
 }
 
-const rowEvidence = `
-  SELECT r.id, (s.filename || CASE WHEN r.sheet <> '' THEN ' · ' || r.sheet ELSE '' END
-    || ' · Row ' || r.row_number) AS title, left(r.excerpt, 1200) AS excerpt
-  FROM workspace_source_row r
-  JOIN workspace_source s ON (s.workspace_id, s.id) = (r.workspace_id, r.source_id)
-`;
-
-async function vectorMatches(workspaceId: string, question: string) {
+async function vectorMatches(workspaceId: string, question: string, institution?: string) {
   try {
-    const result = await workspaceVector(workspaceId)?.query({ data: question, topK: 6 });
+    const result = await workspaceVector(workspaceId)?.query({
+      data: question, topK: 6,
+      ...(institution ? { filter: `institution = '${institutionKey(institution)}'` } : {}),
+    });
     return result?.filter(({ score }) => score >= 0.4).map(({ id }) => String(id)) ?? [];
   } catch {
     return [];
@@ -78,18 +113,50 @@ async function vectorMatches(workspaceId: string, question: string) {
 }
 
 export async function searchWorkspaceRows(workspaceId: string, question: string) {
-  const vectorIds = await vectorMatches(workspaceId, question);
-  const { rows } = await workspacePool().query<Evidence>(
-    `${rowEvidence}
-    CROSS JOIN LATERAL (
-      SELECT count(*) AS matches
-      FROM unnest(tsvector_to_array(to_tsvector('simple', $2::text))) AS q(word)
-      WHERE length(q.word) >= 3 AND q.word = ANY (tsvector_to_array(r.search))
-    ) AS rank
-    WHERE r.workspace_id = $1 AND (r.id::text = ANY($3::text[]) OR rank.matches > 0)
-    ORDER BY rank.matches DESC, array_position($3::text[], r.id::text), r.row_number, r.id
-    LIMIT 6`,
-    [workspaceId, question, vectorIds],
+  const { rows: catalog } = await workspacePool().query<{ institution: string }>(
+    `SELECT DISTINCT ON (lower(institution)) institution
+     FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) labels
+     WHERE s.workspace_id = $1 AND institution <> ''
+     ORDER BY lower(institution), institution`,
+    [workspaceId],
   );
-  return rows;
+  const { institutions, keywords } = workspaceInstitutionQuery(question, catalog.map(({ institution }) => institution));
+  const scoped = institutions.slice(0, 5);
+  const vectorIds = scoped.length && keywords
+    ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, name)))).flat()
+    : scoped.length ? [] : await vectorMatches(workspaceId, question);
+
+  const { rows } = await workspacePool().query<Evidence>(
+    `WITH row_labels AS (
+      SELECT s.id AS source_id, label.sheet, label.row_number, min(label.institution) AS institution
+      FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) label
+      WHERE s.workspace_id = $1 AND label.institution <> ''
+      GROUP BY s.id, label.sheet, label.row_number
+      HAVING count(*) = 1
+    ), candidates AS (
+      SELECT r.id, concat_ws(' · ', labels.institution, s.filename, nullif(r.sheet, ''),
+        'Row ' || r.row_number) AS title, left(r.excerpt, 1200) AS excerpt, labels.institution,
+        rank.matches, array_position($3::text[], r.id::text) AS vector_rank, r.row_number
+      FROM workspace_source_row r
+      JOIN workspace_source s ON (s.workspace_id, s.id) = (r.workspace_id, r.source_id)
+      LEFT JOIN row_labels labels ON (labels.source_id, labels.sheet, labels.row_number) = (r.source_id, r.sheet, r.row_number)
+      CROSS JOIN LATERAL (
+        SELECT count(*) AS matches
+        FROM unnest(tsvector_to_array(to_tsvector('simple', $2::text))) AS q(word)
+        WHERE length(q.word) >= 3 AND q.word = ANY (tsvector_to_array(r.search))
+      ) AS rank
+      WHERE r.workspace_id = $1
+        AND (cardinality($4::text[]) = 0 OR lower(labels.institution) = ANY($4))
+        AND (r.id::text = ANY($3::text[]) OR rank.matches > 0 OR (cardinality($4::text[]) > 0 AND $2 = ''))
+    ), ranked AS (
+      SELECT *, row_number() OVER (PARTITION BY CASE WHEN cardinality($4::text[]) > 0 THEN lower(institution) END
+        ORDER BY matches DESC, vector_rank, row_number, id) AS position
+      FROM candidates
+    )
+    SELECT id, title, excerpt, institution FROM ranked
+    ORDER BY position, matches DESC, vector_rank, row_number, id
+    LIMIT 6`,
+    [workspaceId, scoped.length ? keywords : question, vectorIds, scoped.map((name) => name.toLowerCase())],
+  );
+  return { rows, institutions: scoped, omittedInstitutions: institutions.slice(scoped.length) };
 }

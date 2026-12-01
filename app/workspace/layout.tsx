@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'School Workspace | Uni Desk',
+  title: 'Education Workspace | Uni Desk',
   robots: { index: false, follow: false },
 };
 

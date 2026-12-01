@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
+import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, DISCOVER_UNI_SAMPLE_PATH, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
+import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
 import { WorkspacePage } from './workspace-page';
@@ -72,7 +75,14 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
           <thead><tr><th scope="col">Row</th>{headings.map((column, index) => <th key={index} scope="col">{column}</th>)}</tr></thead>
           <tbody>{sheet.rows.slice(start, start + limit).map((row, index) => (
             <tr key={index}><th scope="row">{start + index + 2}</th>
-              {headings.map((_, col) => <td key={col}>{row[col]}</td>)}
+              {headings.map((heading, col) => (
+                <td key={col}>
+                  {heading === DISCOVER_UNI_COURSE_COLUMN && isDiscoverUniCourseUrl(row[col] ?? '')
+                    ? <a href={row[col]} target="_blank" rel="noopener noreferrer"
+                        aria-label={`View course in row ${start + index + 2} on Discover Uni`}>View course <ExternalReferenceIcon /></a>
+                    : row[col]}
+                </td>
+              ))}
             </tr>
           ))}</tbody>
         </table>
@@ -90,18 +100,31 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
 
 export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, readOnly = false }: { sources: WorkspaceSource[]; onUpdate: () => Promise<void>; workspaceId?: string; assistToken?: string; readOnly?: boolean }) {
   const [search, setSearch] = useState('');
-  const visible = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
+  const [institution, setInstitution] = useState('');
+  const query = search.trim().toLowerCase();
+  const visible = sources.filter(({ filename, institutions }) =>
+    [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
+  const sampleAdded = sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
-  const [pending, setPending] = useState<'read' | 'upload' | 'remove'>();
+  const [pending, setPending] = useState<'read' | 'upload' | 'sample' | 'remove'>();
+  const canUpload = !pending && sources.length < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLButtonElement>(null);
 
+  async function saveSource(filename: string, csv: string, assignedInstitution?: string) {
+    await workspaceApi('/sources', {
+      workspaceId, assistToken, method: 'POST', body: { filename, csv, institution: assignedInstitution },
+    });
+    await onUpdate();
+    showToast(`${filename} is ready to use.`);
+  }
+
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file || pending) return;
+    if (!file || !canUpload) return;
     setPending('read');
     setError('');
     try {
@@ -115,15 +138,30 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
       }
       setPending('upload');
-      await workspaceApi('/sources', { workspaceId, assistToken, method: 'POST', body: { filename: file.name, csv } });
-      await onUpdate();
-      showToast(`${file.name} is ready to use.`);
+      await saveSource(file.name, csv, institution);
+      setInstitution('');
     } catch (error) {
       await onUpdate();
       setError(error instanceof Error ? error.message : 'Could not upload the file.');
     } finally {
       setPending(undefined);
       if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  async function addSample() {
+    if (!canUpload || sampleAdded) return;
+    setPending('sample');
+    setError('');
+    try {
+      const response = await fetch(DISCOVER_UNI_SAMPLE_PATH);
+      if (!response.ok) throw new Error('Could not load the Discover Uni sample.');
+      await saveSource(DISCOVER_UNI_SAMPLE_NAME, await response.text());
+    } catch (error) {
+      await onUpdate();
+      setError(error instanceof Error ? error.message : 'Could not add the Discover Uni sample.');
+    } finally {
+      setPending(undefined);
     }
   }
 
@@ -145,19 +183,43 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   }
 
   return (
-    <WorkspacePage title="Sources" description="Manage the spreadsheets Uni Desk uses to answer student questions." action={
-      !readOnly && <PendingButton ref={actions} className="desk-primary" disabled={Boolean(pending) || sources.length >= WORKSPACE_MAX_SOURCES}
-        pending={pending === 'read' || pending === 'upload'} pendingLabel={pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
-        onClick={() => fileInput.current?.click()}>Upload source</PendingButton>
-    }>
+    <WorkspacePage title="Sources" description="Manage the course information Uni Desk uses to answer student questions.">
+      {error && <p className="workspace-error" role="alert">{error}</p>}
+      {!readOnly && <>
+        <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
+          <h2 id="add-source-heading">Upload a spreadsheet</h2>
+          <p>Use a CSV or Excel file under 256 KB with a header row and up to {WORKSPACE_MAX_SOURCE_ROWS} data rows. For several institutions, include an <strong>Institution</strong> column in each sheet and fill it in on every row.</p>
+          <p>Use sample data without personal details. Uni Desk can send matching rows to Gemini.</p>
+          <label className="desk-model-picker">Institution for the entire file (optional)
+            <input value={institution} maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} disabled={Boolean(pending)}
+              placeholder="e.g. Cedarbridge University" onChange={(event) => setInstitution(event.target.value)} />
+          </label>
+          <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
+          <div className="workspace-actions">
+            <PendingButton ref={actions} className="desk-primary" disabled={!canUpload}
+              pending={pending === 'read' || pending === 'upload'} pendingLabel={pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
+              onClick={() => fileInput.current?.click()}>Choose file to upload</PendingButton>
+          </div>
+        </section>
+        <section className="workspace-page-section workspace-card" aria-labelledby="sample-source-heading">
+          <div className="workspace-heading-row">
+            <h2 id="sample-source-heading">Discover Uni sample</h2>
+            {sampleAdded ? <span className="workspace-muted">Added</span> : (
+              <PendingButton className="workspace-button" disabled={!canUpload}
+                pending={pending === 'sample'} pendingLabel="Adding…" onClick={addSample}>Add sample</PendingButton>
+            )}
+          </div>
+          <p>Explore undergraduate courses at Bath, Bristol, and York. In Student View, try “Compare Computer Science at Bath, Bristol, and York.”</p>
+          <p className="workspace-muted">
+            36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          </p>
+        </section>
+      </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
           <h2 id="workspace-sources-heading">Uploaded sources</h2>
           <span className="workspace-muted">{sources.length} of {WORKSPACE_MAX_SOURCES} sources</span>
         </div>
-        <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
-        <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
-        {error && <p className="workspace-error" role="alert">{error}</p>}
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -166,7 +228,14 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         {visible.length > 0 && <ul className="workspace-source-list">
           {visible.map((source) => (
             <li key={source.id}>
-              <div><strong>{source.filename}</strong><p>{source.rowCount} {source.rowCount === 1 ? 'row' : 'rows'}</p></div>
+              <div>
+                <strong>{source.filename}</strong>
+                <p>
+                  {source.rowCount} {source.rowCount === 1 ? 'row' : 'rows'}
+                  {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
+                  {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
+                </p>
+              </div>
               <div className="workspace-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!readOnly && (remove?.id === source.id ? (

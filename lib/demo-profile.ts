@@ -9,17 +9,17 @@ const sampleNames = [
 ];
 const samplePrograms = Object.values(DEMO_PROGRAMS);
 
-const sampleSchoolNames = [
-  'Alderwake College', 'Amberbrook University', 'Birchhaven Institute', 'Bluefen College',
-  'Bramblemere University', 'Brightwillow College', 'Cloudbank Institute', 'Coppervale University',
-  'Dawnmeadow College', 'Elmreach Institute', 'Fernspire University', 'Foxmere College',
-  'Glassbrook Institute', 'Harborbloom University', 'Junipercrest College', 'Larkfield Institute',
-  'Maplewake University', 'Mosswater College', 'Orchardmere Institute', 'Pineharbor University',
-  'Raincrest College', 'Silverfen Institute', 'Stonewillow University', 'Willowspan College',
+const sampleOrganizationNames = [
+  'Alderwake Education', 'Amberbrook Admissions', 'Birchhaven Study Advising', 'Bluefen Education',
+  'Bramblemere Education', 'Brightwillow Admissions', 'Cloudbank Study Advising', 'Coppervale Education',
+  'Dawnmeadow Admissions', 'Elmreach Study Advising', 'Fernspire Education', 'Foxmere Admissions',
+  'Glassbrook Study Advising', 'Harborbloom Education', 'Junipercrest Admissions', 'Larkfield Study Advising',
+  'Maplewake Education', 'Mosswater Admissions', 'Orchardmere Study Advising', 'Pineharbor Education',
+  'Raincrest Admissions', 'Silverfen Study Advising', 'Stonewillow Education', 'Willowspan Admissions',
 ];
 
-export function createDemoSchoolName() {
-  return sampleSchoolNames[randomInt(sampleSchoolNames.length)];
+export function createDemoOrganizationName() {
+  return sampleOrganizationNames[randomInt(sampleOrganizationNames.length)];
 }
 
 export function createDemoStudent() {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { labelWorkspaceSheets, workspaceInstitutionQuery } from '@/lib/workspace/institutions';
 import { formatWorkspaceRow, parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 
 describe('workspace spreadsheet evidence', () => {
@@ -15,5 +16,35 @@ describe('workspace spreadsheet evidence', () => {
 
   it('rejects an unclosed cell instead of storing a corrupted record', () => {
     expect(() => parseWorkspaceSpreadsheet('Program,Intake\nDesign,"September\n')).toThrow('Close the quoted cell');
+  });
+});
+
+describe('workspace institution labels', () => {
+  it('assigns each row in a multi-sheet file to the institution selected for that file', () => {
+    const sheets = parseWorkspaceSpreadsheet('# Sheet: Programs\nProgram,Length\nDesign,3 years\n# Sheet: Fees\nProgram,Fee\nDesign,12000');
+    const [programs, fees] = labelWorkspaceSheets(sheets, 'Northstar College');
+
+    expect(formatWorkspaceRow(programs.headers, programs.rows[0])).toBe('Institution: Northstar College · Program: Design · Length: 3 years');
+    expect(formatWorkspaceRow(fees.headers, fees.rows[0])).toBe('Institution: Northstar College · Program: Design · Fee: 12000');
+  });
+
+  it('preserves different institutions in one file and rejects an assignment that would mislabel a row', () => {
+    const sheets = parseWorkspaceSpreadsheet('Program, institution \nDesign,Northstar College\nDesign,Harbour University');
+    const [catalog] = labelWorkspaceSheets(sheets);
+    expect(catalog.rows).toEqual([['Design', 'Northstar College'], ['Design', 'Harbour University']]);
+    expect(() => labelWorkspaceSheets(sheets, 'Northstar College')).toThrow('contains a different name');
+  });
+
+  it('requires a label on every row once a multi-institution spreadsheet opts into labels', () => {
+    const sheets = parseWorkspaceSpreadsheet('Institution,Program\nNorthstar College,Design\n,Computer Science');
+    expect(() => labelWorkspaceSheets(sheets)).toThrow('Enter an institution for every data row.');
+  });
+
+  it('uses the schools named in a comparison instead of ranking repeated institution names as course evidence', () => {
+    const scope = workspaceInstitutionQuery('Compare Computer Science at Bath and the University of York', [
+      'University of Bath', 'University of York', 'University of Bristol',
+    ]);
+    expect(new Set(scope.institutions)).toEqual(new Set(['University of Bath', 'University of York']));
+    expect(scope.keywords).toBe('computer science');
   });
 });

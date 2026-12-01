@@ -43,13 +43,13 @@ export default function DeveloperGuide() {
           <ol className={styles.steps}>
             <li>
               <strong>Retrieve evidence.</strong> When an admin uploads a CSV or Excel file, Uni Desk indexes it in Upstash Vector so public chat can retrieve relevant excerpts.
-              Each school workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Text search can still run if vector retrieval fails.
+              Each education workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
             </li>
             <li>
               <strong>Generate and cite.</strong> Gemini draws on retrieved evidence and recent conversation context.
               The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
               Workspace answers use the uploaded rows and cite the supporting file, sheet, and row when available.
-            The public sample campus has its own fictional knowledge base. School Workspace answers use only that workspace’s uploaded rows.
+              The public sample campus has its own fictional knowledge base. Education Workspace answers use only that workspace’s uploaded rows.
             </li>
             <li>
               <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
@@ -72,7 +72,7 @@ export default function DeveloperGuide() {
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
           <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, and SheetJS for Excel.</dd></div>
-          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for School Workspace data. Production uses Neon for PostgreSQL.</dd></div>
+          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>
@@ -88,7 +88,7 @@ export default function DeveloperGuide() {
               <strong>Install from a clean checkout.</strong>
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
             </li>
-            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL to enable temporary School Workspaces.</li>
+            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL to enable temporary Education Workspaces.</li>
             <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Try the public chat at <code>/chat</code>, or sign in at <code>/admin/login</code> to upload a sample source.</li>
           </ol>
           <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
@@ -116,7 +116,7 @@ export default function DeveloperGuide() {
             </div>
           </details>
           <details className={styles.disclosure}>
-            <summary>Optional School Workspace setup</summary>
+            <summary>Optional Education Workspace setup</summary>
             <div className={styles.detailBody}>
               <p>Apply the SQL files in <code>db/</code> in order. Existing databases need only unapplied migrations. Migration <code>004-workspace-conversation-model.sql</code> saves model overrides for individual chats.</p>
               <dl className={styles.reference}>

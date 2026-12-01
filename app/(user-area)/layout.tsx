@@ -25,7 +25,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     />} navigation={<DeskNavigation home="/" session={lifetime ? <GuestLifetime /> : undefined} links={[
       { href: '/chat', label: 'Chat', current: isChat },
       { href: '/profile', label: 'Profile', current: pathname === '/profile' },
-      { href: '/workspace', label: 'School Workspace' },
+      { href: '/workspace', label: 'Education Workspace' },
     ]} />}>
       {expired ? <main className="workspace-content"><h1>Guest session ended</h1><p>Start a new session to keep trying Uni Desk.</p></main> : children}
     </DeskShell>

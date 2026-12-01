@@ -22,7 +22,7 @@ export function WorkspaceProfile({ profile, onSave }: {
     try {
       const data = await workspaceApi<WorkspaceData>('/profile', { method: 'PUT', body: { displayName: name } });
       onSave(data);
-      showToast('School profile saved.');
+      showToast('Organization profile saved.');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your profile.');
     } finally {
@@ -32,16 +32,16 @@ export function WorkspaceProfile({ profile, onSave }: {
 
   return (
     <section className="workspace-page-section workspace-card">
-      <h2>School profile</h2>
-      <p>Use a fictional name for your demo school.</p>
+      <h2>Organization profile</h2>
+      <p>Use a fictional name for the education organization that runs this workspace.</p>
       <form className="workspace-form workspace-profile-form" onSubmit={save}>
         <label htmlFor={nameId}>
-          Display name
-          <input id={nameId} required maxLength={80} autoComplete="nickname"
+          Organization name
+          <input id={nameId} required maxLength={80} autoComplete="organization"
             value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <PendingButton type="submit" className="desk-primary" pending={saving} pendingLabel="Saving…">
-          {profile.displayName ? 'Save profile' : 'Open School Workspace'}
+          {profile.displayName ? 'Save profile' : 'Open Education Workspace'}
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}
       </form>

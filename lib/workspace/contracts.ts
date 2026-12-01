@@ -8,7 +8,7 @@ export const WORKSPACE_MAX_SOURCES = 5;
 export type WorkspaceConversation = { id: string; title: string; mode: SessionMode; updatedAt: string; revision?: number; messageCount?: number; preview?: string | null; geminiModel?: ModelId | null };
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary' };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt'>;
-export type WorkspaceSource = { id: string; filename: string; rowCount: number; createdAt: string };
+export type WorkspaceSource = { id: string; filename: string; rowCount: number; createdAt: string; institutions: string[] };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][] };
 
 export type WorkspaceStudent = { name: string; program: string };

@@ -519,7 +519,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
     >
       {workspaceId && <div className="desk-workspace-status">
-        <p><strong>{data?.profile.displayName ?? 'School Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
+        <p><strong>{data?.profile.displayName ?? 'Education Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
         <PendingButton className="staff-button" disabled={!hasData} pending={assisting}
           pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
           {readOnly ? 'Assist as staff' : 'Stop assisting'}
