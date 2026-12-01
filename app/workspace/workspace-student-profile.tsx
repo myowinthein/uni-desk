@@ -28,9 +28,8 @@ export function WorkspaceStudentProfile({ student, onSave }: {
     } finally { setBusy(false); }
   }
 
-  return <section className="workspace-card">
-    <h1>Student profile</h1>
-    <p>Use fictional details. Staff can review this profile in the workspace.</p>
+  return <section className="workspace-page-section workspace-card">
+    <h2>Profile details</h2>
     <form className="workspace-form workspace-profile-form" onSubmit={save}>
       <label>Display name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => setProgram(event.target.value)} /></label>

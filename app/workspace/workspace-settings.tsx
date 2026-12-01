@@ -40,7 +40,7 @@ export function WorkspaceSettings({ workspaceId, assistToken, readOnly, onSave }
     } finally { setBusy(false); }
   }
 
-  return <section className="workspace-card">
+  return <section className="workspace-page-section workspace-card">
     <h2>Gemini</h2>
     <p>Choose the default for student chats in this workspace.</p>
     {saved && <form className="workspace-form" onSubmit={save}>

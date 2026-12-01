@@ -7,6 +7,7 @@ import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
 import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
+import { WorkspacePage } from './workspace-page';
 
 function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSource; workspaceId?: string; onClose: () => void }) {
   const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(null);
@@ -144,43 +145,46 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   }
 
   return (
-    <section className="workspace-card" aria-labelledby="workspace-sources-heading">
-      <div className="workspace-heading-row">
-        <h2 id="workspace-sources-heading">Sources</h2>
-        {!readOnly && <PendingButton ref={actions} className="desk-primary" disabled={Boolean(pending) || sources.length >= WORKSPACE_MAX_SOURCES}
-          pending={pending === 'read' || pending === 'upload'} pendingLabel={pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
-          onClick={() => fileInput.current?.click()}>Upload source</PendingButton>}
+    <WorkspacePage title="Sources" description="Manage the spreadsheets Uni Desk uses to answer student questions." action={
+      !readOnly && <PendingButton ref={actions} className="desk-primary" disabled={Boolean(pending) || sources.length >= WORKSPACE_MAX_SOURCES}
+        pending={pending === 'read' || pending === 'upload'} pendingLabel={pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
+        onClick={() => fileInput.current?.click()}>Upload source</PendingButton>
+    }>
+      <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
+        <div className="workspace-heading-row">
+          <h2 id="workspace-sources-heading">Uploaded sources</h2>
+          <span className="workspace-muted">{sources.length} of {WORKSPACE_MAX_SOURCES} sources</span>
+        </div>
         <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
-      </div>
-      <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
-      <p className="workspace-muted">{sources.length} of {WORKSPACE_MAX_SOURCES} sources</p>
-      {error && <p className="workspace-error" role="alert">{error}</p>}
-      {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
-      {sources.length > 0 && <label className="desk-model-picker">Search sources
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </label>}
-      {sources.length > 0 && !visible.length && <p>No sources match your search.</p>}
-      <ul className="workspace-source-list">
-        {visible.map((source) => (
-          <li key={source.id}>
-            <div><strong>{source.filename}</strong><p>{source.rowCount} {source.rowCount === 1 ? 'row' : 'rows'}</p></div>
-            <div className="workspace-actions">
-              <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
-              {!readOnly && (remove?.id === source.id ? (
-                <>
-                  <button type="button" className="workspace-button" disabled={Boolean(pending)} onClick={() => setRemove(null)}>Cancel</button>
-                  <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
-                    pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Confirm removal</PendingButton>
-                </>
-              ) : (
-                <button type="button" className="workspace-button" disabled={Boolean(pending)}
-                  aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+        <p>Use CSV or Excel with a header on the first row. Each file can contain up to {WORKSPACE_MAX_SOURCE_ROWS} rows and must be under 256 KB. Uni Desk indexes uploaded rows for search and may send matching rows to Gemini. Use sample data and leave out personal details.</p>
+        {error && <p className="workspace-error" role="alert">{error}</p>}
+        {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
+        {sources.length > 0 && <label className="desk-model-picker">Search sources
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>}
+        {sources.length > 0 && !visible.length && <p>No sources match your search.</p>}
+        {visible.length > 0 && <ul className="workspace-source-list">
+          {visible.map((source) => (
+            <li key={source.id}>
+              <div><strong>{source.filename}</strong><p>{source.rowCount} {source.rowCount === 1 ? 'row' : 'rows'}</p></div>
+              <div className="workspace-actions">
+                <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
+                {!readOnly && (remove?.id === source.id ? (
+                  <>
+                    <button type="button" className="workspace-button" disabled={Boolean(pending)} onClick={() => setRemove(null)}>Cancel</button>
+                    <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
+                      pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Confirm removal</PendingButton>
+                  </>
+                ) : (
+                  <button type="button" className="workspace-button" disabled={Boolean(pending)}
+                    aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>}
+      </section>
       {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}
-    </section>
+    </WorkspacePage>
   );
 }

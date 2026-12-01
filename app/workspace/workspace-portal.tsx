@@ -31,6 +31,7 @@ import { WorkspaceLeads } from './workspace-leads';
 import { WorkspaceStudentProfile } from './workspace-student-profile';
 import { WorkspaceProfile } from './workspace-profile';
 import { WorkspaceLifetime } from './workspace-lifetime';
+import { WorkspacePage } from './workspace-page';
 import { WorkspaceSources } from './workspace-sources';
 import { WorkspaceSettings } from './workspace-settings';
 
@@ -540,22 +541,29 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
               ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
             }))} onThread={acceptThread} onMode={acceptMode} />
           : <RouteLoading>{selected ? 'Loading conversation…' : 'Choose a conversation.'}</RouteLoading>)}
-      {data && section === 'profile' && <main className="workspace-content desk-profile-page">
+      {data && section === 'profile' && <WorkspacePage title="Student profile"
+        description="Use fictional details. Staff can review this profile in the workspace." narrow>
         <WorkspaceStudentProfile student={data.student} onSave={setData} />
-        <section className="workspace-card"><h2>Bring a guest chat</h2>
+        <section className="workspace-page-section workspace-card">
+          <h2>Bring a guest chat</h2>
           <p>Copy the latest public chat from this browser into your workspace.</p>
           <PendingButton className="workspace-button" disabled={creating === 'new'} pending={creating === 'copy'}
             pendingLabel="Copying…" onClick={() => void newConversation(true)}>Copy latest guest chat</PendingButton>
         </section>
-      </main>}
-      {data && section === 'dashboard' && <main className="staff-page">
-        <header className="staff-page-heading">
-          <div><h1>Workspace dashboard</h1><p>{data.profile.displayName} · activity in this session</p></div>
-          <PendingButton className="staff-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'dashboard'}
+      </WorkspacePage>}
+      {data && section === 'dashboard' && <WorkspacePage title="Workspace dashboard"
+        description={data.profile.displayName ? `${data.profile.displayName} · Activity in this session` : 'Activity in this session'}
+        action={
+          <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'dashboard'}
             pendingLabel="Refreshing…" onClick={() => void refreshFromButton('dashboard')}>Refresh</PendingButton>
-        </header>
-        {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
-        {data.conversations.length > 0 && <section className="staff-dashboard-section">
+        }>
+        <section className="workspace-page-section">
+          <h2>Activity overview</h2>
+          {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
+          {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
+          {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
+        </section>
+        {data.conversations.length > 0 && <section className="workspace-page-section">
           <div className="workspace-heading-row"><h2>Recent conversations</h2><Link href={staffHref}>Open inbox</Link></div>
           <div className="workspace-table" role="region" aria-label="Recent conversations" tabIndex={0}>
             <table><thead><tr><th scope="col">Conversation</th><th scope="col">Status</th><th scope="col">Last message</th></tr></thead>
@@ -567,16 +575,16 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
             </table>
           </div>
         </section>}
-        {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
-        {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
-      </main>}
-      {data && section === 'sources' && <main className="staff-page"><WorkspaceSources sources={data.sources} onUpdate={loadData} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} /></main>}
-      {data && section === 'students' && <main className="staff-page"><WorkspaceLeads student={data.student} /></main>}
-      {data && section === 'settings' && <main className="staff-page">
-        <h1>Settings</h1>
-        <WorkspaceSettings workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={() => void loadData()} />
-        {!workspaceId && <WorkspaceProfile profile={data.profile} onSave={setData} />}
-      </main>}
+      </WorkspacePage>}
+      {data && section === 'sources' && <WorkspaceSources sources={data.sources} onUpdate={loadData}
+        workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} />}
+      {data && section === 'students' && <WorkspaceLeads student={data.student} />}
+      {data && section === 'settings' && <WorkspacePage title="Settings">
+        <div className="desk-settings-grid">
+          <WorkspaceSettings workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={() => void loadData()} />
+          {!workspaceId && <WorkspaceProfile profile={data.profile} onSave={setData} />}
+        </div>
+      </WorkspacePage>}
     </DeskShell>
   );
 }

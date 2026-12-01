@@ -86,6 +86,101 @@
   overflow-y: auto;
 }
 
+.workspace-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(1rem, 2.5vw, 1.5rem);
+  width: min(100%, 73rem);
+  min-height: 0;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  overflow-y: auto;
+}
+
+.workspace-page-narrow {
+  width: min(100%, 42rem);
+}
+
+.workspace-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.workspace-page .workspace-page-header h1 {
+  margin: 0;
+  font: 500 clamp(1.875rem, 1.5rem + 0.9vw, 2.25rem) / 1.12 var(--desk-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.workspace-page .workspace-page-header p {
+  max-width: 65ch;
+  margin: 0.375rem 0 0;
+  color: var(--text-3);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.workspace-page > :is(.workspace-page-header, .workspace-page-section, .desk-settings-grid) {
+  flex: none;
+  min-width: 0;
+}
+
+.workspace-page-section {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.workspace-page-section.workspace-card {
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-color: var(--border);
+}
+
+.workspace-page .workspace-page-section h2 {
+  margin: 0;
+  font: 700 1.125rem / 1.35 var(--font-sans), system-ui, sans-serif;
+}
+
+.workspace-page .workspace-page-section > p {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.workspace-page-section > .workspace-button {
+  justify-self: start;
+}
+
+.workspace-page-section > :is(.desk-metrics, .workspace-table, .workspace-source-list) {
+  margin: 0;
+}
+
+.workspace-page-section > .workspace-form {
+  gap: 1rem;
+}
+
+.workspace-page-section .workspace-form .desk-model-picker {
+  width: 100%;
+  gap: 0.25rem;
+  font-size: inherit;
+}
+
+.workspace-page-section .workspace-form :is(input, select) {
+  min-height: 2.875rem;
+}
+
+.workspace-page-section .workspace-form select {
+  padding: 0.65rem 0.75rem;
+}
+
+.workspace-page-narrow .workspace-profile-form {
+  width: 100%;
+}
+
 .workspace-gate {
   display: grid;
   place-items: center;
@@ -496,7 +591,7 @@
   font: inherit;
 }
 .desk-scope select { max-width: min(12rem, 48vw); }
-.desk-model-picker { width: min(100%, 25rem); }
+.desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
 .workspace-form > label > input { display: block; width: 100%; margin-top: .25rem; }
 .desk-metrics {
   display: grid;

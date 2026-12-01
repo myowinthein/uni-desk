@@ -31,8 +31,8 @@ export function WorkspaceProfile({ profile, onSave }: {
   }
 
   return (
-    <section className="workspace-card">
-      <h2>{profile.displayName ? 'Profile' : 'Set up your school workspace'}</h2>
+    <section className="workspace-page-section workspace-card">
+      <h2>School profile</h2>
       <p>Use a fictional name for your demo school.</p>
       <form className="workspace-form workspace-profile-form" onSubmit={save}>
         <label htmlFor={nameId}>
