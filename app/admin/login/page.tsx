@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { passkeyRequest } from '../passkey-client';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 
 export default function AdminLoginPage() {
@@ -10,6 +11,23 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+  async function signInWithPasskey() {
+    setPasskeyBusy(true);
+    setError('');
+    try {
+      const { startAuthentication, browserSupportsWebAuthn } = await import('@simplewebauthn/browser');
+      if (!browserSupportsWebAuthn()) throw new Error('Passkeys are unavailable in this browser.');
+      const optionsJSON = await passkeyRequest<Parameters<typeof startAuthentication>[0]['optionsJSON']>({ action: 'sign-in-options' });
+      const response = await startAuthentication({ optionsJSON });
+      await passkeyRequest({ action: 'sign-in', response });
+      router.push('/admin');
+    } catch (failure) {
+      setError(failure instanceof Error && failure.name !== 'NotAllowedError' ? failure.message : 'Passkey sign-in did not complete. Try again or use your password.');
+    } finally { setPasskeyBusy(false); }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +73,11 @@ export default function AdminLoginPage() {
 
           {error && <div role="alert" className="admin-action-error">{error}</div>}
 
+          <button type="button" className="desk-primary" disabled={loading || passkeyBusy} onClick={signInWithPasskey}>
+            {passkeyBusy ? 'Waiting for passkey…' : 'Sign in with passkey'}
+          </button>
+          <p className="workspace-muted">You can also sign in with your password.</p>
+
           <label className="login-field">
             Username
             <input
@@ -77,8 +100,8 @@ export default function AdminLoginPage() {
               style={inputStyle}
             />
           </label>
-          <button type="submit" disabled={loading} className="desk-primary">
-            {loading ? 'Signing in…' : 'Sign in'}
+          <button type="submit" disabled={loading || passkeyBusy} className="staff-button">
+            {loading ? 'Signing in…' : 'Sign in with password'}
           </button>
         </form>
       </div>

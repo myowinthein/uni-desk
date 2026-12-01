@@ -1,93 +1,197 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
+import { ChatInput } from '@/app/chat/components/ChatInput';
+import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
+import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
+import { ConversationEndAction } from '@/app/chat/components/ConversationEndAction';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { MessageList } from '@/app/chat/components/MessageList';
+import type { ModelId } from '@/app/chat/constants';
+import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
+import { DeskNavigation } from '@/app/components/DeskNavigation';
+import { DeskShell } from '@/app/components/DeskShell';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
-import { TabList, TabPanel } from '@/app/components/Tabs';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
-import { demoStarterQuestions } from '@/lib/demo-admissions';
-import { formatRelativeTime } from '@/lib/format';
 import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { UUID_RE } from '@/lib/uuid';
-import type { WorkspaceData, WorkspaceThread } from '@/lib/workspace/contracts';
-import { WorkspaceRequestError, workspaceApi } from './client-api';
+import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
+import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
+import { WorkspaceStudentProfile } from './workspace-student-profile';
 import { WorkspaceProfile } from './workspace-profile';
+import { WorkspaceLifetime } from './workspace-lifetime';
 import { WorkspaceSources } from './workspace-sources';
+import { WorkspaceSettings } from './workspace-settings';
 
 const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
-const roleLabels = { guest: 'Student', ai: 'Uni Desk AI', admin: 'Staff' };
-const staffTabs = ['Inbox', 'Sources', 'Leads', 'Settings'];
+const sections = [
+  ['dashboard', 'Dashboard'], ['chats', 'Chats'], ['students', 'Students'],
+  ['sources', 'Sources'], ['settings', 'Settings'],
+] as const;
 
-function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; staff: boolean; reload: () => Promise<void> }) {
-  const { conversation, messages } = thread;
+type ChatAction = 'request' | 'join' | 'leave' | 'end' | 'resume';
+type ChatState = {
+  draft: string;
+  model?: ModelId;
+  outgoing?: WorkspaceMessage;
+  retry?: { requestId: string; text: string };
+  busy?: 'message' | 'summary' | ChatAction;
+  error: string;
+};
+const emptyChatState: ChatState = { draft: '', error: '' };
+
+function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConversation) {
+  const revisionDelta = (incoming.revision ?? 0) - (current.revision ?? 0);
+  return revisionDelta < 0 || (revisionDelta === 0 && (
+    (incoming.messageCount ?? 0) < (current.messageCount ?? 0) ||
+    Date.parse(incoming.updatedAt) < Date.parse(current.updatedAt)
+  ));
+}
+
+function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
+  thread: WorkspaceThread; staff: boolean; workspaceId?: string; assistToken?: string; readOnly: boolean;
+  staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
+  onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
+}) {
+  const { conversation } = thread;
+  const { outgoing, draft, model, busy, error, retry } = state;
+  const messages = outgoing && !thread.messages.some(message => message.clientMessageId === outgoing.clientMessageId)
+    ? [...thread.messages, outgoing] : thread.messages;
   const { id, mode } = conversation;
-  const [draft, setDraft] = useState('');
+  const summarizing = busy === 'summary';
+  const hasMessages = thread.messages.some(message => message.kind !== 'summary');
   const [composing, setComposing] = useState(false);
-  const [busy, setBusy] = useState<'message' | 'mode' | null>(null);
-  const [error, setError] = useState('');
-  const pending = useRef<{ requestId: string; text: string } | null>(null);
-  const lock = useRef(false);
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, busy);
-  const canReply = staff ? mode === 'human' : mode !== 'ended';
+  const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
 
-  async function changeMode(action: 'request' | 'join' | 'leave' | 'end') {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy('mode');
-    setError('');
+  async function changeMode(action: ChatAction) {
+    if (lock.has(id) || readOnly) return;
+    lock.add(id);
+    update({ busy: action, error: '' });
     try {
-      await workspaceApi(`/conversations/${id}`, { method: 'POST', body: { action } });
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not confirm the change. Check who is replying.');
+      if (action === 'end' || action === 'resume') {
+        const { conversation } = await workspaceApi<{ conversation: WorkspaceModeUpdate }>(`/conversations/${id}`, {
+          workspaceId, assistToken, method: 'POST', body: { action },
+        });
+        onMode(conversation);
+      } else {
+        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId, assistToken, method: 'POST', body: { action } });
+        onThread(latest);
+      }
+    } catch (failure) {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      if (latest) onThread(latest);
+      const alreadyChanged = (action === 'end' && latest?.conversation.mode === 'ended')
+        || (action === 'resume' && latest && latest.conversation.mode !== 'ended');
+      if (!alreadyChanged) update({ error: failure instanceof Error ? failure.message : 'Could not confirm the change. Try again.' });
     } finally {
-      await reload();
-      lock.current = false;
-      setBusy(null);
+      lock.delete(id);
+      update({ busy: undefined });
     }
   }
 
   async function send() {
     const text = draft.trim();
-    if (!text || lock.current || !canReply || messageTooLong(text)) return;
-    lock.current = true;
-    setBusy('message');
-    setError('');
+    if (!text || lock.has(id) || !canReply || messageTooLong(text)) return;
+    lock.add(id);
+    update({ busy: 'message', error: '' });
     followLatest();
-    const requestId = pending.current?.text === text ? pending.current.requestId : crypto.randomUUID();
-    pending.current = { requestId, text };
-    const clearDraft = () => { pending.current = null; setDraft(''); };
+    const retryTurn = retry?.text === text ? retry : undefined;
+    const requestId = retryTurn?.requestId ?? crypto.randomUUID();
+
     try {
-      await workspaceApi(`/conversations/${id}`, {
-        method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text },
+      if (retryTurn) {
+        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+        if (!latest) {
+          update({ error: 'Could not check whether your message was saved. Try again to check its status.' });
+          return;
+        }
+        onThread(latest);
+        if (latest.messages.some(message => message.clientMessageId === requestId)) {
+          update({ retry: undefined, draft: '', outgoing: undefined, error: 'Your message was already saved.' });
+          return;
+        }
+      }
+
+      update({ retry: { requestId, text }, draft: '', outgoing: {
+        id: requestId, clientMessageId: requestId, role: staff ? 'admin' : 'guest',
+        text, timestamp: new Date().toISOString(),
+      } });
+      if (draftRef.current) draftRef.current.style.height = 'auto';
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
+        workspaceId, assistToken, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text, model },
       });
-      clearDraft();
-    } catch (error) {
-      if (error instanceof WorkspaceRequestError && error.messageSaved) {
-        clearDraft();
-        setError(error.message);
+      onThread(latest);
+      update({ retry: undefined, outgoing: undefined });
+    } catch (failure) {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      const saved = latest?.messages.some(message => message.clientMessageId === requestId)
+        || (failure instanceof WorkspaceRequestError && failure.messageSaved);
+      if (latest) onThread(latest);
+      if (saved) {
+        update({
+          retry: undefined,
+          ...(latest ? { outgoing: undefined } : {}),
+          error: failure instanceof WorkspaceRequestError ? failure.message : 'Your message was saved. The connection was interrupted while receiving the reply.',
+        });
       } else {
-        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`).catch(() => null);
-        if (latest?.messages.some((message) => message.clientMessageId === requestId)) clearDraft();
-        else setError(error instanceof WorkspaceRequestError ? error.message : 'Could not confirm the reply. Your draft is still here.');
+        const rejected = failure instanceof WorkspaceRequestError && failure.status < 500;
+        update({
+          outgoing: undefined,
+          draft: text,
+          retry: rejected ? undefined : { requestId, text },
+          error: latest || rejected
+            ? failure instanceof WorkspaceRequestError ? failure.message : 'Could not send your message. Your draft is restored.'
+            : 'Could not confirm whether your message was saved. Your draft is restored. Try again to check before sending.',
+        });
       }
     } finally {
-      await reload();
-      lock.current = false;
-      setBusy(null);
+      lock.delete(id);
+      update({ busy: undefined });
     }
   }
+
+  async function summarize() {
+    if (lock.has(id) || readOnly || !hasMessages) return;
+    lock.add(id);
+    update({ busy: 'summary', error: '' });
+    followLatest();
+    try {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
+        workspaceId, assistToken, method: 'POST', body: { action: 'summarize', model },
+      });
+      onThread(latest);
+    } catch (failure) {
+      update({ error: failure instanceof Error ? failure.message : 'Could not save a summary.' });
+    } finally {
+      lock.delete(id);
+      update({ busy: undefined });
+    }
+  }
+
+  if (!staff) return <>
+    <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
+      historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
+      onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
+    {error && <p className="workspace-error" role="alert">{error}</p>}
+    <ChatInput inputText={draft} isLoading={busy !== undefined} summarizing={summarizing} hasMessages={hasMessages}
+      selectedModel={model} defaultModelLabel="Workspace default" mode={mode} textareaRef={draftRef} onInputChange={draft => update({ draft })} onSend={send}
+      onRequestHuman={() => changeMode('request')} onSwitchToAI={() => changeMode('leave')} onModelSelect={model => update({ model })}
+      onSummarize={summarize} onEnd={() => changeMode('end')} ending={busy === 'end'} onResume={() => changeMode('resume')} />
+  </>;
 
   return (
     <section className="workspace-card workspace-thread" aria-labelledby="workspace-thread-title">
@@ -97,34 +201,29 @@ function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; sta
           <span className="workspace-mode" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
         <div className="workspace-actions" aria-label="Conversation actions">
-          {staff && mode !== 'ended' && (
-            <button type="button" className="workspace-button" disabled={busy !== null} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
-              {mode === 'human' ? 'Hand back to AI' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
+          {hasMessages && !readOnly && <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={summarize}>
+            {summarizing ? 'Summarizing…' : 'Summarize'}
+          </button>}
+          {!readOnly && mode !== 'ended' && <>
+            <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
+              {mode === 'human' ? 'Return to AI' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
             </button>
-          )}
-          {!staff && mode === 'ai' && (
-            <button type="button" className="workspace-button" disabled={busy !== null} onClick={() => changeMode('request')}>Request staff</button>
-          )}
-          {!staff && mode !== 'ended' && (
-            <button type="button" className="workspace-button" disabled={busy !== null} onClick={() => changeMode('end')}>End chat</button>
-          )}
+            {mode === 'requested' && <button type="button" className="workspace-button" disabled={busy !== undefined} onClick={() => changeMode('leave')}>Return to AI</button>}
+            <ConversationEndAction disabled={busy !== undefined} ending={busy === 'end'} onEnd={() => void changeMode('end')} />
+          </>}
+          {!readOnly && mode === 'ended' && <button type="button" className="workspace-button" disabled={busy !== undefined}
+            onClick={() => void changeMode('resume')}>
+            {busy === 'resume' && <SpinnerIcon />}
+            {busy === 'resume' ? 'Resuming…' : 'Resume chat'}
+          </button>}
         </div>
       </header>
-      {!staff && mode === 'requested' && <p className="workspace-callout">Open Staff View and accept the request to try a handoff.</p>}
-      <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
-        {!messages.length && (
-          <div className="workspace-thread-empty">
-            <p>{staff ? 'Student messages will appear here.' : 'Ask a question about a program or its requirements.'}</p>
-            {!staff && canReply && demoStarterQuestions.slice(0, 2).map((question) => (
-              <button type="button" key={question} className="workspace-button" onClick={() => { setDraft(question); draftRef.current?.focus(); }}>
-                {question}
-              </button>
-            ))}
-          </div>
-        )}
+        <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
+        {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}
         {messages.map((message) => (
-          <article key={message.id} className="workspace-message" data-role={message.role}>
-            <p className="workspace-message-role">{roleLabels[message.role]}</p>
+          <article key={message.id} className="workspace-message" data-role={message.kind ?? message.role}>
+            {message.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
+              : <ChatMessageIdentity role={message.role} staffView />}
             {message.role === 'ai'
               ? <div className="md-body"><ReferenceMarkdown>{message.text}</ReferenceMarkdown></div>
               : <p className="workspace-message-body">{message.text}</p>}
@@ -137,8 +236,8 @@ function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; sta
         <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="workspace-composer">
           <div className="workspace-input-row">
             <textarea ref={draftRef} aria-label={staff ? 'Staff reply' : 'Question'} aria-describedby={hintId}
-              rows={2} placeholder={staff ? 'Reply as staff…' : 'Ask about your sources…'} disabled={busy !== null}
-              value={draft} onChange={(event) => setDraft(event.target.value)}
+              rows={2} placeholder={staff ? 'Reply as staff…' : 'Ask about your sources…'} disabled={busy !== undefined}
+              value={draft} onChange={(event) => update({ draft: event.target.value })}
               onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -146,7 +245,7 @@ function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; sta
                   void send();
                 }
               }} />
-            <button type="submit" className="desk-primary" disabled={busy !== null || !draft.trim() || messageTooLong(draft)}>
+            <button type="submit" className="desk-primary" disabled={busy !== undefined || !draft.trim() || messageTooLong(draft)}>
               {busy === 'message' ? 'Sending…' : 'Send'}
             </button>
           </div>
@@ -157,54 +256,94 @@ function WorkspaceChat({ thread, staff, reload }: { thread: WorkspaceThread; sta
   );
 }
 
-export function WorkspacePortal() {
-  const staff = usePathname() === '/workspace/staff';
-  const chatParam = useSearchParams().get('chat');
+export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolean; workspaceId?: string }) {
+  staff ||= Boolean(workspaceId);
+  const params = useSearchParams();
+  const chatParam = params.get('chat');
+  const section = staff ? sections.find(([id]) => id === params.get('view'))?.[0] ?? (chatParam ? 'chats' : 'dashboard')
+    : params.get('view') === 'profile' ? 'profile' : 'chats';
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [defaultChat, setDefaultChat] = useState<string | null>(null);
   const selected = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
-  const [thread, setThread] = useState<WorkspaceThread | null>(null);
-  const [tab, setTab] = useState(0);
+  const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
+  const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
+  const chatLocks = useRef(new Set<string>());
+  const thread = selected ? threads[selected] : undefined;
+  const [metrics, setMetrics] = useState<DeskMetrics | null>(null);
+  const [metricsError, setMetricsError] = useState(false);
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
   const [busy, setBusy] = useState(false);
+  const newChatLock = useRef(false);
+  const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
+  const assistUntil = assist?.expiresAt;
+  const assistToken = assist?.token;
+  const [assisting, setAssisting] = useState(false);
   const [connection, setConnection] = useState<'live' | 'reconnecting' | 'connecting'>('connecting');
   const dataRequest = useRef<AbortController | null>(null);
   const threadRequest = useRef<AbortController | null>(null);
-  const tabsId = useId();
+  const readOnly = Boolean(workspaceId && !assistUntil);
 
   const loadData = useCallback(async () => {
     dataRequest.current?.abort();
     const controller = new AbortController();
     dataRequest.current = controller;
     try {
-      const latest = await workspaceApi<WorkspaceData>('', { signal: controller.signal });
+      const latest = await workspaceApi<WorkspaceData>('', { workspaceId, signal: controller.signal });
       if (controller.signal.aborted) return;
       setData(latest);
       setError('');
       setDefaultChat((id) => id ?? latest.conversations[0]?.id ?? null);
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof WorkspaceRequestError && error.status === 401) router.replace('/workspace/sign-in');
+      if (workspaceId && error instanceof WorkspaceRequestError && error.status === 404) router.replace('/admin');
+      else if (!workspaceId && error instanceof WorkspaceRequestError && error.status === 401) router.replace('/workspace/start?expired=1');
       else setError('Could not refresh your workspace.');
     }
-  }, [router]);
+  }, [router, workspaceId]);
+
+  const acceptThread = useCallback((latest: WorkspaceThread) => {
+    const id = latest.conversation.id;
+    setThreads(current => {
+      if (current[id] && isOlderSnapshot(latest.conversation, current[id].conversation)) return current;
+      return { ...current, [id]: latest };
+    });
+    setData(current => current ? { ...current, conversations: current.conversations.map(conversation =>
+      conversation.id === id && !isOlderSnapshot(latest.conversation, conversation) ? { ...conversation, ...latest.conversation } : conversation) } : current);
+  }, []);
+
+  function acceptMode(mode: WorkspaceModeUpdate) {
+    setThreads(current => {
+      const thread = current[mode.id];
+      if (!thread || isOlderSnapshot({ ...thread.conversation, ...mode }, thread.conversation)) return current;
+      return { ...current, [mode.id]: { ...thread, conversation: { ...thread.conversation, ...mode } } };
+    });
+    setData(current => current ? { ...current, conversations: current.conversations.map(conversation =>
+      conversation.id === mode.id && !isOlderSnapshot({ ...conversation, ...mode }, conversation) ? { ...conversation, ...mode } : conversation) } : current);
+  }
 
   const loadThread = useCallback(async () => {
-    if (!selected) return;
+    if (!selected || section !== 'chats') return;
     threadRequest.current?.abort();
     const controller = new AbortController();
     threadRequest.current = controller;
     try {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${selected}`, { signal: controller.signal });
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${selected}`, { workspaceId, signal: controller.signal });
       if (controller.signal.aborted) return;
-      setThread(latest);
+      acceptThread(latest);
       setThreadError('');
     } catch (error) {
       if (!controller.signal.aborted) setThreadError(error instanceof Error ? error.message : 'Could not load the conversation.');
     }
-  }, [selected]);
+  }, [selected, section, workspaceId, acceptThread]);
+
+  const loadMetrics = useCallback((signal?: AbortSignal) => {
+    if (section !== 'dashboard') return Promise.resolve();
+    return workspaceApi<DeskMetrics>('/metrics', { workspaceId, signal })
+      .then((result) => { if (!signal?.aborted) { setMetrics(result); setMetricsError(false); } })
+      .catch(() => { if (!signal?.aborted) setMetricsError(true); });
+  }, [section, workspaceId]);
 
   useEffect(() => {
     void loadData();
@@ -217,11 +356,17 @@ export function WorkspacePortal() {
     return () => threadRequest.current?.abort();
   }, [loadThread]);
 
-  const refresh = useCallback(async () => {
-    await Promise.all([loadData(), loadThread()]);
-  }, [loadData, loadThread]);
+  useEffect(() => {
+    const request = new AbortController();
+    void loadMetrics(request.signal);
+    return () => request.abort();
+  }, [loadMetrics]);
 
-  useEventSource(data?.profile.displayName ? '/api/workspace/stream' : null, refresh, refresh, true, setConnection);
+  const refresh = useCallback(async () => {
+    await Promise.all([loadData(), loadThread(), loadMetrics()]);
+  }, [loadData, loadThread, loadMetrics]);
+
+  useEventSource(data?.profile.displayName ? workspaceUrl('/stream', workspaceId) : null, refresh, refresh, true, setConnection);
 
   useEffect(() => {
     if (connection !== 'reconnecting') return;
@@ -230,134 +375,148 @@ export function WorkspacePortal() {
   }, [connection, refresh]);
 
   useEffect(() => {
-    if (!staff) setTab(0);
-  }, [staff]);
+    if (!workspaceId || !data) return;
+    const timer = setTimeout(() => void loadData(), Math.max(100, Date.parse(data.lifetime.expiresAt) - Date.now() + 100));
+    return () => clearTimeout(timer);
+  }, [workspaceId, data, loadData]);
+
+  useEffect(() => {
+    if (!assistUntil) return;
+    const timer = setTimeout(() => setAssist(undefined), Math.max(0, assistUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [assistUntil]);
+
+  async function toggleAssist() {
+    if (assisting || !workspaceId) return;
+    setAssisting(true);
+    setError('');
+    try {
+      const resp = await fetch(`/api/admin/workspace-assist?workspace=${encodeURIComponent(workspaceId)}`, { method: assistUntil ? 'DELETE' : 'POST' });
+      const payload = await resp.json();
+      if (!resp.ok) throw new Error(payload.error);
+      setAssist(payload.token ? payload : undefined);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not change support access.');
+    } finally { setAssisting(false); }
+  }
+
+  function href(view: string, id = selected, asStaff = staff) {
+    const path = workspaceId ? '/admin/workspaces' : asStaff ? '/workspace/staff' : '/workspace';
+    const search = new URLSearchParams({ view });
+    if (workspaceId) search.set('workspace', workspaceId);
+    if (id) search.set('chat', id);
+    return `${path}?${search}`;
+  }
 
   function chooseConversation(id: string) {
-    window.history.replaceState(null, '', `${window.location.pathname}?chat=${encodeURIComponent(id)}`);
+    window.history.replaceState(null, '', href('chats', id));
   }
 
-  function switchView(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const destination = event.currentTarget.href;
-    if (destination !== window.location.href) window.history.pushState(null, '', destination);
-  }
 
   async function newConversation(fromGuest = false) {
-    if (busy) return;
+    if (newChatLock.current) return;
+    const empty = !fromGuest && data?.conversations.find(conversation =>
+      conversation.mode !== 'ended' && conversation.messageCount === 0 && !chatLocks.current.has(conversation.id));
+    if (empty) {
+      acceptThread({ conversation: empty, messages: [] });
+      setThreadError('');
+      chooseConversation(empty.id);
+      return;
+    }
+    newChatLock.current = true;
     setBusy(true);
     setError('');
     try {
-      const { id } = await workspaceApi<{ id: string }>('/conversations', { method: 'POST', body: { fromGuest } });
-      chooseConversation(id);
-      await loadData();
-    } catch (error) {
-      await loadData();
-      setError(error instanceof Error ? error.message : 'Could not open a conversation.');
+      const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation }>('/conversations', {
+        method: 'POST', body: { fromGuest },
+      });
+      if (result.conversation) {
+        const conversation = result.conversation;
+        setData(current => current ? { ...current, conversations: [
+          conversation, ...current.conversations.filter(item => item.id !== conversation.id),
+        ] } : current);
+        acceptThread({ conversation, messages: [] });
+        setThreadError('');
+      }
+      chooseConversation(result.id);
+      if (fromGuest) void loadData();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not open a conversation.');
     } finally {
+      newChatLock.current = false;
       setBusy(false);
     }
   }
 
-  async function signOut() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await workspaceApi('/auth/sign-out', { method: 'POST', body: {} });
-      router.replace('/workspace/sign-in');
-      router.refresh();
-    } catch {
-      setBusy(false);
-      setError('Could not sign out. Try again.');
-    }
-  }
+  const staffHref = href('chats', selected, true);
+  const studentHref = href('chats', selected, false);
+  const hasData = Boolean(data?.profile.displayName);
+  const sessions = (data?.conversations ?? []).map(({ id, title, mode, updatedAt, preview }) => ({
+    id, title, mode, preview, createdAt: updatedAt, lastActiveAt: updatedAt,
+  })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
 
-  const query = selected ? `?chat=${encodeURIComponent(selected)}` : '';
-  const conversations = data ? [...data.conversations].sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested')) : [];
-  const ready = Boolean(data?.profile.displayName);
-  const chat = data && (
-    <div className="workspace-chat-grid">
-      <aside className="workspace-card workspace-inbox" aria-label="Conversations">
-        <div className="workspace-heading-row">
-          <h2>{staff ? 'Conversation inbox' : 'Your conversations'}</h2>
-          {!staff && <button type="button" className="workspace-button" disabled={busy} onClick={() => newConversation()}>New chat</button>}
-        </div>
-        {conversations.length === 0 && <p>{staff ? 'Start a chat in Student View to see it here.' : 'Start a conversation to try your sources.'}</p>}
-        <ul>
-          {conversations.map((conversation) => (
-            <li key={conversation.id}>
-              <button type="button" className="workspace-inbox-item" aria-pressed={selected === conversation.id}
-                onClick={() => chooseConversation(conversation.id)}>
-                <strong>{conversation.title}</strong>
-                <small>{statusLabel[conversation.mode]} · {formatRelativeTime(conversation.updatedAt)}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {!staff && (
-          <details className="workspace-import">
-            <summary>Bring a guest chat</summary>
-            <p>Copy the latest public chat from this browser into your workspace.</p>
-            <button type="button" className="workspace-button" disabled={busy} onClick={() => newConversation(true)}>Copy latest guest chat</button>
-          </details>
-        )}
-      </aside>
-      {threadError
+  if (!staff && !data && !error) return <RouteLoading fullPage>Opening your workspace…</RouteLoading>;
+
+  return (
+    <DeskShell staff={staff}
+      sidebar={<ChatSidebar sessions={sessions} sessionId={section === 'chats' ? selected : null} name={staff ? data?.profile.displayName : data?.student.name}
+        loading={!data && !error} creating={busy} staff={staff} home={workspaceId ? '/admin' : '/'} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
+      navigation={<DeskNavigation staff={staff} brandInSidebar home={workspaceId ? '/admin' : '/'} links={staff
+        ? sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))
+        : [
+          { href: studentHref, label: 'Chat', current: section === 'chats' },
+          { href: href('profile'), label: 'Profile', current: section === 'profile' },
+          { href: staffHref, label: 'Staff View' },
+        ]}
+        actions={<>
+          {data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
+            setData(current => current ? { ...current, lifetime } : current);
+          }} />}
+          {workspaceId ? <WorkspaceSwitcher selected={workspaceId} /> : staff && <Link href={studentHref}>Student View</Link>}
+        </>} />}
+    >
+      {workspaceId && <div className="desk-workspace-status">
+        <p><strong>{data?.profile.displayName ?? 'School Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
+        <button type="button" className="staff-button" disabled={!hasData || assisting} onClick={toggleAssist}>
+          {readOnly ? 'Assist as staff' : 'Stop assisting'}
+        </button>
+        <span className="workspace-muted" role="status">{connection === 'live' ? 'Live updates' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}</span>
+      </div>}
+      {error && <p className="workspace-error" role="alert">{error} <button type="button" className="workspace-button" onClick={refresh}>Retry</button></p>}
+      {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
+      {data && section === 'chats' && (threadError
         ? <section className="workspace-card"><p role="alert">{threadError}</p>
           <button type="button" className="workspace-button" onClick={loadThread}>Retry</button></section>
         : thread?.conversation.id === selected
-          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} reload={refresh} />
-          : <section className="workspace-card"><p role="status">{selected ? 'Loading conversation…' : 'No conversation selected.'}</p></section>}
-    </div>
-  );
-
-  return (
-    <>
-      <header className="workspace-bar">
-        <Link href="/" className="workspace-brand"><span className="desk-mark" aria-hidden="true" />Uni Desk</Link>
-        {ready && (
-          <nav className="workspace-actions" aria-label="Workspace views">
-            <a href={`/workspace${query}`} aria-current={staff ? undefined : 'page'} onClick={switchView}>Student View</a>
-            <a href={`/workspace/staff${query}`} aria-current={staff ? 'page' : undefined} onClick={switchView}>Staff View</a>
-          </nav>
-        )}
-        <div className="workspace-actions workspace-account">
-          <ThemeToggle />
-          <button type="button" className="workspace-button" disabled={busy} onClick={signOut}>Sign out</button>
-        </div>
-      </header>
-      <main className="workspace-content">
-        <header className="workspace-heading-row workspace-main-heading">
-          <div>
-            <h1>Demo Workspace</h1>
-            {ready && <p>{staff ? 'Staff View' : 'Student View'} · {data?.profile.displayName}</p>}
-          </div>
-          {ready && (
-            <div className="workspace-actions">
-              <span className="workspace-muted" role="status">
-                {connection === 'live' ? 'Live updates' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
-              </span>
-              <button type="button" className="workspace-button" onClick={refresh}>Refresh</button>
-            </div>
-          )}
+          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
+            staffHref={staffHref} state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
+            update={change => setChatStates(current => ({
+              ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
+            }))} onThread={acceptThread} onMode={acceptMode} />
+          : <RouteLoading>{selected ? 'Loading conversation…' : 'Choose a conversation.'}</RouteLoading>)}
+      {data && section === 'profile' && <main className="workspace-content">
+        <WorkspaceStudentProfile student={data.student} onSave={setData} />
+        <section className="workspace-card"><h2>Bring a guest chat</h2>
+          <p>Copy the latest public chat from this browser into your workspace.</p>
+          <button type="button" className="workspace-button" disabled={busy} onClick={() => void newConversation(true)}>Copy latest guest chat</button>
+        </section>
+      </main>}
+      {data && section === 'dashboard' && <main className="staff-page">
+        <header className="staff-page-heading">
+          <div><h1>Workspace dashboard</h1><p>{data.profile.displayName} · activity in this session</p></div>
+          <button type="button" className="staff-button" onClick={refresh}>Refresh</button>
         </header>
-        {error && <div className="workspace-error" role="alert">{error}</div>}
-        {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
-        {!data && error && <button type="button" className="workspace-button" onClick={loadData}>Retry</button>}
-        {data && !ready && <WorkspaceProfile profile={data.profile} onSave={setData} />}
-        {data && ready && (staff ? (
-          <>
-            <TabList id={tabsId} label="Staff sections" labels={staffTabs} selected={tab} onSelect={setTab} />
-            <TabPanel id={tabsId} index={0} selected={tab}>{tab === 0 && chat}</TabPanel>
-            <TabPanel id={tabsId} index={1} selected={tab}>{tab === 1 && <WorkspaceSources sources={data.sources} onUpdate={loadData} />}</TabPanel>
-            <TabPanel id={tabsId} index={2} selected={tab}>{tab === 2 && <WorkspaceLeads />}</TabPanel>
-            <TabPanel id={tabsId} index={3} selected={tab}>
-              {tab === 3 && <WorkspaceProfile profile={data.profile} onSave={setData} />}
-            </TabPanel>
-          </>
-        ) : chat)}
-      </main>
-    </>
+        {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
+        {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
+        {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
+      </main>}
+      {data && section === 'sources' && <main className="staff-page"><WorkspaceSources sources={data.sources} onUpdate={loadData} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} /></main>}
+      {data && section === 'students' && <main className="staff-page"><WorkspaceLeads student={data.student} /></main>}
+      {data && section === 'settings' && <main className="staff-page">
+        <h1>Settings</h1>
+        <WorkspaceSettings workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={() => void loadData()} />
+        {!workspaceId && <WorkspaceProfile profile={data.profile} onSave={setData} />}
+      </main>}
+    </DeskShell>
   );
 }

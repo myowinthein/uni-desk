@@ -1,8 +1,9 @@
+import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { NextRequest } from 'next/server';
 import { UUID_RE } from '@/lib/guest-auth';
 import { messageTooLong } from '@/lib/message-limits';
-import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
-import { changeWorkspaceMode, getWorkspaceThread, saveWorkspaceAnswer, saveWorkspaceTurn } from '@/lib/workspace/conversations';
+import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
+import { changeWorkspaceMode, getWorkspaceThread, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceEnded } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
@@ -17,19 +18,47 @@ function conversationId({ params }: Params) {
 }
 
 export async function GET(request: NextRequest, params: Params) {
-  return withWorkspace(request, async (ownerId) => workspaceJson(await getWorkspaceThread(ownerId, conversationId(params))));
+  return withWorkspace(request, async (ownerId) => {
+    const thread = await getWorkspaceThread(ownerId, conversationId(params));
+    if (!request.nextUrl.searchParams.has('summary')) return workspaceJson(thread);
+    const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+    if (limited) return limited;
+    return workspaceJson({ summary: await summarizeWorkspace(ownerId, thread.messages, request.nextUrl.searchParams.get('model')) });
+  });
 }
 
 export async function POST(request: NextRequest, params: Params) {
-  return withWorkspace(request, async (ownerId) => {
+  return withWorkspace(request, async (ownerId, _email, _expiry, support) => {
     const id = conversationId(params);
     const body = await workspaceBody(request);
     const action = body?.action;
+    if (support && (action === 'request' || body?.role === 'guest')) {
+      throw new WorkspaceError('Use staff actions while assisting a workspace.', 403);
+    }
 
-    if (action === 'request' || action === 'join' || action === 'leave' || action === 'end') {
-      await changeWorkspaceMode(ownerId, id, action);
+    if (action === 'end' || action === 'resume') {
+      const conversation = await setWorkspaceEnded(ownerId, id, action === 'end');
       await publishWorkspace(ownerId);
-      return workspaceJson(await getWorkspaceThread(ownerId, id));
+      return workspaceJson({ conversation });
+    }
+
+    if (action === 'summarize') {
+      const thread = await getWorkspaceThread(ownerId, id);
+      const last = thread.messages.at(-1);
+      if (!last) throw new WorkspaceError('There are no messages to summarize yet.', 409);
+      if (last.kind === 'summary') return workspaceJson(thread);
+      const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+      if (limited) return limited;
+      const summary = await summarizeWorkspace(ownerId, thread.messages, body?.model);
+      await saveWorkspaceSummary(ownerId, id, last.id, summary);
+      const [latest] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId)]);
+      return workspaceJson(latest);
+    }
+
+    if (action === 'request' || action === 'join' || action === 'leave') {
+      await changeWorkspaceMode(ownerId, id, action);
+      const [latest] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId)]);
+      return workspaceJson(latest);
     }
 
     const role = body?.role;
@@ -41,14 +70,15 @@ export async function POST(request: NextRequest, params: Params) {
     }
     const turn = await saveWorkspaceTurn(ownerId, id, requestId, role, text);
     if (turn.type === 'limit') return turn.response;
-    await publishWorkspace(ownerId);
+    const notifySaved = publishWorkspace(ownerId);
 
     if (turn.type === 'generate') {
       try {
         const { messages } = await getWorkspaceThread(ownerId, id);
-        const answer = await generateWorkspaceAnswer(ownerId, text, messages);
+        const answer = await generateWorkspaceAnswer(ownerId, text, messages, body?.model);
         if (await saveWorkspaceAnswer(ownerId, id, turn.revision, answer.text, answer.sources)) await publishWorkspace(ownerId);
       } catch {
+        await notifySaved;
         await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId]);
         return workspaceJson({
           ...await getWorkspaceThread(ownerId, id),
@@ -57,6 +87,7 @@ export async function POST(request: NextRequest, params: Params) {
         }, 503);
       }
     }
-    return workspaceJson(await getWorkspaceThread(ownerId, id));
+    const [thread] = await Promise.all([getWorkspaceThread(ownerId, id), notifySaved]);
+    return workspaceJson(thread);
   });
 }

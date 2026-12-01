@@ -1,0 +1,105 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { workspacePool, workspaceTransaction } from './db';
+import { parseWorkspaceSpreadsheet, STARTER_SOURCE_CSV, STARTER_SOURCE_NAME } from './spreadsheet';
+import { storeWorkspaceSource } from './sources';
+import { deleteWorkspaceAccount } from './delete-account.mjs';
+import { workspaceVectorIndex } from './vector-index.mjs';
+
+export const TEMPORARY_COOKIE = 'uni_desk_temporary';
+export const TEMPORARY_MAX_SECONDS = 4 * 60 * 60;
+
+export function temporaryToken(headers: Headers) {
+  const token = (headers.get('cookie') ?? '').split(';').map(value => value.trim())
+    .find(value => value.startsWith(`${TEMPORARY_COOKIE}=`))?.slice(TEMPORARY_COOKIE.length + 1);
+  return token && /^[\w-]{43}$/.test(token) ? token : null;
+}
+
+function hash(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export async function temporarySession(headers: Headers, includeExpired = false) {
+  const token = temporaryToken(headers);
+  if (!token) return null;
+  const { rows: [session] } = await workspacePool().query<{
+    id: string; email: string; expiresAt: Date; maxExpiresAt: Date;
+  }>(
+    `SELECT s.owner_id AS id, u.email, s.expires_at AS "expiresAt", s.max_expires_at AS "maxExpiresAt"
+     FROM workspace_temporary_session s JOIN workspace_auth_user u ON u.id = s.owner_id
+     WHERE s.token_hash = $1 ${includeExpired ? '' : 'AND s.expires_at > now()'}`,
+    [hash(token)],
+  );
+  return session ?? null;
+}
+
+export async function temporaryWorkspaceTimeLeft(headers: Headers) {
+  const session = process.env.WORKSPACE_DATABASE_URL ? await temporarySession(headers) : null;
+  return session ? Math.max(0, session.expiresAt.getTime() - Date.now()) : 0;
+}
+
+export async function createTemporaryWorkspace() {
+  const token = randomBytes(32).toString('base64url');
+  const ownerId = randomUUID();
+  await workspaceTransaction(async (client) => {
+    await client.query(
+      `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+       VALUES ($1, 'Demo school', $2, false, now(), now())`,
+      [ownerId, `${ownerId}@temporary.invalid`],
+    );
+    await client.query('INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)', [ownerId, hash(token)]);
+    await client.query("INSERT INTO workspace_profile (owner_id, display_name) VALUES ($1, 'Demo school')", [ownerId]);
+    await storeWorkspaceSource(client, ownerId, STARTER_SOURCE_NAME, parseWorkspaceSpreadsheet(STARTER_SOURCE_CSV));
+    await client.query(
+      "INSERT INTO workspace_conversation (id, workspace_id, title) VALUES ($1, $2, 'New conversation')",
+      [randomUUID(), ownerId],
+    );
+  });
+  return token;
+}
+
+export async function extendTemporaryWorkspace(headers: Headers) {
+  const token = temporaryToken(headers);
+  if (!token) return null;
+  const { rows: [session] } = await workspacePool().query(
+    `UPDATE workspace_temporary_session
+     SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)
+     WHERE token_hash = $1 AND expires_at > now() AND expires_at < max_expires_at
+     RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt"`,
+    [hash(token)],
+  );
+  return session ?? null;
+}
+
+export async function deleteTemporaryWorkspace(email: string) {
+  return deleteWorkspaceAccount(email, {
+    transaction: workspaceTransaction,
+    vectorIndex: workspaceVectorIndex(5000),
+    apply: true,
+  });
+}
+
+export async function cleanupTemporaryWorkspaces(limit = 10) {
+  const { rows } = await workspacePool().query<{ email: string }>(
+    `SELECT u.email FROM workspace_temporary_session s JOIN workspace_auth_user u ON u.id = s.owner_id
+     WHERE s.expires_at <= now() ORDER BY s.expires_at LIMIT $1`, [limit],
+  );
+  let removed = 0;
+  let failed = 0;
+  const deadline = Date.now() + 45000;
+  for (const { email } of rows) {
+    if (Date.now() >= deadline) return { removed, failed, more: true };
+    // Recheck expiry while holding the same owner lock used by deletion and indexing.
+    try {
+      const result = await deleteWorkspaceAccount(email, {
+        transaction: workspaceTransaction,
+        vectorIndex: workspaceVectorIndex(5000),
+        apply: true,
+        expiredOnly: true,
+      });
+      if (result.applied) removed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { removed, failed, more: rows.length === limit };
+}

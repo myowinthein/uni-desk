@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash, randomBytes } from 'crypto';
-import { redis, adminSessionKey } from '@/lib/redis';
+import { issueAdminSession, validAdminPassword } from '@/lib/admin-login';
+import { workspaceSameOrigin } from '@/lib/workspace/http';
 
 export async function POST(req: NextRequest) {
+  if (!workspaceSameOrigin(req)) return NextResponse.json({ error: 'Open Uni Desk to sign in.' }, { status: 403 });
   let username: unknown, password: unknown;
   try {
     ({ username, password } = (await req.json()) as { username: unknown; password: unknown });
@@ -20,20 +21,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Admin not configured' }, { status: 500 });
   }
 
-  const hash = createHash('sha256').update(password).digest('hex');
-  if (username !== expectedUsername || hash !== expectedHash) {
-    return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-  }
-
-  const token = randomBytes(32).toString('hex');
-  await redis.set(adminSessionKey(token), username, { ex: 86400 });
-
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set('admin_token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    maxAge: 86400,
-    path: '/',
-  });
-  return res;
+  if (!validAdminPassword(username, password)) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+  return issueAdminSession(req, username);
 }

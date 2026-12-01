@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionChannel } from '@/lib/pubsub';
-import { createChannelSSE } from '@/lib/sse';
+import { createChannelSSE, requestUntil } from '@/lib/sse';
 import { checkGuestSession, UUID_RE } from '@/lib/guest-auth';
 
 export const runtime = 'nodejs';
@@ -11,5 +11,5 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
   const access = await checkGuestSession(req, params.id);
   if (access.denied) return access.denied;
-  return createChannelSSE(sessionChannel(params.id), req);
+  return createChannelSSE(sessionChannel(params.id), access.expiresAt ? requestUntil(req, access.expiresAt) : req);
 }

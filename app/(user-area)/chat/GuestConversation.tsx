@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { getDeviceInfo, type DeviceInfo } from '@/lib/device-info';
 import { useEventSource } from '@/lib/use-event-source';
 import type { SessionMessage, SessionMode } from '@/lib/types';
-import { DEFAULT_MODEL, type ModelId, type SessionRow } from '@/app/chat/constants';
+import { type ModelId, type SessionRow } from '@/app/chat/constants';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
@@ -30,11 +31,12 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<ModelId>(DEFAULT_MODEL);
+  const [selectedModel, setSelectedModel] = useState<ModelId>();
   const [deviceInfo, setDeviceInfo] = useState<Partial<DeviceInfo>>({});
   const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
     ? 'typing'
@@ -144,6 +146,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setTypingSessionId(null);
     setSummarizing(false);
     setSummary(null);
+    setConfirmEnd(false);
     setActionError(null);
     if (!session.fresh) refreshSession(session.id);
     return () => {
@@ -303,10 +306,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     if (!sessionId) return;
     setActionError(null);
     try {
-      const res = await fetch(`/api/session/${sessionId}/switch-ai`, { method: 'POST' });
-      if (res.status === 401) {
-        setActionError('Only an admin can switch this conversation back to AI.');
-      } else if (!res.ok) {
+      const res = await fetch(`/api/session/${sessionId}/return-to-ai`, { method: 'POST' });
+      if (!res.ok) {
         setActionError('Could not switch back to AI. Try again.');
       }
     } catch {
@@ -333,7 +334,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setSummary(null);
     setActionError(null);
     try {
-      const res = await fetch(`/api/session/${sessionId}/summary`, { signal: controller.signal });
+      const res = await fetch(`/api/session/${sessionId}/summary${selectedModel ? `?model=${encodeURIComponent(selectedModel)}` : ''}`, { signal: controller.signal });
       if (!res.ok) throw new Error('Failed');
       const data = await res.json();
       if (summaryRequest.current === controller) setSummary(data.summary);
@@ -375,6 +376,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
           {actionError}
         </div>
       )}
+      {confirmEnd && <ConfirmEndChat onCancel={() => setConfirmEnd(false)} onConfirm={() => { setConfirmEnd(false); void endChat(); }} />}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
       <ChatInput
         inputText={inputText}
@@ -390,7 +392,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         onSwitchToAI={switchToAI}
         onModelSelect={setSelectedModel}
         onSummarize={summarize}
-        onEnd={endChat}
+        onEnd={() => setConfirmEnd(true)}
         onNewChat={() => setPendingSession('new')}
       />
     </>

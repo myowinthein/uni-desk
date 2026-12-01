@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, leadKey, LEADS_ALL_KEY } from '@/lib/redis';
+import { activeGuestIds } from '@/lib/guest-lifetime';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { LEAD_SORT_KEYS } from '@/lib/leads-csv';
 import type { LeadData } from '@/lib/types';
@@ -32,6 +33,12 @@ export async function GET(req: NextRequest) {
   for (const gid of guestIds) pipeline.get(leadKey(gid));
   const results = await pipeline.exec();
   let leads = (results as (LeadData | null)[]).filter((l): l is LeadData => l !== null);
+
+  const activeOnly = searchParams.has('active');
+  if (activeOnly || leads.some(({ temporary }) => temporary)) {
+    const active = await activeGuestIds();
+    leads = leads.filter(({ guestId, temporary }) => !(activeOnly || temporary) || active.has(guestId));
+  }
 
   // Search filter
   if (search) {

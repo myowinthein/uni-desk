@@ -1,6 +1,6 @@
 # Privacy Notice
 
-Last updated: 2026-11-15
+Last updated: 2026-12-01
 
 ## Who operates this demo
 
@@ -55,7 +55,9 @@ The demo has no cookie-preference panel. Browser settings can remove or block si
 
 ## Retention and removal
 
-The application sets no automatic expiry for lead entries, conversation contents or uploaded source records. They remain stored until the operator removes them. Ending a chat does not delete its contents.
+School Workspace opens without email registration. It stores a fictional school profile, uploaded test sources, and conversations in PostgreSQL. Matching source rows may be sent to Upstash Vector and Gemini. An HttpOnly browser cookie grants access for one hour, extendable up to four hours. Access ends at expiry. Expired workspace records and vectors are hard-deleted during daily cleanup and when encountered during new visits. If the vector service is unavailable, deletion is retried. Start fresh requests immediate deletion of the current workspace before opening another.
+
+Public guest-chat lead entries, conversations and uploaded source records have no automatic expiry. They remain stored until the operator removes them. Ending a public guest chat does not delete its contents.
 
 Admin controls can clear leads, clear conversations and their principal metadata, or remove uploaded sources and their vectors. These controls do not automatically remove downloaded exports, provider logs or provider-held copies. Some technical records, such as the selected model associated with a session, remain after the current bulk conversation-clear operation.
 

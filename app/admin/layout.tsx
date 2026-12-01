@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatRelativeTime } from '@/lib/format';
 import { useEventSource } from '@/lib/use-event-source';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { DeskNavigation } from '@/app/components/DeskNavigation';
+import { DeskShell } from '@/app/components/DeskShell';
+import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
 import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from './workspace';
-import './admin.css';
 
 function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () => void }) {
   const rows: [string, string][] = [
@@ -60,7 +61,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const isLogin = pathname === '/admin/login';
-  const isChats = pathname === '/admin' || pathname.startsWith('/admin/sessions');
+  const showsGuestInbox = !isLogin && pathname !== '/admin/workspaces';
+  const isChats = pathname === '/admin/chats' || pathname.startsWith('/admin/sessions');
   const isSources = pathname === '/admin/sources';
   const isLeads = pathname === '/admin/leads';
   const isSettings = pathname === '/admin/settings';
@@ -92,7 +94,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     sessionsRequest.current = controller;
     setInboxRefreshing(true);
     try {
-      const res = await fetch('/api/admin/sessions', { signal, cache: 'no-store' });
+      const res = await fetch('/api/admin/sessions?active=1', { signal, cache: 'no-store' });
       if (signal.aborted) return;
       if (res.status === 401) {
         sessionsRefreshQueued.current = false;
@@ -138,10 +140,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [router]);
 
   useEffect(() => {
-    if (!isLogin && typeof Notification !== 'undefined') {
+    if (showsGuestInbox && typeof Notification !== 'undefined') {
       setNotificationPermission(Notification.permission);
     }
-  }, [isLogin]);
+  }, [showsGuestInbox]);
 
   const enableNotifications = async () => {
     try {
@@ -160,7 +162,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [activeSessionId]);
 
   useEffect(() => {
-    if (isLogin) {
+    if (!showsGuestInbox) {
       prevModesRef.current = null;
       setSessions([]);
       setReadAt({});
@@ -178,9 +180,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       sessionsRequest.current?.abort();
       sessionsRequest.current = null;
     };
-  }, [isLogin, fetchSessions]);
+  }, [showsGuestInbox, fetchSessions]);
 
-  useEventSource(isLogin ? null : '/api/admin/sessions/stream', fetchSessions, fetchSessions, true, setConnection);
+  useEventSource(showsGuestInbox ? '/api/admin/sessions/stream' : null, fetchSessions, fetchSessions, true, setConnection);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -217,6 +219,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const guestGroups = useMemo<GuestGroup[]>(() => groupSessionsByGuest(sessions), [sessions]);
 
+  if (pathname === '/admin/workspaces') return <>{children}</>;
   if (isLogin) return <div className="desk-theme staff-login-shell">{children}</div>;
 
   return (
@@ -224,9 +227,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       sessions, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
-      <div className="app-shell desk-theme staff-workspace">
+      <DeskShell staff navigation={
+        <DeskNavigation staff brandInSidebar home="/admin" links={[
+          { href: '/admin', label: 'Dashboard', current: pathname === '/admin' },
+          { href: '/admin/chats', label: 'Chats', current: isChats },
+          { href: '/admin/leads', label: 'Leads', current: isLeads },
+          { href: '/admin/sources', label: 'Sources', current: isSources },
+          { href: '/admin/settings', label: 'Settings', current: isSettings },
+        ]} actions={<>
+          <WorkspaceSwitcher />
+          <button type="button" onClick={handleLogout} disabled={loggingOut} className="staff-button">
+            {loggingOut ? 'Signing out…' : 'Log out'}
+          </button>
+        </>} />
+      } sidebar={<>
+
         {viewGuest && <GuestInfoDialog group={viewGuest} onClose={() => setViewGuest(null)} />}
-        <ConversationSidebar title="Chat history" admin>
+        <ConversationSidebar title="Chat history" admin home="/admin">
           {(closeCompact) => (
             <>
               {acceptError && <p className="admin-action-error" role="alert">{acceptError}</p>}
@@ -297,30 +314,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           )}
         </ConversationSidebar>
 
-        <div className="app-shell-content">
-          <nav className="staff-nav" aria-label="Admin navigation">
-            <Link href="/admin" className="staff-brand" aria-label="Uni Desk admin home">
-              <span className="desk-mark" aria-hidden="true" />
-              <span>Uni Desk <small>Admin</small></span>
-            </Link>
-            <div className="staff-nav-links">
-              <Link href="/admin" aria-current={isChats ? 'page' : undefined}>Inbox</Link>
-              <Link href="/admin/leads" aria-current={isLeads ? 'page' : undefined}>Leads</Link>
-              <Link href="/admin/sources" aria-current={isSources ? 'page' : undefined}>Sources</Link>
-              <Link href="/admin/workspaces" aria-current={pathname === '/admin/workspaces' ? 'page' : undefined}>Workspaces</Link>
-              <Link href="/admin/settings" aria-current={isSettings ? 'page' : undefined}>Settings</Link>
-            </div>
-            <div className="staff-nav-actions">
-              <ThemeToggle />
-              <button type="button" onClick={handleLogout} disabled={loggingOut} className="staff-button">
-                {loggingOut ? 'Signing out…' : 'Log out'}
-              </button>
-            </div>
-          </nav>
-          {logoutError && <p className="admin-action-error" role="alert">{logoutError}</p>}
-          <div className="staff-workspace-content">{children}</div>
-        </div>
-      </div>
+      </>}>
+        {logoutError && <p className="admin-action-error" role="alert">{logoutError}</p>}
+        {children}
+      </DeskShell>
     </AdminWorkspaceContext.Provider>
   );
 }

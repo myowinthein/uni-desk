@@ -19,6 +19,7 @@ const mockGet = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/redis', () => ({
   redis: { get: mockGet },
+  sessionMetaKey: (id: string) => `session:${id}:meta`,
   sessionMessagesKey: (id: string) => `session:${id}:messages`,
   sessionModelKey: (id: string) => `session:${id}:model`,
 }))

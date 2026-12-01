@@ -34,7 +34,8 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
               <ThemeToggle />
             </div>
             <p>
-              A profile is optional. Use a fictional name and test contact details.
+              A profile is optional. Use a fictional name and test contact details. See the{' '}
+              <Link href="/legal/privacy" target="_blank" rel="noopener">Privacy Notice</Link>.
             </p>
           </div>
 

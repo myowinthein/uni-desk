@@ -11,18 +11,35 @@ import type { WorkspaceData, WorkspaceConversation, WorkspaceSource } from './co
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {
   const pool = workspacePool();
-  const [profile, conversations, sources] = await Promise.all([
-    pool.query<{ display_name: string }>('SELECT display_name FROM workspace_profile WHERE owner_id = $1', [ownerId]),
+  const [profile, conversations, sources, lifetimeResult] = await Promise.all([
+    pool.query<{ display_name: string; student_name: string; student_program: string }>(
+      `SELECT display_name, COALESCE(to_jsonb(p)->>'student_name', 'Jamie Chen') AS student_name,
+        COALESCE(to_jsonb(p)->>'student_program', 'Computer Science') AS student_program
+       FROM workspace_profile p WHERE owner_id = $1`, [ownerId],
+    ),
     pool.query<WorkspaceConversation>(
-      'SELECT id, title, mode, updated_at AS "updatedAt" FROM workspace_conversation WHERE workspace_id = $1 ORDER BY updated_at DESC',
+      `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
+        (SELECT count(*)::int FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id) AS "messageCount",
+        (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
+       FROM workspace_conversation c WHERE workspace_id = $1 ORDER BY updated_at DESC`,
       [ownerId],
     ),
     pool.query<WorkspaceSource>(
       'SELECT id, filename, row_count AS "rowCount", created_at AS "createdAt" FROM workspace_source WHERE workspace_id = $1 ORDER BY created_at DESC',
       [ownerId],
     ),
+    pool.query<{ expiresAt: Date; maxExpiresAt: Date }>(
+      'SELECT expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt" FROM workspace_temporary_session WHERE owner_id = $1', [ownerId],
+    ),
   ]);
-  return { profile: { email, displayName: profile.rows[0]?.display_name ?? null }, conversations: conversations.rows, sources: sources.rows };
+  const lifetime = lifetimeResult.rows[0];
+  if (!lifetime) throw new WorkspaceError('Open a temporary workspace to continue.', 401);
+  return {
+    profile: { email: '', displayName: profile.rows[0]?.display_name ?? null },
+    student: { name: profile.rows[0]?.student_name ?? 'Jamie Chen', program: profile.rows[0]?.student_program ?? 'Computer Science' },
+    lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
+    conversations: conversations.rows, sources: sources.rows,
+  };
 }
 
 export async function saveWorkspaceProfile(ownerId: string, displayName: string) {

@@ -1,9 +1,10 @@
+import { saveTimedGuestMessages } from '@/lib/timed-guest-chat';
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, sessionMessagesKey, sessionModeKey, SESSIONS_ACTIVE_KEY } from '@/lib/redis';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { publishSession, publishSessions } from '@/lib/pubsub';
 import type { SessionMessage, SessionMode } from '@/lib/types';
-import { UUID_RE } from '@/lib/guest-auth';
+import { UUID_RE, getManagedGuestSession } from '@/lib/guest-auth';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 
 export async function POST(
@@ -30,6 +31,9 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
   }
 
+  const session = await getManagedGuestSession(id);
+  if (session.expired) return NextResponse.json({ error: 'Conversation expired.' }, { status: 404 });
+
   const [messages, currentMode] = await Promise.all([
     redis.get<SessionMessage[]>(sessionMessagesKey(id)),
     redis.get<SessionMode>(sessionModeKey(id)),
@@ -52,11 +56,19 @@ export async function POST(
   const mode = currentMode ?? 'human';
   const now = Date.now();
 
-  await Promise.all([
-    redis.set(sessionMessagesKey(id), updated),
-    redis.set(sessionModeKey(id), mode),
-    redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: id }),
-  ]);
+  if (session.meta?.guestMaxExpiresAt) {
+    if (currentMode !== 'human' || !await saveTimedGuestMessages(
+      id, session.meta.guestId, session.meta.guestMaxExpiresAt, 'human', messages?.length ?? 0, updated, true,
+    )) {
+      return NextResponse.json({ error: 'Take over the conversation or refresh before replying.' }, { status: 409 });
+    }
+  } else {
+    await Promise.all([
+      redis.set(sessionMessagesKey(id), updated),
+      redis.set(sessionModeKey(id), mode),
+      redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: id }),
+    ]);
+  }
   await Promise.all([publishSession(id, { messages: updated, mode }), publishSessions()]);
 
   return NextResponse.json({ ok: true });

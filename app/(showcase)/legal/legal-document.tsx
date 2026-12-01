@@ -22,6 +22,9 @@ export async function LegalDocument({ file }: { file: LegalFilename }) {
 
   return (
     <article className={styles.document}>
+      <Link href="/" className={styles.backLink}>
+        <span aria-hidden="true">←</span>{' '}Back to Uni Desk
+      </Link>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

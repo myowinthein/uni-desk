@@ -1,152 +1,50 @@
 'use client';
 
-import { useContext, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { formatRelativeTime } from '@/lib/format';
-import type { AdminSession } from '@/lib/group-sessions';
-import type { SessionMode } from '@/lib/types';
-import { AdminWorkspaceContext, initialInboxView, staffGuestName, staffModeLabel } from './workspace';
-
-const filters = [
-  ['all', 'All'],
-  ['requested', 'Waiting for staff'],
-  ['human', 'Staff handling'],
-  ['ai', 'AI handling'],
-  ['ended', 'Ended'],
-] as const satisfies ReadonlyArray<readonly [SessionMode | 'all', string]>;
-
-const PAGE_SIZE = 15;
-
-function ConversationList({ sessions }: { sessions: AdminSession[] }) {
-  return (
-    <ul className="staff-inbox-list">
-      {sessions.map((session) => (
-        <li key={session.id}>
-          <Link href={`/admin/sessions/${session.id}`} className="staff-inbox-row">
-            <span className="staff-inbox-conversation">
-              <strong>{session.title || `Conversation #${session.id.slice(0, 8)}`}</strong>
-              <span>
-                {staffGuestName(session)}
-                {session.lastActiveAt && ` · ${formatRelativeTime(session.lastActiveAt)}`}
-              </span>
-            </span>
-            <span className="staff-status" data-mode={session.mode}>{staffModeLabel[session.mode]}</span>
-            <span aria-hidden="true" className="staff-inbox-arrow">→</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { useEffect, useState } from 'react';
+import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
+import { PlatformDataControls } from './platform-data-controls';
+import { RouteLoading } from '@/app/components/RouteLoading';
 
 export default function AdminDashboardPage() {
-  const workspace = useContext(AdminWorkspaceContext);
-  const [notificationMessage, setNotificationMessage] = useState('');
+  const [data, setData] = useState<{ guest: DeskMetrics; demo: DeskMetrics | null }>();
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(false);
+    fetch('/api/admin/workspace-overview', { signal: controller.signal, cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        setData(await response.json());
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [attempt]);
 
-  const sessions = workspace?.sessions;
-  const { query, filter, page } = workspace?.inboxView ?? initialInboxView;
-  const { counts, matches } = useMemo(() => {
-    const counts = { all: sessions?.length ?? 0, requested: 0, human: 0, ai: 0, ended: 0 };
-    const waiting: AdminSession[] = [];
-    const others: AdminSession[] = [];
-    const search = query.trim().toLowerCase();
-    for (const session of sessions ?? []) {
-      counts[session.mode] += 1;
-      if (filter !== 'all' && session.mode !== filter) continue;
-      if (search && ![session.title, staffGuestName(session), session.email, session.id]
-        .some((value) => value?.toLowerCase().includes(search))) continue;
-      (session.mode === 'requested' ? waiting : others).push(session);
-    }
-    return { counts, matches: [...waiting, ...others] };
-  }, [sessions, filter, query]);
-
-  if (!workspace) return null;
-  const { inboxState, connection, inboxRefreshing, refreshInbox, canEnableNotifications, setInboxView } = workspace;
-  const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  let emptyMessage = 'No conversations with this status.';
-  if (query.trim()) emptyMessage = 'No conversations match your search.';
-  else if (filter === 'requested') emptyMessage = 'No guests are waiting for staff.';
-  else if (counts.all === 0) emptyMessage = 'No conversations yet.';
-
-  const enableNotifications = async () => {
-    const permission = await workspace.enableNotifications();
-    setNotificationMessage(permission === 'granted' ? 'Desktop alerts enabled.' : 'Desktop alerts are off.');
-  };
-
+  const refresh = () => setAttempt((n) => n + 1);
   return (
-    <main className="staff-page staff-inbox">
+    <main className="staff-page">
       <header className="staff-page-heading">
-        <div>
-          <h1>Conversation inbox</h1>
-          <p className="staff-live-status" data-connection={connection} role="status">
-            {connection === 'live' ? 'Live updates' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
-          </p>
-        </div>
-        <div className="staff-page-actions">
-          {canEnableNotifications && (
-            <button type="button" className="staff-button" onClick={enableNotifications}>Enable desktop alerts</button>
-          )}
-          <button type="button" className="staff-button" onClick={refreshInbox} disabled={inboxRefreshing}>
-            {inboxRefreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
+        <div><h1>Platform dashboard</h1><p>Activity from active guest sessions and school workspaces.</p></div>
+        <button type="button" className="staff-button" onClick={refresh}>Refresh</button>
       </header>
-      <p className={notificationMessage ? 'staff-inline-status' : 'sr-only'} role="status">{notificationMessage}</p>
-
-      {inboxState === 'loading' && <p role="status" className="staff-inbox-state">Loading conversations…</p>}
-      {inboxState === 'error' && (
-        <p role="alert" className="staff-inbox-state">Could not refresh conversations. Use Refresh to try again.</p>
-      )}
-
-      {(inboxState === 'ready' || counts.all > 0) && (
-        <>
-          <div className="staff-inbox-counts" role="group" aria-label="Filter by conversation status">
-            {filters.map(([key, label]) => (
-              <button type="button" key={key} aria-pressed={filter === key}
-                data-waiting={key === 'requested' && counts.requested > 0}
-                onClick={() => setInboxView({ query, filter: key, page: 1 })}
-              >
-                <span>{label}</span><strong>{counts[key]}</strong>
-              </button>
-            ))}
-          </div>
-
-          <section className="staff-inbox-section" aria-labelledby="staff-conversations">
-            <div className="staff-inbox-list-heading">
-              <h2 id="staff-conversations">Conversations</h2>
-              <input
-                type="search"
-                aria-label="Search conversations"
-                placeholder="Search by title, guest or email"
-                value={query}
-                onChange={(event) => setInboxView({ query: event.target.value, filter, page: 1 })}
-              />
-            </div>
-            {matches.length > 0 ? (
-              <>
-                <ConversationList sessions={matches.slice(start, start + PAGE_SIZE)} />
-                {pages > 1 && (
-                  <div className="staff-pagination">
-                    <span>Page {currentPage} of {pages} · {matches.length} conversations</span>
-                    <div className="staff-page-actions">
-                      <button type="button" className="staff-button" disabled={currentPage === 1}
-                        onClick={() => setInboxView({ query, filter, page: currentPage - 1 })}>Previous</button>
-                      <button type="button" className="staff-button" disabled={currentPage === pages}
-                        onClick={() => setInboxView({ query, filter, page: currentPage + 1 })}>Next</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="staff-inbox-state" role="status">
-                {emptyMessage}
-              </p>
-            )}
-          </section>
-        </>
-      )}
+      {error && <p role="alert" className="admin-action-error">Could not load platform activity. Use Refresh to try again.</p>}
+      {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}
+      {data && <>
+        <p className="staff-inline-status"><strong>{(data.guest.conversations + (data.demo?.conversations ?? 0)).toLocaleString()}</strong> active-session conversations · <strong>{(data.guest.messages + (data.demo?.messages ?? 0)).toLocaleString()}</strong> messages across the demo</p>
+        <section className="staff-dashboard-section">
+          <div className="workspace-heading-row"><h2>Public demo</h2><Link href="/admin/chats">Open guest chats</Link></div>
+          <DeskMetricsCards metrics={data.guest} peopleLabel="Guest profiles" />
+        </section>
+        <section className="staff-dashboard-section">
+          <h2>School workspaces</h2>
+          {data.demo
+            ? <DeskMetricsCards metrics={data.demo} peopleLabel="Active workspaces" />
+            : <p>The workspace database is unavailable.</p>}
+        </section>
+      </>}
+      <PlatformDataControls onUpdate={refresh} />
     </main>
   );
 }

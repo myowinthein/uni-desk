@@ -4,18 +4,26 @@ import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
-import type { WorkspaceConversation, WorkspaceMessage, WorkspaceThread } from './contracts';
+import type { WorkspaceConversation, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from './contracts';
 
 type Action = 'request' | 'join' | 'leave' | 'end';
 const maxConversations = 40;
 const maxMessages = 160;
 
-const conversationColumns = 'id, title, mode, updated_at AS "updatedAt"';
+const conversationColumns = 'id, title, mode, revision, updated_at AS "updatedAt"';
 
 export async function createWorkspaceConversation(ownerId: string) {
   return workspaceTransaction(async (client) => {
     const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [ownerId]);
     if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
+    const { rows: [empty] } = await client.query<WorkspaceConversation>(
+      `SELECT ${conversationColumns} FROM workspace_conversation c
+       WHERE workspace_id = $1 AND mode <> 'ended'
+         AND NOT EXISTS (SELECT 1 FROM workspace_message m WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id)
+       ORDER BY updated_at DESC LIMIT 1`,
+      [ownerId],
+    );
+    if (empty) return { ...empty, messageCount: 0, preview: null };
     const count = await client.query<{ total: number }>(
       'SELECT count(*)::int AS total FROM workspace_conversation WHERE workspace_id = $1',
       [ownerId],
@@ -26,17 +34,19 @@ export async function createWorkspaceConversation(ownerId: string) {
        VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
       [randomUUID(), ownerId],
     );
-    return conversation;
+    return { ...conversation, messageCount: 0, preview: null };
   });
 }
 
 export async function getWorkspaceThread(ownerId: string, id: string): Promise<WorkspaceThread> {
   const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[] }>(
-    `SELECT c.id, c.title, c.mode, c.updated_at AS "updatedAt",
+    `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', m.id, 'role', m.role, 'text', m.body, 'timestamp', m.created_at,
-          'clientMessageId', m.request_id, 'sources', m.sources
+          'clientMessageId', m.request_id,
+          'kind', m.sources->>'kind',
+          'sources', CASE WHEN jsonb_typeof(m.sources) = 'array' THEN m.sources ELSE '[]'::jsonb END
         ) ORDER BY m.position)
         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
       ), '[]') AS messages
@@ -45,7 +55,43 @@ export async function getWorkspaceThread(ownerId: string, id: string): Promise<W
   );
   if (!thread) throw new WorkspaceError('Conversation not found.', 404);
   const { messages, ...conversation } = thread;
-  return { conversation, messages };
+  return { conversation: { ...conversation, messageCount: messages.length, preview: messages.at(-1)?.kind === 'summary' ? 'Conversation summary' : messages.at(-1)?.text ?? null }, messages };
+}
+
+export async function setWorkspaceEnded(ownerId: string, id: string, ended: boolean) {
+  const { rows: [conversation] } = await workspacePool().query<WorkspaceModeUpdate>(
+    `UPDATE workspace_conversation
+     SET mode = $3, revision = revision + 1, updated_at = now()
+     WHERE workspace_id = $1 AND id = $2 AND mode <> $3 AND ($3 = 'ended' OR mode = 'ended')
+     RETURNING id, mode, revision, updated_at AS "updatedAt"`,
+    [ownerId, id, ended ? 'ended' : 'ai'],
+  );
+  if (conversation) return conversation;
+  const { rows: [current] } = await workspacePool().query<WorkspaceModeUpdate>(
+    'SELECT id, mode, revision, updated_at AS "updatedAt" FROM workspace_conversation WHERE workspace_id = $1 AND id = $2',
+    [ownerId, id],
+  );
+  if (!current) throw new WorkspaceError('Conversation not found.', 404);
+  return current;
+}
+
+export async function saveWorkspaceSummary(ownerId: string, id: string, throughId: string, text: string) {
+  return workspaceTransaction(async (client) => {
+    await lockConversation(client, ownerId, id);
+    const { rows: [last] } = await client.query<{ id: string; kind: string | null }>(
+      `SELECT id, sources->>'kind' AS kind FROM workspace_message
+       WHERE workspace_id = $1 AND conversation_id = $2 ORDER BY position DESC LIMIT 1`,
+      [ownerId, id],
+    );
+    if (last?.kind === 'summary') return;
+    if (last?.id !== throughId) throw new WorkspaceError('The conversation changed. Try summarizing again.', 409);
+    // Older rows store a citation array. Summary rows have typed metadata and no citations.
+    await client.query(
+      `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources)
+       VALUES ($1, $2, $3, 'ai', $4, '{"kind":"summary"}'::jsonb)`,
+      [randomUUID(), ownerId, id, text],
+    );
+  });
 }
 
 async function lockConversation(client: PoolClient, ownerId: string, id: string) {
@@ -61,7 +107,7 @@ function nextMode(mode: SessionMode, action: Action): SessionMode {
   if (mode === 'ended') return mode;
   if (action === 'request' && mode === 'ai') return 'requested';
   if (action === 'join' && (mode === 'ai' || mode === 'requested')) return 'human';
-  if (action === 'leave' && mode === 'human') return 'ai';
+  if (action === 'leave' && (mode === 'human' || mode === 'requested')) return 'ai';
   if (action === 'end') return 'ended';
   return mode;
 }
@@ -97,7 +143,8 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
     }
 
     const count = await client.query<{ total: number }>(
-      'SELECT count(*)::int AS total FROM workspace_message WHERE workspace_id = $1 AND conversation_id = $2',
+      `SELECT count(*)::int AS total FROM workspace_message
+       WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'`,
       [ownerId, id],
     );
     if (count.rows[0].total >= maxMessages) throw new WorkspaceError('Start a new conversation to keep chatting.', 409);

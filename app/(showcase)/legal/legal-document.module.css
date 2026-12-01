@@ -6,6 +6,15 @@
   line-height: 1.65;
 }
 
+.backLink {
+  display: inline-block;
+  margin-block-end: 0.625rem;
+  padding-block: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.75;
+}
+
 .document h1,
 .document h2 {
   color: var(--text);
@@ -38,13 +47,6 @@
 
 .document li + li {
   margin-top: 0.5rem;
-}
-
-.document a {
-  color: var(--accent);
-  text-decoration: underline;
-  text-decoration-skip-ink: none;
-  text-underline-offset: 0.2em;
 }
 
 .document a:hover {

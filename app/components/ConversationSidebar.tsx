@@ -1,14 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
 interface ConversationSidebarProps {
   title: string;
   admin?: boolean;
+  home?: string;
   children: (closeCompact: () => void) => ReactNode;
 }
 
-export function ConversationSidebar({ title, admin = false, children }: ConversationSidebarProps) {
+export function ConversationSidebar({ title, admin = false, home, children }: ConversationSidebarProps) {
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [compactOpen, setCompactOpen] = useState(false);
   const compactToggle = useRef<HTMLButtonElement>(null);
@@ -28,7 +30,9 @@ export function ConversationSidebar({ title, admin = false, children }: Conversa
       data-compact-open={compactOpen}
     >
       <div className="conversation-sidebar-header">
-        <span className="conversation-sidebar-title">{title}</span>
+        {home ? <Link href={home} className="conversation-sidebar-brand" onClick={closeCompact}>
+          <span className="desk-mark" aria-hidden="true" /><span>Uni Desk</span>
+        </Link> : <span className="conversation-sidebar-title">{title}</span>}
         <button
           type="button"
           className="conversation-sidebar-toggle"

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
+import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import type { SessionMessage, SessionMode } from '@/lib/types';
@@ -29,6 +30,7 @@ function AdminThread({ id }: { id: string }) {
   const [sending, setSending] = useState(false);
   const [changingMode, setChangingMode] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [actionStatus, setActionStatus] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -189,6 +191,16 @@ function AdminThread({ id }: { id: string }) {
     }
   };
 
+  async function endChat() {
+    setConfirmEnd(false);
+    setActionError('');
+    try {
+      const response = await fetch(`/api/admin/sessions/${id}`, { method: 'PATCH' });
+      if (!response.ok) throw new Error();
+      await fetchSession();
+    } catch { setActionError('Could not end this conversation. Try again.'); }
+  }
+
   const roleLabel: Record<SessionMessage['role'], string> = {
     guest: 'Guest', ai: 'Uni Desk · AI assistant', admin: 'You · Staff',
   };
@@ -208,10 +220,12 @@ function AdminThread({ id }: { id: string }) {
                 className={`staff-button${mode === 'requested' ? ' staff-accept' : ''}`}
                 onClick={() => changeMode(mode === 'human' ? 'ai' : 'human')}
               >
-                {changingMode ? 'Updating…' : mode === 'human' ? 'Hand back to AI'
+                {changingMode ? 'Updating…' : mode === 'human' ? 'Return to AI'
                   : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
               </button>
             )}
+            {mode !== 'ended' && <button type="button" className="staff-button" disabled={changingMode || sending} onClick={() => setConfirmEnd(true)}>End chat</button>}
+            {mode === 'requested' && <button type="button" className="staff-button" disabled={changingMode || sending} onClick={() => changeMode('ai')}>Return to AI</button>}
           </div>
         )}
       </header>
@@ -243,6 +257,7 @@ function AdminThread({ id }: { id: string }) {
         </div>
       </div>
 
+      {confirmEnd && <ConfirmEndChat onCancel={() => setConfirmEnd(false)} onConfirm={endChat} />}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
 
       <div className="desk-composer staff-composer">

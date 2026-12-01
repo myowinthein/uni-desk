@@ -1,59 +1,38 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { UserAreaProvider, useUserArea } from './UserAreaContext';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
-import { navLinkStyle } from '@/lib/ui-styles';
+import { DeskShell } from '@/app/components/DeskShell';
+import { DeskNavigation } from '@/app/components/DeskNavigation';
+import { GuestLifetime } from './guest-lifetime';
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const {
-    sessions,
-    sessionsLoaded,
-    activeSessionId,
-    lead,
-    setPendingSession,
-  } = useUserArea();
+  const { sessions, sessionsLoaded, activeSessionId, lead, setPendingSession, expired } = useUserArea();
   const router = useRouter();
   const pathname = usePathname();
   const isChat = pathname === '/chat';
-  const isProfile = pathname === '/profile';
+
+  function openChat(id: string) {
+    setPendingSession(id);
+    if (!isChat) router.push('/chat');
+  }
 
   return (
-    <div className="app-shell desk-theme">
-      <ChatSidebar
-        sessions={sessions}
-        sessionId={isChat ? activeSessionId : null}
-        name={lead?.name}
-        loading={lead === undefined || Boolean(lead && !sessionsLoaded)}
-        onNewChat={() => {
-          setPendingSession('new');
-          if (!isChat) router.push('/chat');
-        }}
-        onSwitchSession={(id) => {
-          setPendingSession(id);
-          if (!isChat) router.push('/chat');
-        }}
-      />
-      <div className="app-shell-content">
-        <nav className="app-nav desk-nav" aria-label="Student navigation">
-          <Link href="/" className="nav-link desk-nav-home"><span className="desk-mark" aria-hidden="true" />Uni Desk</Link>
-          <Link href="/chat" className="nav-link" aria-current={isChat ? 'page' : undefined} style={navLinkStyle(isChat)}>Chat</Link>
-          <Link href="/profile" className="nav-link" aria-current={isProfile ? 'page' : undefined} style={navLinkStyle(isProfile)}>Profile</Link>
-          <Link href="/workspace/sign-in" className="nav-link">Demo Workspace</Link>
-          <ThemeToggle />
-        </nav>
-        {children}
-      </div>
-    </div>
+    <DeskShell sidebar={!expired && <ChatSidebar
+      sessions={sessions} sessionId={isChat ? activeSessionId : null} name={lead?.name}
+      loading={!sessionsLoaded} onNewChat={() => openChat('new')} onSwitchSession={openChat}
+    />} navigation={<DeskNavigation home="/" links={[
+      { href: '/chat', label: 'Chat', current: isChat },
+      { href: '/profile', label: 'Profile', current: pathname === '/profile' },
+      { href: '/workspace', label: 'School Workspace' },
+    ]} />}>
+      <GuestLifetime />
+      {expired ? <main className="workspace-content"><h1>Guest session ended</h1><p>Start a new session to keep trying Uni Desk.</p></main> : children}
+    </DeskShell>
   );
 }
 
 export default function UserAreaLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <UserAreaProvider>
-      <Shell>{children}</Shell>
-    </UserAreaProvider>
-  );
+  return <UserAreaProvider><Shell>{children}</Shell></UserAreaProvider>;
 }

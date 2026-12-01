@@ -3,6 +3,7 @@
 import { memo, type Ref, type UIEventHandler } from 'react';
 import Link from 'next/link';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { ChatMessageIdentity } from './ChatMessageIdentity';
 import { AnswerSources } from './AnswerSources';
 import { DEMO_CAMPUS, demoStarterQuestions } from '@/lib/demo-admissions';
 import type { SessionMessage, SessionMode } from '@/lib/types';
@@ -15,16 +16,17 @@ const roleLabel: Record<SessionMessage['role'], string> = {
 const typingLabel = 'Support is typing';
 
 interface MessageListProps {
-  messages: SessionMessage[];
+  messages: (SessionMessage & { id?: string; kind?: 'summary' })[];
   mode: SessionMode;
   pendingStatus: 'typing' | 'thinking' | null;
   historyRef: Ref<HTMLDivElement>;
   onHistoryScroll: UIEventHandler<HTMLDivElement>;
+  staffHref?: string;
   onPrompt?: (prompt: string) => void;
 }
 
 export const MessageList = memo(function MessageList({
-  messages, mode, pendingStatus, historyRef, onHistoryScroll, onPrompt,
+  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, onPrompt,
 }: MessageListProps) {
   const showWelcome = messages.length === 0 && mode === 'ai' && !pendingStatus;
 
@@ -43,7 +45,7 @@ export const MessageList = memo(function MessageList({
           }}
         >
           Waiting for a support agent to join…
-          {' '}<Link href="/profile">Add contact details (optional)</Link>
+          {staffHref && <> <Link href={staffHref}>Open Staff View</Link> to accept the request.</>}
         </div>
       )}
       {mode === 'human' && (
@@ -77,7 +79,7 @@ export const MessageList = memo(function MessageList({
         </div>
       )}
 
-      <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : ''}</div>
+      <div role="status" className="sr-only">{pendingStatus === 'typing' ? typingLabel : pendingStatus === 'thinking' ? 'AI is preparing a reply' : ''}</div>
       <div
         ref={showWelcome ? undefined : historyRef}
         onScroll={showWelcome ? undefined : onHistoryScroll}
@@ -87,8 +89,8 @@ export const MessageList = memo(function MessageList({
           <section className="desk-welcome" aria-labelledby="guest-chat-title">
             <span className="desk-mark" aria-hidden="true" />
             <h1 id="guest-chat-title">What would you like to know?</h1>
-            <p>Try the fictional {DEMO_CAMPUS} or ask about a real university.</p>
-            <p className="desk-demo-note">Staff can review demo chats. Leave out personal details.</p>
+            <p>{staffHref ? 'Ask about a program in your workspace sources.' : `Try the fictional ${DEMO_CAMPUS} or ask about a real university.`}</p>
+            <p className="desk-demo-note">The site owner can review demo chats. Leave out personal details.</p>
             {onPrompt && (
               <ul className="desk-prompts">
                 {demoStarterQuestions.map((prompt) => (
@@ -103,15 +105,17 @@ export const MessageList = memo(function MessageList({
 
         {messages.map((msg) => (
           <div
-            key={`${msg.timestamp}-${msg.role}`}
+            key={msg.clientMessageId || msg.id || `${msg.timestamp}-${msg.role}`}
             className="desk-message-row"
-            data-role={msg.role}
+            data-role={msg.kind ?? msg.role}
           >
             <div className="chat-message desk-message">
-              <div className="desk-message-role">
-                {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
-                {roleLabel[msg.role]}
-              </div>
+              {msg.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
+                : staffHref ? <ChatMessageIdentity role={msg.role} />
+                  : <div className="desk-message-role">
+                    {msg.role === 'ai' && <span className="desk-mark" aria-hidden="true" />}
+                    {msg.role === 'ai' ? <span className="sr-only">{roleLabel.ai}</span> : roleLabel[msg.role]}
+                  </div>}
               {msg.role === 'ai' || msg.role === 'admin' ? (
                 <div className="md-body">
                   <ReferenceMarkdown>{msg.text}</ReferenceMarkdown>
