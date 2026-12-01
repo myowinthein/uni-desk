@@ -990,6 +990,10 @@ a:where(:hover) {
 
 .desk-theme .theme-toggle {
   min-width: 40px;
+}
+
+.desk-theme .theme-toggle,
+.desk-nav .desk-view-switch {
   min-height: 40px;
 }
 
@@ -1367,7 +1371,6 @@ a:where(:hover) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
   max-width: 100%;
   text-align: center;
 }
