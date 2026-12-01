@@ -34,7 +34,7 @@ export function ChatSidebar({
   const matches = sessions.filter(({ title, preview }) =>
     !query.trim() || `${title} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <ConversationSidebar title={name ?? 'Chats'} admin={staff} home={home}>
+    <ConversationSidebar title={name ?? 'Chats'} home={home}>
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
           <p className="chat-sidebar-heading">{staff ? 'Conversation inbox' : 'Your conversations'}</p>
