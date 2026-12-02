@@ -186,7 +186,7 @@ body {
 
 :where(button:not(.source-file-select),
   input:not([type="checkbox"], [type="radio"]), select, textarea,
-  .workspace-button, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
+  .workspace-button, .desk-view-switch, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
   outline-offset: var(--border-focus-offset);
 }
 
@@ -1391,12 +1391,18 @@ a:where(:hover) {
   align-items: center;
   justify-content: center;
   max-width: 100%;
+  padding: .375rem .625rem;
+  border: 1px solid var(--border-md);
+  border-radius: .5rem;
+  color: var(--accent);
+  font: 600 .875rem / 1.4 var(--font-sans), system-ui, sans-serif;
   text-align: center;
+  text-decoration: none;
 }
 .desk-nav .desk-view-switch:is(:hover, :active) {
-  background: var(--bg-hover);
-  color: var(--text);
-  text-decoration: none;
+  border-color: var(--accent-br);
+  background: var(--accent-bg);
+  color: var(--accent-hover);
 }
 .desk-nav.desk-workspace-nav {
   display: grid;
