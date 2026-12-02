@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { issueAdminSession, validAdminPassword } from '@/lib/admin-login';
+import { issueAdminSession } from '@/lib/admin-login';
+import { authenticateSuperAdmin } from '@/lib/admin-password';
 import { workspaceSameOrigin } from '@/lib/workspace/http';
 
 export async function POST(req: NextRequest) {
@@ -14,13 +15,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
 
-  const expectedUsername = process.env.ADMIN_USERNAME;
-  const expectedHash = process.env.ADMIN_PASSWORD_HASH;
-
-  if (!expectedUsername || !expectedHash) {
-    return NextResponse.json({ error: 'Admin not configured' }, { status: 500 });
+  try {
+    const admin = await authenticateSuperAdmin(username, password);
+    if (!admin) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    return await issueAdminSession(req, admin.username);
+  } catch {
+    return NextResponse.json({ error: 'Admin sign-in is temporarily unavailable. Try again.' }, { status: 503 });
   }
-
-  if (!validAdminPassword(username, password)) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-  return issueAdminSession(req, username);
 }

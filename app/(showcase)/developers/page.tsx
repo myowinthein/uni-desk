@@ -88,7 +88,7 @@ export default function DeveloperGuide() {
               <strong>Install from a clean checkout.</strong>
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
             </li>
-            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a> and choose an admin username and password. Add PostgreSQL to enable temporary Education Workspaces.</li>
+            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a>. PostgreSQL stores the Super Admin account and temporary Education Workspaces.</li>
             <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Try the public chat at <code>/chat</code>, or sign in at <code>/admin/login</code> to upload a sample source.</li>
           </ol>
           <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
@@ -104,7 +104,7 @@ export default function DeveloperGuide() {
             <summary>Core variables</summary>
             <div className={styles.detailBody}>
               <dl className={styles.reference}>
-                <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>The admin username and the SHA-256 hexadecimal digest of its password.</dd></div>
+                <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL stores the Super Admin account, passkeys, and temporary workspace data. Login sessions and short-lived passkey challenges use Redis.</dd></div>
                 <div><dt><code>GEMINI_API_KEY</code></dt><dd>Fallback access to the Gemini models in <code>app/chat/constants.ts</code>.</dd></div>
                 <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Optional. Encrypts API keys saved in platform Settings.</dd></div>
                 <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>Optional. The exact site origin used for admin passkey enrollment and sign-in.</dd></div>
@@ -116,9 +116,12 @@ export default function DeveloperGuide() {
             </div>
           </details>
           <details className={styles.disclosure}>
-            <summary>Optional Education Workspace setup</summary>
+            <summary>Database and Education Workspace setup</summary>
             <div className={styles.detailBody}>
-              <p>Apply the SQL files in <code>db/</code> in order. Existing databases need only unapplied migrations. Migration <code>004-workspace-conversation-model.sql</code> saves chat model overrides. Migration <code>006-workspace-source-controls.sql</code> adds per-workspace source controls.</p>
+              <p>Apply workspace migrations <code>001</code> through <code>006</code> in <code>db/</code> in order. Existing databases need only unapplied migrations. The one-time admin migration below applies <code>007-super-admin.sql</code> and copies the existing admin account and any enrolled passkeys.</p>
+              <p>For bootstrap or migration, temporarily supply <code>ADMIN_USERNAME</code> and a SHA-256 <code>ADMIN_PASSWORD_HASH</code> in the private environment file. Preview the migration, then apply it:</p>
+              <pre className={styles.codeBlock}><code>{'node --env-file=.env.local scripts/migrate-super-admin.mjs\nnode --env-file=.env.local scripts/migrate-super-admin.mjs --apply'}</code></pre>
+              <p>For existing passkeys, supply their original <code>ADMIN_PASSKEY_ORIGIN</code> or repeat <code>--passkey-origin &lt;origin&gt;</code> for each address. After verifying sign-in, remove the bootstrap username and password hash from the environment. Password login upgrades the migrated hash to salted Argon2id. Local and production use the same account when they share PostgreSQL.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
                 <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Optional server-side key for spreadsheet parsing in Sources and PDF parsing in workspace Staff View.</dd></div>

@@ -1,12 +1,6 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminSessionKey, redis } from '@/lib/redis';
-
-export function validAdminPassword(username: string, password: string) {
-  const expected = process.env.ADMIN_PASSWORD_HASH;
-  if (username !== process.env.ADMIN_USERNAME || !expected || !/^[a-f0-9]{64}$/.test(expected)) return false;
-  return timingSafeEqual(createHash('sha256').update(password).digest(), Buffer.from(expected, 'hex'));
-}
 
 export async function issueAdminSession(request: NextRequest, username: string) {
   const token = randomBytes(32).toString('hex');

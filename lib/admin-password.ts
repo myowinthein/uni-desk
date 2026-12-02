@@ -1,0 +1,37 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { argon2id, hash, verify } from 'argon2';
+import { workspacePool } from '@/lib/workspace/db';
+import type { SuperAdmin } from '@/lib/super-admin';
+
+type AdminPassword = SuperAdmin & { password_hash: string };
+
+export async function authenticateSuperAdmin(username: string, password: string): Promise<SuperAdmin | null> {
+  const { rows: [admin] } = await workspacePool().query<AdminPassword>(
+    'SELECT id, username, password_hash FROM super_admins WHERE username = $1 AND enabled = true', [username],
+  );
+  if (!admin) return null;
+
+  const legacy = /^[a-f0-9]{64}$/.test(admin.password_hash);
+  const valid = legacy
+    ? timingSafeEqual(createHash('sha256').update(password).digest(), Buffer.from(admin.password_hash, 'hex'))
+    : admin.password_hash.startsWith('$argon2id$') && await verify(admin.password_hash, password);
+  if (!valid) return null;
+
+  if (legacy) {
+    const upgraded = await hash(password, { type: argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    // A concurrent password change must never be overwritten or authorize this login.
+    const result = await workspacePool().query(
+      `UPDATE super_admins SET password_hash = $1, updated_at = now(), last_login_at = now()
+       WHERE id = $2 AND password_hash = $3 AND enabled = true`,
+      [upgraded, admin.id, admin.password_hash],
+    );
+    if (!result.rowCount) return null;
+  } else {
+    const result = await workspacePool().query(
+      'UPDATE super_admins SET last_login_at = now() WHERE id = $1 AND password_hash = $2 AND enabled = true',
+      [admin.id, admin.password_hash],
+    );
+    if (!result.rowCount) return null;
+  }
+  return { id: admin.id, username: admin.username };
+}

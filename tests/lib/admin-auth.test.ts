@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { makeAdminReq } from '@/tests/helpers/make-admin-req'
 
 const mockGet = vi.hoisted(() => vi.fn())
+const mockQuery = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: mockQuery }) }))
 
 vi.mock('next/headers', () => ({
   cookies: () => ({ get: (name: string) => name === 'admin_token' ? { value: 'expired-token' } : undefined }),
@@ -20,7 +23,11 @@ import AdminLayout from '@/app/admin/layout'
 
 const makeReq = (cookie?: string) => makeAdminReq('/api/admin/test', cookie)
 
-beforeEach(() => mockGet.mockReset())
+beforeEach(() => {
+  mockGet.mockReset()
+  mockQuery.mockReset()
+  mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin' }] })
+})
 
 describe('verifyAdminToken', () => {
   it('returns false when no admin_token cookie is present', async () => {
@@ -40,6 +47,18 @@ describe('verifyAdminToken', () => {
     mockGet.mockResolvedValue(null)
     const req = makeReq('expired-token')
     expect(await verifyAdminToken(req)).toBe(false)
+  })
+
+  it('rejects an existing Redis session when its database account is disabled or removed', async () => {
+    mockGet.mockResolvedValue('admin')
+    mockQuery.mockResolvedValue({ rows: [] })
+    expect(await verifyAdminToken(makeReq('valid-token-abc'))).toBe(false)
+  })
+
+  it('fails closed when the account database is unavailable', async () => {
+    mockGet.mockResolvedValue('admin')
+    mockQuery.mockRejectedValue(new Error('Offline'))
+    expect(await verifyAdminToken(makeReq('valid-token-abc'))).toBe(false)
   })
 })
 
