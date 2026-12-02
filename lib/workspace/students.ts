@@ -108,3 +108,17 @@ export async function saveWorkspaceStudent(workspaceId: string, details: Student
     );
   });
 }
+
+export async function removeWorkspaceStudent(workspaceId: string, studentId: string) {
+  if (studentId === PRIMARY_STUDENT_ID) throw new WorkspaceError('The starting student is required for this workspace.', 409);
+  await workspaceTransaction(async (client) => {
+    const profile = await lockWorkspaceProfile(client, workspaceId);
+    if (!profile.additionalEnabled) throw new WorkspaceError('Student not found.', 404);
+    // The student foreign key cascades to their conversations and messages.
+    const removed = await client.query(
+      'DELETE FROM workspace_additional_student WHERE workspace_id = $1 AND id = $2',
+      [workspaceId, studentId],
+    );
+    if (!removed.rowCount) throw new WorkspaceError('Student not found.', 404);
+  });
+}

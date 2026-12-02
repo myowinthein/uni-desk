@@ -468,6 +468,12 @@
   transform: translateY(-80%) rotate(45deg);
 }
 
+.workspace-student-removal-note {
+  max-width: 26ch;
+  margin: 0 0 .5rem;
+  color: var(--text-3);
+}
+
 .chat-sidebar-student {
   overflow: hidden;
   color: var(--text-2);

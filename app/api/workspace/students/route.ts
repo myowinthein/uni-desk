@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { getWorkspaceData } from '@/lib/workspace/data';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
-import { readWorkspaceStudentDetails, readWorkspaceStudentId, saveWorkspaceStudent } from '@/lib/workspace/students';
+import { readWorkspaceStudentDetails, readWorkspaceStudentId, removeWorkspaceStudent, saveWorkspaceStudent } from '@/lib/workspace/students';
 
 async function save(request: NextRequest, create: boolean) {
   return withWorkspace(request, async (ownerId, email) => {
@@ -21,4 +21,14 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   return save(request, false);
+}
+
+export async function DELETE(request: NextRequest) {
+  return withWorkspace(request, async (ownerId, email) => {
+    const id = request.nextUrl.searchParams.get('student');
+    if (!id) throw new WorkspaceError('Choose a student to remove.', 400);
+    await removeWorkspaceStudent(ownerId, readWorkspaceStudentId(id));
+    await publishWorkspace(ownerId);
+    return workspaceJson(await getWorkspaceData(ownerId, email));
+  });
 }
