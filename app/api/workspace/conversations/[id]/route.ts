@@ -1,10 +1,12 @@
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { NextRequest } from 'next/server';
 import { isModel } from '@/app/chat/constants';
+import { WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
+import { refineChatTitle } from '@/lib/generate-chat-title';
 import { UUID_RE } from '@/lib/guest-auth';
 import { messageTooLong } from '@/lib/message-limits';
 import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
-import { changeWorkspaceMode, getWorkspaceThread, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
+import { changeWorkspaceMode, getWorkspaceThread, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded, updateWorkspaceChatTitle } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
@@ -88,7 +90,17 @@ export async function POST(request: NextRequest, params: Params) {
         const { conversation, messages } = await getWorkspaceThread(ownerId, id);
         const model = isModel(body?.model) ? body.model : conversation.geminiModel;
         const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-        if (await saveWorkspaceAnswer(ownerId, id, turn.revision, answer.text, answer.sources)) await publishWorkspace(ownerId);
+        if (await saveWorkspaceAnswer(ownerId, id, turn.revision, answer.text, answer.sources)) {
+          await publishWorkspace(ownerId);
+          const { titleSeed } = turn;
+          if (titleSeed) {
+            refineChatTitle(`workspace:${ownerId}`, text, WORKSPACE_CHAT_TITLE_LIMIT, async (title) => {
+              if (title !== titleSeed && await updateWorkspaceChatTitle(ownerId, id, titleSeed, title)) {
+                await publishWorkspace(ownerId);
+              }
+            });
+          }
+        }
       } catch {
         await notifySaved;
         await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId]);

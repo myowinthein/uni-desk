@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
+import { isUntitledChat, openingChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
@@ -191,13 +192,26 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       [randomUUID(), ownerId, id, requestId, role, text],
     );
     const revision = conversation.revision + 1;
+    const titleSeed = role === 'guest' && isUntitledChat(conversation.title)
+      ? openingChatTitle(text, WORKSPACE_CHAT_TITLE_LIMIT)
+      : undefined;
     await client.query(
       'UPDATE workspace_conversation SET title = $3, revision = $4, updated_at = now() WHERE workspace_id = $1 AND id = $2',
-      [ownerId, id, conversation.title === 'New conversation' ? Array.from(text).slice(0, 72).join('') : conversation.title, revision],
+      [ownerId, id, titleSeed ?? conversation.title, revision],
     );
     if (role === 'guest') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'guest_message')", [ownerId]);
-    return generate ? { type: 'generate', revision } as const : { type: 'saved' } as const;
+    return generate ? { type: 'generate', revision, titleSeed } as const : { type: 'saved' } as const;
   });
+}
+
+export async function updateWorkspaceChatTitle(ownerId: string, id: string, expected: string, title: string) {
+  const result = await workspacePool().query(
+    `UPDATE workspace_conversation SET title = $4,
+       updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
+     WHERE workspace_id = $1 AND id = $2 AND title = $3`,
+    [ownerId, id, expected, title],
+  );
+  return Boolean(result.rowCount);
 }
 
 export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[]) {

@@ -9,7 +9,7 @@ import {
   sessionModelKey,
   guestSessionsKey,
 } from '@/lib/redis';
-import { publishSession, publishSessions } from '@/lib/pubsub';
+import { publishGuestTitleChange, publishSession, publishSessions } from '@/lib/pubsub';
 import { queryRelevantChunks } from '@/lib/vector';
 import { isModel, getModelsToTry } from '@/app/chat/constants';
 import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
@@ -20,6 +20,9 @@ import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { demoAdmissionsPrompt, demoAnswerSources, mentionsDemoCampus } from '@/lib/demo-admissions';
 import { webAnswerSources } from '@/lib/answer-sources';
+import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, isUntitledChat, openingChatTitle } from '@/lib/chat-title';
+import { refineChatTitle } from '@/lib/generate-chat-title';
+import { updateGuestChatTitle } from '@/lib/guest-chat-title';
 import type { AnswerSource, SessionMessage, SessionMeta, SessionMode } from '@/lib/types';
 import {
   PROMPT_LOCAL_DATA,
@@ -116,16 +119,17 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
   }
 
+  const openingTitle = openingChatTitle(message, GUEST_CHAT_TITLE_LIMIT);
+  const createdAt = metadata?.createdAt ?? new Date(now).toISOString();
   if (!metadata) {
     const device = Object.fromEntries(deviceFields.flatMap((key) => {
       const value = deviceInfo?.[key];
       return typeof value === 'string' ? [[key, value.slice(0, 120)]] : [];
     }));
-    const title = message.length > 40 ? message.slice(0, 40) + '…' : message;
     const created = await redis.set(sessionMetaKey(sessionId), {
       ...device,
-      title,
-      createdAt: new Date(now).toISOString(),
+      title: openingTitle ?? UNTITLED_CHAT,
+      createdAt,
       guestId,
       ...(guest.maxExpiresAt ? { guestMaxExpiresAt: guest.maxExpiresAt } : {}),
     }, expiry ? { nx: true, ...expiry } : { nx: true });
@@ -163,7 +167,17 @@ export async function POST(req: NextRequest) {
     ]);
   }
 
-  await Promise.all([publishSession(sessionId, { messages, mode }), publishSessions()]);
+  let titleToRefine = metadata ? undefined : openingTitle;
+  if (metadata && openingTitle && isUntitledChat(metadata.title)) {
+    if (await updateGuestChatTitle(sessionId, metadata, openingTitle).catch(() => false)) {
+      titleToRefine = openingTitle;
+    }
+  }
+  await Promise.all([
+    publishSession(sessionId, { messages, mode }),
+    publishSessions(),
+    ...(metadata && titleToRefine ? [publishGuestTitleChange(sessionId).catch(() => {})] : []),
+  ]);
 
   if (mode !== 'ai') {
     return NextResponse.json({ waiting: true });
@@ -276,6 +290,14 @@ export async function POST(req: NextRequest) {
     await redis.set(sessionMessagesKey(sessionId), messages);
   }
   await Promise.all([publishSession(sessionId, { messages, mode: 'ai' }), publishSessions()]);
+  if (titleToRefine && gemini) {
+    const expected = { guestId, createdAt, title: titleToRefine };
+    refineChatTitle(guestId, message, GUEST_CHAT_TITLE_LIMIT, async (title) => {
+      if (title !== expected.title && await updateGuestChatTitle(sessionId, expected, title)) {
+        await Promise.all([publishGuestTitleChange(sessionId), publishSessions()]);
+      }
+    }, gemini);
+  }
 
   return NextResponse.json({ text });
 }

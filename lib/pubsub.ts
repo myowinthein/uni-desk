@@ -19,6 +19,10 @@ export async function publishTyping(id: string) {
   await redis.publish(sessionChannel(id), JSON.stringify({ typing: true }));
 }
 
+export async function publishGuestTitleChange(id: string) {
+  await redis.publish(sessionChannel(id), JSON.stringify({ titleChanged: true }));
+}
+
 export const SESSIONS_CHANNEL = 'admin:sessions:events';
 
 export async function publishSessions() {

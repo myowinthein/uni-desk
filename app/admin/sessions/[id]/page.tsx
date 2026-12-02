@@ -92,7 +92,7 @@ function AdminThread({ id }: { id: string }) {
   useEventSource(`/api/admin/sessions/${id}/stream`, (e) => {
     try {
       const data = JSON.parse(e.data);
-      if (data.typing) return;
+      if (!Array.isArray(data.messages)) return;
       historyRevision.current += 1;
       liveSnapshot.current = data;
       setMessages(data.messages);

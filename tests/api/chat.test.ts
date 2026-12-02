@@ -17,6 +17,8 @@ vi.mock('@google/generative-ai', () => ({
 }))
 
 const mockQueryRelevantChunks = vi.hoisted(() => vi.fn().mockResolvedValue([]))
+const waitUntil = vi.hoisted(() => vi.fn<(task: Promise<void>) => void>())
+vi.mock('@vercel/functions', () => ({ waitUntil }))
 vi.mock('@/lib/vector', () => ({ queryRelevantChunks: mockQueryRelevantChunks }))
 
 const redisMocks = vi.hoisted(() => ({
@@ -42,13 +44,14 @@ vi.mock('@/lib/redis', () => ({
 }))
 
 vi.mock('@/lib/pubsub', () => ({
+  publishGuestTitleChange: vi.fn().mockResolvedValue(undefined),
   publishSession: vi.fn().mockResolvedValue(undefined),
   publishSessions: vi.fn().mockResolvedValue(undefined),
 }))
 
 import { POST } from '@/app/api/chat/route'
 import { MODELS, DEFAULT_MODEL } from '@/app/chat/constants'
-import { publishSession, publishSessions } from '@/lib/pubsub'
+import { publishGuestTitleChange, publishSession, publishSessions } from '@/lib/pubsub'
 import type { SessionMessage, SessionMode } from '@/lib/types'
 
 const VALID_SESSION = '550e8400-e29b-41d4-a716-446655440000'
@@ -184,6 +187,61 @@ describe('POST /api/chat — session title truncation', () => {
   })
 })
 
+it('keeps the greeting untitled and publishes the AI title after the first topical reply', async () => {
+  const hello = 'Yo! 👋'
+  const greeting = await POST(makeReq({ message: hello, sessionId: VALID_SESSION }))
+  expect(greeting.status).toBe(200)
+  const metaKey = `session:${VALID_SESSION}:meta`
+  const metadata = redisMocks.set.mock.calls.find(([key]) => key === metaKey)![1] as {
+    title: string; guestId: string; createdAt: string;
+  }
+  expect(metadata.title).toBe('New conversation')
+  expect(waitUntil).not.toHaveBeenCalled()
+
+  const first = [{ role: 'guest', text: hello, timestamp: metadata.createdAt }]
+  redisMocks.get.mockImplementation(async (key: string) => {
+    if (key.startsWith('guest:token:')) return VALID_GUEST
+    if (key === metaKey) return metadata
+    if (key.endsWith(':messages')) return structuredClone(first)
+    return null
+  })
+  const question = 'How much is tuition at Bristol?'
+  const title = 'Bristol tuition fees'
+  const updates: string[] = []
+  redisMocks.eval.mockImplementation(async (_script, [key], args: string[]) => {
+    if (key !== metaKey) return 0
+    const [guest, timestamp, expected, next] = args
+    if (guest !== metadata.guestId || timestamp !== metadata.createdAt || expected !== metadata.title) return 0
+    metadata.title = next
+    updates.push(next)
+    return 1
+  })
+  let finishTitle!: (title: string) => void
+  const titleResult = new Promise<string>((resolve) => { finishTitle = resolve })
+  mockGetGenerativeModel.mockReturnValue({
+    startChat: () => ({ sendMessage: async () => ({ response: { text: () => 'Here are the fees.' } }) }),
+    generateContent: async () => {
+      const result = await titleResult
+      return { response: { text: () => result } }
+    },
+  })
+
+  const response = await POST(makeReq({ message: question, sessionId: VALID_SESSION }))
+  expect(await response.json()).toEqual({ text: 'Here are the fees.' })
+  expect(updates).toEqual([question])
+  expect(waitUntil).toHaveBeenCalledOnce()
+
+  finishTitle(title)
+  await waitUntil.mock.calls[0][0]
+  expect(updates).toEqual([question, title])
+  expect(publishGuestTitleChange).toHaveBeenCalledTimes(2)
+  expect(publishGuestTitleChange).toHaveBeenLastCalledWith(VALID_SESSION)
+
+  await POST(makeReq({ message: 'What about scholarships?', sessionId: VALID_SESSION }))
+  expect(waitUntil).toHaveBeenCalledOnce()
+  expect(metadata.title).toBe(title)
+})
+
 describe('POST /api/chat — stored conversation contract', () => {
   const now = '2026-01-02T03:04:05.000Z'
 
@@ -298,13 +356,17 @@ describe('POST /api/chat — stored conversation contract', () => {
         return { response: { text: () => 'Fallback answer' } }
       }),
     ]))
+    const answerModels: string[] = []
     mockGetGenerativeModel.mockImplementation((opts: { model: (typeof MODELS)[number] }) => ({
-      startChat: vi.fn().mockReturnValue({ sendMessage: attempts.get(opts.model) }),
+      startChat: () => {
+        answerModels.push(opts.model)
+        return { sendMessage: attempts.get(opts.model) }
+      },
     }))
     const res = await POST(makeReq({ message: 'Question', sessionId: VALID_SESSION, model: selected }))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ text: 'Fallback answer' })
-    expect(mockGetGenerativeModel.mock.calls.map(([opts]) => opts.model)).toEqual(order)
+    expect(answerModels).toEqual(order)
     for (const attempt of attempts.values()) expect(attempt).toHaveBeenCalledExactlyOnceWith('Question')
     expect(redisMocks.set.mock.calls.filter(([key]) => key === 'session:' + VALID_SESSION + ':model'))
       .toEqual([['session:' + VALID_SESSION + ':model', selected]])

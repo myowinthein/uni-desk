@@ -35,5 +35,5 @@ export function requestUntil(request: NextRequest, expiresAt?: number | null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(0, expiresAt - Date.now()));
   request.signal.addEventListener('abort', () => { clearTimeout(timer); controller.abort(); }, { once: true });
-  return new NextRequest(request, { signal: controller.signal });
+  return new NextRequest(request.url, { signal: controller.signal });
 }

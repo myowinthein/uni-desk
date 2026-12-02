@@ -12,6 +12,7 @@ import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { messageTooLong } from '@/lib/message-limits';
+import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, openingChatTitle } from '@/lib/chat-title';
 import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
 
@@ -55,6 +56,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const confirmedMessages = useRef<SessionMessage[]>([]);
   const snapshotRequest = useRef<AbortController | null>(null);
+  const sessionsRequest = useRef<AbortController | null>(null);
   const sendRequest = useRef<AbortController | null>(null);
   const summaryRequest = useRef<AbortController | null>(null);
   const modeActionRequest = useRef<AbortController | null>(null);
@@ -189,6 +191,24 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     };
   }, [session, refreshSession]);
 
+  const fetchSessions = useCallback(async () => {
+    sessionsRequest.current?.abort();
+    const controller = new AbortController();
+    sessionsRequest.current = controller;
+    try {
+      const res = await fetch(`/api/guest/${guestId}/sessions`, { signal: controller.signal, cache: 'no-store' });
+      if (!res.ok) return;
+      const list = (await res.json()) as SessionRow[];
+      if (!controller.signal.aborted) setSessions(list);
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      if (sessionsRequest.current === controller) sessionsRequest.current = null;
+    }
+  }, [guestId, setSessions]);
+
+  useEffect(() => () => sessionsRequest.current?.abort(), [guestId]);
+
   useEventSource(isPersisted ? `/api/session/${sessionId}/stream` : null, (e) => {
     try {
       const data = JSON.parse(e.data);
@@ -196,6 +216,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         setTypingSessionId(sessionId);
         clearTimeout(typingTimeoutRef.current ?? undefined);
         typingTimeoutRef.current = setTimeout(() => setTypingSessionId(null), 3000);
+      } else if (data.titleChanged) {
+        fetchSessions().catch(console.error);
       } else if (Array.isArray(data.messages)) {
         confirmedMessages.current = data.messages;
         setMessages(data.messages);
@@ -207,13 +229,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     } catch (err) { console.error('SSE parse error', err); }
   }, () => {
     if (sessionId) refreshSession(sessionId, true);
+    fetchSessions().catch(console.error);
   }, true);
-
-  const fetchSessions = useCallback(async () => {
-    const res = await fetch(`/api/guest/${guestId}/sessions`);
-    if (!res.ok) return;
-    setSessions((await res.json()) as SessionRow[]);
-  }, [guestId, setSessions]);
 
   const sendMessage = async () => {
     const text = inputText.trim();
@@ -259,7 +276,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
 
       const isNewSession = !sessions.some((s) => s.id === sessionId);
       const optimisticSession: SessionRow | null = isNewSession ? {
-        id: sessionId, title: text.length > 50 ? text.slice(0, 47) + '…' : text, createdAt: now, lastActiveAt: now, mode: 'ai',
+        id: sessionId, title: openingChatTitle(text, GUEST_CHAT_TITLE_LIMIT) ?? UNTITLED_CHAT, createdAt: now, lastActiveAt: now, mode: 'ai',
       } : null;
       if (optimisticSession) setSessions((prev) => [optimisticSession, ...prev]);
 
