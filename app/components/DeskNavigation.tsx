@@ -44,7 +44,10 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
       <div className="desk-nav-actions">
         {!workspaceSections && (staff ? <div className="staff-nav-links">{renderLinks()}</div> : renderLinks())}
         {sessionControl}
-        {viewSwitch && <Link href={viewSwitch.href} className="desk-view-switch">{viewSwitch.label}</Link>}
+        {viewSwitch && <Link href={viewSwitch.href} className="desk-view-switch">
+          <span className="desk-view-switch-symbol" aria-hidden="true">⇄</span>
+          {viewSwitch.label}
+        </Link>}
         {actions}
         <ThemeToggle />
       </div>

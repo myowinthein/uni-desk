@@ -1390,6 +1390,7 @@ a:where(:hover) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: .375rem;
   max-width: 100%;
   padding: .375rem .625rem;
   border: 1px solid var(--border-md);
@@ -1398,6 +1399,11 @@ a:where(:hover) {
   font: 600 .875rem / 1.4 var(--font-sans), system-ui, sans-serif;
   text-align: center;
   text-decoration: none;
+}
+.desk-view-switch-symbol {
+  flex: none;
+  font-size: 1rem;
+  line-height: 1;
 }
 .desk-nav .desk-view-switch:is(:hover, :active) {
   border-color: var(--accent-br);
