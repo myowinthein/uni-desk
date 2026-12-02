@@ -10,9 +10,10 @@ import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
   WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceSheet, type WorkspaceSource,
 } from '@/lib/workspace/contracts';
-import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME, COLLEGE_SCORECARD_SAMPLE_PATH } from '@/lib/workspace/college-scorecard';
+import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
+import { readFileBase64 } from '@/lib/file-base64';
 import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
 import { WorkspacePage } from './workspace-page';
@@ -123,6 +124,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
 }) {
   const [search, setSearch] = useState('');
   const [institution, setInstitution] = useState('');
+  const [useLlamaParse, setUseLlamaParse] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string>();
   const query = search.trim().toLowerCase();
   const visible = sources.filter(({ filename, institutions }) =>
     [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
@@ -130,8 +133,9 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const scorecardAdded = sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
-  const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'sample' | 'remove'>();
-  const canUpload = !pending && sources.length < WORKSPACE_MAX_SOURCES;
+  const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
+  const uploadCount = sources.filter(source => !source.inherited).length;
+  const canUpload = !pending && !updatingId && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -149,20 +153,14 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     const file = event.target.files?.[0];
     if (!file || !canUpload) return;
     const pdf = isWorkspacePdf(file.name);
-    setPending(pdf ? 'pdf' : 'read');
+    const llamaSpreadsheet = !pdf && pdfUploadsEnabled && useLlamaParse;
+    setPending(pdf ? 'pdf' : llamaSpreadsheet ? 'spreadsheet' : 'read');
     setError('');
     try {
       if (pdf) {
         if (!pdfUploadsEnabled) throw new Error('PDF uploads are unavailable. You can upload a spreadsheet.');
         if (file.size > WORKSPACE_MAX_PDF_BYTES) throw new Error('Choose a PDF under 2 MB.');
-        const encoded = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => typeof reader.result === 'string'
-            ? resolve(reader.result.slice(reader.result.indexOf(',') + 1))
-            : reject(new Error('Could not read the PDF.'));
-          reader.onerror = () => reject(new Error('Could not read the PDF.'));
-          reader.readAsDataURL(file);
-        });
+        const encoded = await readFileBase64(file);
         await workspaceApi('/sources/pdf', {
           workspaceId, assistToken, method: 'POST', body: { filename: file.name, file: encoded, institution },
         });
@@ -170,16 +168,25 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         showToast(`${file.name} is ready to use.`);
       } else {
         if (file.size > WORKSPACE_MAX_UPLOAD_BYTES) throw new Error('Choose a spreadsheet under 256 KB.');
-        let csv;
-        if (file.name.toLowerCase().endsWith('.csv')) {
-          csv = await file.text();
+        if (llamaSpreadsheet) {
+          await workspaceApi('/sources', {
+            workspaceId, assistToken, method: 'POST',
+            body: { filename: file.name, file: await readFileBase64(file), parser: 'llamaparse', institution },
+          });
+          await onUpdate();
+          showToast(`${file.name} is ready to use.`);
         } else {
-          const XLSX = await import('xlsx');
-          const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-          csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
+          let csv;
+          if (file.name.toLowerCase().endsWith('.csv')) {
+            csv = await file.text();
+          } else {
+            const XLSX = await import('xlsx');
+            const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+            csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
+          }
+          setPending('upload');
+          await saveSource(file.name, csv, institution);
         }
-        setPending('upload');
-        await saveSource(file.name, csv, institution);
       }
       setInstitution('');
     } catch (error) {
@@ -192,19 +199,19 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     }
   }
 
-  async function addScorecard() {
-    if (!canUpload || scorecardAdded) return;
-    setPending('sample');
+  async function toggleSource(source: WorkspaceSource) {
+    const enabled = source.enabled === false;
+    setUpdatingId(source.id);
     setError('');
     try {
-      const response = await fetch(COLLEGE_SCORECARD_SAMPLE_PATH);
-      if (!response.ok) throw new Error('Could not load the College Scorecard sample.');
-      await saveSource(COLLEGE_SCORECARD_SAMPLE_NAME, await response.text());
-    } catch (error) {
+      await workspaceApi(`/sources/${source.id}`, { workspaceId, assistToken, method: 'PATCH', body: { enabled } });
       await onUpdate();
-      setError(error instanceof Error ? error.message : 'Could not add the College Scorecard sample.');
+      showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
+    } catch {
+      setError('Could not confirm the source setting. Try again.');
+      await onUpdate().catch(() => {});
     } finally {
-      setPending(undefined);
+      setUpdatingId(undefined);
     }
   }
 
@@ -238,35 +245,23 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
             <input value={institution} maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} disabled={Boolean(pending)}
               placeholder="e.g. University of Bath" onChange={(event) => setInstitution(event.target.value)} />
           </label>
+          {pdfUploadsEnabled && <label className="source-import-option">
+            <input type="checkbox" checked={useLlamaParse} disabled={!canUpload} onChange={event => setUseLlamaParse(event.target.checked)} />
+            <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
+          </label>}
           <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
           <div className="workspace-actions">
             <PendingButton ref={actions} className="desk-primary" disabled={!canUpload}
-              pending={pending === 'read' || pending === 'upload' || pending === 'pdf'}
-              pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
+              pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
+              pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
               onClick={() => fileInput.current?.click()}>Choose file to upload</PendingButton>
           </div>
         </section>
       </>}
-      {(!readOnly || scorecardAdded) && (
-        <section className="workspace-page-section workspace-card" aria-labelledby="sample-source-heading">
-          <div className="workspace-heading-row">
-            <h2 id="sample-source-heading">U.S. College Scorecard sample</h2>
-            {scorecardAdded ? <span className="workspace-muted">Added</span> : (
-              <PendingButton className="workspace-button" disabled={!canUpload}
-                pending={pending === 'sample'} pendingLabel="Adding…" onClick={addScorecard}>Add College Scorecard</PendingButton>
-            )}
-          </div>
-          <p>Compare tuition, graduation rates, federal student loan debt, and earnings across 15 U.S. colleges.</p>
-          {scorecardAdded && !readOnly && <p>In Student View, try “{COLLEGE_SCORECARD_QUESTION}”</p>}
-          <p className="workspace-muted">
-            Selected from the <a href="https://collegescorecard.ed.gov/data/">U.S. Department of Education’s 2 November 2026 College Scorecard release</a>. Figures represent different reporting periods and populations.
-          </p>
-        </section>
-      )}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
-          <h2 id="workspace-sources-heading">Uploaded sources</h2>
-          <span className="workspace-muted">{sources.length} of {WORKSPACE_MAX_SOURCES} sources</span>
+          <h2 id="workspace-sources-heading">Source library</h2>
+          <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
         </div>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
@@ -284,18 +279,27 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
                     : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
                   {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
+                  {source.inherited && ' · Shared catalog'}
+                  {source.enabled === false && ' · Paused for AI'}
                 </p>
               </div>
               <div className="workspace-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
+                {!readOnly && remove?.id !== source.id && (
+                  <PendingButton className="workspace-button" disabled={Boolean(pending || updatingId)}
+                    aria-label={`Use ${source.filename} in AI answers`} aria-pressed={source.enabled !== false}
+                    pending={updatingId === source.id} pendingLabel="Saving…" onClick={() => toggleSource(source)}>
+                    {source.enabled === false ? 'AI off' : 'AI on'}
+                  </PendingButton>
+                )}
                 {!readOnly && (remove?.id === source.id ? (
                   <>
-                    <button type="button" className="workspace-button" disabled={Boolean(pending)} onClick={() => setRemove(null)}>Cancel</button>
+                    <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)} onClick={() => setRemove(null)}>Cancel</button>
                     <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
                       pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Confirm removal</PendingButton>
                   </>
                 ) : (
-                  <button type="button" className="workspace-button" disabled={Boolean(pending)}
+                  <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
                     aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
                 ))}
               </div>
@@ -304,6 +308,9 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         </ul>}
         {discoverUniAdded && <p className="workspace-muted">
           Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Follow the course links for current fees and entry requirements.
+        </p>}
+        {scorecardAdded && <p className="workspace-muted">
+          The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release</a>. Figures represent different reporting periods and populations.
         </p>}
       </section>
       {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}

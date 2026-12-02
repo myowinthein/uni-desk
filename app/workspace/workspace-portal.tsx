@@ -282,8 +282,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     : params.get('view') === 'profile' ? 'profile' : 'chats';
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
-  const discoverUniAdded = data?.sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
-  const scorecardAdded = data?.sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
+  const discoverUniAdded = data?.sources.some(({ filename, enabled }) => filename === DISCOVER_UNI_SAMPLE_NAME && enabled !== false);
+  const scorecardAdded = data?.sources.some(({ filename, enabled }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME && enabled !== false);
   const starterQuestions = [
     ...(discoverUniAdded ? DISCOVER_UNI_QUESTIONS.slice(0, scorecardAdded ? 2 : 3) : []),
     ...(scorecardAdded ? [COLLEGE_SCORECARD_QUESTION] : []),

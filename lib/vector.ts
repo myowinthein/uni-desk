@@ -66,23 +66,30 @@ export async function indexSource(sourceId: string, filename: string, csv: strin
       )
     );
   }
-  await Promise.all(batches);
+  const results = await Promise.allSettled(batches);
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure?.status === 'rejected') throw failure.reason;
 
   return chunks.length;
 }
 
 export async function deleteSourceVectors(sourceId: string, chunkCount: number) {
   const ids = Array.from({ length: chunkCount }, (_, i) => chunkVectorId(sourceId, i));
-  await vectorIndex.delete(ids);
+  for (let index = 0; index < ids.length; index += 1000) {
+    await vectorIndex.delete(ids.slice(index, index + 1000));
+  }
 }
 
 export type SourceChunk = { sourceId?: string; chunkIndex?: number; text: string };
 
-export async function queryRelevantChunks(question: string, topK = VECTOR_TOP_K): Promise<SourceChunk[]> {
+export async function queryRelevantChunks(question: string, topK = VECTOR_TOP_K, sourceIds?: string[]): Promise<SourceChunk[]> {
+  const ids = sourceIds?.filter(id => /^[\w-]+$/.test(id));
+  if (ids && !ids.length) return [];
   const results = await vectorIndex.query({
     data: question,
     topK,
     includeMetadata: true,
+    ...(ids ? { filter: `sourceId IN (${ids.map(id => `'${id}'`).join(',')})` } : {}),
   });
   return results
     .filter((r) => r.score >= VECTOR_MIN_SCORE)

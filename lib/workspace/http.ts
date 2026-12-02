@@ -2,12 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { temporarySession } from './temporary';
 import { redis } from '@/lib/redis';
 import { assistKey, auditWorkspaceAction, canViewWorkspace, hashSupportToken, rootWorkspaceId } from './support';
+import { WorkspaceError } from './error';
 
-export class WorkspaceError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
+export { WorkspaceError } from './error';
 
 export function workspaceJson(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });

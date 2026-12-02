@@ -34,7 +34,7 @@ export default function Home() {
     <>
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
-          <p className={styles.demoLabel}>Demo with a fictional university</p>
+          <p className={styles.demoLabel}>Demo with UK and U.S. university data</p>
           <h1 id="guide-title">From a question to a conversation.</h1>
           <p className={styles.lede}>
             Ask a university question as a guest, or explore a temporary education workspace with sample data, a student chat, and a staff console.
@@ -66,8 +66,8 @@ export default function Home() {
       <section className={styles.guideSection} id="ask" aria-labelledby="ask-title">
         <h2 id="ask-title">Ask as a guest</h2>
         <dl className={styles.guideFeatures}>
-          <div><dt>Start with a university question</dt><dd>Programs, entry requirements, documents, intake dates, or who to contact. Starter questions use the fictional Cedarbridge.</dd></div>
-          <div><dt>See where an answer came from</dt><dd>Answers cite matching spreadsheet rows. For real universities, Google Search can add a source or contact details.</dd></div>
+          <div><dt>Start with a university question</dt><dd>Try a UK course comparison or look up U.S. college costs and outcomes.</dd></div>
+          <div><dt>See where an answer came from</dt><dd>Answers cite matching source excerpts. Google Search can help with questions outside the catalog or with contact details.</dd></div>
           <div><dt>Keep the conversation going</dt><dd>Reopen chats from the sidebar for one hour, extend up to four, switch models, or generate a summary. Ask for staff when you need a person to join.</dd></div>
           <div><dt>Update your details</dt><dd>Edit your sample name and program of interest in <Link href="/profile">Profile</Link>. You can chat without giving contact details.</dd></div>
         </dl>
@@ -77,8 +77,8 @@ export default function Home() {
         <h2 id="practice-title">Explore an education workspace</h2>
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
-            <li><strong>Open a temporary workspace.</strong> Start immediately with a fictional education organization and 36 undergraduate courses from Discover Uni. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
-            <li><strong>Add something to ask about.</strong> In Staff View, open Sources to add the U.S. College Scorecard sample or upload a CSV or Excel file. Assign a file to one institution or use the Institution column to cover several.</li>
+            <li><strong>Open a temporary workspace.</strong> Start with a fictional education organization and the shared source catalog, including Discover Uni and U.S. College Scorecard. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
+            <li><strong>Add something to ask about.</strong> In Staff View, pause a source for AI answers or upload a CSV or Excel file. Assign a file to one institution or use the Institution column to cover several.</li>
             <li><strong>Try the student side.</strong> Ask about a course or compare institutions and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
             <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
           </ol>
@@ -92,7 +92,7 @@ export default function Home() {
           <p>The private console requires a separate admin login. It opens to a dashboard of current public and workspace activity. The owner can switch into an active workspace and choose to assist as staff.</p>
           <ul className={styles.guideList}>
             <li>Find and triage conversations, take over from Gemini, and hand them back when ready.</li>
-            <li>Manage the public chatbot’s sources and review or export guest leads.</li>
+            <li>Manage the shared source catalog and review or export guest leads.</li>
             <li>Set the shared Gemini key and default model, and manage passkey sign-in.</li>
           </ul>
         </div>

@@ -1,28 +1,31 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { redis, SOURCES_KEY } from '@/lib/redis';
-import { deleteSourceVectors } from '@/lib/vector';
+import type { NextRequest } from 'next/server';
+import { listPlatformSources } from '@/lib/source-catalog';
+import { removePlatformSource, setPlatformSourceEnabled } from '@/lib/source-catalog-admin';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import type { SourceEntry } from '@/lib/types';
+import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  if (!(await verifyAdminToken(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+type Params = { params: { id: string } };
+
+export async function PATCH(req: NextRequest, { params }: Params) {
+  if (!(await verifyAdminToken(req))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
+  try {
+    const body = await workspaceBody(req, 1024);
+    if (typeof body?.enabled !== 'boolean') return workspaceJson({ error: 'Choose whether to use this source in AI answers.' }, 400);
+    return workspaceJson(await setPlatformSourceEnabled(params.id, body.enabled));
+  } catch (error) {
+    return workspaceFailure(error);
   }
-  const { id } = params;
-  const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
-  const target = sources.find((s) => s.id === id);
-  if (!target) {
-    return NextResponse.json({ error: 'Source not found' }, { status: 404 });
+}
+
+export async function DELETE(req: NextRequest, { params }: Params) {
+  if (!(await verifyAdminToken(req))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
+  try {
+    const target = (await listPlatformSources()).find(source => source.id === params.id);
+    if (!target) return workspaceJson({ error: 'Source not found' }, 404);
+    return workspaceJson(await removePlatformSource(target));
+  } catch (error) {
+    return workspaceFailure(error);
   }
-  const updated = sources.filter((s) => s.id !== id);
-
-  await Promise.all([
-    redis.set(SOURCES_KEY, updated),
-    deleteSourceVectors(id, target.chunkCount),
-  ]);
-
-  return NextResponse.json(updated);
 }

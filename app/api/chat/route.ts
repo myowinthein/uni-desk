@@ -65,10 +65,10 @@ const deviceFields = ['browser', 'browserVersion', 'os', 'osVersion', 'device', 
 const googleSearchTool = { googleSearch: {} } as Tool;
 
 async function guestSpreadsheetEvidence(question: string): Promise<AnswerEvidence[]> {
-  const chunks = await queryRelevantChunks(question);
-  if (!chunks.length) return [];
   const uploads = await redis.get<SourceEntry[]>(SOURCES_KEY);
-  const filenames = new Map((uploads ?? []).map(({ id, filename }) => [id, filename]));
+  const filenames = new Map((uploads ?? []).filter(source => source.enabled !== false).map(({ id, filename }) => [id, filename]));
+  if (!filenames.size) return [];
+  const chunks = await queryRelevantChunks(question, undefined, [...filenames.keys()]);
   return chunks.flatMap(({ sourceId, chunkIndex, text }, index) => {
     const filename = sourceId && filenames.get(sourceId);
     if (!filename) return [];

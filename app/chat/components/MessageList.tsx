@@ -5,8 +5,12 @@ import Link from 'next/link';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { ChatMessageIdentity } from './ChatMessageIdentity';
 import { AnswerSources } from './AnswerSources';
-import { DEMO_CAMPUS, demoStarterQuestions } from '@/lib/demo-admissions';
+import { DISCOVER_UNI_QUESTIONS } from '@/lib/workspace/discover-uni';
+import { COLLEGE_SCORECARD_QUESTION } from '@/lib/workspace/college-scorecard';
+
 import type { SessionMessage, SessionMode } from '@/lib/types';
+
+const guestStarterQuestions = [...DISCOVER_UNI_QUESTIONS.slice(0, 2), COLLEGE_SCORECARD_QUESTION];
 
 const typingLabel = 'Support is typing';
 
@@ -22,7 +26,7 @@ interface MessageListProps {
 }
 
 export const MessageList = memo(function MessageList({
-  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, starterQuestions = demoStarterQuestions, onPrompt,
+  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, starterQuestions = guestStarterQuestions, onPrompt,
 }: MessageListProps) {
   const showWelcome = messages.length === 0 && mode === 'ai' && !pendingStatus;
 
@@ -45,7 +49,7 @@ export const MessageList = memo(function MessageList({
           <section className="desk-welcome" aria-labelledby="guest-chat-title">
             <span className="desk-mark" aria-hidden="true" />
             <h1 id="guest-chat-title">What would you like to know?</h1>
-            <p>{staffHref ? 'Ask about a program in your workspace sources.' : `Try the fictional ${DEMO_CAMPUS} or ask about a real university.`}</p>
+            <p>{staffHref ? 'Ask about a program in your workspace sources.' : 'Start with the UK course or U.S. college samples, or ask about another university.'}</p>
             <p className="desk-demo-note">The site owner can review demo chats. Leave out personal details.</p>
             {onPrompt && starterQuestions.length > 0 && (
               <ul className="desk-prompts">

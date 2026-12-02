@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { redis, SOURCES_KEY } from '@/lib/redis';
 import { vectorIndex, chunkVectorId } from '@/lib/vector';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { readPlatformSource } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
 
 function parseCSVLine(line: string): string[] {
@@ -35,6 +36,11 @@ export async function GET(
   const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
   const source = sources.find((s) => s.id === params.id);
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  if (source.parsed) {
+    const sheets = await readPlatformSource(source.id);
+    return NextResponse.json({ type: 'multi-sheet', sheets });
+  }
 
   const ids = Array.from({ length: source.chunkCount }, (_, i) => chunkVectorId(params.id, i));
   const fetched = await vectorIndex.fetch(ids, { includeMetadata: true });

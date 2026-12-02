@@ -1,14 +1,24 @@
 import type { PoolClient } from 'pg';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet } from './contracts';
-import { WorkspaceError } from './http';
+import { WorkspaceError } from './error';
 import { storeWorkspaceSource } from './sources';
+
+export async function lockActiveWorkspace(client: PoolClient, ownerId: string) {
+  const { rows: [session] } = await client.query<{ maxExpiresAt: Date }>(
+    `SELECT s.max_expires_at AS "maxExpiresAt"
+     FROM workspace_temporary_session s JOIN workspace_auth_user u ON s.owner_id = u.id
+     WHERE u.id = $1 AND s.expires_at > now() FOR KEY SHARE OF u`, [ownerId],
+  );
+  if (!session) throw new WorkspaceError('This workspace has expired. Open a new workspace to upload a source.', 401);
+  return session;
+}
 
 export async function checkWorkspaceSourceSlot(client: PoolClient, workspaceId: string, filename: string) {
   const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [workspaceId]);
   if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
-  const existing = await client.query<{ filename: string }>('SELECT filename FROM workspace_source WHERE workspace_id = $1', [workspaceId]);
+  const existing = await client.query<{ filename: string; inherited: boolean }>('SELECT filename, inherited FROM workspace_source WHERE workspace_id = $1', [workspaceId]);
   if (existing.rows.some((item) => item.filename === filename)) throw new WorkspaceError('A source with this filename already exists.', 409);
-  if (existing.rows.length >= WORKSPACE_MAX_SOURCES) throw new WorkspaceError(`This workspace can hold up to ${WORKSPACE_MAX_SOURCES} sources.`, 409);
+  if (existing.rows.filter(source => !source.inherited).length >= WORKSPACE_MAX_SOURCES) throw new WorkspaceError(`You can upload up to ${WORKSPACE_MAX_SOURCES} sources in this workspace.`, 409);
 }
 
 export async function saveWorkspaceUpload(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) {

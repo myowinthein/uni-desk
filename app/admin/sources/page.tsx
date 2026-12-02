@@ -6,6 +6,7 @@ import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
+import { readFileBase64 } from '@/lib/file-base64';
 import { downloadCsv } from '@/lib/csv-export';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
@@ -153,10 +154,13 @@ function SourcePreview({ src }: { src: SourceEntry }) {
 export default function SourcesPage() {
   const showToast = useToast();
   const router = useRouter();
+  const [llamaAvailable, setLlamaAvailable] = useState(false);
+  const [useLlamaParse, setUseLlamaParse] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string>();
   const [search, setSearch] = useState('');
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [isLoadingSources, setIsLoadingSources] = useState(true);
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading'>('idle');
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading' | 'parsing'>('idle');
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -169,7 +173,7 @@ export default function SourcesPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const filteredSources = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const selectedSource = sources.find(source => source.id === viewSource?.id) ?? sources[0];
-  const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null;
+  const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null || Boolean(updatingId);
 
   const loadSources = useCallback(async () => {
     request.current?.abort();
@@ -183,7 +187,10 @@ export default function SourcesPage() {
       if (!res.ok) throw new Error('Source list request failed');
       const data = await res.json() as SourceEntry[];
       if (!Array.isArray(data)) throw new Error('Invalid source list');
-      if (!signal.aborted) setSources(data);
+      if (!signal.aborted) {
+        setSources(data);
+        setLlamaAvailable(res.headers.get('X-Uni-Desk-Spreadsheet-Parser') === 'available');
+      }
       return data;
     } catch {
       if (!signal.aborted) setLoadError(true);
@@ -210,30 +217,34 @@ export default function SourcesPage() {
 
     let uploading = false;
     try {
-      setUploadStatus('converting');
-      let csv: string;
-      if (file.name.toLowerCase().endsWith('.csv')) {
-        csv = await file.text();
+      setUploadStatus(useLlamaParse ? 'parsing' : 'converting');
+      let body;
+      if (useLlamaParse) {
+        body = { filename: file.name, parser: 'llamaparse', file: await readFileBase64(file) };
       } else {
-        const XLSX = await import('xlsx');
-        const arrayBuffer = await file.arrayBuffer();
-        const workbook = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
-        csv = xlsxToCSV(XLSX, workbook);
-      }
-
-      if (!csv.trim()) {
-        setActionError('This file has no data. Choose a CSV or Excel file with admissions information.');
-        return;
+        let csv: string;
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          csv = await file.text();
+        } else {
+          const XLSX = await import('xlsx');
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+          csv = xlsxToCSV(XLSX, workbook);
+        }
+        body = { filename: file.name, csv };
+        setUploadStatus('uploading');
       }
       uploading = true;
-      setUploadStatus('uploading');
       const resp = await fetch('/api/sources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name, csv }),
+        body: JSON.stringify(body),
       });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
-      if (!resp.ok) throw new Error('Could not confirm upload');
+      if (!resp.ok) {
+        const error = await resp.json().catch(() => null);
+        setActionError(error?.error ?? 'Could not upload the source. Try again.');
+        return;
+      }
       const updated = await resp.json() as SourceEntry[];
       if (!Array.isArray(updated)) throw new Error('Invalid source list');
       setSources(updated);
@@ -254,6 +265,26 @@ export default function SourcesPage() {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
+
+  async function toggleSource(source: SourceEntry) {
+    const enabled = source.enabled === false;
+    setUpdatingId(source.id);
+    setActionError('');
+    try {
+      const response = await fetch(`/api/sources/${source.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+      });
+      if (response.status === 401) { router.replace('/admin/login'); return; }
+      if (!response.ok) throw new Error('Could not update source');
+      setSources(await response.json());
+      showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
+    } catch {
+      setActionError('Could not confirm the source setting. Try again.');
+      await loadSources();
+    } finally {
+      setUpdatingId(undefined);
+    }
+  }
 
   const setRemoveActionRef = (id: string, button: HTMLButtonElement | null) => {
     if (!button || focusRemoveId.current !== id) return;
@@ -299,12 +330,12 @@ export default function SourcesPage() {
         <header className="staff-page-heading">
           <div>
             <h1 ref={headingRef} tabIndex={-1}>Sources</h1>
-            <p>Upload CSV or Excel files with program details, entry requirements or intake dates.</p>
+            <p>Enabled sources feed guest chat and are copied into new demo workspaces.</p>
           </div>
           <PendingButton
             disabled={isBusy || loadError}
             pending={uploadStatus !== 'idle'}
-            pendingLabel={uploadStatus === 'converting' ? 'Converting…' : 'Uploading…'}
+            pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
             onClick={() => fileInputRef.current?.click()}
             className="desk-primary"
           >
@@ -321,6 +352,10 @@ export default function SourcesPage() {
         </header>
         <div className="sources-workbench">
           <section className="sources-browser" aria-label="Source files">
+            {llamaAvailable && <label className="source-import-option">
+              <input type="checkbox" checked={useLlamaParse} disabled={isBusy} onChange={event => setUseLlamaParse(event.target.checked)} />
+              <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
+            </label>}
             {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
 
             {loadError && (
@@ -358,6 +393,11 @@ export default function SourcesPage() {
                       <div className="source-list-actions">
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>
+                        {pendingRemoveId !== src.id && <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
+                          aria-label={`Use ${src.filename} in AI answers`} aria-pressed={src.enabled !== false}
+                          pending={updatingId === src.id} pendingLabel="Saving…" onClick={() => toggleSource(src)}>
+                          {src.enabled === false ? 'AI off' : 'AI on'}
+                        </PendingButton>}
                         {pendingRemoveId === src.id ? (
                           <>
                             <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>

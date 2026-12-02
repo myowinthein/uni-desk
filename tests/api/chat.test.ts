@@ -673,9 +673,13 @@ it('retrieves a follow-up using its university context and publishes only claims
   const topic = 'Tell me about the Computer Science program at Bristol'
   const question = 'How much is it?'
   storedChat([{ role: 'guest', text: topic, timestamp: '2026-11-30T12:00:00Z' }], 'ai')
+  const getStoredChat = redisMocks.get.getMockImplementation()!
+  redisMocks.get.mockImplementation(key => key === 'sources:list'
+    ? Promise.resolve([{ id: sourceId, filename: workbookName }, { id: 'paused-upload', filename: 'paused.csv', enabled: false }])
+    : getStoredChat(key))
   mockQueryRelevantChunks.mockResolvedValue([
     workbookChunk,
-    { sourceId: 'removed-upload', chunkIndex: 0, text: 'Fees were £1' },
+    { sourceId: 'paused-upload', chunkIndex: 0, text: 'Fees were £1' },
   ])
   const sendMessage = vi.fn().mockResolvedValue({
     response: { text: () => JSON.stringify({
@@ -692,7 +696,7 @@ it('retrieves a follow-up using its university context and publishes only claims
   const response = await POST(makeReq({ message: question, sessionId: VALID_SESSION }))
 
   expect(response.status).toBe(200)
-  expect(mockQueryRelevantChunks).toHaveBeenCalledExactlyOnceWith(`${question}\n${topic}`)
+  expect(mockQueryRelevantChunks).toHaveBeenCalledExactlyOnceWith(`${question}\n${topic}`, undefined, ['programs-source'])
   const evidence = [{ kind: 'excerpt', id: 'S1', title: 'admissions.xlsx · Courses · Excerpt 3', excerpt: workbookChunk.text }]
   expect(JSON.parse(sendMessage.mock.calls[0][0])).toEqual({ question, earlierQuestion: topic, evidence })
   expect(mockGetGenerativeModel.mock.calls[0][0].systemInstruction).not.toContain(workbookChunk.text)

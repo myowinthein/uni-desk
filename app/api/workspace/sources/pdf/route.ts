@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import type { PoolClient } from 'pg';
 import { WORKSPACE_MAX_PDF_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
@@ -8,20 +7,10 @@ import { withWorkspace, workspaceBody, WorkspaceError, workspaceJson } from '@/l
 import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
 import { releasePdfImport, reservePdfPages } from '@/lib/workspace/pdf-budget';
-import { checkWorkspaceSourceSlot, saveWorkspaceUpload } from '@/lib/workspace/source-upload';
+import { checkWorkspaceSourceSlot, lockActiveWorkspace, saveWorkspaceUpload } from '@/lib/workspace/source-upload';
 import { indexWorkspaceSource } from '@/lib/workspace/sources';
 
 export const maxDuration = 60;
-
-async function lockActiveWorkspace(client: PoolClient, ownerId: string) {
-  const { rows: [session] } = await client.query<{ maxExpiresAt: Date }>(
-    `SELECT s.max_expires_at AS "maxExpiresAt"
-     FROM workspace_temporary_session s JOIN workspace_auth_user u ON s.owner_id = u.id
-     WHERE u.id = $1 AND s.expires_at > now() FOR KEY SHARE OF u`, [ownerId],
-  );
-  if (!session) throw new WorkspaceError('This workspace has expired. Open a new workspace to upload a source.', 401);
-  return session;
-}
 
 export async function POST(request: NextRequest) {
   return withWorkspace(request, async (ownerId) => {

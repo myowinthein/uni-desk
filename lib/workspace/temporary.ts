@@ -2,9 +2,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createDemoOrganizationName, createDemoStudent } from '@/lib/demo-profile';
 import { workspacePool, workspaceTransaction } from './db';
 import { DISCOVER_UNI_INTERESTS } from './discover-uni';
-import { storeWorkspaceStarterSource } from './starter-source';
+import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
+import { clearWorkspaceSpreadsheetBudget } from './spreadsheet-budget';
 import { clearWorkspacePdfBudget } from './pdf-budget';
 
 export const TEMPORARY_COOKIE = 'uni_desk_temporary';
@@ -44,6 +45,7 @@ export async function createTemporaryWorkspace() {
   const ownerId = randomUUID();
   const organizationName = createDemoOrganizationName();
   const student = createDemoStudent(DISCOVER_UNI_INTERESTS);
+  const starterSources = await readWorkspaceStarterSources();
   await workspaceTransaction(async (client) => {
     await client.query(
       `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
@@ -55,7 +57,7 @@ export async function createTemporaryWorkspace() {
       'INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program) VALUES ($1, $2, $3, $4)',
       [ownerId, organizationName, student.name, student.program],
     );
-    await storeWorkspaceStarterSource(client, ownerId);
+    await storeWorkspaceStarterSources(client, ownerId, starterSources);
     await client.query(
       "INSERT INTO workspace_conversation (id, workspace_id, title) VALUES ($1, $2, 'New conversation')",
       [randomUUID(), ownerId],
@@ -77,6 +79,11 @@ export async function extendTemporaryWorkspace(headers: Headers) {
   return session ?? null;
 }
 
+async function clearWorkspaceImportBudgets(email: string) {
+  const ownerId = email.split('@')[0];
+  await Promise.allSettled([clearWorkspacePdfBudget(email), clearWorkspaceSpreadsheetBudget(ownerId)]);
+}
+
 export async function deleteTemporaryWorkspace(email: string) {
   const result = await deleteWorkspaceAccount(email, {
     transaction: workspaceTransaction,
@@ -84,7 +91,7 @@ export async function deleteTemporaryWorkspace(email: string) {
     apply: true,
     temporaryOnly: true,
   });
-  if (result.applied) await clearWorkspacePdfBudget(email);
+  if (result.applied) await clearWorkspaceImportBudgets(email);
   return result;
 }
 
@@ -107,7 +114,7 @@ export async function cleanupTemporaryWorkspaces(limit = 10) {
         expiredOnly: true,
       });
       if (result.applied) {
-        await clearWorkspacePdfBudget(email);
+        await clearWorkspaceImportBudgets(email);
         removed += 1;
       }
     } catch {

@@ -1,6 +1,6 @@
 import { WORKSPACE_MAX_SOURCE_ROWS, type WorkspaceSheet } from './contracts';
 
-export function parseWorkspaceSpreadsheet(csv: string): WorkspaceSheet[] {
+export function parseWorkspaceSpreadsheet(csv: string, maxRows = WORKSPACE_MAX_SOURCE_ROWS): WorkspaceSheet[] {
   const sheets: WorkspaceSheet[] = [];
   let sheet: WorkspaceSheet | undefined;
   let sheetName = '';
@@ -22,7 +22,7 @@ export function parseWorkspaceSpreadsheet(csv: string): WorkspaceSheet[] {
       } else {
         sheet.rows.push(row);
         rowCount += 1;
-        if (rowCount > WORKSPACE_MAX_SOURCE_ROWS) throw new Error(`Use at most ${WORKSPACE_MAX_SOURCE_ROWS} data rows per file.`);
+        if (rowCount > maxRows) throw new Error(`Use at most ${maxRows} data rows per file.`);
       }
     }
     row = [];

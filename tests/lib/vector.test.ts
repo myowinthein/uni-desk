@@ -117,9 +117,9 @@ describe('deleteSourceVectors', () => {
     expect(ids).toEqual(['src-5_chunk_0', 'src-5_chunk_1', 'src-5_chunk_2'])
   })
 
-  it('calls delete with an empty array when chunkCount is 0', async () => {
+  it('avoids sending a delete request when the source has no vectors', async () => {
     await deleteSourceVectors('src-6', 0)
-    expect(vectorMocks.delete).toHaveBeenCalledWith([])
+    expect(vectorMocks.delete).not.toHaveBeenCalled()
   })
 })
 

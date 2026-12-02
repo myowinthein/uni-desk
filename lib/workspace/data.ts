@@ -6,7 +6,7 @@ import type { SessionMessage, SessionMeta } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
 import { listWorkspaceSources } from './sources';
-import { storeWorkspaceStarterSource } from './starter-source';
+import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation } from './contracts';
 import { conversationStudentId, listAdditionalStudents, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 
@@ -62,7 +62,7 @@ export async function saveWorkspaceProfile(ownerId: string, displayName: string)
       [ownerId, displayName],
     );
     if (created.rowCount) {
-      await storeWorkspaceStarterSource(client, ownerId);
+      await storeWorkspaceStarterSources(client, ownerId, await readWorkspaceStarterSources());
     } else {
       await client.query('UPDATE workspace_profile SET display_name = $2 WHERE owner_id = $1', [ownerId, displayName]);
     }

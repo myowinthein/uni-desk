@@ -29,12 +29,6 @@ const records = [
   },
 ];
 
-export const demoStarterQuestions = [
-  `Compare Computer Science and Business Management at ${DEMO_CAMPUS}.`,
-  `What should I prepare to apply for Computer Science at ${DEMO_CAMPUS}?`,
-  `Can I apply to ${DEMO_CAMPUS} if my results are still pending?`,
-];
-
 export function mentionsDemoCampus(message: string) {
   return /\bcedarbridge\b/i.test(message);
 }

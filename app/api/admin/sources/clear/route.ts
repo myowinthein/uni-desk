@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { redis, SOURCES_KEY } from '@/lib/redis';
 import { deleteSourceVectors } from '@/lib/vector';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { sourceSheetsKey } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
 
 export async function GET(req: NextRequest) {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
   await Promise.all([
     redis.del(SOURCES_KEY),
     ...sources.map((s) => deleteSourceVectors(s.id, s.chunkCount)),
+    ...sources.filter(source => source.parsed).map(source => redis.del(sourceSheetsKey(source.id))),
   ]);
 
   return NextResponse.json({ cleared: sources.length });

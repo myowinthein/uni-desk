@@ -1,11 +1,22 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { PoolClient } from 'pg';
-import { DISCOVER_UNI_SAMPLE_NAME } from './discover-uni';
+import { listPlatformSources, readPlatformSource } from '@/lib/source-catalog';
 import { storeWorkspaceSource } from './sources';
-import { parseWorkspaceSpreadsheet } from './spreadsheet';
 
-export async function storeWorkspaceStarterSource(client: PoolClient, workspaceId: string) {
-  const csv = await readFile(join(process.cwd(), 'public/samples/discover-uni.csv'), 'utf8');
-  await storeWorkspaceSource(client, workspaceId, DISCOVER_UNI_SAMPLE_NAME, parseWorkspaceSpreadsheet(csv));
+export async function readWorkspaceStarterSources() {
+  const catalog = await listPlatformSources();
+  // Legacy guest uploads only have vector chunks. Inherit sources published with canonical sheets.
+  return Promise.all(catalog.filter(source => source.parsed && source.enabled !== false).map(async source => ({
+    filename: source.filename,
+    sheets: await readPlatformSource(source.id),
+  })));
+}
+
+export async function storeWorkspaceStarterSources(
+  client: PoolClient,
+  workspaceId: string,
+  sources: Awaited<ReturnType<typeof readWorkspaceStarterSources>>,
+) {
+  for (const { filename, sheets } of sources) {
+    if (sheets.some(sheet => sheet.rows.length)) await storeWorkspaceSource(client, workspaceId, filename, sheets, true);
+  }
 }

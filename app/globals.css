@@ -1532,3 +1532,21 @@ a:where(:hover) {
 @media (width <= 26rem) {
   .desk-workspace-nav .desk-view-switch { padding-inline: .375rem; font-size: .8125rem; }
 }
+
+.source-import-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-block: 0.35rem;
+  color: var(--text-2);
+}
+
+.source-import-option input {
+  flex: 0 0 auto;
+  margin-block-start: 0.2em;
+}
+
+.source-import-option small {
+  display: block;
+  color: var(--text-3);
+}

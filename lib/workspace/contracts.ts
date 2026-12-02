@@ -18,7 +18,7 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
 
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary' };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt'>;
-export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; createdAt: string; institutions: string[] };
+export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[] };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][] };
 
 export function isWorkspacePdf(filename: string) {
