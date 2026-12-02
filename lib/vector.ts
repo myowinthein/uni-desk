@@ -76,7 +76,9 @@ export async function deleteSourceVectors(sourceId: string, chunkCount: number) 
   await vectorIndex.delete(ids);
 }
 
-export async function queryRelevantChunks(question: string, topK = VECTOR_TOP_K): Promise<string[]> {
+export type SourceChunk = { sourceId?: string; chunkIndex?: number; text: string };
+
+export async function queryRelevantChunks(question: string, topK = VECTOR_TOP_K): Promise<SourceChunk[]> {
   const results = await vectorIndex.query({
     data: question,
     topK,
@@ -84,6 +86,8 @@ export async function queryRelevantChunks(question: string, topK = VECTOR_TOP_K)
   });
   return results
     .filter((r) => r.score >= VECTOR_MIN_SCORE)
-    .map((r) => (r.metadata as { text: string }).text)
-    .filter(Boolean);
+    .flatMap(({ metadata }) => {
+      const chunk = metadata as Partial<SourceChunk> | undefined;
+      return typeof chunk?.text === 'string' && chunk.text.trim() ? [{ ...chunk, text: chunk.text }] : [];
+    });
 }

@@ -10,7 +10,8 @@ const mockGetGenerativeModel = vi.hoisted(() =>
   })
 )
 
-vi.mock('@google/generative-ai', () => ({
+vi.mock('@google/generative-ai', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@google/generative-ai')>(),
   GoogleGenerativeAI: vi.fn(function() {
     return { getGenerativeModel: mockGetGenerativeModel }
   }),
@@ -41,6 +42,7 @@ vi.mock('@/lib/redis', () => ({
   sessionModelKey:   (id: string) => `session:${id}:model`,
   guestSessionsKey:  (id: string) => `guest:${id}:sessions`,
   SESSIONS_ACTIVE_KEY: 'sessions:active',
+  SOURCES_KEY: 'sources:list',
 }))
 
 vi.mock('@/lib/pubsub', () => ({
@@ -57,6 +59,17 @@ import type { SessionMessage, SessionMode } from '@/lib/types'
 const VALID_SESSION = '550e8400-e29b-41d4-a716-446655440000'
 const VALID_GUEST   = '6ba7b810-9dad-11d1-80b4-00c04fd430c8'
 const CLIENT_MESSAGE = 'ea66f45d-eefa-4fa6-bf9c-da8d1aadc129'
+const sourceId = 'programs-source'
+const workbookName = 'admissions.xlsx'
+const workbookChunk = { sourceId, chunkIndex: 2, text: 'Sheet: Courses\nProgram,Fee\nComputer Science,£9000' }
+const webSource = { kind: 'web', title: 'University fees', url: 'https://university.example/fees' }
+
+function groundedReply(text: string) {
+  return { response: { text: () => text, candidates: [{ groundingMetadata: {
+    groundingChunks: [{ web: { title: webSource.title, uri: webSource.url } }],
+    groundingSupports: [{ groundingChunkIndices: [0] }],
+  } }] } }
+}
 
 function makeReq(body: unknown, cookie = guestCookie) {
   return new NextRequest('http://localhost/api/chat', {
@@ -70,7 +83,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(publishSession).mockReset().mockResolvedValue(undefined)
   vi.mocked(publishSessions).mockReset().mockResolvedValue(undefined)
-  redisMocks.get.mockImplementation(async (key: string) => key.startsWith('guest:token:') ? VALID_GUEST : null)
+  redisMocks.get.mockImplementation(async (key: string) => {
+    if (key.startsWith('guest:token:')) return VALID_GUEST
+    if (key === 'sources:list') return [{ id: sourceId, filename: workbookName }]
+    return null
+  })
   redisMocks.eval.mockResolvedValue(0)
   redisMocks.set.mockResolvedValue('OK')
   redisMocks.zadd.mockResolvedValue(0)
@@ -120,6 +137,7 @@ function storedChat(messages: SessionMessage[], mode: SessionMode) {
     if (key.endsWith(':meta')) return { guestId: VALID_GUEST }
     if (key.endsWith(':messages')) return structuredClone(messages)
     if (key.endsWith(':mode')) return mode
+    if (key === 'sources:list') return [{ id: sourceId, filename: workbookName }]
     return null
   })
 }
@@ -175,7 +193,7 @@ describe('POST /api/chat — session mode', () => {
 
 describe('POST /api/chat — session title truncation', () => {
   it('truncates the title to 40 chars + ellipsis when first message is long', async () => {
-    const longMessage = 'This is a very long first message that goes beyond forty characters for sure'
+    const longMessage = 'What are the scholarship deadlines for computer science at Bristol?'
     await POST(makeReq({ message: longMessage, sessionId: VALID_SESSION, guestId: VALID_GUEST }))
 
     const metaSetCall = redisMocks.set.mock.calls.find(
@@ -187,7 +205,7 @@ describe('POST /api/chat — session title truncation', () => {
   })
 })
 
-it('keeps the greeting untitled and publishes the AI title after the first topical reply', async () => {
+it('keeps greetings and unrelated turns untitled and publishes a title after the first university reply', async () => {
   const hello = 'Yo! 👋'
   const greeting = await POST(makeReq({ message: hello, sessionId: VALID_SESSION }))
   expect(greeting.status).toBe(200)
@@ -219,12 +237,18 @@ it('keeps the greeting untitled and publishes the AI title after the first topic
   let finishTitle!: (title: string) => void
   const titleResult = new Promise<string>((resolve) => { finishTitle = resolve })
   mockGetGenerativeModel.mockReturnValue({
-    startChat: () => ({ sendMessage: async () => ({ response: { text: () => 'Here are the fees.' } }) }),
+    startChat: () => ({ sendMessage: async () => groundedReply('Here are the fees.') }),
     generateContent: async () => {
       const result = await titleResult
       return { response: { text: () => result } }
     },
   })
+
+  const unrelated = 'What’s the weather today?'
+  expect((await POST(makeReq({ message: unrelated, sessionId: VALID_SESSION }))).status).toBe(200)
+  first.push({ role: 'guest', text: unrelated, timestamp: metadata.createdAt })
+  expect(updates).toEqual([])
+  expect(waitUntil).not.toHaveBeenCalled()
 
   const response = await POST(makeReq({ message: question, sessionId: VALID_SESSION }))
   expect(await response.json()).toEqual({ text: 'Here are the fees.' })
@@ -268,16 +292,16 @@ describe('POST /api/chat — stored conversation contract', () => {
     })
     const sendMessage = vi.fn().mockImplementation(async () => {
       phases.push('generation')
-      return { response: { text: () => 'Course answer' } }
+      return groundedReply('Course answer')
     })
     mockGetGenerativeModel.mockReturnValue({ startChat: vi.fn().mockReturnValue({ sendMessage }) })
 
     const res = await POST(makeReq({
-      message: 'Course question', sessionId: VALID_SESSION, guestId: VALID_GUEST,
+      message: 'Question about university courses', sessionId: VALID_SESSION, guestId: VALID_GUEST,
       deviceInfo: { os: 'Synthetic OS' },
     }))
-    const guest: SessionMessage = { role: 'guest', text: 'Course question', timestamp: now }
-    const answer: SessionMessage = { role: 'ai', text: 'Course answer', timestamp: now }
+    const guest: SessionMessage = { role: 'guest', text: 'Question about university courses', timestamp: now }
+    const answer: SessionMessage = { role: 'ai', text: 'Course answer', timestamp: now, sources: [{ ...webSource, kind: 'web' }] }
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ text: 'Course answer' })
     expect(stored).toEqual([[guest], [guest, answer]])
@@ -287,13 +311,13 @@ describe('POST /api/chat — stored conversation contract', () => {
     ])
     expect(phases).toEqual(['guest stored', 'guest event', 'generation', 'answer stored', 'answer event'])
     expect(publishSessions).toHaveBeenCalledTimes(2)
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('Course question')
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('Question about university courses')
     expect(redisMocks.zadd.mock.calls).toEqual([
       ['sessions:active', { score: Date.now(), member: VALID_SESSION }],
       ['guest:' + VALID_GUEST + ':sessions', { score: Date.now(), member: VALID_SESSION }],
     ])
     expect(redisMocks.set).toHaveBeenCalledWith('session:' + VALID_SESSION + ':meta', {
-      title: 'Course question', createdAt: now, guestId: VALID_GUEST, os: 'Synthetic OS',
+      title: 'Question about university courses', createdAt: now, guestId: VALID_GUEST, os: 'Synthetic OS',
     }, { nx: true })
     expect(redisMocks.set).toHaveBeenCalledWith('session:' + VALID_SESSION + ':mode', 'ai')
   })
@@ -391,7 +415,7 @@ describe('POST /api/chat — Google Search grounding', () => {
   })
 
   it('does NOT use grounding when local chunks are available', async () => {
-    mockQueryRelevantChunks.mockResolvedValue(['Some university data chunk'])
+    mockQueryRelevantChunks.mockResolvedValue([workbookChunk])
     const response = await POST(makeReq({ message: 'Tell me about MBA programs', sessionId: VALID_SESSION }))
     expect(response.status).toBe(200)
     const callArgs = mockGetGenerativeModel.mock.calls[0]?.[0]
@@ -399,11 +423,11 @@ describe('POST /api/chat — Google Search grounding', () => {
   })
 
   it('uses grounding WITH local context for a contact query even when chunks exist', async () => {
-    mockQueryRelevantChunks.mockResolvedValue(['Some university data chunk'])
+    mockQueryRelevantChunks.mockResolvedValue([workbookChunk])
     await POST(makeReq({ message: 'What is the email address for the MBA program?', sessionId: VALID_SESSION }))
     const callArgs = mockGetGenerativeModel.mock.calls[0]?.[0]
     expect(JSON.stringify(callArgs?.tools)).toContain('googleSearch')
-    expect(callArgs?.systemInstruction).toContain('Some university data chunk')
+    expect(callArgs?.systemInstruction).not.toContain(workbookChunk.text)
   })
 })
 
@@ -577,7 +601,7 @@ it('claims a new conversation for the cookie owner and ignores ownership sent as
     deviceInfo: { guestId: 'unrelated', title: 'unrelated', browser: 'Browser name' },
   }))
   expect(redisMocks.set).toHaveBeenCalledWith(`session:${VALID_SESSION}:meta`, {
-    guestId: VALID_GUEST, title: 'A first question', createdAt: expect.any(String), browser: 'Browser name',
+    guestId: VALID_GUEST, title: 'New conversation', createdAt: expect.any(String), browser: 'Browser name',
   }, { nx: true })
 })
 
@@ -598,7 +622,9 @@ it('keeps a Cedarbridge follow-up on sample data and stores only cited sample re
     role: 'guest', text: 'Compare programs at Cedarbridge University', timestamp: '2026-11-30T12:00:00Z',
   }], 'ai')
   const sendMessage = vi.fn().mockResolvedValue({
-    response: { text: () => 'Computer Science takes three years. [S1]' },
+    response: { text: () => JSON.stringify({ status: 'answered', claims: [
+      { text: 'Computer Science takes three years in the sample.', sourceIds: ['S1'] },
+    ] }) },
   })
   mockGetGenerativeModel.mockReturnValue({ startChat: vi.fn().mockReturnValue({ sendMessage }) })
 
@@ -639,4 +665,43 @@ it('stores only HTTPS web references attributed to a grounded reply', async () =
   expect(vi.mocked(publishSession).mock.lastCall?.[1].messages.at(-1)?.sources).toEqual([
     { kind: 'web', title: 'Admissions office', url: 'https://university.example/admissions' },
   ])
+})
+
+it('retrieves a follow-up using its university context and publishes only claims with valid spreadsheet references', async () => {
+  const topic = 'Tell me about the Computer Science program at Bristol'
+  const question = 'How much is it?'
+  storedChat([{ role: 'guest', text: topic, timestamp: '2026-11-30T12:00:00Z' }], 'ai')
+  mockQueryRelevantChunks.mockResolvedValue([
+    workbookChunk,
+    { sourceId: 'removed-upload', chunkIndex: 0, text: 'Fees were £1' },
+  ])
+  const sendMessage = vi.fn().mockResolvedValue({
+    response: { text: () => JSON.stringify({
+      status: 'partial',
+      claims: [
+        { text: 'The listed fee is £9,000.', sourceIds: ['S1'] },
+        { text: 'Fees were £1.', sourceIds: ['S1', 'S2'] },
+        { text: 'The deadline is tomorrow.', sourceIds: [] },
+      ],
+      missing: ['the application deadline'],
+    }) },
+  })
+  mockGetGenerativeModel.mockReturnValue({ startChat: () => ({ sendMessage }) })
+  const response = await POST(makeReq({ message: question, sessionId: VALID_SESSION }))
+
+  expect(response.status).toBe(200)
+  expect(mockQueryRelevantChunks).toHaveBeenCalledExactlyOnceWith(`${question}\n${topic}`)
+  const evidence = [{ kind: 'excerpt', id: 'S1', title: 'admissions.xlsx · Courses · Excerpt 3', excerpt: workbookChunk.text }]
+  expect(JSON.parse(sendMessage.mock.calls[0][0])).toEqual({ question, evidence })
+  expect(mockGetGenerativeModel.mock.calls[0][0].systemInstruction).not.toContain(workbookChunk.text)
+  const answer = 'The listed fee is £9,000. [S1]\n\nI couldn’t verify the application deadline from these sources.'
+  expect(await response.json()).toEqual({ text: answer })
+  expect(vi.mocked(publishSession).mock.lastCall?.[1].messages.at(-1)).toMatchObject({ text: answer, sources: evidence })
+})
+
+it('uses the unverified fallback when web search provides no supporting references', async () => {
+  const response = await POST(makeReq({ message: 'What is the university application deadline?', sessionId: VALID_SESSION }))
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ text: 'I couldn’t verify that from the available sources.' })
 })

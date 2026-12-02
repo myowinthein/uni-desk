@@ -46,9 +46,9 @@ export default function DeveloperGuide() {
               Each education workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
             </li>
             <li>
-              <strong>Generate and cite.</strong> Gemini draws on retrieved evidence and recent conversation context.
+              <strong>Generate and cite.</strong> Related follow-up questions can use an earlier university or program to find relevant evidence.
               The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
-              Workspace answers use the uploaded rows and cite the supporting file, sheet, and row when available.
+              Spreadsheet claims include source references checked against the retrieved excerpts. Workspace citations identify the file, sheet, and row when available.
               The public sample campus has its own fictional knowledge base. Education Workspace answers use only that workspace’s uploaded rows.
             </li>
             <li>

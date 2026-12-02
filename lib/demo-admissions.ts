@@ -40,17 +40,10 @@ export function mentionsDemoCampus(message: string) {
 }
 
 export function demoAdmissionsPrompt() {
-  const material = records.map(({ id, title, excerpt }) => `[${id}] ${title}\n${excerpt}`).join('\n\n');
   return `You answer questions about ${DEMO_CAMPUS}, a fictional university in a portfolio demo.
-Use only the sample records below. Label university-specific details as sample data. For a comparison,
-distinguish the programs and their requirements. When a record supports a claim, cite it with its
-literal marker, for example [S1]. If a detail is unavailable, say so. If asked about a real university,
-suggest starting a new chat to look it up. Do not invent details, links, or sources.
-
-${material}`;
+Use only the supplied sample records. Label campus details as sample data and distinguish each program’s requirements.
+Use outside_sample with no claims if the student asks about a real university in this sample chat.
+Use unavailable for details missing from the sample.`;
 }
 
-export function demoAnswerSources(text: string) {
-  return records.filter(({ id }) => text.includes(`[${id}]`))
-    .map(({ id, title, excerpt }) => ({ kind: 'sample' as const, id, title, excerpt }));
-}
+export const demoAnswerEvidence = records.map(record => ({ kind: 'sample' as const, ...record }));

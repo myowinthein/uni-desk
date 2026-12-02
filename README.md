@@ -87,7 +87,7 @@ The repository includes a Vercel framework declaration. Deployment credentials, 
 
 Tests use dummy environment values from `vitest.setup.ts` and mocked integrations. No ESLint configuration is checked in; `npm run lint` starts Next's interactive setup.
 
-Project boundaries and implementation contracts are documented in [AGENTS.md](AGENTS.md). Chat prompts live in [lib/prompts.ts](lib/prompts.ts); the summary route maintains a separate prompt.
+Project boundaries and implementation contracts are documented in [AGENTS.md](AGENTS.md). Guest and workspace chats share the core answer and summary instructions in [lib/prompts.ts](lib/prompts.ts).
 
 ## Limitations and data handling
 

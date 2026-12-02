@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type Tool } from '@google/generative-ai';
 import {
   redis,
+  SOURCES_KEY,
   SESSIONS_ACTIVE_KEY,
   sessionMessagesKey,
   sessionModeKey,
@@ -18,16 +19,18 @@ import { saveTimedGuestMessages } from '@/lib/timed-guest-chat';
 import { platformGemini } from '@/lib/gemini-settings';
 import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
-import { demoAdmissionsPrompt, demoAnswerSources, mentionsDemoCampus } from '@/lib/demo-admissions';
+import { demoAdmissionsPrompt, demoAnswerEvidence, mentionsDemoCampus } from '@/lib/demo-admissions';
 import { webAnswerSources } from '@/lib/answer-sources';
-import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, isUntitledChat, openingChatTitle } from '@/lib/chat-title';
+import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle, isUntitledChat } from '@/lib/chat-title';
+import { educationRetrievalQuery } from '@/lib/education-query';
+import { evidenceAnswerConfig, NO_VERIFIED_DETAILS, readEvidenceAnswer } from '@/lib/evidence-answer';
 import { refineChatTitle } from '@/lib/generate-chat-title';
 import { updateGuestChatTitle } from '@/lib/guest-chat-title';
-import type { AnswerSource, SessionMessage, SessionMeta, SessionMode } from '@/lib/types';
+import type { AnswerEvidence, AnswerSource, SessionMessage, SessionMeta, SessionMode, SourceEntry } from '@/lib/types';
 import {
   PROMPT_LOCAL_DATA,
-  PROMPT_LOCAL_DATA_SUFFIX_FOUND,
-  PROMPT_LOCAL_DATA_SUFFIX_EMPTY,
+  PROMPT_EVIDENCE_FORMAT,
+  PROMPT_NO_LOCAL_DATA,
   PROMPT_GROUNDING_ONLY,
   PROMPT_GROUNDING_WITH_CONTEXT,
 } from '@/lib/prompts';
@@ -57,6 +60,24 @@ function isEducationRelated(msg: string): boolean {
 const deviceFields = ['browser', 'browserVersion', 'os', 'osVersion', 'device', 'timezone'];
 // The installed SDK passes tools through, but its declarations predate Google Search for newer models.
 const googleSearchTool = { googleSearch: {} } as Tool;
+
+async function guestSpreadsheetEvidence(question: string): Promise<AnswerEvidence[]> {
+  const chunks = await queryRelevantChunks(question);
+  if (!chunks.length) return [];
+  const uploads = await redis.get<SourceEntry[]>(SOURCES_KEY);
+  const filenames = new Map((uploads ?? []).map(({ id, filename }) => [id, filename]));
+  return chunks.flatMap(({ sourceId, chunkIndex, text }, index) => {
+    const filename = sourceId && filenames.get(sourceId);
+    if (!filename) return [];
+    const sheet = text.match(/^Sheet: ([^\r\n]+)/)?.[1];
+    const number = typeof chunkIndex === 'number' ? `Excerpt ${chunkIndex + 1}` : null;
+    return [{
+      kind: 'excerpt' as const, id: `S${index + 1}`,
+      title: [filename, sheet, number].filter(Boolean).join(' · '),
+      excerpt: text.slice(0, 2_000),
+    }];
+  });
+}
 
 export async function POST(req: NextRequest) {
   const payload = await req.json().catch(() => null);
@@ -119,7 +140,8 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
   }
 
-  const openingTitle = openingChatTitle(message, GUEST_CHAT_TITLE_LIMIT);
+  const openingTitle = educationChatTitle(message, GUEST_CHAT_TITLE_LIMIT);
+  const retrieval = educationRetrievalQuery(message, messages);
   const createdAt = metadata?.createdAt ?? new Date(now).toISOString();
   if (!metadata) {
     const device = Object.fromEntries(deviceFields.flatMap((key) => {
@@ -150,8 +172,8 @@ export async function POST(req: NextRequest) {
 
   const sample = messages.some((turn) => turn.role === 'guest' && mentionsDemoCampus(turn.text));
   // Isolate sample conversations from live search and uploaded material.
-  const relevantChunksPromise = mode === 'ai' && !sample
-    ? queryRelevantChunks(message).catch(() => [])
+  const evidencePromise = mode === 'ai' && !sample
+    ? guestSpreadsheetEvidence(retrieval).catch(() => [])
     : Promise.resolve([]);
 
   if (guest.maxExpiresAt) {
@@ -183,7 +205,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ waiting: true });
   }
 
-  const relevantChunks = await relevantChunksPromise;
+  const evidence = sample ? demoAnswerEvidence : await evidencePromise;
 
   // Check recent guest messages too so follow-up questions ("can you search online?")
   // inherit the education topic context from earlier in the session.
@@ -198,32 +220,14 @@ export async function POST(req: NextRequest) {
   // the education topic gate still applies.
   const isContactQuery = /\b(email|e-mail|phone|telephone|hotline|website|homepage|web address|contact)\b/i.test(message);
 
-  const useGrounding = !sample && eduRelated && (relevantChunks.length === 0 || isContactQuery);
-
-  let systemInstruction: string;
-
-  if (sample) {
-    systemInstruction = demoAdmissionsPrompt();
-  } else if (useGrounding && relevantChunks.length > 0) {
-    // Chunks found but user wants contact info: provide program context + web search.
-    systemInstruction =
-      PROMPT_GROUNDING_WITH_CONTEXT +
-      '\n\nHere are the relevant data excerpts for context:\n\n' +
-      relevantChunks.join('\n\n');
-  } else if (useGrounding) {
-    // No local match: web search is the primary source.
-    // Layer 2: system prompt restricts the grounded search to education topics only.
-    systemInstruction = PROMPT_GROUNDING_ONLY;
-  } else {
-    systemInstruction = PROMPT_LOCAL_DATA;
-    if (relevantChunks.length > 0) {
-      systemInstruction += '\n\nHere are the relevant data excerpts:\n\n';
-      systemInstruction += relevantChunks.join('\n\n');
-      systemInstruction += PROMPT_LOCAL_DATA_SUFFIX_FOUND;
-    } else {
-      systemInstruction += PROMPT_LOCAL_DATA_SUFFIX_EMPTY;
-    }
-  }
+  const useGrounding = !sample && eduRelated && (!evidence.length || isContactQuery);
+  const useEvidenceAnswer = !useGrounding && evidence.length > 0;
+  const systemInstruction = useGrounding
+    ? evidence.length ? PROMPT_GROUNDING_WITH_CONTEXT : PROMPT_GROUNDING_ONLY
+    : useEvidenceAnswer
+      ? [PROMPT_LOCAL_DATA, sample ? demoAdmissionsPrompt() : '', PROMPT_EVIDENCE_FORMAT].filter(Boolean).join('\n\n')
+      : PROMPT_NO_LOCAL_DATA;
+  const prompt = evidence.length ? JSON.stringify({ question: message, evidence }) : message;
 
   const modelName = isModel(model) ? model : gemini!.model;
   await redis.set(sessionModelKey(sessionId), modelName, ...(expiry ? [expiry] : []));
@@ -241,30 +245,41 @@ export async function POST(req: NextRequest) {
   // Silently retry with the remaining models in order if the selected one fails,
   // same one-attempt-per-model pattern as job-buddy's modelsToTry.
   const modelsToTry = getModelsToTry(modelName, gemini!.model);
+  const firstUser = geminiHistory.findIndex(({ role }) => role === 'user');
 
   let text: string | undefined;
   let sources: AnswerSource[] = [];
   let lastErr: unknown;
+  let invalidEvidence = false;
   for (const tryModel of modelsToTry) {
-    const geminiModel = gemini!.client!.getGenerativeModel({
-      model: tryModel,
-      systemInstruction,
-      ...(useGrounding ? { tools: [googleSearchTool] } : {}),
-    });
-    const chat = geminiModel.startChat({ history: geminiHistory });
     try {
-      const result = await chat.sendMessage(message);
+      const geminiModel = gemini!.client!.getGenerativeModel({
+        model: tryModel,
+        systemInstruction,
+        ...(useGrounding ? { tools: [googleSearchTool] } : {}),
+        ...(useEvidenceAnswer ? { generationConfig: evidenceAnswerConfig } : {}),
+      });
+      const chat = geminiModel.startChat({ history: firstUser < 0 ? [] : geminiHistory.slice(firstUser) });
+      const result = await chat.sendMessage(prompt);
       const answer = result.response.text();
-      sources = sample
-        ? demoAnswerSources(answer)
-        : useGrounding ? webAnswerSources(result.response.candidates?.[0]?.groundingMetadata) : [];
-      text = answer;
+      if (useEvidenceAnswer) {
+        const checked = readEvidenceAnswer(answer, evidence);
+        if (!checked) {
+          invalidEvidence = true;
+          continue;
+        }
+        ({ text, sources } = checked);
+      } else {
+        sources = useGrounding ? webAnswerSources(result.response.candidates?.[0]?.groundingMetadata) : [];
+        text = useGrounding && !sources.length ? NO_VERIFIED_DETAILS : answer;
+      }
       break;
     } catch (err) {
       lastErr = err;
     }
   }
 
+  if (text === undefined && invalidEvidence) text = NO_VERIFIED_DETAILS;
   if (text === undefined) {
     console.error('Chat generation failed');
     const isQuota = String(lastErr).includes('429') || String(lastErr).includes('quota');

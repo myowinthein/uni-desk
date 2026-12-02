@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
-import { isUntitledChat, openingChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
+import { educationChatTitle, isUntitledChat, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
@@ -193,7 +193,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
     );
     const revision = conversation.revision + 1;
     const titleSeed = role === 'guest' && isUntitledChat(conversation.title)
-      ? openingChatTitle(text, WORKSPACE_CHAT_TITLE_LIMIT)
+      ? educationChatTitle(text, WORKSPACE_CHAT_TITLE_LIMIT)
       : undefined;
     await client.query(
       'UPDATE workspace_conversation SET title = $3, revision = $4, updated_at = now() WHERE workspace_id = $1 AND id = $2',

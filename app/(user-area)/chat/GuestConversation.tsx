@@ -12,7 +12,7 @@ import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { messageTooLong } from '@/lib/message-limits';
-import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, openingChatTitle } from '@/lib/chat-title';
+import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle } from '@/lib/chat-title';
 import { useUserArea } from '../UserAreaContext';
 import { ChatLoading } from './ChatLoading';
 
@@ -276,7 +276,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
 
       const isNewSession = !sessions.some((s) => s.id === sessionId);
       const optimisticSession: SessionRow | null = isNewSession ? {
-        id: sessionId, title: openingChatTitle(text, GUEST_CHAT_TITLE_LIMIT) ?? UNTITLED_CHAT, createdAt: now, lastActiveAt: now, mode: 'ai',
+        id: sessionId, title: educationChatTitle(text, GUEST_CHAT_TITLE_LIMIT) ?? UNTITLED_CHAT, createdAt: now, lastActiveAt: now, mode: 'ai',
       } : null;
       if (optimisticSession) setSessions((prev) => [optimisticSession, ...prev]);
 

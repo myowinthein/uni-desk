@@ -1,3 +1,5 @@
+import { isEducationQuestion } from './education-query';
+
 export const UNTITLED_CHAT = 'New conversation';
 export const GUEST_CHAT_TITLE_LIMIT = 40;
 export const WORKSPACE_CHAT_TITLE_LIMIT = 72;
@@ -18,4 +20,8 @@ export function openingChatTitle(message: string, limit: number) {
   if (!message || isUntitledChat(message)) return undefined;
   const characters = Array.from(message.trim().replace(/\s+/g, ' '));
   return characters.length > limit ? characters.slice(0, limit).join('') + '…' : characters.join('');
+}
+
+export function educationChatTitle(message: string, limit: number) {
+  return isEducationQuestion(message) ? openingChatTitle(message, limit) : undefined;
 }

@@ -30,8 +30,10 @@ export interface SessionMessage {
   sources?: AnswerSource[];
 }
 
+export type AnswerEvidence = { kind: 'sample' | 'row' | 'excerpt'; id: string; title: string; excerpt: string; courseUrl?: string };
+
 export type AnswerSource =
-  | { kind: 'sample' | 'row'; id: string; title: string; excerpt: string; courseUrl?: string }
+  | AnswerEvidence
   | { kind: 'web'; title: string; url: string };
 
 export interface SessionRow {

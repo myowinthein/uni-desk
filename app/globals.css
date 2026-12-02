@@ -1286,6 +1286,8 @@ a:where(:hover) {
 
 .desk-answer-sources p {
   margin: 0.125rem 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .desk-answer-sources a {
