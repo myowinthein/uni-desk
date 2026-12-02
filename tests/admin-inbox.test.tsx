@@ -1,9 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { useSearchParams } from 'next/navigation';
 import AdminChatsPage from '@/app/admin/chats/page';
 import { ToastProvider } from '@/app/components/ToastProvider';
 import { AdminWorkspaceContext, initialInboxView, repeatedStaffGuestNames } from '@/app/admin/workspace';
 import { groupSessionsByGuest, type AdminSession } from '@/lib/group-sessions';
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/navigation')>(),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
+}));
 
 it('shows references only for duplicate names while still finding a unique guest by reference', () => {
   const guest = {
@@ -44,4 +50,29 @@ it('shows references only for duplicate names while still finding a unique guest
   expect(filtered).toContain('Program options');
   expect(filtered).not.toContain('Tuition fees');
   expect(renderInbox('8f2c91a4')).toContain('Jamie Chen · Guest 8F2C91A4');
+});
+
+it('opens only waiting conversations from the dashboard queue link, even with a saved inbox search', () => {
+  vi.mocked(useSearchParams).mockReturnValueOnce(
+    new URLSearchParams('status=requested') as ReturnType<typeof useSearchParams>,
+  );
+  const guest = {
+    name: 'Jamie Chen', email: '', phone: '', country: '', educationLevel: '',
+    programOfInterest: '', intendedIntake: '', guestId: 'jamie', createdAt: '', lastActiveAt: '',
+  };
+  const inbox = renderToStaticMarkup(
+    <AdminWorkspaceContext.Provider value={{
+      sessions: [
+        { ...guest, id: 'waiting', title: 'Application deadline question', mode: 'requested' },
+        { ...guest, id: 'staff', title: 'Course comparison', mode: 'human' },
+      ],
+      repeatedGuestNames: new Set(), inboxState: 'ready', inboxRefreshing: false, connection: 'live',
+      inboxView: { query: 'Course', filter: 'human', page: 2 }, setInboxView: () => {},
+      refreshInbox: () => {}, canEnableNotifications: false, enableNotifications: async () => 'denied',
+    }}>
+      <ToastProvider><AdminChatsPage /></ToastProvider>
+    </AdminWorkspaceContext.Provider>,
+  );
+  expect(inbox).toContain('href="/admin/sessions/waiting"');
+  expect(inbox).not.toContain('href="/admin/sessions/staff"');
 });

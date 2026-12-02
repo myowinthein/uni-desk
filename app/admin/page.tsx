@@ -1,70 +1,124 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
+import { useContext, useEffect, useState } from 'react';
+import { DeskMetrics } from '@/app/components/DeskMetrics';
+import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { PlatformDataControls } from './platform-data-controls';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { ActiveWorkspace } from './workspace-switcher';
+import { AdminWorkspaceContext } from './workspace';
 
 type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
+type PlatformActivity = { activeGuests: number; workspaces: WorkspaceRow[] | null };
+
+function timeUntilExpiry(expiresAt: string, now: number) {
+  const minutes = Math.ceil((Date.parse(expiresAt) - now) / 60_000);
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours} hr ${minutes % 60} min` : `${minutes} min`;
+}
 
 export default function AdminDashboardPage() {
-  const [data, setData] = useState<{ guest: DeskMetrics; demo: DeskMetrics | null; workspaces: WorkspaceRow[] }>();
+  const inbox = useContext(AdminWorkspaceContext);
+  const [data, setData] = useState<PlatformActivity>();
+  const [now, setNow] = useState(0);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const refreshInbox = inbox?.refreshInbox;
+
   useEffect(() => {
     const controller = new AbortController();
-    setError(false);
-    fetch('/api/admin/workspace-overview', { signal: controller.signal, cache: 'no-store' })
-      .then(async (response) => {
+    const { signal } = controller;
+    let inFlight = false;
+
+    async function load() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch('/api/admin/workspace-overview', { signal, cache: 'no-store' });
         if (!response.ok) throw new Error();
-        setData(await response.json());
-      })
-      .catch(() => { if (!controller.signal.aborted) setError(true); })
-      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
-    return () => controller.abort();
-  }, [attempt]);
+        const activity: PlatformActivity = await response.json();
+        if (signal.aborted) return;
+        setData(activity);
+        setNow(Date.now());
+        setError(false);
+      } catch {
+        if (!signal.aborted) setError(true);
+      } finally {
+        inFlight = false;
+        if (!signal.aborted) setRefreshing(false);
+      }
+    }
+
+    void load();
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        setNow(Date.now());
+        void load();
+        refreshInbox?.();
+      }
+    }, 30_000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [attempt, refreshInbox]);
 
   function refresh() {
     setRefreshing(true);
     setAttempt((n) => n + 1);
+    refreshInbox?.();
   }
+
+  const workspaces = data?.workspaces
+    ?.filter(workspace => Date.parse(workspace.expiresAt) > now)
+    .sort((a, b) => b.waiting - a.waiting);
+  const guestWaiting = inbox?.inboxState === 'ready'
+    ? inbox.sessions.filter(({ mode }) => mode === 'requested').length
+    : undefined;
+  const workspaceWaiting = workspaces?.reduce((total, workspace) => total + workspace.waiting, 0);
+  const waiting = guestWaiting !== undefined && workspaceWaiting !== undefined ? guestWaiting + workspaceWaiting : undefined;
+
   return (
-    <main className="staff-page">
-      <header className="staff-page-heading">
-        <div><h1>Platform dashboard</h1><p>Activity from active guest sessions and education workspaces.</p></div>
-        <PendingButton className="staff-button" onClick={refresh} pending={refreshing} pendingLabel="Refreshing…">Refresh</PendingButton>
-      </header>
-      {error && <p role="alert" className="admin-action-error">Could not load platform activity. Use Refresh to try again.</p>}
-      {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}
-      {data && <>
-        <p className="staff-inline-status"><strong>{(data.guest.conversations + (data.demo?.conversations ?? 0)).toLocaleString()}</strong> active-session conversations · <strong>{(data.guest.messages + (data.demo?.messages ?? 0)).toLocaleString()}</strong> messages across the demo</p>
-        <section className="staff-dashboard-section">
-          <div className="workspace-heading-row"><h2>Public demo</h2><Link href="/admin/chats">Open guest chats</Link></div>
-          <DeskMetricsCards metrics={data.guest} peopleLabel="Guest profiles" />
-        </section>
-        <section className="staff-dashboard-section">
-          <h2>Education workspaces</h2>
-          {data.demo
-            ? <>
-              <DeskMetricsCards metrics={data.demo} peopleLabel="Active workspaces" />
-              {data.workspaces.length ? <div className="workspace-table" role="region" aria-label="Active education workspaces" tabIndex={0}>
-                <table><thead><tr><th scope="col">Workspace</th><th scope="col">Open chats</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
-                  <tbody>{data.workspaces.map(workspace => <tr key={workspace.id}>
-                    <th scope="row">{workspace.name}</th><td>{workspace.openChats}</td>
-                    <td><span className="staff-status" data-mode={workspace.waiting ? 'requested' : 'ai'}>{workspace.waiting ? `${workspace.waiting} waiting` : 'Active'}</span></td>
-                    <td><Link className="workspace-button" href={`/admin/workspaces?workspace=${encodeURIComponent(workspace.id)}`}>View workspace</Link></td>
-                  </tr>)}</tbody>
-                </table>
-              </div> : <p className="staff-inbox-state">Active education workspaces will appear here.</p>}
-            </>
-            : <p>The workspace database is unavailable.</p>}
-        </section>
-      </>}
+    <WorkspacePage title="Platform dashboard" description="Activity from active guest sessions and education workspaces."
+      action={<PendingButton className="workspace-button" onClick={refresh} pending={refreshing} pendingLabel="Refreshing…">Refresh</PendingButton>}>
+      <section className="workspace-page-section workspace-card desk-dashboard-attention" aria-labelledby="platform-waiting">
+        <h2 id="platform-waiting">Waiting for staff{waiting !== undefined && ` · ${waiting.toLocaleString()}`}</h2>
+        {waiting === 0 && <p className="workspace-muted">No chats waiting for staff.</p>}
+        <div className="desk-dashboard-links">
+          <Link href="/admin/chats?status=requested">Public demo queue{guestWaiting !== undefined && ` (${guestWaiting.toLocaleString()})`}</Link>
+          {workspaceWaiting !== undefined && <Link href="#active-workspaces">Workspace queues ({workspaceWaiting.toLocaleString()})</Link>}
+        </div>
+        {inbox?.inboxState === 'error' && <p className="workspace-error" role="alert">Could not refresh the public demo queue count.</p>}
+      </section>
+      <div className="workspace-page-section">
+        {error && <p role="alert" className="workspace-error">Could not refresh platform activity. Use Refresh to try again.</p>}
+        {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}
+        {data && <DeskMetrics items={[
+          ['Active workspaces', workspaces?.length ?? 'Unavailable'], ['Active guests', data.activeGuests],
+        ]} />}
+      </div>
+      <section className="workspace-page-section" id="active-workspaces" aria-labelledby="active-workspaces-title">
+        <h2 id="active-workspaces-title">Education workspaces</h2>
+        {workspaces?.length ? (
+          <div className="workspace-table desk-dashboard-table" role="region" aria-label="Active workspaces" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Workspace inbox</th><th scope="col">Open chats</th><th scope="col">Waiting</th><th scope="col">Expires in</th></tr></thead>
+              <tbody>{workspaces.map(workspace => (
+                <tr key={workspace.id}>
+                  <th scope="row"><Link href={`/admin/workspaces?workspace=${encodeURIComponent(workspace.id)}&view=chats`}>{workspace.name}</Link></th>
+                  <td>{workspace.openChats.toLocaleString()}</td>
+                  <td>{workspace.waiting > 0 ? <span className="staff-status" data-mode="requested">{workspace.waiting.toLocaleString()}</span> : 0}</td>
+                  <td><time dateTime={workspace.expiresAt} title={new Date(workspace.expiresAt).toLocaleString()}>
+                    {timeUntilExpiry(workspace.expiresAt, now)}
+                  </time></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : workspaces && <p className="staff-inbox-state">No active workspaces.</p>}
+        {data?.workspaces === null && <p className="staff-inbox-state">Workspace activity is unavailable.</p>}
+      </section>
       <PlatformDataControls onUpdate={refresh} />
-    </main>
+    </WorkspacePage>
   );
 }

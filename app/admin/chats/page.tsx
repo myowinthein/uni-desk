@@ -1,8 +1,10 @@
 'use client';
 
-import { useContext, useMemo, useState } from 'react';
+import { Suspense, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PendingButton } from '@/app/components/PendingButton';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { useToast } from '@/app/components/ToastProvider';
 import { formatRelativeTime } from '@/lib/format';
 import type { AdminSession } from '@/lib/group-sessions';
@@ -18,6 +20,7 @@ const filters = [
 ] as const satisfies ReadonlyArray<readonly [SessionMode | 'all', string]>;
 
 const PAGE_SIZE = 15;
+const waitingInboxView = { ...initialInboxView, filter: 'requested' } as const;
 
 function ConversationList({ sessions, repeatedGuestNames }: { sessions: AdminSession[]; repeatedGuestNames: ReadonlySet<string> }) {
   return (
@@ -42,14 +45,26 @@ function ConversationList({ sessions, repeatedGuestNames }: { sessions: AdminSes
 }
 
 export default function AdminChatsPage() {
+  return <Suspense fallback={<RouteLoading>Loading conversations…</RouteLoading>}><AdminChatInbox /></Suspense>;
+}
+
+function AdminChatInbox() {
   const showToast = useToast();
   const workspace = useContext(AdminWorkspaceContext);
+  const waitingLink = useSearchParams()?.get('status') === 'requested';
   const [notificationMessage, setNotificationMessage] = useState('');
   const [requestingNotifications, setRequestingNotifications] = useState(false);
 
   const sessions = workspace?.sessions;
   const repeatedGuestNames = workspace?.repeatedGuestNames;
-  const { query, filter, page } = workspace?.inboxView ?? initialInboxView;
+  const setInboxView = workspace?.setInboxView;
+  const inboxView = workspace?.inboxView ?? initialInboxView;
+  const { query, filter, page } = waitingLink && inboxView.filter !== 'requested' ? waitingInboxView : inboxView;
+
+  useEffect(() => {
+    if (waitingLink) setInboxView?.(waitingInboxView);
+  }, [waitingLink, setInboxView]);
+
   const { counts, matches } = useMemo(() => {
     const counts = { all: sessions?.length ?? 0, requested: 0, human: 0, ai: 0, ended: 0 };
     const waiting: AdminSession[] = [];
@@ -66,7 +81,14 @@ export default function AdminChatsPage() {
   }, [sessions, repeatedGuestNames, filter, query]);
 
   if (!workspace) return null;
-  const { inboxState, connection, inboxRefreshing, refreshInbox, canEnableNotifications, setInboxView } = workspace;
+  const { inboxState, connection, inboxRefreshing, refreshInbox, canEnableNotifications } = workspace;
+  const updateInbox = workspace.setInboxView;
+
+  function changeFilter(next: typeof filter) {
+    updateInbox({ query, filter: next, page: 1 });
+    if (waitingLink && next !== 'requested') window.history.replaceState(null, '', '/admin/chats');
+  }
+
   const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const start = (currentPage - 1) * PAGE_SIZE;
@@ -119,7 +141,7 @@ export default function AdminChatsPage() {
             {filters.map(([key, label]) => (
               <button type="button" key={key} aria-pressed={filter === key}
                 data-waiting={key === 'requested' && counts.requested > 0}
-                onClick={() => setInboxView({ query, filter: key, page: 1 })}
+                onClick={() => changeFilter(key)}
               >
                 <span>{label}</span><strong>{counts[key]}</strong>
               </button>
@@ -134,7 +156,7 @@ export default function AdminChatsPage() {
                 aria-label="Search conversations"
                 placeholder="Search by title, name, guest ID, or email"
                 value={query}
-                onChange={(event) => setInboxView({ query: event.target.value, filter, page: 1 })}
+                onChange={(event) => updateInbox({ query: event.target.value, filter, page: 1 })}
               />
             </div>
             {matches.length > 0 ? (
@@ -145,9 +167,9 @@ export default function AdminChatsPage() {
                     <span>Page {currentPage} of {pages} · {matches.length} conversations</span>
                     <div className="staff-page-actions">
                       <button type="button" className="staff-button" disabled={currentPage === 1}
-                        onClick={() => setInboxView({ query, filter, page: currentPage - 1 })}>Previous</button>
+                        onClick={() => updateInbox({ query, filter, page: currentPage - 1 })}>Previous</button>
                       <button type="button" className="staff-button" disabled={currentPage === pages}
-                        onClick={() => setInboxView({ query, filter, page: currentPage + 1 })}>Next</button>
+                        onClick={() => updateInbox({ query, filter, page: currentPage + 1 })}>Next</button>
                     </div>
                   </div>
                 )}

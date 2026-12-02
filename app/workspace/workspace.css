@@ -654,22 +654,51 @@
 .workspace-form .desk-model-picker select { font-weight: 650; }
 .desk-model-picker-description { color: var(--text-3); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .workspace-form > label > input { display: block; width: 100%; margin-top: .25rem; }
+.desk-dashboard-attention p { margin: 0; }
+.desk-dashboard-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1.25rem;
+}
+.desk-dashboard-links a,
+.desk-dashboard-attention .workspace-heading-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-weight: 650;
+}
+.desk-dashboard-table :is(th, td) {
+  min-width: 0;
+  overflow-wrap: normal;
+}
+.desk-dashboard-table thead th {
+  background: var(--bg-card);
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+.desk-dashboard-table tbody th a {
+  display: inline-block;
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
 .desk-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: .75rem;
-  margin-block: 1rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .75rem 1.25rem;
+  padding-block: .75rem;
+  border-block: 1px solid var(--border);
 }
-.desk-metrics div {
-  padding: .9rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: .65rem;
+.desk-metrics dt { color: var(--text-3); font-size: .875rem; }
+.desk-metrics dd { margin: .25rem 0 0; color: var(--text); font: 500 1.625rem / 1.15 var(--desk-display); }
+
+@media (width <= 25rem) {
+  .desk-dashboard-table :is(th, td) { padding-inline: .25rem; }
+  .desk-metrics { grid-template-columns: 1fr; gap: .375rem; }
+  .desk-metrics div { display: flex; gap: .75rem; justify-content: space-between; align-items: baseline; }
+  .desk-metrics dd { margin: 0; }
 }
-.desk-metrics dt { color: var(--text-3); font-size: .85rem; }
-.desk-metrics dd { margin: .25rem 0 0; color: var(--text); font-size: 1.5rem; font-weight: 650; }
-.staff-dashboard-section { margin-block: 1.25rem; }
-.staff-dashboard-section h2 { margin: 0; font-size: 1.15rem; }
+
 .desk-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
 .workspace-form > p:empty { display: none; }
 .platform-data-controls summary { cursor: pointer; font-weight: 600; }
@@ -730,6 +759,4 @@
 .workspace-profile-form { gap: 1rem; }
 .workspace-profile-form > p { margin: 0; }
 .desk-profile-page .workspace-profile-form { width: 100%; }
-.desk-metrics div { background: var(--bg-card); border-radius: 0.875rem; }
-.desk-metrics dd { font: 500 2.125rem / 1.1 var(--desk-display); }
 .workspace-session .workspace-button { background: var(--bg-card); }

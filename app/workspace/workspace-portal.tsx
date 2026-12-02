@@ -12,7 +12,6 @@ import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ChatMoreActions } from '@/app/chat/components/ChatMoreActions';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
-import { DeskMetricsCards, type DeskMetrics } from '@/app/components/DeskMetrics';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -28,7 +27,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
 import { isStaffConversation, PRIMARY_STUDENT_ID } from '@/lib/workspace/contracts';
-import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
+import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceMetrics, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
 import { WorkspaceStudentProfile } from './workspace-student-profile';
@@ -37,6 +36,7 @@ import { WorkspaceLifetime } from './workspace-lifetime';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceSources } from './workspace-sources';
 import { WorkspaceSettings } from './workspace-settings';
+import { WorkspaceDashboard } from './workspace-dashboard';
 
 const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
@@ -307,7 +307,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const chatLocks = useRef(new Set<string>());
   const thread = selected ? threads[selected] : undefined;
-  const [metrics, setMetrics] = useState<DeskMetrics | null>(null);
+  const [metrics, setMetrics] = useState<WorkspaceMetrics | null>(null);
   const [metricsError, setMetricsError] = useState(false);
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
@@ -322,6 +322,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [connection, setConnection] = useState<'live' | 'reconnecting' | 'connecting'>('connecting');
   const dataRequest = useRef<AbortController | null>(null);
   const threadRequest = useRef<AbortController | null>(null);
+  const metricsRequest = useRef<AbortController | null>(null);
   const readOnly = Boolean(workspaceId && !assistUntil);
 
   const loadData = useCallback(async () => {
@@ -334,8 +335,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       setData(latest);
       setError('');
       const available = staff ? latest.conversations.filter(isStaffConversation) : latest.conversations;
+      const firstWaiting = staff ? available.find(({ mode }) => mode === 'requested') : undefined;
       setDefaultChat((id) => (staff && !available.some((conversation) => conversation.id === id) ? null : id)
-        ?? available[0]?.id ?? null);
+        ?? firstWaiting?.id ?? available[0]?.id ?? null);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (workspaceId && error instanceof WorkspaceRequestError && error.status === 404) router.replace('/admin');
@@ -379,11 +381,20 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     }
   }, [selected, section, workspaceId, acceptThread]);
 
-  const loadMetrics = useCallback((signal?: AbortSignal) => {
-    if (section !== 'dashboard') return Promise.resolve();
-    return workspaceApi<DeskMetrics>('/metrics', { workspaceId, signal })
-      .then((result) => { if (!signal?.aborted) { setMetrics(result); setMetricsError(false); } })
-      .catch(() => { if (!signal?.aborted) setMetricsError(true); });
+  const loadMetrics = useCallback(async () => {
+    if (section !== 'dashboard') return;
+    metricsRequest.current?.abort();
+    const controller = new AbortController();
+    metricsRequest.current = controller;
+    const { signal } = controller;
+    try {
+      const result = await workspaceApi<WorkspaceMetrics>('/metrics', { workspaceId, signal });
+      if (signal.aborted) return;
+      setMetrics(result);
+      setMetricsError(false);
+    } catch {
+      if (!signal.aborted) setMetricsError(true);
+    }
   }, [section, workspaceId]);
 
   useEffect(() => {
@@ -404,9 +415,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   }, [importedChat, section, selected, thread, threadError, showToast]);
 
   useEffect(() => {
-    const request = new AbortController();
-    void loadMetrics(request.signal);
-    return () => request.abort();
+    void loadMetrics();
+    return () => metricsRequest.current?.abort();
   }, [loadMetrics]);
 
   const refresh = useCallback(async () => {
@@ -594,32 +604,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
             pendingLabel="Copying…" onClick={() => void newConversation(true)}>Copy latest guest chat</PendingButton>
         </section>
       </WorkspacePage>}
-      {data && section === 'dashboard' && <WorkspacePage title="Workspace dashboard"
-        description={data.profile.displayName ? `${data.profile.displayName} · Activity in this session` : 'Activity in this session'}
-        action={
-          <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'dashboard'}
-            pendingLabel="Refreshing…" onClick={() => void refreshFromButton('dashboard')}>Refresh</PendingButton>
-        }>
-        <section className="workspace-page-section">
-          <h2>Activity overview</h2>
-          {metrics && <DeskMetricsCards metrics={metrics} peopleLabel="Demo students" />}
-          {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
-          {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
-        </section>
-        {conversations.length > 0 && <section className="workspace-page-section">
-          <div className="workspace-heading-row"><h2>Recent conversations</h2><Link href={staffHref}>Open inbox</Link></div>
-          <div className="workspace-table" role="region" aria-label="Recent conversations" tabIndex={0}>
-            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Last activity</th></tr></thead>
-              <tbody>{conversations.slice(0, 5).map(conversation => <tr key={conversation.id}>
-                <th scope="row"><Link href={href('chats', conversation.id)}>{conversation.title}</Link></th>
-                <td>{studentById.get(conversation.studentId)?.name}</td>
-                <td><span className="staff-status" data-mode={conversation.mode}>{statusLabel[conversation.mode]}</span></td>
-                <td><time dateTime={conversation.updatedAt}>{new Date(conversation.updatedAt).toLocaleString()}</time></td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        </section>}
-      </WorkspacePage>}
+      {data && section === 'dashboard' && <WorkspaceDashboard name={data.profile.displayName ?? undefined}
+        conversations={conversations} students={studentById} metrics={metrics} metricsError={metricsError}
+        refreshing={refreshAction === 'dashboard'} onRefresh={() => void refreshFromButton('dashboard')} href={href} />}
       {data && section === 'sources' && <WorkspaceSources sources={data.sources} onUpdate={loadData}
         workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} />}
       {data && section === 'students' && <WorkspaceLeads students={students} studentLimit={data.studentLimit}
