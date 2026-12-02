@@ -434,20 +434,38 @@
 }
 
 .desk-student-switch {
+  position: relative;
+  display: flex;
   max-width: min(11rem, 100%);
   min-width: 0;
 }
 
 .desk-student-switch select {
+  appearance: none;
   width: 100%;
   min-height: 40px;
-  padding: .375rem .5rem;
+  padding: .375rem .625rem;
+  padding-inline-end: 1.875rem;
   border: 1px solid var(--border-md);
   border-radius: .5rem;
   background-color: var(--bg);
   color: var(--text);
   font: 600 .875rem / 1.4 var(--font-sans), system-ui, sans-serif;
   text-overflow: ellipsis;
+}
+
+.desk-student-switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  inset-inline-end: .75rem;
+  width: .375rem;
+  height: .375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--text-3);
+  pointer-events: none;
+  transform: translateY(-80%) rotate(45deg);
 }
 
 .chat-sidebar-student {
