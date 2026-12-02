@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import { verifyAdminToken } from '@/lib/admin-auth';
+import { adminSessionAccount, verifyAdminToken } from '@/lib/admin-auth';
 import { adminSessionKey, redis } from '@/lib/redis';
 import { UUID_RE } from '@/lib/uuid';
 import { workspacePool } from './db';
@@ -34,6 +34,6 @@ export async function canViewWorkspace(request: NextRequest, workspaceId: string
 
 export async function auditWorkspaceAction(request: NextRequest, workspaceId: string, action: string) {
   const token = request.cookies.get('admin_token')?.value ?? '';
-  const actor = await redis.get<string>(adminSessionKey(token));
-  console.info('Workspace support action', { actor, workspaceId, action, at: new Date().toISOString() });
+  const admin = await adminSessionAccount(token);
+  console.info('Workspace support action', { actor: admin?.username, workspaceId, action, at: new Date().toISOString() });
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { passkeyRequest } from '../passkey-client';
+import { AccountDetails } from './account-details';
 
 type Account = { configured: boolean; keys: { id: string; createdAt: string }[] };
 
@@ -48,6 +49,10 @@ export function AccountSecurity() {
 
   return <section className="workspace-card">
     <h2>Account &amp; security</h2>
+    <p>Manage your sign-in details, passkeys, and sessions.</p>
+    <AccountDetails />
+    <section className="admin-account-section" aria-labelledby="account-passkeys-title">
+    <h3 id="account-passkeys-title">Passkeys</h3>
     <p>Use a passkey for routine sign-in. Keep your admin password for recovery.</p>
     {account?.configured === false && <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>}
     {!account && !error && <p role="status">Loading sign-in settings…</p>}
@@ -73,5 +78,6 @@ export function AccountSecurity() {
       </ul>}
     </form>}
     {error && <p role="alert" className="workspace-error">{error}{!account && <> <button type="button" className="staff-button" onClick={() => { setError(''); setAttempt((n) => n + 1); }}>Retry</button></>}</p>}
+    </section>
   </section>;
 }

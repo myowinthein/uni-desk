@@ -865,6 +865,16 @@
 .source-detail { display: flex; min-width: 0; min-height: 24rem; max-height: 70dvh; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--bg-card); }
 .source-detail .tab-panel:not([hidden]) { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .source-detail-empty { align-items: center; justify-content: center; padding: 1.5rem; color: var(--text-3); text-align: center; }
+.admin-account-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.admin-account-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.admin-account-heading > div { min-width: 0; flex: 1 1 10rem; }
+.admin-account-section h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.admin-account-heading p { margin: 0; overflow-wrap: anywhere; color: var(--text-3); }
+.admin-account-heading .staff-button { flex-shrink: 0; }
+.admin-account-form { margin-top: .75rem; }
+.admin-account-hint { display: block; margin: .25rem 0 0; font-size: .8125rem; font-weight: 400; color: var(--text-3); }
+.admin-account-form input[aria-invalid='true'] { border-color: var(--danger-text); }
+.admin-account-form input[aria-invalid='true']:focus-visible { outline-color: var(--danger-text); outline-offset: 2px; }
 @media (min-width: 70rem) {
   .sources-workbench { grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 2fr); align-items: start; }
 }

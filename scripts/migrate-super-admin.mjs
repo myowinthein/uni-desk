@@ -69,6 +69,8 @@ try {
     console.log(JSON.stringify({ applied: false, accountExists: Boolean(admin), passkeysToCopy: passkeys.length }));
   } else {
     if (!tables.admins) await client.query(await readFile(new URL('../db/007-super-admin.sql', import.meta.url), 'utf8'));
+    const { rows: [sessions] } = await client.query("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'super_admins' AND column_name = 'session_version') AS ready");
+    if (!sessions.ready) await client.query(await readFile(new URL('../db/008-super-admin-sessions.sql', import.meta.url), 'utf8'));
     if (!admin) {
       const { rows } = await client.query('INSERT INTO super_admins (username, password_hash) VALUES ($1, $2) RETURNING id', [username, passwordHash]);
       admin = rows[0];

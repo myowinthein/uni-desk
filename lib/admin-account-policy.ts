@@ -1,0 +1,3 @@
+export const MIN_ADMIN_PASSWORD_LENGTH = 15;
+export const MAX_ADMIN_PASSWORD_LENGTH = 128;
+export const MAX_ADMIN_USERNAME_LENGTH = 200;

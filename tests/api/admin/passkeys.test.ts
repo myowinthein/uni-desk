@@ -14,7 +14,7 @@ vi.mock('@simplewebauthn/server', () => ({
 }));
 import { POST } from '@/app/api/admin/passkeys/route';
 
-const admin = { id: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1', username: 'admin' };
+const admin = { id: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1', username: 'admin', sessionVersion: 0 };
 const legacyHandle = Buffer.from(createHash('sha256').update(JSON.stringify(['https://example.com', 'admin'])).digest('hex'), 'hex').toString('base64url');
 const credential = { id: 'existing-passkey', publicKey: 'AQID', counter: 2, transports: ['internal'], userHandle: legacyHandle };
 
@@ -49,7 +49,7 @@ describe('database-backed admin passkeys', () => {
       expectedChallenge: 'one-time-challenge', expectedOrigin: 'https://example.com', expectedRPID: 'example.com', requireUserVerification: true,
     }));
     expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining('AND counter = $5'), [3, credential.id, admin.id, 'https://example.com', 2]);
-    expect(mocks.set).toHaveBeenCalledWith(expect.stringContaining('admin:session:'), 'admin', { ex: 86400 });
+    expect(mocks.set).toHaveBeenCalledWith(expect.stringContaining('admin:session:'), { adminId: admin.id, username: 'admin', version: 0 }, { ex: 86400 });
     expect(response.headers.get('set-cookie')).toContain('Secure');
   });
 

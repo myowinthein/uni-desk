@@ -26,7 +26,7 @@ const makeReq = (cookie?: string) => makeAdminReq('/api/admin/test', cookie)
 beforeEach(() => {
   mockGet.mockReset()
   mockQuery.mockReset()
-  mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin' }] })
+  mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 0 }] })
 })
 
 describe('verifyAdminToken', () => {
@@ -59,6 +59,22 @@ describe('verifyAdminToken', () => {
     mockGet.mockResolvedValue('admin')
     mockQuery.mockRejectedValue(new Error('Offline'))
     expect(await verifyAdminToken(makeReq('valid-token-abc'))).toBe(false)
+  })
+
+  it('rejects legacy username-only sessions after sign out other sessions', async () => {
+    mockGet.mockResolvedValue('admin')
+    mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 1 }] })
+    expect(await verifyAdminToken(makeReq('old-token'))).toBe(false)
+  })
+
+  it('keeps only sessions carrying the current account version', async () => {
+    mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 2 }] })
+    mockGet.mockResolvedValue({ adminId: 'admin-id', username: 'admin', version: 2 })
+    expect(await verifyAdminToken(makeReq('current-token'))).toBe(true)
+    mockGet.mockResolvedValue({ adminId: 'admin-id', username: 'admin', version: 1 })
+    expect(await verifyAdminToken(makeReq('other-token'))).toBe(false)
+    mockGet.mockResolvedValue({ adminId: 'different-admin', username: 'admin', version: 2 })
+    expect(await verifyAdminToken(makeReq('mismatched-token'))).toBe(false)
   })
 })
 

@@ -30,7 +30,7 @@ beforeEach(() => {
   mockSet.mockReset()
   mockQuery.mockReset()
   mockQuery.mockImplementation(async (sql: string, values: unknown[]) => sql.startsWith('SELECT')
-    ? { rows: values[0] === 'admin' ? [{ id: adminId, username: 'admin', password_hash: legacyHash }] : [] }
+    ? { rows: values[0] === 'admin' ? [{ id: adminId, username: 'admin', password_hash: legacyHash, sessionVersion: 0 }] : [] }
     : { rowCount: 1 })
 })
 
@@ -102,6 +102,7 @@ describe('POST /api/admin/login', () => {
     expect(mockSet).toHaveBeenCalledOnce()
     const [, , opts] = mockSet.mock.calls[0]
     expect(opts).toMatchObject({ ex: 86400 })
+    expect(mockSet.mock.calls[0][1]).toEqual({ adminId, username: 'admin', version: 0 })
   })
 
   it('upgrades a migrated SHA-256 hash to salted Argon2id without changing the password', async () => {
@@ -117,17 +118,17 @@ describe('POST /api/admin/login', () => {
 
   it('verifies Argon2id credentials on subsequent logins', async () => {
     const stored = await hash('password', { type: argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 })
-    mockQuery.mockResolvedValueOnce({ rows: [{ id: adminId, username: 'admin', password_hash: stored }] })
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: adminId, username: 'admin', password_hash: stored, sessionVersion: 0 }] })
     expect((await POST(makeReq({ username: 'admin', password: 'password' }))).status).toBe(200)
     expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET password_hash'))).toBe(false)
-    mockQuery.mockResolvedValueOnce({ rows: [{ id: adminId, username: 'admin', password_hash: stored }] })
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: adminId, username: 'admin', password_hash: stored, sessionVersion: 0 }] })
     expect((await POST(makeReq({ username: 'admin', password: 'wrongpassword' }))).status).toBe(401)
     expect(mockSet).toHaveBeenCalledOnce()
   })
 
   it('rejects a login when the password changed while its old hash was being verified', async () => {
     mockQuery.mockImplementation(async (sql: string) => sql.startsWith('SELECT')
-      ? { rows: [{ id: adminId, username: 'admin', password_hash: legacyHash }] }
+      ? { rows: [{ id: adminId, username: 'admin', password_hash: legacyHash, sessionVersion: 0 }] }
       : { rowCount: 0 })
     const res = await POST(makeReq({ username: 'admin', password: 'password' }))
     expect(res.status).toBe(401)

@@ -9,5 +9,5 @@ export async function GET(req: NextRequest) {
   if (!(await verifyAdminToken(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  return createChannelSSE(SESSIONS_CHANNEL, req);
+  return createChannelSSE(SESSIONS_CHANNEL, req, () => verifyAdminToken(req));
 }

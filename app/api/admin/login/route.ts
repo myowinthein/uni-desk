@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const admin = await authenticateSuperAdmin(username, password);
     if (!admin) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    return await issueAdminSession(req, admin.username);
+    return await issueAdminSession(req, admin);
   } catch {
     return NextResponse.json({ error: 'Admin sign-in is temporarily unavailable. Try again.' }, { status: 503 });
   }

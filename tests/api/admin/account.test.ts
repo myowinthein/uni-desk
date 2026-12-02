@@ -1,0 +1,165 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
+import { verify } from 'argon2';
+
+const mocks = vi.hoisted(() => ({ query: vi.fn(), transaction: vi.fn(), release: vi.fn(), get: vi.fn(), set: vi.fn() }));
+vi.mock('pg', () => ({ Pool: class {
+  query = mocks.query;
+  async connect() { return { query: mocks.transaction, release: mocks.release }; }
+} }));
+vi.mock('@/lib/redis', () => ({ redis: { get: mocks.get, set: mocks.set }, adminSessionKey: (token: string) => `admin:session:${token}` }));
+
+import { GET, PUT } from '@/app/api/admin/account/route';
+import { POST as login } from '@/app/api/admin/login/route';
+import { verifyAdminToken } from '@/lib/admin-auth';
+
+type Account = { id: string; username: string; password_hash: string; sessionVersion: number };
+let account: Account;
+let pending: Account | undefined;
+let sessions: Map<string, unknown>;
+const currentPassword = 'existing-password';
+const nextPassword = 'a different, long passphrase';
+const legacyHash = createHash('sha256').update(currentPassword).digest('hex');
+
+function request(body?: unknown, token = 'current', origin = 'http://localhost') {
+  return new NextRequest(`${origin}/api/admin/account`, {
+    method: body === undefined ? 'GET' : 'PUT',
+    headers: { host: new URL(origin).host, origin, cookie: `admin_token=${token}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+function tokenFrom(response: Response) { return /admin_token=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')?.[1]; }
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv('WORKSPACE_DATABASE_URL', 'postgresql://fixture.invalid/isolated');
+  account = { id: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1', username: 'admin', password_hash: legacyHash, sessionVersion: 5 };
+  pending = undefined;
+  sessions = new Map(['current', 'other'].map(token => [`admin:session:${token}`, { adminId: account.id, username: account.username, version: 5 }]));
+  mocks.get.mockImplementation(async key => sessions.get(key) ?? null);
+  mocks.set.mockImplementation(async (key, value) => { sessions.set(key, value); return 'OK'; });
+  mocks.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+    if (sql.startsWith('SELECT')) return { rows: !values.length || values[0] === account.username ? [{ ...account }] : [] };
+    return { rowCount: 1 };
+  });
+  mocks.transaction.mockImplementation(async (sql: string, values: unknown[] = []) => {
+    if (sql === 'BEGIN') pending = { ...account };
+    else if (sql === 'COMMIT') { account = pending!; pending = undefined; }
+    else if (sql === 'ROLLBACK') pending = undefined;
+    else if (sql.startsWith('SELECT')) return { rows: [{ ...pending! }] };
+    else if (sql.startsWith('UPDATE')) {
+      pending = { ...pending!, username: values[0] as string, password_hash: values[1] as string, sessionVersion: pending!.sessionVersion + 1 };
+      return { rows: [{ ...pending }] };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('admin account maintenance', () => {
+  it('exposes only the signed-in username and rejects an unauthenticated read', async () => {
+    expect((await GET(request(undefined, 'missing'))).status).toBe(401);
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ username: 'admin' });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('rejects a cross-origin change before accessing the account', async () => {
+    const req = request({ action: 'sessions', currentPassword });
+    req.headers.set('origin', 'https://attacker.invalid');
+    expect((await PUT(req)).status).toBe(403);
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([{ action: ['username'] }, { action: { name: 'sessions' } }])('rejects non-string account actions', async body => {
+    const response = await PUT(request({ ...body, currentPassword, username: 'new-admin' }));
+    expect(response.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it.each(['username', 'password', 'sessions'])('requires the current password for %s changes', async action => {
+    const original = { ...account };
+    const response = await PUT(request({ action, currentPassword: 'wrong-password', username: 'new-admin', newPassword: nextPassword, confirmPassword: nextPassword }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ field: 'currentPassword' });
+    expect(account).toEqual(original);
+    expect(mocks.set).not.toHaveBeenCalled();
+    expect(mocks.transaction).toHaveBeenCalledWith('ROLLBACK');
+  });
+
+  it('changes the username while preserving the account identity and current access', async () => {
+    const originalId = account.id;
+    const response = await PUT(request({ action: 'username', currentPassword, username: ' new-admin ' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, username: 'new-admin' });
+    expect(account.id).toBe(originalId);
+    expect(account.username).toBe('new-admin');
+    expect(await verify(account.password_hash, currentPassword)).toBe(true);
+    expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
+    expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
+    expect(response.headers.get('set-cookie')).toMatch(/max-age=86400/i);
+    expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+  });
+
+  it('stores a new Argon2id password and rejects the old password and old sessions', async () => {
+    const response = await PUT(request({ action: 'password', currentPassword, newPassword: nextPassword, confirmPassword: nextPassword }));
+    expect(response.status).toBe(200);
+    expect(account.password_hash).toMatch(/^\$argon2id\$/);
+    expect(await verify(account.password_hash, nextPassword)).toBe(true);
+    expect(await verifyAdminToken(request(undefined, 'current'))).toBe(false);
+    expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
+    expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
+    const signIn = (password: string) => login(new NextRequest('http://localhost/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password }),
+    }));
+    expect((await signIn(currentPassword)).status).toBe(401);
+    expect((await signIn(nextPassword)).status).toBe(200);
+  });
+
+  it('signs out other sessions and keeps the requester signed in with unchanged credentials', async () => {
+    const response = await PUT(request({ action: 'sessions', currentPassword }));
+    expect(response.status).toBe(200);
+    expect(account.username).toBe('admin');
+    expect(await verify(account.password_hash, currentPassword)).toBe(true);
+    expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
+    expect(await verifyAdminToken(request(undefined, 'current'))).toBe(false);
+    expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
+  });
+
+  it('rolls back account changes if Redis cannot save the replacement session', async () => {
+    const original = { ...account };
+    mocks.set.mockRejectedValue(new Error('Redis unavailable'));
+    const response = await PUT(request({ action: 'username', username: 'new-admin', currentPassword }));
+    expect(response.status).toBe(503);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(account).toEqual(original);
+    expect(mocks.transaction).toHaveBeenCalledWith('ROLLBACK');
+    expect(await verifyAdminToken(request())).toBe(true);
+  });
+
+  it.each([
+    { action: 'username', username: '   ', field: 'username' },
+    { action: 'password', newPassword: 'short', confirmPassword: 'short', field: 'newPassword' },
+    { action: 'password', newPassword: nextPassword, confirmPassword: 'does not match', field: 'confirmPassword' },
+  ])('rejects invalid $field before changing the account', async ({ field, ...body }) => {
+    const response = await PUT(request({ ...body, currentPassword }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects a session revoked between request authorization and the locked update', async () => {
+    const transaction = mocks.transaction.getMockImplementation()!;
+    mocks.transaction.mockImplementation(async (sql: string, values?: unknown[]) => sql.startsWith('SELECT')
+      ? { rows: [{ ...account, sessionVersion: 6 }] } : transaction(sql, values));
+    const response = await PUT(request({ action: 'sessions', currentPassword }));
+    expect(response.status).toBe(401);
+    expect(mocks.set).not.toHaveBeenCalled();
+    expect(account.sessionVersion).toBe(5);
+  });
+});

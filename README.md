@@ -57,7 +57,7 @@ node --env-file=.env.local scripts/migrate-super-admin.mjs
 node --env-file=.env.local scripts/migrate-super-admin.mjs --apply
 ```
 
-The first command previews the operation. The second applies `007-super-admin.sql`, copies the credentials into PostgreSQL, and preserves existing Redis sessions. Existing passkeys are copied with their original user handles. Supply their original `ADMIN_PASSKEY_ORIGIN`, or repeat `--passkey-origin <origin>` for multiple addresses. The migration refuses to overwrite a different existing account.
+The first command previews the operation. The second applies admin migrations `007` and `008`, copies the credentials into PostgreSQL, and preserves existing Redis sessions. Existing passkeys are copied with their original user handles. Supply their original `ADMIN_PASSKEY_ORIGIN`, or repeat `--passkey-origin <origin>` for multiple addresses. The migration refuses to overwrite a different existing account. Databases with an existing admin account need only unapplied schema migrations, including `008-super-admin-sessions.sql`.
 
 After verifying sign-in, remove the bootstrap username and password hash from the environment. Remove production copies only after deploying the migrated code. Runtime authentication reads PostgreSQL, and the next successful password login upgrades the migrated SHA-256 hash to salted Argon2id. Local and production share the admin account when they connect to the same database.
 
@@ -70,6 +70,8 @@ npm run dev
 ```
 
 Open [admin login](http://localhost:3000/admin/login) and sign in with the account migrated into PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
+
+Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Account changes require your current password. Saving a username or password refreshes your current session and signs out the others. Revoked sessions also stop receiving live admin chat updates.
 
 1. Open **Sources** and upload a CSV or Excel workbook (`.csv`, `.xlsx` or `.xls`) containing university information. CSV input should have a header row followed by data rows; Excel conversion processes sheets separately.
 2. Open [guest chat](http://localhost:3000/chat), fill in the form with fictional details, and ask about the uploaded information. Uni Desk saves a guest ID in your browser to load your conversations on later visits.
@@ -122,7 +124,7 @@ Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
 Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional education organization and copies the enabled Super Admin source catalog, lasts one hour, and can be extended to a maximum of four hours. End workspace hard-deletes its records and vector namespace. The confirmation also offers the option to open a new workspace.
 
-Apply workspace migrations `001` through `006` in `db/` in order. Existing databases need only unapplied migrations. Migration `003-workspace-preferences.sql` enables workspace model and student profile editing. Migration `004-workspace-conversation-model.sql` enables saved model overrides for individual chats. Migration `005-workspace-students.sql` enables multiple demo students. Migration `006-workspace-source-controls.sql` adds source status and identifies inherited sources. The admin migration command applies `007-super-admin.sql` separately. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
+Apply workspace migrations `001` through `006` in `db/` in order. Existing databases need only unapplied migrations. Migration `003-workspace-preferences.sql` enables workspace model and student profile editing. Migration `004-workspace-conversation-model.sql` enables saved model overrides for individual chats. Migration `005-workspace-students.sql` enables multiple demo students. Migration `006-workspace-source-controls.sql` adds source status and identifies inherited sources. The admin migration command applies `007` and `008` separately. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
 
 
 New guest sessions and education workspaces start with fictional student names and editable interests. Workspace interests reflect subjects in Discover Uni. Public chat expires after one hour, with extensions up to four hours from start. The platform console lists current demo sessions and shows a short guest ID next to duplicate names. Older public records keep their existing retention and are excluded from the active view.

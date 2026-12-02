@@ -118,10 +118,11 @@ export default function DeveloperGuide() {
           <details className={styles.disclosure}>
             <summary>Database and Education Workspace setup</summary>
             <div className={styles.detailBody}>
-              <p>Apply workspace migrations <code>001</code> through <code>006</code> in <code>db/</code> in order. Existing databases need only unapplied migrations. The one-time admin migration below applies <code>007-super-admin.sql</code> and copies the existing admin account and any enrolled passkeys.</p>
+              <p>Apply workspace migrations <code>001</code> through <code>006</code> in <code>db/</code> in order. The one-time admin migration below applies migrations <code>007</code> and <code>008</code> and copies the existing admin account and any enrolled passkeys. Existing admin accounts need only unapplied schema migrations.</p>
               <p>For bootstrap or migration, temporarily supply <code>ADMIN_USERNAME</code> and a SHA-256 <code>ADMIN_PASSWORD_HASH</code> in the private environment file. Preview the migration, then apply it:</p>
               <pre className={styles.codeBlock}><code>{'node --env-file=.env.local scripts/migrate-super-admin.mjs\nnode --env-file=.env.local scripts/migrate-super-admin.mjs --apply'}</code></pre>
               <p>For existing passkeys, supply their original <code>ADMIN_PASSKEY_ORIGIN</code> or repeat <code>--passkey-origin &lt;origin&gt;</code> for each address. After verifying sign-in, remove the bootstrap username and password hash from the environment. Password login upgrades the migrated hash to salted Argon2id. Local and production use the same account when they share PostgreSQL.</p>
+              <p>Super Admin Settings lets you change your username or password and sign out other sessions. Changes require your current password and refresh the current login. Session versions reject older tokens and stop private live updates after revocation.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
                 <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Optional server-side key for spreadsheet parsing in Sources and PDF parsing in workspace Staff View.</dd></div>

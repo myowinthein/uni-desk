@@ -10,7 +10,7 @@ import { createChannelSSE } from '@/lib/sse'
 const channel = 'synthetic:session:events'
 const activeRequests: AbortController[] = []
 
-function openStream(subscribe: () => Promise<unknown> = async () => undefined) {
+function openStream(subscribe: () => Promise<unknown> = async () => undefined, authorize?: () => Promise<boolean>) {
   const subscriber = Object.assign(new EventEmitter(), {
     subscribe: vi.fn(subscribe),
     unsubscribe: vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
@@ -20,7 +20,7 @@ function openStream(subscribe: () => Promise<unknown> = async () => undefined) {
   const abort = new AbortController()
   activeRequests.push(abort)
   const req = new NextRequest('http://localhost/api/synthetic/stream', { signal: abort.signal })
-  const response = createChannelSSE(channel, req)
+  const response = createChannelSSE(channel, req, authorize)
   return { subscriber, abort, response }
 }
 
@@ -35,6 +35,31 @@ afterEach(async () => {
 })
 
 describe('createChannelSSE', () => {
+  it('closes a revoked admin stream before delivering the next private update', async () => {
+    const authorize = vi.fn().mockResolvedValue(true)
+    const { subscriber, response } = openStream(undefined, authorize)
+    const reader = response.body!.getReader()
+    expect((await reader.read()).done).toBe(false)
+    authorize.mockResolvedValue(false)
+    subscriber.emit('message', channel, '{"private":"conversation"}')
+    expect(await reader.read()).toEqual({ value: undefined, done: true })
+    expect(authorize).toHaveBeenCalledTimes(2)
+    expect(subscriber.unsubscribe).toHaveBeenCalledOnce()
+    reader.releaseLock()
+  })
+
+  it('handles a client abort while an authorization check is in flight', async () => {
+    let finish!: (allowed: boolean) => void
+    const authorize = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve }))
+    const { abort, response } = openStream(undefined, authorize)
+    const reader = response.body!.getReader()
+    await vi.waitFor(() => expect(authorize).toHaveBeenCalledOnce())
+    abort.abort()
+    finish(true)
+    expect(await reader.read()).toEqual({ value: undefined, done: true })
+    reader.releaseLock()
+  })
+
   it('opens an idle subscription and delivers ordered SSE frames without caching or buffering', async () => {
     const { subscriber, response } = openStream()
     expect(mockCreateSubscriber).toHaveBeenCalledOnce()

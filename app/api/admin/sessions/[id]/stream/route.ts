@@ -12,5 +12,5 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
   const session = await getManagedGuestSession(params.id);
   if (session.expired) return new Response('Conversation expired', { status: 404 });
-  return createChannelSSE(sessionChannel(params.id), session.expiresAt ? requestUntil(req, session.expiresAt) : req);
+  return createChannelSSE(sessionChannel(params.id), session.expiresAt ? requestUntil(req, session.expiresAt) : req, () => verifyAdminToken(req));
 }

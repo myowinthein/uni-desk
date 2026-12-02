@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
       }).catch(() => null);
       if (!verified?.verified) return workspaceJson({ error: 'Could not verify the passkey.' }, 401);
       const changed = await advanceAdminPasskey(adminId, origin.origin, credential.id, credential.counter, verified.authenticationInfo.newCounter);
-      return changed ? issueAdminSession(request, username) : workspaceJson({ error: 'The passkey changed. Try signing in again.' }, 409);
+      return changed ? issueAdminSession(request, admin) : workspaceJson({ error: 'The passkey changed. Try signing in again.' }, 409);
     }
 
     if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
