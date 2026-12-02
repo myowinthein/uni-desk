@@ -433,6 +433,16 @@
   white-space: pre-wrap;
 }
 
+.workspace-inbox-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-3);
+  text-align: center;
+}
+
 .workspace-thread-empty {
   display: grid;
   justify-items: start;

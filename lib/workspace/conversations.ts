@@ -24,7 +24,7 @@ export async function createWorkspaceConversation(ownerId: string) {
        ORDER BY updated_at DESC LIMIT 1`,
       [ownerId],
     );
-    if (empty) return { ...empty, messageCount: 0, preview: null };
+    if (empty) return { ...empty, messageCount: 0, hasStudentMessage: false, preview: null };
     const count = await client.query<{ total: number }>(
       'SELECT count(*)::int AS total FROM workspace_conversation WHERE workspace_id = $1',
       [ownerId],
@@ -35,7 +35,7 @@ export async function createWorkspaceConversation(ownerId: string) {
        VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
       [randomUUID(), ownerId],
     );
-    return { ...conversation, geminiModel: null, messageCount: 0, preview: null };
+    return { ...conversation, geminiModel: null, messageCount: 0, hasStudentMessage: false, preview: null };
   });
 }
 
@@ -57,7 +57,17 @@ export async function getWorkspaceThread(ownerId: string, id: string): Promise<W
   );
   if (!thread) throw new WorkspaceError('Conversation not found.', 404);
   const { messages, geminiModel, ...conversation } = thread;
-  return { conversation: { ...conversation, geminiModel: isModel(geminiModel) ? geminiModel : null, messageCount: messages.length, preview: messages.at(-1)?.kind === 'summary' ? 'Conversation summary' : messages.at(-1)?.text ?? null }, messages };
+  const last = messages.at(-1);
+  return {
+    conversation: {
+      ...conversation,
+      geminiModel: isModel(geminiModel) ? geminiModel : null,
+      messageCount: messages.length,
+      hasStudentMessage: messages.some(({ role }) => role === 'guest'),
+      preview: last?.kind === 'summary' ? 'Conversation summary' : last?.text ?? null,
+    },
+    messages,
+  };
 }
 
 export async function setWorkspaceConversationModel(ownerId: string, id: string, model: ModelId | null) {

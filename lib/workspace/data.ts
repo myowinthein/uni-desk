@@ -20,9 +20,14 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
     pool.query<WorkspaceConversation>(
       `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
         to_jsonb(c)->>'gemini_model' AS "geminiModel",
-        (SELECT count(*)::int FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id) AS "messageCount",
+        history."messageCount", history."hasStudentMessage",
         (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
-       FROM workspace_conversation c WHERE workspace_id = $1 ORDER BY updated_at DESC`,
+       FROM workspace_conversation c
+       CROSS JOIN LATERAL (
+         SELECT count(*)::int AS "messageCount", COALESCE(bool_or(m.role = 'guest'), false) AS "hasStudentMessage"
+         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
+       ) history
+       WHERE c.workspace_id = $1 ORDER BY c.updated_at DESC`,
       [ownerId],
     ),
     listWorkspaceSources(ownerId),

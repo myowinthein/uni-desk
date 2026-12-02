@@ -49,7 +49,7 @@ export function ChatSidebar({
         </div>
         <div className="chat-sidebar-scroll">
           {loading && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading conversations…</p>}
-          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching conversations.' : 'Your chats will appear here.'}</p>}
+          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching conversations.' : staff ? 'No conversations yet.' : 'Your chats will appear here.'}</p>}
           <ul className="chat-sidebar-list">
             {matches.map(session => <li key={session.id}>
               <button type="button" className="sidebar-session-action chat-sidebar-item"

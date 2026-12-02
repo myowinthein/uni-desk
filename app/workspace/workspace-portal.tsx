@@ -27,6 +27,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import { UUID_RE } from '@/lib/uuid';
 import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
+import { isStaffConversation } from '@/lib/workspace/contracts';
 import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
@@ -288,7 +289,11 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     ...(scorecardAdded ? [COLLEGE_SCORECARD_QUESTION] : []),
   ];
   const [defaultChat, setDefaultChat] = useState<string | null>(null);
-  const selected = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
+  const allConversations = data?.conversations ?? [];
+  const conversations = staff ? allConversations.filter(isStaffConversation) : allConversations;
+  const preferredChat = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
+  const selected = staff && !conversations.some(({ id }) => id === preferredChat)
+    ? conversations[0]?.id ?? null : preferredChat;
   const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const chatLocks = useRef(new Set<string>());
@@ -319,14 +324,16 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       if (controller.signal.aborted) return;
       setData(latest);
       setError('');
-      setDefaultChat((id) => id ?? latest.conversations[0]?.id ?? null);
+      const available = staff ? latest.conversations.filter(isStaffConversation) : latest.conversations;
+      setDefaultChat((id) => (staff && !available.some((conversation) => conversation.id === id) ? null : id)
+        ?? available[0]?.id ?? null);
     } catch (error) {
       if (controller.signal.aborted) return;
       if (workspaceId && error instanceof WorkspaceRequestError && error.status === 404) router.replace('/admin');
       else if (!workspaceId && error instanceof WorkspaceRequestError && error.status === 401) router.replace('/workspace/start?expired=1');
       else setError('Could not refresh your workspace.');
     }
-  }, [router, workspaceId]);
+  }, [router, staff, workspaceId]);
 
   const acceptThread = useCallback((latest: WorkspaceThread) => {
     const id = latest.conversation.id;
@@ -492,10 +499,12 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     }
   }
 
-  const staffHref = href('chats', selected, true);
+  const staffChat = thread?.conversation ?? allConversations.find(({ id }) => id === selected);
+  const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
+  const staffHref = href('chats', staffChatId, true);
   const studentHref = href('chats', selected, false);
   const hasData = Boolean(data?.profile.displayName);
-  const sessions = (data?.conversations ?? []).map(({ id, title, mode, updatedAt, preview }) => ({
+  const sessions = conversations.map(({ id, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview, createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
   const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
@@ -538,7 +547,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
         onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
       {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
-      {data && section === 'chats' && (threadError
+      {data && section === 'chats' && (staff && !selected
+        ? <p className="workspace-inbox-empty">Student messages and staff requests will appear here.</p>
+        : threadError
         ? <section className="workspace-card"><p role="alert">{threadError}</p>
           <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
             pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
@@ -571,11 +582,11 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           {!metrics && !metricsError && <RouteLoading>Loading activity…</RouteLoading>}
           {metricsError && <p className="workspace-error" role="alert">Could not load workspace activity.</p>}
         </section>
-        {data.conversations.length > 0 && <section className="workspace-page-section">
+        {conversations.length > 0 && <section className="workspace-page-section">
           <div className="workspace-heading-row"><h2>Recent conversations</h2><Link href={staffHref}>Open inbox</Link></div>
           <div className="workspace-table" role="region" aria-label="Recent conversations" tabIndex={0}>
-            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Status</th><th scope="col">Last message</th></tr></thead>
-              <tbody>{data.conversations.slice(0, 5).map(conversation => <tr key={conversation.id}>
+            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Status</th><th scope="col">Last activity</th></tr></thead>
+              <tbody>{conversations.slice(0, 5).map(conversation => <tr key={conversation.id}>
                 <th scope="row"><Link href={href('chats', conversation.id)}>{conversation.title}</Link></th>
                 <td><span className="staff-status" data-mode={conversation.mode}>{statusLabel[conversation.mode]}</span></td>
                 <td><time dateTime={conversation.updatedAt}>{new Date(conversation.updatedAt).toLocaleString()}</time></td>
