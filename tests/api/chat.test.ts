@@ -205,7 +205,7 @@ describe('POST /api/chat — session title truncation', () => {
   })
 })
 
-it('keeps greetings and unrelated turns untitled and publishes a title after the first university reply', async () => {
+it('keeps small talk untitled and saves the title from the first university reply without a second Gemini call', async () => {
   const hello = 'Yo! 👋'
   const greeting = await POST(makeReq({ message: hello, sessionId: VALID_SESSION }))
   expect(greeting.status).toBe(200)
@@ -226,22 +226,22 @@ it('keeps greetings and unrelated turns untitled and publishes a title after the
   const question = 'How much is tuition at Bristol?'
   const title = 'Bristol tuition fees'
   const updates: string[] = []
+  let saveTitle!: () => void
+  const allowTitleSave = new Promise<void>(resolve => { saveTitle = resolve })
   redisMocks.eval.mockImplementation(async (_script, [key], args: string[]) => {
     if (key !== metaKey) return 0
     const [guest, timestamp, expected, next] = args
     if (guest !== metadata.guestId || timestamp !== metadata.createdAt || expected !== metadata.title) return 0
+    if (next === title) await allowTitleSave
     metadata.title = next
     updates.push(next)
     return 1
   })
-  let finishTitle!: (title: string) => void
-  const titleResult = new Promise<string>((resolve) => { finishTitle = resolve })
+  const generateContent = vi.fn()
   mockGetGenerativeModel.mockReturnValue({
-    startChat: () => ({ sendMessage: async () => groundedReply('Here are the fees.') }),
-    generateContent: async () => {
-      const result = await titleResult
-      return { response: { text: () => result } }
-    },
+    startChat: () => ({ sendMessage: async (message: string) =>
+      groundedReply(message === question ? `Here are the fees.\n<chat-title>${title}</chat-title>` : 'Here are the fees.') }),
+    generateContent,
   })
 
   const unrelated = 'What’s the weather today?'
@@ -255,7 +255,7 @@ it('keeps greetings and unrelated turns untitled and publishes a title after the
   expect(updates).toEqual([question])
   expect(waitUntil).toHaveBeenCalledOnce()
 
-  finishTitle(title)
+  saveTitle()
   await waitUntil.mock.calls[0][0]
   expect(updates).toEqual([question, title])
   expect(publishGuestTitleChange).toHaveBeenCalledTimes(2)
@@ -264,6 +264,7 @@ it('keeps greetings and unrelated turns untitled and publishes a title after the
   await POST(makeReq({ message: 'What about scholarships?', sessionId: VALID_SESSION }))
   expect(waitUntil).toHaveBeenCalledOnce()
   expect(metadata.title).toBe(title)
+  expect(generateContent).not.toHaveBeenCalled()
 })
 
 describe('POST /api/chat — stored conversation contract', () => {
@@ -481,13 +482,13 @@ describe('POST /api/chat — Gemini error handling', () => {
     expect(publishSessions).toHaveBeenCalledOnce()
   })
 
-  it('returns a quota-specific message when the error mentions quota without a 429 code', async () => {
+  it('retains a quota-specific message when the first model is rate-limited and its fallback is unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockGetGenerativeModel.mockReturnValue({
+    mockGetGenerativeModel.mockImplementation(({ model }: { model: string }) => ({
       startChat: vi.fn().mockReturnValue({
-        sendMessage: vi.fn().mockRejectedValue(new Error('quota exceeded for this project')),
+        sendMessage: vi.fn().mockRejectedValue(new Error(model === DEFAULT_MODEL ? 'quota exceeded for this project' : 'Gemini unavailable')),
       }),
-    })
+    }))
     const res = await POST(makeReq({ message: 'hello', sessionId: VALID_SESSION }))
     expect(res.status).toBe(503)
     const body = await res.json()
@@ -634,6 +635,7 @@ it('keeps a Cedarbridge follow-up on sample data and stores only cited sample re
   expect(mockGetGenerativeModel.mock.calls[0][0].tools).toBeUndefined()
   expect(mockGetGenerativeModel.mock.calls[0][0].systemInstruction).toContain('fictional university')
   const ai = vi.mocked(publishSession).mock.lastCall?.[1].messages.at(-1)
+  expect(ai?.text).toContain('These details come from the fictional Cedarbridge University sample.')
   expect(ai?.sources).toEqual([{
     kind: 'sample', id: 'S1', title: expect.stringContaining('Computer Science'),
     excerpt: expect.stringContaining('three years'),
@@ -692,7 +694,7 @@ it('retrieves a follow-up using its university context and publishes only claims
   expect(response.status).toBe(200)
   expect(mockQueryRelevantChunks).toHaveBeenCalledExactlyOnceWith(`${question}\n${topic}`)
   const evidence = [{ kind: 'excerpt', id: 'S1', title: 'admissions.xlsx · Courses · Excerpt 3', excerpt: workbookChunk.text }]
-  expect(JSON.parse(sendMessage.mock.calls[0][0])).toEqual({ question, evidence })
+  expect(JSON.parse(sendMessage.mock.calls[0][0])).toEqual({ question, earlierQuestion: topic, evidence })
   expect(mockGetGenerativeModel.mock.calls[0][0].systemInstruction).not.toContain(workbookChunk.text)
   const answer = 'The listed fee is £9,000. [S1]\n\nI couldn’t verify the application deadline from these sources.'
   expect(await response.json()).toEqual({ text: answer })
@@ -704,4 +706,16 @@ it('uses the unverified fallback when web search provides no supporting referenc
 
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ text: 'I couldn’t verify that from the available sources.' })
+})
+
+it('keeps the student’s question and reports when the web provider is unavailable', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const sendMessage = vi.fn().mockRejectedValue(Object.assign(new Error('Gemini quota exceeded'), { status: 429 }))
+  mockGetGenerativeModel.mockReturnValue({ startChat: () => ({ sendMessage }) })
+
+  const response = await POST(makeReq({ message: 'What is the university application deadline?', sessionId: VALID_SESSION }))
+
+  expect(response.status).toBe(503)
+  expect(await response.json()).toMatchObject({ code: 'AI_WEB_UNAVAILABLE', messageSaved: true })
+  expect(vi.mocked(publishSession).mock.lastCall?.[1].messages.map(({ role }) => role)).toEqual(['guest'])
 })

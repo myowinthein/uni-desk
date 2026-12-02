@@ -23,15 +23,18 @@ export const evidenceAnswerConfig: GenerationConfig = {
         },
       },
       missing: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+      title: { type: SchemaType.STRING },
     },
     required: ['status', 'claims'],
   },
 };
 
 export const NO_VERIFIED_DETAILS = 'I couldn’t verify that from the available sources.';
+export const CLARIFY_PROGRAM = 'Which university or program do you mean?';
+export const EDUCATION_ONLY = 'I can help with university programs, fees, scholarships, and admissions.';
 
-export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[]) {
-  let output: { status?: unknown; claims?: unknown; missing?: unknown } | null;
+export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[]): { text: string; sources: AnswerEvidence[]; title?: string } | null {
+  let output: { status?: unknown; claims?: unknown; missing?: unknown; title?: unknown } | null;
   try {
     output = JSON.parse(raw);
   } catch {
@@ -66,14 +69,18 @@ export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[]) {
       return { text: 'Cedarbridge is a fictional campus. Start a new chat to look up a real university.', sources };
     }
     return {
-      text: output.status === 'clarify' ? 'Which university or program do you mean?'
+      text: output.status === 'clarify' ? CLARIFY_PROGRAM
         : output.status === 'greeting' ? 'Hi! What would you like to know about universities or admissions?'
-        : output.status === 'off_topic' ? 'I can help with university programs, fees, scholarships, and admissions.' : unverified,
+        : output.status === 'off_topic' ? EDUCATION_ONLY : unverified,
       sources,
     };
   }
   const answer = lines.length === 1 ? lines[0] : lines.map(line => `- ${line}`).join('\n');
   const partial = output.status === 'partial' || missing.length > 0 || lines.length < output.claims.length;
   const omitted = missing.length ? unverified : 'I couldn’t verify the remaining details from these sources.';
-  return { text: partial ? `${answer}\n\n${omitted}` : answer, sources };
+  return {
+    text: partial ? `${answer}\n\n${omitted}` : answer,
+    sources,
+    ...(typeof output.title === 'string' ? { title: output.title } : {}),
+  };
 }

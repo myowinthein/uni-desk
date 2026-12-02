@@ -1,4 +1,5 @@
 import type { WorkspaceSheet } from './contracts';
+import { educationRetrievalContext, isEducationFollowUp, isEducationQuestion, recentEducationTopic, recentStudentQuestions, type PriorQuestion } from '@/lib/education-query';
 
 export const WORKSPACE_MAX_INSTITUTION_LENGTH = 160;
 
@@ -45,7 +46,7 @@ export function labelWorkspaceSheets(sheets: WorkspaceSheet[], assignment = ''):
 const questionWords = new Set([
   'about', 'across', 'and', 'any', 'are', 'between', 'can', 'college', 'colleges',
   'compare', 'could', 'course', 'courses', 'does', 'for', 'from', 'have', 'how',
-  'institution', 'institutions', 'list', 'many', 'offer', 'offers', 'programs',
+  'institution', 'institutions', 'list', 'long', 'many', 'much', 'offer', 'offers', 'programs',
   'provider', 'providers', 'school', 'schools', 'show', 'some', 'the', 'their',
   'there', 'these', 'this', 'universities', 'university', 'versus', 'what',
   'which', 'with', 'you',
@@ -62,7 +63,11 @@ export function workspaceInstitutionQuery(question: string, names: string[]) {
     const shortName = fullName
       .replace(/^(?:the )?(?:university|college|institute) of /, '')
       .replace(/ (?:university|college|institute)$/, '');
-    for (const alias of new Set([fullName, shortName])) {
+    const californiaCampus = fullName.match(/^university of california (.+)$/)?.[1];
+    const aliasesForName = californiaCampus
+      ? [fullName, shortName, californiaCampus, `uc ${californiaCampus}`, `uc${californiaCampus.split(' ').map(word => word[0]).join('')}`]
+      : [fullName, shortName];
+    for (const alias of new Set(aliasesForName)) {
       if (!alias || (alias !== fullName && alias.length < 4)) continue;
       const matches = aliases.get(alias) ?? new Set();
       matches.add(name);
@@ -81,4 +86,37 @@ export function workspaceInstitutionQuery(question: string, names: string[]) {
   const scope = institutions.size ? [...institutions] : compareAll ? names : [];
   const keywords = terms.split(/ +/).filter((word) => word.length >= 3 && !questionWords.has(word)).join(' ');
   return { institutions: scope, keywords };
+}
+
+type WorkspaceSearchQuery = ReturnType<typeof workspaceInstitutionQuery> & {
+  query: string;
+  followUp?: { kind: 'new_institution' | 'reference'; earlierQuestion: string };
+  needsClarification?: boolean;
+};
+
+export function workspaceSearchQuery(question: string, names: string[], prior: readonly PriorQuestion[]): WorkspaceSearchQuery {
+  const current = workspaceInstitutionQuery(question, names);
+  const isInstitutionSwitch = (text: string) => /^(?:(?:what|how) about|and)\s+/i.test(text.trim());
+  const recent = recentStudentQuestions(prior);
+  const topic = recentEducationTopic(recent);
+  if (current.institutions.length && !current.keywords && isInstitutionSwitch(question) && topic) {
+    return {
+      ...current, keywords: workspaceInstitutionQuery(topic, names).keywords, query: question,
+      followUp: { kind: 'new_institution', earlierQuestion: topic },
+    };
+  }
+
+  const { query } = educationRetrievalContext(question, prior);
+  if (query === question) return { ...current, query };
+  const combined = workspaceInstitutionQuery(query, names);
+  const previousScope = recent.map(text => ({ text, scope: workspaceInstitutionQuery(text, names) }))
+    .find(({ text, scope }) => scope.institutions.length
+      && (isEducationQuestion(text) || (!scope.keywords && isInstitutionSwitch(text))))?.scope;
+  const institutions = current.institutions.length ? current.institutions : previousScope?.institutions ?? combined.institutions;
+  const singularReference = isEducationFollowUp(question) && /\b(?:it|that|there|the other one)\b/i.test(question);
+  return {
+    ...combined, institutions, query,
+    ...(topic ? { followUp: { kind: 'reference', earlierQuestion: topic } } : {}),
+    needsClarification: !current.institutions.length && institutions.length > 1 && singularReference,
+  };
 }

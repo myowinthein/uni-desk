@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { workspacePool, workspaceTransaction } from './db';
-import { workspaceInstitutionQuery } from './institutions';
+import { workspaceSearchQuery } from './institutions';
+import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow } from './spreadsheet';
 import type { WorkspaceSheet, WorkspaceSource } from './contracts';
 import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
@@ -117,7 +118,7 @@ async function vectorMatches(workspaceId: string, question: string, institution?
   }
 }
 
-export async function searchWorkspaceRows(workspaceId: string, question: string) {
+export async function searchWorkspaceRows(workspaceId: string, question: string, prior: readonly PriorQuestion[] = []) {
   const { rows: catalog } = await workspacePool().query<{ institution: string }>(
     `SELECT DISTINCT ON (lower(institution)) institution
      FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) labels
@@ -125,11 +126,15 @@ export async function searchWorkspaceRows(workspaceId: string, question: string)
      ORDER BY lower(institution), institution`,
     [workspaceId],
   );
-  const { institutions, keywords } = workspaceInstitutionQuery(question, catalog.map(({ institution }) => institution));
+  const { institutions, keywords, query, followUp, needsClarification } = workspaceSearchQuery(
+    question, catalog.map(({ institution }) => institution), prior,
+  );
   const scoped = institutions.slice(0, 5);
+  const omittedInstitutions = institutions.slice(scoped.length);
+  if (needsClarification) return { rows: [], institutions: scoped, omittedInstitutions, needsClarification };
   const vectorIds = scoped.length && keywords
     ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, name)))).flat()
-    : scoped.length ? [] : await vectorMatches(workspaceId, question);
+    : scoped.length ? [] : await vectorMatches(workspaceId, query);
 
   const { rows } = await workspacePool().query<Evidence>(
     `WITH row_labels AS (
@@ -161,7 +166,7 @@ export async function searchWorkspaceRows(workspaceId: string, question: string)
     SELECT id, title, excerpt, institution FROM ranked
     ORDER BY position, matches DESC, vector_rank, row_number, id
     LIMIT 6`,
-    [workspaceId, scoped.length ? keywords : question, vectorIds, scoped.map((name) => name.toLowerCase())],
+    [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase())],
   );
-  return { rows, institutions: scoped, omittedInstitutions: institutions.slice(scoped.length) };
+  return { rows, institutions: scoped, omittedInstitutions, followUp };
 }

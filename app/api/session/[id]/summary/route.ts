@@ -7,6 +7,7 @@ import { verifyAdminToken } from '@/lib/admin-auth';
 import { checkGuestSession, getManagedGuestSession, sessionNotFound, UUID_RE } from '@/lib/guest-auth';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { CONVERSATION_SUMMARY_PROMPT } from '@/lib/prompts';
+import { isGeminiRateLimit } from '@/lib/gemini-errors';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   if (!UUID_RE.test(params.id)) {
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const modelsToTry = getModelsToTry(modelName, fallback);
 
   let summary: string | undefined;
+  let rateLimited = false;
   for (const tryModel of modelsToTry) {
     const model = genAI.getGenerativeModel({
       model: tryModel,
@@ -57,12 +59,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         summary = text;
         break;
       }
-    } catch {
-      // Try the next allowed model.
+    } catch (error) {
+      rateLimited ||= isGeminiRateLimit(error);
     }
   }
 
   if (summary === undefined) {
+    if (rateLimited) return NextResponse.json({ error: 'The AI has reached its request limit. Wait a moment and try again.' }, { status: 429 });
     console.error('Chat summary generation failed');
     return NextResponse.json({ error: 'Failed to generate summary, please try again' }, { status: 500 });
   }

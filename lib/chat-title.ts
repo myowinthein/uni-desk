@@ -25,3 +25,9 @@ export function openingChatTitle(message: string, limit: number) {
 export function educationChatTitle(message: string, limit: number) {
   return isEducationQuestion(message) ? openingChatTitle(message, limit) : undefined;
 }
+
+export function suggestedChatTitle(value: unknown, limit: number) {
+  if (typeof value !== 'string') return undefined;
+  const title = openingChatTitle(value.trim().replace(/^["“]|["”]$/g, ''), limit);
+  return title?.replace(/\s+…$/, '…');
+}

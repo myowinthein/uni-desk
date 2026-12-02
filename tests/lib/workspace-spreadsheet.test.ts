@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelWorkspaceSheets, workspaceInstitutionQuery } from '@/lib/workspace/institutions';
+import { labelWorkspaceSheets, workspaceInstitutionQuery, workspaceSearchQuery } from '@/lib/workspace/institutions';
 import { formatWorkspaceRow, parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 
 describe('workspace spreadsheet evidence', () => {
@@ -47,4 +47,26 @@ describe('workspace institution labels', () => {
     expect(new Set(scope.institutions)).toEqual(new Set(['University of Bath', 'University of York']));
     expect(scope.keywords).toBe('computer science');
   });
+});
+
+it('keeps the program when the student switches universities and resolves “there” to the latest one', () => {
+  const schools = ['University of Bristol', 'University of York'];
+  const opening = { role: 'guest', text: 'How long is BSc Computer Science at the University of York?' };
+  const pivot = { role: 'guest', text: 'What about Bristol?' };
+  const switched = workspaceSearchQuery(pivot.text, schools, [opening]);
+  const followUp = workspaceSearchQuery('Is the placement optional there?', schools, [opening, pivot]);
+
+  expect(switched.institutions).toEqual(['University of Bristol']);
+  expect(switched.keywords).toContain('bsc computer science');
+  expect(followUp.institutions).toEqual(['University of Bristol']);
+  expect(followUp.keywords).toContain('bsc computer science');
+  expect(followUp.keywords).toContain('placement');
+});
+
+it('asks which institution a singular follow-up means after a comparison', () => {
+  const schools = ['University of Bristol', 'University of York'];
+  const comparison = { role: 'guest', text: 'Compare Computer Science at Bristol and York.' };
+
+  expect(workspaceSearchQuery('How long is it?', schools, [comparison]).needsClarification).toBe(true);
+  expect(workspaceSearchQuery('What about Bristol?', schools, [comparison]).needsClarification).toBeUndefined();
 });

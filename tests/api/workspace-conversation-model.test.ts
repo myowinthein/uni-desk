@@ -52,7 +52,7 @@ it('rejects unsupported models and permits a deliberate reset to the workspace d
 it('uses the stored conversation model for replies and both summary actions without a client override', async () => {
   const answer = await post({ action: 'message', role: 'guest', requestId: id, text: 'What can I study?' });
   expect(answer.status).toBe(200);
-  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, 'What can I study?', messages, MODELS[1]);
+  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, 'What can I study?', messages, MODELS[1], false);
 
   expect((await post({ action: 'summarize' })).status).toBe(200);
   expect((await GET(new NextRequest(`${url}?summary=1`), params)).status).toBe(200);

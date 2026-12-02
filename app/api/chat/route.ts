@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { type Tool } from '@google/generative-ai';
+import { waitUntil } from '@vercel/functions';
 import {
   redis,
   SOURCES_KEY,
@@ -17,19 +18,20 @@ import { MAX_MESSAGE_LENGTH } from '@/lib/message-limits';
 import { getGuestAccess, sessionNotFound, signInAsGuest, UUID_RE } from '@/lib/guest-auth';
 import { saveTimedGuestMessages } from '@/lib/timed-guest-chat';
 import { platformGemini } from '@/lib/gemini-settings';
+import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
-import { demoAdmissionsPrompt, demoAnswerEvidence, mentionsDemoCampus } from '@/lib/demo-admissions';
+import { demoAdmissionsPrompt, demoAnswerEvidence, demoEvidenceNotice, mentionsDemoCampus } from '@/lib/demo-admissions';
 import { webAnswerSources } from '@/lib/answer-sources';
-import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle, isUntitledChat } from '@/lib/chat-title';
-import { educationRetrievalQuery } from '@/lib/education-query';
+import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle, isUntitledChat, suggestedChatTitle } from '@/lib/chat-title';
+import { educationRetrievalContext } from '@/lib/education-query';
 import { evidenceAnswerConfig, NO_VERIFIED_DETAILS, readEvidenceAnswer } from '@/lib/evidence-answer';
-import { refineChatTitle } from '@/lib/generate-chat-title';
 import { updateGuestChatTitle } from '@/lib/guest-chat-title';
 import type { AnswerEvidence, AnswerSource, SessionMessage, SessionMeta, SessionMode, SourceEntry } from '@/lib/types';
 import {
   PROMPT_LOCAL_DATA,
   PROMPT_EVIDENCE_FORMAT,
+  PROMPT_CHAT_TITLE,
   PROMPT_NO_LOCAL_DATA,
   PROMPT_GROUNDING_ONLY,
   PROMPT_GROUNDING_WITH_CONTEXT,
@@ -141,7 +143,7 @@ export async function POST(req: NextRequest) {
   }
 
   const openingTitle = educationChatTitle(message, GUEST_CHAT_TITLE_LIMIT);
-  const retrieval = educationRetrievalQuery(message, messages);
+  const { query: retrieval, earlierQuestion } = educationRetrievalContext(message, messages);
   const createdAt = metadata?.createdAt ?? new Date(now).toISOString();
   if (!metadata) {
     const device = Object.fromEntries(deviceFields.flatMap((key) => {
@@ -222,12 +224,16 @@ export async function POST(req: NextRequest) {
 
   const useGrounding = !sample && eduRelated && (!evidence.length || isContactQuery);
   const useEvidenceAnswer = !useGrounding && evidence.length > 0;
-  const systemInstruction = useGrounding
+  const answerInstruction = useGrounding
     ? evidence.length ? PROMPT_GROUNDING_WITH_CONTEXT : PROMPT_GROUNDING_ONLY
     : useEvidenceAnswer
       ? [PROMPT_LOCAL_DATA, sample ? demoAdmissionsPrompt() : '', PROMPT_EVIDENCE_FORMAT].filter(Boolean).join('\n\n')
       : PROMPT_NO_LOCAL_DATA;
-  const prompt = evidence.length ? JSON.stringify({ question: message, evidence }) : message;
+  const titleFormat = useEvidenceAnswer
+    ? 'Return it in the title field.'
+    : 'Put it on the final line inside <chat-title> and </chat-title>. Keep the answer before that line.';
+  const systemInstruction = titleToRefine ? `${answerInstruction}\n\n${PROMPT_CHAT_TITLE} ${titleFormat}` : answerInstruction;
+  const prompt = evidence.length ? JSON.stringify({ question: message, earlierQuestion, evidence }) : message;
 
   const modelName = isModel(model) ? model : gemini!.model;
   await redis.set(sessionModelKey(sessionId), modelName, ...(expiry ? [expiry] : []));
@@ -248,8 +254,9 @@ export async function POST(req: NextRequest) {
   const firstUser = geminiHistory.findIndex(({ role }) => role === 'user');
 
   let text: string | undefined;
+  let newTitle: string | undefined;
   let sources: AnswerSource[] = [];
-  let lastErr: unknown;
+  let rateLimited = false;
   let invalidEvidence = false;
   for (const tryModel of modelsToTry) {
     try {
@@ -269,26 +276,33 @@ export async function POST(req: NextRequest) {
           continue;
         }
         ({ text, sources } = checked);
+        if (sample && sources.length) text = `${text}\n\n${demoEvidenceNotice}`;
+        if (titleToRefine) newTitle = suggestedChatTitle(checked.title, GUEST_CHAT_TITLE_LIMIT);
       } else {
+        const titleLine = answer.match(/\n+\s*<chat-title>([^\r\n<>]+)<\/chat-title>\s*$/i);
         sources = useGrounding ? webAnswerSources(result.response.candidates?.[0]?.groundingMetadata) : [];
-        text = useGrounding && !sources.length ? NO_VERIFIED_DETAILS : answer;
+        const body = titleLine ? answer.slice(0, titleLine.index).trim() : answer;
+        const hasSupport = !useGrounding || sources.length > 0;
+        text = hasSupport ? body : NO_VERIFIED_DETAILS;
+        if (hasSupport && titleToRefine && titleLine) newTitle = suggestedChatTitle(titleLine[1], GUEST_CHAT_TITLE_LIMIT);
       }
       break;
-    } catch (err) {
-      lastErr = err;
+    } catch (error) {
+      rateLimited ||= isGeminiRateLimit(error);
     }
   }
 
   if (text === undefined && invalidEvidence) text = NO_VERIFIED_DETAILS;
   if (text === undefined) {
     console.error('Chat generation failed');
-    const isQuota = String(lastErr).includes('429') || String(lastErr).includes('quota');
-    const message = isQuota
-      ? 'Request limit reached. Please wait a moment and try again.'
-      : 'AI temporarily unavailable, please try again.';
+    const message = useGrounding
+      ? 'Web search is temporarily unavailable. Try again or check the university’s official admissions site.'
+      : rateLimited
+        ? 'Request limit reached. Please wait a moment and try again.'
+        : 'AI temporarily unavailable, please try again.';
     return NextResponse.json({
       error: message,
-      code: isQuota ? 'AI_RATE_LIMITED' : 'AI_UNAVAILABLE',
+      code: useGrounding ? 'AI_WEB_UNAVAILABLE' : rateLimited ? 'AI_RATE_LIMITED' : 'AI_UNAVAILABLE',
       messageSaved: true,
     }, { status: 503 });
   }
@@ -305,13 +319,11 @@ export async function POST(req: NextRequest) {
     await redis.set(sessionMessagesKey(sessionId), messages);
   }
   await Promise.all([publishSession(sessionId, { messages, mode: 'ai' }), publishSessions()]);
-  if (titleToRefine && gemini) {
+  if (titleToRefine && newTitle && newTitle !== titleToRefine) {
     const expected = { guestId, createdAt, title: titleToRefine };
-    refineChatTitle(guestId, message, GUEST_CHAT_TITLE_LIMIT, async (title) => {
-      if (title !== expected.title && await updateGuestChatTitle(sessionId, expected, title)) {
-        await Promise.all([publishGuestTitleChange(sessionId), publishSessions()]);
-      }
-    }, gemini);
+    waitUntil(updateGuestChatTitle(sessionId, expected, newTitle).then(async changed => {
+      if (changed) await Promise.all([publishGuestTitleChange(sessionId), publishSessions()]);
+    }).catch(() => {}));
   }
 
   return NextResponse.json({ text });

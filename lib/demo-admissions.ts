@@ -41,9 +41,11 @@ export function mentionsDemoCampus(message: string) {
 
 export function demoAdmissionsPrompt() {
   return `You answer questions about ${DEMO_CAMPUS}, a fictional university in a portfolio demo.
-Use only the supplied sample records. Label campus details as sample data and distinguish each program’s requirements.
+Use only the supplied sample records and distinguish each program’s requirements.
 Use outside_sample with no claims if the student asks about a real university in this sample chat.
-Use unavailable for details missing from the sample.`;
+The records list some intake months. They provide no application deadlines, tuition fees, or scholarships for any Cedarbridge program.
+For those missing details, use unavailable or partial and identify the missing detail without asking the student to repeat the university or program.`;
 }
 
+export const demoEvidenceNotice = 'These details come from the fictional Cedarbridge University sample.';
 export const demoAnswerEvidence = records.map(record => ({ kind: 'sample' as const, ...record }));

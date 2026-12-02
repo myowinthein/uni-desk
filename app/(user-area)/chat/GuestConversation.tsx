@@ -305,9 +305,11 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       if (savedByApi || hasSavedTurn(history)) {
         setPersistedSessionId(sessionId);
         retryTurn.current = null;
-        const unavailable = failure?.code === 'AI_RATE_LIMITED'
-          ? 'Your message was saved, but the AI reached its request limit.'
-          : 'Your message was saved, but the AI is temporarily unavailable.';
+        const unavailable = failure?.code === 'AI_WEB_UNAVAILABLE'
+          ? 'Your message was saved. Web search is temporarily unavailable. Try again or check the university’s official admissions site.'
+          : failure?.code === 'AI_RATE_LIMITED'
+            ? 'Your message was saved, but the AI reached its request limit.'
+            : 'Your message was saved, but the AI is temporarily unavailable.';
         setActionError(resp?.status === 503 && savedByApi ? unavailable : 'Your message was saved.');
         fetchSessions().catch(console.error);
         return;
