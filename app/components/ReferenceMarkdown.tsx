@@ -6,14 +6,17 @@ import remarkGfm from 'remark-gfm';
 import { isExternalReference } from '@/lib/reference-links';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 
-// All callers display an active conversation or its review/summary. Keep
-// external sources alongside that task; internal navigation stays in place.
-export const ReferenceMarkdown = memo(function ReferenceMarkdown({ children }: { children: string }) {
+// Keep external references alongside a conversation. Source previews display
+// extracted text without loading external images or following links.
+export const ReferenceMarkdown = memo(function ReferenceMarkdown({ children, sourcePreview = false }: {
+  children: string; sourcePreview?: boolean;
+}) {
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+    <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml={sourcePreview}
+      disallowedElements={sourcePreview ? ['a', 'img'] : undefined} unwrapDisallowed={sourcePreview} components={{
       table: ({ node: _node, ...props }) => (
         <div className="md-table-scroll" role="region" aria-label="Table" tabIndex={0}>
           <table {...props} />

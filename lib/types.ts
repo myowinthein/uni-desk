@@ -30,7 +30,7 @@ export interface SessionMessage {
   sources?: AnswerSource[];
 }
 
-export type AnswerEvidence = { kind: 'sample' | 'row' | 'excerpt'; id: string; title: string; excerpt: string; courseUrl?: string };
+export type AnswerEvidence = { kind: 'sample' | 'row' | 'excerpt' | 'page'; id: string; title: string; excerpt: string; courseUrl?: string };
 
 export type AnswerSource =
   | AnswerEvidence

@@ -19,12 +19,12 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
     searchWorkspaceRows(ownerId, question, prior, discovery), platformGemini(), workspaceModel(ownerId),
   ]);
   if (needsClarification) return { text: CLARIFY_PROGRAM, sources: [] };
-  const sources = matches.map(({ title, excerpt, institution }, index) => {
+  const sources = matches.map(({ title, excerpt, institution, page }, index) => {
     const courseField = excerpt.split(' · ').find((field) => field.startsWith(`${DISCOVER_UNI_COURSE_COLUMN}: `));
     const url = courseField?.slice(DISCOVER_UNI_COURSE_COLUMN.length + 2);
     const courseUrl = url && isDiscoverUniCourseUrl(url) ? url : undefined;
     const displayExcerpt = courseUrl ? excerpt.split(' · ').filter((field) => field !== courseField).join(' · ') : excerpt;
-    return { kind: 'row' as const, id: `S${index + 1}`, title, excerpt: displayExcerpt, institution, courseUrl };
+    return { kind: page ? 'page' as const : 'row' as const, id: `S${index + 1}`, title, excerpt: displayExcerpt, institution, courseUrl };
   });
   if (!sources.length && !discovery) {
     const text = institutions.length
@@ -40,7 +40,7 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
   const modelId = isModel(preference) ? preference : workspaceDefault ?? fallback;
   const systemInstruction = [
     PROMPT_LOCAL_DATA,
-    'Answer using only evidence uploaded to this workspace. Name the institution when a row identifies one.',
+    'Answer using only evidence uploaded to this workspace. Name the institution when the evidence identifies one.',
     'Cedarbridge University in the Cedarbridge sample is fictional. The Discover Uni sample is a snapshot; do not present it as a live course catalogue.',
     'When citing the U.S. College Scorecard, identify the figures as institution-wide and give the source release date shown in the evidence. Preserve the currency, cohort and measurement period. Compare only metrics with the same definition.',
     'The institutions field identifies the current scope. For new_institution, keep the exact program in earlierQuestion and answer recentDetail if supplied, otherwise answer earlierQuestion, for the newly named institution. For reference, answer the latest question using the exact program in earlierQuestion and the current institution.',

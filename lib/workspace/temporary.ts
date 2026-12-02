@@ -5,6 +5,7 @@ import { DISCOVER_UNI_INTERESTS } from './discover-uni';
 import { storeWorkspaceStarterSource } from './starter-source';
 import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
+import { clearWorkspacePdfBudget } from './pdf-budget';
 
 export const TEMPORARY_COOKIE = 'uni_desk_temporary';
 export const TEMPORARY_MAX_SECONDS = 4 * 60 * 60;
@@ -77,12 +78,14 @@ export async function extendTemporaryWorkspace(headers: Headers) {
 }
 
 export async function deleteTemporaryWorkspace(email: string) {
-  return deleteWorkspaceAccount(email, {
+  const result = await deleteWorkspaceAccount(email, {
     transaction: workspaceTransaction,
     vectorIndex: workspaceVectorIndex(5000),
     apply: true,
     temporaryOnly: true,
   });
+  if (result.applied) await clearWorkspacePdfBudget(email);
+  return result;
 }
 
 export async function cleanupTemporaryWorkspaces(limit = 10) {
@@ -103,7 +106,10 @@ export async function cleanupTemporaryWorkspaces(limit = 10) {
         apply: true,
         expiredOnly: true,
       });
-      if (result.applied) removed += 1;
+      if (result.applied) {
+        await clearWorkspacePdfBudget(email);
+        removed += 1;
+      }
     } catch {
       failed += 1;
     }

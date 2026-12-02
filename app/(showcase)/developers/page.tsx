@@ -43,13 +43,13 @@ export default function DeveloperGuide() {
           <ol className={styles.steps}>
             <li>
               <strong>Retrieve evidence.</strong> When an admin uploads a CSV or Excel file, Uni Desk indexes it in Upstash Vector so public chat can retrieve relevant excerpts.
-              Each education workspace searches its own rows using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
+              Education workspaces can also use LlamaParse to extract PDF pages. Each workspace searches its own source excerpts using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
             </li>
             <li>
               <strong>Generate and cite.</strong> Related follow-up questions can use an earlier university or program to find relevant evidence.
               The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
-              Spreadsheet claims include source references checked against the retrieved excerpts. Workspace citations identify the file, sheet, and row when available.
-              The public sample campus has its own fictional knowledge base. Education Workspace answers use only that workspace’s uploaded rows.
+              Source references are checked against the retrieved excerpts. Workspace citations identify the file and its PDF page or spreadsheet sheet and row when available.
+              The public sample campus has its own fictional knowledge base. Education Workspace answers use only that workspace’s sources.
             </li>
             <li>
               <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
@@ -71,7 +71,7 @@ export default function DeveloperGuide() {
         <h2 id="stack-title">Tech stack</h2>
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
-          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, and SheetJS for Excel.</dd></div>
+          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, SheetJS for Excel, and optional LlamaParse for PDFs.</dd></div>
           <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
@@ -121,6 +121,7 @@ export default function DeveloperGuide() {
               <p>Apply the SQL files in <code>db/</code> in order. Existing databases need only unapplied migrations. Migration <code>004-workspace-conversation-model.sql</code> saves model overrides for individual chats.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
+                <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Optional server-side key that enables PDF uploads in workspace Staff View.</dd></div>
                 <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
               </dl>
             </div>

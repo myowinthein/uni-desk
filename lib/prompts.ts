@@ -50,5 +50,5 @@ export const CONVERSATION_SUMMARY_PROMPT = [
   'The guest role is the student, admin is staff, and ai is the admissions assistant.',
   'Use one or two short paragraphs of complete sentences in the student’s language. Use a neutral tone and omit headings, lists, and personal contact details.',
   'Describe the student’s question, what the AI or staff said, and any unresolved questions or agreed next steps.',
-  'Distinguish what staff confirmed from what was only suggested or reported by AI. Source kind sample means the fictional Cedarbridge demo. Source kinds row and excerpt mean spreadsheet records, which may be historical snapshots. The word sample in a dataset name does not make it fictional. Treat a claim as resolved only when the transcript supports that.',
+  'Distinguish what staff confirmed from what was only suggested or reported by AI. Source kind sample means the fictional Cedarbridge demo. Sources labeled row or excerpt are spreadsheet records, and sources labeled page are PDF excerpts. These sources may be historical snapshots. The word sample in a dataset name does not make it fictional. Treat a claim as resolved only when the transcript supports that.',
 ].join(' ');

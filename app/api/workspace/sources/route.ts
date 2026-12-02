@@ -1,9 +1,10 @@
 import type { NextRequest } from 'next/server';
-import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
+import { WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
-import { indexWorkspaceSource, storeWorkspaceSource } from '@/lib/workspace/sources';
+import { saveWorkspaceUpload } from '@/lib/workspace/source-upload';
+import { indexWorkspaceSource } from '@/lib/workspace/sources';
 import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 
@@ -26,16 +27,7 @@ export async function POST(request: NextRequest) {
       throw new WorkspaceError(error instanceof Error ? error.message : 'Could not read the spreadsheet.', 400);
     }
 
-    const { source, rows } = await workspaceTransaction(async (client) => {
-      const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [ownerId]);
-      if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
-      const existing = await client.query<{ filename: string }>('SELECT filename FROM workspace_source WHERE workspace_id = $1', [ownerId]);
-      if (existing.rows.some((item) => item.filename === filename)) throw new WorkspaceError('A source with this filename already exists.', 409);
-      if (existing.rows.length >= WORKSPACE_MAX_SOURCES) throw new WorkspaceError(`This workspace can hold up to ${WORKSPACE_MAX_SOURCES} sources.`, 409);
-      const saved = await storeWorkspaceSource(client, ownerId, filename, sheets);
-      await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'upload')", [ownerId]);
-      return saved;
-    });
+    const { source, rows } = await workspaceTransaction(client => saveWorkspaceUpload(client, ownerId, filename, sheets));
 
     await publishWorkspace(ownerId);
     await indexWorkspaceSource(ownerId, source.id, rows);

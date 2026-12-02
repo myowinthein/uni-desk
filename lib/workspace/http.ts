@@ -56,7 +56,7 @@ export async function workspaceBody(request: NextRequest, maxBytes = 24_000) {
   }
 }
 
-const supportRoutes = /^\/api\/workspace(?:\/(?:stream|model|metrics|students|conversations\/[a-f0-9-]+|sources(?:\/[a-f0-9-]+)?))?$/i;
+const supportRoutes = /^\/api\/workspace(?:\/(?:stream|model|metrics|students|conversations\/[a-f0-9-]+|sources(?:\/(?:pdf|[a-f0-9-]+))?))?$/i;
 
 export async function withWorkspace(
   request: NextRequest,

@@ -51,6 +51,7 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
     studentLimit: additionalStudents === null ? 1 : WORKSPACE_MAX_STUDENTS,
     lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
     conversations: conversations.rows, sources,
+    pdfUploadsEnabled: Boolean(process.env.LLAMA_CLOUD_API_KEY),
   };
 }
 

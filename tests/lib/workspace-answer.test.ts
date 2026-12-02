@@ -51,3 +51,21 @@ it('keeps sourced figures and identifies the missing institution in a partial co
   expect(response.text).toBe('Bristol lists tuition at £9,000. [S1]\n\nI couldn’t verify York University tuition from these sources.');
   expect(response.sources).toMatchObject([{ id: 'S1', title: 'Bristol University · fees.csv · Row 2' }]);
 });
+
+it('attaches the PDF page used to answer a deadline question', async () => {
+  searchRows.mockResolvedValue({
+    institutions: ['Northbridge Institute'], omittedInstitutions: [],
+    rows: [
+      { title: 'Prospectus.pdf · Page 1', excerpt: 'Annual tuition: GBP 18,500', institution: 'Northbridge Institute', page: true },
+      { title: 'Prospectus.pdf · Page 2', excerpt: 'Scholarships close 30 April 2027.', institution: 'Northbridge Institute', page: true },
+    ],
+  });
+  generate.mockResolvedValue({ response: { text: () => JSON.stringify({
+    status: 'answered', claims: [{ text: 'The scholarship deadline is 30 April 2027.', sourceIds: ['S2'] }],
+  }) } });
+
+  const answer = await generateWorkspaceAnswer(owner, 'When is the Northbridge Institute scholarship deadline?', []);
+
+  expect(answer.text).toContain('30 April 2027. [S2]');
+  expect(answer.sources).toMatchObject([{ kind: 'page', title: 'Prospectus.pdf · Page 2' }]);
+});

@@ -7,7 +7,8 @@ import { formatWorkspaceRow } from './spreadsheet';
 import type { WorkspaceSheet, WorkspaceSource } from './contracts';
 import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
 
-type Evidence = { id: string; title: string; excerpt: string; institution: string | null };
+type Evidence = { id: string; title: string; excerpt: string; institution: string | null; page: boolean };
+const pdfSource = "lower(right(s.filename, 4)) = '.pdf'";
 
 function institutionKey(name: string) {
   return createHash('sha256').update(name.toLowerCase()).digest('hex');
@@ -29,6 +30,7 @@ const institutionRows = `
 export async function listWorkspaceSources(workspaceId: string) {
   const { rows } = await workspacePool().query<WorkspaceSource>(
     `SELECT id, filename, row_count AS "rowCount", created_at AS "createdAt",
+       CASE WHEN ${pdfSource} THEN jsonb_array_length(s.sheets) END AS "pageCount",
        ARRAY(SELECT min(institution) AS name FROM (${institutionRows}) labels
          WHERE institution <> '' GROUP BY lower(institution) ORDER BY name) AS institutions
      FROM workspace_source s WHERE workspace_id = $1 ORDER BY created_at DESC`,
@@ -150,7 +152,8 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
       HAVING count(*) = 1
     ), candidates AS (
       SELECT r.id, concat_ws(' · ', labels.institution, s.filename, nullif(r.sheet, ''),
-        'Row ' || r.row_number) AS title, left(r.excerpt, 1200) AS excerpt, labels.institution,
+        CASE WHEN NOT (${pdfSource}) THEN 'Row ' || r.row_number END) AS title,
+        left(r.excerpt, 1200) AS excerpt, labels.institution, (${pdfSource}) AS page,
         rank.matches, array_position($3::text[], r.id::text) AS vector_rank, r.row_number
       FROM workspace_source_row r
       JOIN workspace_source s ON (s.workspace_id, s.id) = (r.workspace_id, r.source_id)
@@ -168,7 +171,7 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
         ORDER BY matches DESC, vector_rank, row_number, id) AS position
       FROM candidates
     )
-    SELECT id, title, excerpt, institution FROM ranked
+    SELECT id, title, excerpt, institution, page FROM ranked
     ORDER BY position, matches DESC, vector_rank, row_number, id
     LIMIT $5`,
     [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase()), discovery ? 12 : 6],
