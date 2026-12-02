@@ -32,7 +32,7 @@ it('retrieves both institutions from the preceding question and supports an ambi
 
   const response = await generateWorkspaceAnswer(owner, question, messages);
 
-  expect(searchRows).toHaveBeenCalledExactlyOnceWith(owner, question, [messages[0]]);
+  expect(searchRows).toHaveBeenCalledExactlyOnceWith(owner, question, [messages[0]], false);
   expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [] });
 });
 

@@ -70,3 +70,14 @@ it('asks which institution a singular follow-up means after a comparison', () =>
   expect(workspaceSearchQuery('How long is it?', schools, [comparison]).needsClarification).toBe(true);
   expect(workspaceSearchQuery('What about Bristol?', schools, [comparison]).needsClarification).toBeUndefined();
 });
+
+it('keeps the latest placement question when a student switches university', () => {
+  const schools = ['University of Bath', 'University of Bristol'];
+  const earlierQuestion = 'How long is BSc Economics at Bath?';
+  const recentDetail = 'Does that course have an optional placement year?';
+  const prior = [earlierQuestion, recentDetail].map(text => ({ role: 'guest', text }));
+  expect(workspaceSearchQuery(recentDetail, schools, prior.slice(0, 1)).institutions).toEqual(['University of Bath']);
+  expect(workspaceSearchQuery('What about Bristol?', schools, prior).followUp).toEqual({
+    kind: 'new_institution', earlierQuestion, recentDetail,
+  });
+});

@@ -25,6 +25,7 @@ import { demoAdmissionsPrompt, demoAnswerEvidence, demoEvidenceNotice, mentionsD
 import { webAnswerSources } from '@/lib/answer-sources';
 import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle, isUntitledChat, suggestedChatTitle } from '@/lib/chat-title';
 import { educationRetrievalContext } from '@/lib/education-query';
+import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
 import { evidenceAnswerConfig, NO_VERIFIED_DETAILS, readEvidenceAnswer } from '@/lib/evidence-answer';
 import { updateGuestChatTitle } from '@/lib/guest-chat-title';
 import type { AnswerEvidence, AnswerSource, SessionMessage, SessionMeta, SessionMode, SourceEntry } from '@/lib/types';
@@ -142,6 +143,7 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
   }
 
+  const discovery = isCourseDiscovery(message, messages);
   const openingTitle = educationChatTitle(message, GUEST_CHAT_TITLE_LIMIT);
   const { query: retrieval, earlierQuestion } = educationRetrievalContext(message, messages);
   const createdAt = metadata?.createdAt ?? new Date(now).toISOString();
@@ -209,20 +211,14 @@ export async function POST(req: NextRequest) {
 
   const evidence = sample ? demoAnswerEvidence : await evidencePromise;
 
-  // Check recent guest messages too so follow-up questions ("can you search online?")
-  // inherit the education topic context from earlier in the session.
-  const recentContext = messages
-    .filter((m) => m.role === 'guest')
-    .slice(-4)
-    .map((m) => m.text)
-    .join(' ');
-  const eduRelated = isEducationRelated(message + ' ' + recentContext);
+  // Only a recognized follow-up inherits the prior education topic.
+  const eduRelated = isEducationRelated(message) || Boolean(earlierQuestion && isEducationRelated(earlierQuestion));
 
   // Contact queries can enable grounding even with local chunks;
   // the education topic gate still applies.
   const isContactQuery = /\b(email|e-mail|phone|telephone|hotline|website|homepage|web address|contact)\b/i.test(message);
 
-  const useGrounding = !sample && eduRelated && (!evidence.length || isContactQuery);
+  const useGrounding = !discovery && !sample && eduRelated && (!evidence.length || isContactQuery);
   const useEvidenceAnswer = !useGrounding && evidence.length > 0;
   const answerInstruction = useGrounding
     ? evidence.length ? PROMPT_GROUNDING_WITH_CONTEXT : PROMPT_GROUNDING_ONLY
@@ -233,7 +229,9 @@ export async function POST(req: NextRequest) {
     ? 'Return it in the title field.'
     : 'Put it on the final line inside <chat-title> and </chat-title>. Keep the answer before that line.';
   const systemInstruction = titleToRefine ? `${answerInstruction}\n\n${PROMPT_CHAT_TITLE} ${titleFormat}` : answerInstruction;
-  const prompt = evidence.length ? JSON.stringify({ question: message, earlierQuestion, evidence }) : message;
+  const prompt = discovery
+    ? JSON.stringify({ question: message, courseCards: discoveryCards(evidence) })
+    : evidence.length ? JSON.stringify({ question: message, earlierQuestion, evidence }) : message;
 
   const modelName = isModel(model) ? model : gemini!.model;
   await redis.set(sessionModelKey(sessionId), modelName, ...(expiry ? [expiry] : []));
@@ -262,22 +260,24 @@ export async function POST(req: NextRequest) {
     try {
       const geminiModel = gemini!.client!.getGenerativeModel({
         model: tryModel,
-        systemInstruction,
+        systemInstruction: discovery ? DISCOVERY_PROMPT : systemInstruction,
         ...(useGrounding ? { tools: [googleSearchTool] } : {}),
-        ...(useEvidenceAnswer ? { generationConfig: evidenceAnswerConfig } : {}),
+        ...(discovery || useEvidenceAnswer ? { generationConfig: discovery ? discoveryConfig : evidenceAnswerConfig } : {}),
       });
       const chat = geminiModel.startChat({ history: firstUser < 0 ? [] : geminiHistory.slice(firstUser) });
       const result = await chat.sendMessage(prompt);
       const answer = result.response.text();
-      if (useEvidenceAnswer) {
-        const checked = readEvidenceAnswer(answer, evidence);
+      if (discovery || useEvidenceAnswer) {
+        const checked = discovery
+          ? readDiscoveryAnswer(answer, evidence, message, messages.slice(0, -1))
+          : readEvidenceAnswer(answer, evidence);
         if (!checked) {
           invalidEvidence = true;
           continue;
         }
         ({ text, sources } = checked);
         if (sample && sources.length) text = `${text}\n\n${demoEvidenceNotice}`;
-        if (titleToRefine) newTitle = suggestedChatTitle(checked.title, GUEST_CHAT_TITLE_LIMIT);
+        if (titleToRefine && 'title' in checked) newTitle = suggestedChatTitle(checked.title, GUEST_CHAT_TITLE_LIMIT);
       } else {
         const titleLine = answer.match(/\n+\s*<chat-title>([^\r\n<>]+)<\/chat-title>\s*$/i);
         sources = useGrounding ? webAnswerSources(result.response.candidates?.[0]?.groundingMetadata) : [];
@@ -292,6 +292,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (text === undefined && discovery) text = readDiscoveryAnswer('{}', evidence, message, messages.slice(0, -1))!.text;
   if (text === undefined && invalidEvidence) text = NO_VERIFIED_DETAILS;
   if (text === undefined) {
     console.error('Chat generation failed');

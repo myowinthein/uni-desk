@@ -8,6 +8,8 @@ const references = [
   /^can you (?:look (?:it|that) up|search online)$/i,
   /^(?:what|how) about (?:it|that|(?:that|this|the) (?:course|program(?:me)?|university)|the other one)$/i,
   /^(?:does|do) (?:it|that|they|both) (?:offer scholarships|have (?:an intake|an application deadline))$/i,
+  /^does (?:it|that (?:course|program(?:me)?)) (?:have|offer) (?:an? )?(?:optional |compulsory )?placement(?: year)?$/i,
+  /^(?:what|which) (?:is|are) .{1,80} (?:for|on) (?:it|that (?:course|program(?:me)?))$/i,
   /^is (?:a |the )?(?:placement(?: year)?|year abroad) (?:optional|compulsory|required|available)(?: there)?$/i,
   /^what do i need to apply$/i,
   /^what(?: is|'s) (?:the )?(?:application deadline|closing date)(?: for (?:it|the next intake))?$/i,

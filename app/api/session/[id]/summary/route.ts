@@ -8,6 +8,7 @@ import { checkGuestSession, getManagedGuestSession, sessionNotFound, UUID_RE } f
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { CONVERSATION_SUMMARY_PROMPT } from '@/lib/prompts';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
+import { conversationSummaryTranscript } from '@/lib/conversation-summary';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   if (!UUID_RE.test(params.id)) {
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (limited) return limited;
   }
 
-  const transcript = JSON.stringify(messages.map(({ role, text }) => ({ role, text })));
+  const transcript = conversationSummaryTranscript(messages);
 
   const storedModel = await redis.get<string>(sessionModelKey(params.id));
   const preferred = req.nextUrl.searchParams.get('model');

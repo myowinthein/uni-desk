@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { workspacePool, workspaceTransaction } from './db';
-import { workspaceSearchQuery } from './institutions';
+import { workspaceInstitutionQuery, workspaceSearchQuery } from './institutions';
 import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow } from './spreadsheet';
 import type { WorkspaceSheet, WorkspaceSource } from './contracts';
@@ -118,7 +118,7 @@ async function vectorMatches(workspaceId: string, question: string, institution?
   }
 }
 
-export async function searchWorkspaceRows(workspaceId: string, question: string, prior: readonly PriorQuestion[] = []) {
+export async function searchWorkspaceRows(workspaceId: string, question: string, prior: readonly PriorQuestion[] = [], discovery = false) {
   const { rows: catalog } = await workspacePool().query<{ institution: string }>(
     `SELECT DISTINCT ON (lower(institution)) institution
      FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) labels
@@ -126,11 +126,16 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
      ORDER BY lower(institution), institution`,
     [workspaceId],
   );
+  const names = catalog.map(({ institution }) => institution);
+  const conversationQuery = discovery ? [question, ...prior.filter(turn => turn.role === 'guest').slice(-2).map(turn => turn.text)].join('\n') : question;
+  const researchTerms = discovery ? discoveryResearchTerms(conversationQuery) : '';
   const { institutions, keywords, query, followUp, needsClarification } = workspaceSearchQuery(
-    question, catalog.map(({ institution }) => institution), prior,
+    researchTerms ? `${conversationQuery}\n${researchTerms}` : conversationQuery, names, prior,
   );
-  const scoped = institutions.slice(0, 5);
-  const omittedInstitutions = institutions.slice(scoped.length);
+  const current = discovery ? workspaceInstitutionQuery(question, names).institutions : [];
+  const selected = current.length ? current : institutions;
+  const scoped = selected.slice(0, 5);
+  const omittedInstitutions = selected.slice(scoped.length);
   if (needsClarification) return { rows: [], institutions: scoped, omittedInstitutions, needsClarification };
   const vectorIds = scoped.length && keywords
     ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, name)))).flat()
@@ -165,8 +170,18 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
     )
     SELECT id, title, excerpt, institution FROM ranked
     ORDER BY position, matches DESC, vector_rank, row_number, id
-    LIMIT 6`,
-    [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase())],
+    LIMIT $5`,
+    [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase()), discovery ? 12 : 6],
   );
   return { rows, institutions: scoped, omittedInstitutions, followUp };
+}
+
+function discoveryResearchTerms(text: string) {
+  return [
+    /\b(?:maths|numbers|patterns|datasets?)\b/i.test(text) ? 'mathematics economics' : '',
+    /\b(?:software|coding|puzzles)\b/i.test(text) ? 'computer science' : '',
+    /\b(?:business(?:es)?|finance|decisions)\b/i.test(text) ? 'economics psychology' : '',
+    /\b(?:drawing|creative|sketching)\b/i.test(text) ? 'design' : '',
+    /\b(?:work experience|placement)\b/i.test(text) ? 'placement' : '',
+  ].filter(Boolean).join(' ');
 }

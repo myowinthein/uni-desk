@@ -90,7 +90,7 @@ export function workspaceInstitutionQuery(question: string, names: string[]) {
 
 type WorkspaceSearchQuery = ReturnType<typeof workspaceInstitutionQuery> & {
   query: string;
-  followUp?: { kind: 'new_institution' | 'reference'; earlierQuestion: string };
+  followUp?: { kind: 'new_institution' | 'reference'; earlierQuestion: string; recentDetail?: string };
   needsClarification?: boolean;
 };
 
@@ -100,9 +100,10 @@ export function workspaceSearchQuery(question: string, names: string[], prior: r
   const recent = recentStudentQuestions(prior);
   const topic = recentEducationTopic(recent);
   if (current.institutions.length && !current.keywords && isInstitutionSwitch(question) && topic) {
+    const recentDetail = recent.slice(0, recent.indexOf(topic)).find(isEducationFollowUp);
     return {
       ...current, keywords: workspaceInstitutionQuery(topic, names).keywords, query: question,
-      followUp: { kind: 'new_institution', earlierQuestion: topic },
+      followUp: { kind: 'new_institution', earlierQuestion: topic, recentDetail },
     };
   }
 
