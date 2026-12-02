@@ -716,12 +716,18 @@
 .workspace-session { font-size: .8125rem; }
 .workspace-session .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
 .workspace-countdown { font-variant-numeric: tabular-nums; }
+.workspace-countdown-icon { display: inline-grid; flex: none; place-items: center; width: 1rem; height: 1rem; }
+.workspace-countdown-label { display: inline-grid; min-inline-size: 14ch; white-space: nowrap; }
+.workspace-countdown-label > span { grid-area: 1 / 1; }
+.workspace-countdown-label[data-extending="true"] .workspace-countdown-time,
+.workspace-countdown-label[data-extending="false"] .workspace-countdown-progress,
+.workspace-countdown .desk-nav-disclosure-toggle[aria-disabled="true"] > svg { visibility: hidden; }
 .workspace-countdown-short { display: none; }
 .workspace-countdown-error { color: var(--danger); }
 .workspace-countdown .workspace-error { margin-top: .375rem; }
-.workspace-countdown .desk-nav-menu-action:has(.button-progress) { color: var(--text-2); }
 @media (width <= 26rem) {
   .workspace-countdown .desk-nav-disclosure-toggle { gap: .25rem; padding-inline: .375rem; }
+  .workspace-countdown-label { min-inline-size: 0; }
   .workspace-countdown-full { display: none; }
   .workspace-countdown-short { display: inline; }
 }

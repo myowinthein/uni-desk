@@ -2,7 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-const ToastContext = createContext<((message: string) => void) | null>(null);
+type ToastTone = 'success' | 'error';
+type ShowToast = (message: string, tone?: ToastTone) => () => void;
+
+const ToastContext = createContext<ShowToast | null>(null);
 const nextPageToastKey = 'uni-desk:next-page-toast';
 
 export function showToastOnNextPage(message: string) {
@@ -14,12 +17,14 @@ export function showToastOnNextPage(message: string) {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ id: number; message: string }>();
+  const [toast, setToast] = useState<{ id: number; message: string; tone: ToastTone }>();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const nextId = useRef(0);
-  const showToast = useCallback((message: string) => {
-    setToast({ id: ++nextId.current, message });
+  const showToast = useCallback<ShowToast>((message, tone = 'success') => {
+    const id = ++nextId.current;
+    setToast({ id, message, tone });
+    return () => setToast(current => current?.id === id ? undefined : current);
   }, []);
 
   useEffect(() => {
@@ -51,17 +56,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      <div className={toast ? 'action-toast animate-fade-in' : 'action-toast'} data-visible={Boolean(toast)}
+      <div className={toast ? 'action-toast animate-fade-in' : 'action-toast'} data-visible={Boolean(toast)} data-tone={toast?.tone}
         onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
         onFocus={() => setFocused(true)} onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
         }}>
         {toast && <svg aria-hidden="true" className="action-toast-icon" width="18" height="18"
           viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m5 12 4 4L19 6" />
+          {toast.tone === 'error'
+            ? <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4m0 4h.01" />
+            : <path d="m5 12 4 4L19 6" />}
         </svg>}
-        <div role="status" aria-atomic="true">
-          {toast && <span key={toast.id}>{toast.message}</span>}
+        <div>
+          <div role="status" aria-atomic="true">
+            {toast?.tone === 'success' && <span key={toast.id}>{toast.message}</span>}
+          </div>
+          <div role="alert" aria-atomic="true">
+            {toast?.tone === 'error' && <span key={toast.id}>{toast.message}</span>}
+          </div>
         </div>
         {toast && <button type="button" className="action-toast-dismiss" aria-label="Dismiss notification" onClick={dismiss}>
           <span aria-hidden="true">×</span>

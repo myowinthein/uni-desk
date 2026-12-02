@@ -50,6 +50,8 @@ button[aria-disabled="true"] {
 }
 
 .action-toast-icon { flex: none; color: var(--success-text); }
+.action-toast[data-tone="error"] { border-color: var(--danger); }
+.action-toast[data-tone="error"] .action-toast-icon { color: var(--danger); }
 
 .action-toast-dismiss {
   display: grid;
@@ -1440,7 +1442,7 @@ a:where(:hover) {
   text-align: start;
 }
 .desk-nav-disclosure-toggle > svg { flex: none; }
-.desk-nav-disclosure-toggle:is(:hover, :active, [aria-expanded="true"]),
+.desk-nav-disclosure-toggle:not([aria-disabled="true"]):is(:hover, :active, [aria-expanded="true"]),
 .desk-nav-menu-action:not(:disabled):is(:hover, :active) { background: var(--bg-hover); color: var(--text); }
 .desk-nav-disclosure-panel {
   z-index: 30;
