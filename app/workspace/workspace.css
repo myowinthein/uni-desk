@@ -433,6 +433,31 @@
   white-space: pre-wrap;
 }
 
+.desk-student-switch {
+  max-width: min(11rem, 100%);
+  min-width: 0;
+}
+
+.desk-student-switch select {
+  width: 100%;
+  min-height: 40px;
+  padding: .375rem .5rem;
+  border: 1px solid var(--border-md);
+  border-radius: .5rem;
+  background-color: var(--bg);
+  color: var(--text);
+  font: 600 .875rem / 1.4 var(--font-sans), system-ui, sans-serif;
+  text-overflow: ellipsis;
+}
+
+.chat-sidebar-student {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: .75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workspace-inbox-empty {
   display: grid;
   flex: 1;

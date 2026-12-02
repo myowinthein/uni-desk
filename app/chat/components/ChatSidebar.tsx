@@ -12,7 +12,7 @@ const modeLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-type SidebarSession = SessionRow & { preview?: string | null };
+type SidebarSession = SessionRow & { preview?: string | null; studentName?: string };
 
 interface ChatSidebarProps {
   sessions: SidebarSession[];
@@ -31,8 +31,8 @@ export function ChatSidebar({
   sessions, sessionId, name, loading = false, creating = false, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-  const matches = sessions.filter(({ title, preview }) =>
-    !query.trim() || `${title} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = sessions.filter(({ title, preview, studentName }) =>
+    !query.trim() || `${title} ${studentName ?? ''} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <ConversationSidebar title={name ?? 'Chats'} home={home}>
       {(closeCompact) => <>
@@ -56,6 +56,7 @@ export function ChatSidebar({
                 aria-current={sessionId === session.id ? 'page' : undefined}
                 onClick={() => { closeCompact(); onSwitchSession(session.id); }}>
                 <strong>{session.title || 'New conversation'}</strong>
+                {session.studentName && <span className="chat-sidebar-student">{session.studentName}</span>}
                 {session.preview && <span className="chat-sidebar-preview">{session.preview}</span>}
                 <span className="chat-sidebar-meta">
                   <span className="chat-sidebar-mode" data-mode={session.mode}>

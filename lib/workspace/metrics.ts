@@ -1,5 +1,6 @@
 import type { DeskMetrics } from '@/app/components/DeskMetrics';
 import { workspacePool } from './db';
+import { listAdditionalStudents } from './students';
 
 const staffConversation = `(c.mode IN ('requested', 'human') OR EXISTS (
   SELECT 1 FROM workspace_message m
@@ -17,7 +18,7 @@ export function workspaceDirectory() {
 }
 
 export async function activeWorkspaceMetrics(ownerId?: string) {
-  const { rows: [metrics] } = await workspacePool().query<DeskMetrics>(
+  const [{ rows: [metrics] }, additional] = await Promise.all([workspacePool().query<DeskMetrics>(
     `WITH active AS (
        SELECT owner_id AS id FROM workspace_temporary_session
        WHERE expires_at > now() AND ($1::text IS NULL OR owner_id = $1)
@@ -30,6 +31,6 @@ export async function activeWorkspaceMetrics(ownerId?: string) {
        (SELECT count(*)::int FROM workspace_message m JOIN active a ON m.workspace_id = a.id WHERE m.role = 'ai' AND m.sources->>'kind' IS DISTINCT FROM 'summary') AS "aiReplies",
        (SELECT count(*)::int FROM workspace_activity e JOIN active a ON e.workspace_id = a.id WHERE e.kind = 'handoff') AS handoffs`,
     [ownerId ?? null],
-  );
-  return metrics;
+  ), ownerId ? listAdditionalStudents(ownerId) : null]);
+  return { ...metrics, people: metrics.people ? metrics.people + (additional?.length ?? 0) : 0 };
 }

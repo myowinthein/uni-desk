@@ -27,7 +27,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import { UUID_RE } from '@/lib/uuid';
 import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
-import { isStaffConversation } from '@/lib/workspace/contracts';
+import { isStaffConversation, PRIMARY_STUDENT_ID } from '@/lib/workspace/contracts';
 import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
@@ -64,8 +64,8 @@ function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConv
   ));
 }
 
-function WorkspaceChat({ thread, staff, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
-  thread: WorkspaceThread; staff: boolean; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
+function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
+  thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
 }) {
@@ -257,7 +257,7 @@ function WorkspaceChat({ thread, staff, starterQuestions, workspaceId, assistTok
           <article key={message.id} className={message.kind === 'summary' ? 'desk-saved-summary' : 'workspace-message'}
             data-role={message.kind ?? message.role}>
             {message.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
-              : <ChatMessageIdentity role={message.role} staffView />}
+              : <ChatMessageIdentity role={message.role} staffView guestLabel={studentName} />}
             {message.role === 'ai'
               ? <div className="md-body"><ReferenceMarkdown>{message.text}</ReferenceMarkdown></div>
               : <p className="workspace-message-body">{message.text}</p>}
@@ -290,10 +290,19 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   ];
   const [defaultChat, setDefaultChat] = useState<string | null>(null);
   const allConversations = data?.conversations ?? [];
-  const conversations = staff ? allConversations.filter(isStaffConversation) : allConversations;
+  const students = data?.students ?? [];
+  const studentById = new Map(students.map(student => [student.id, student]));
+  const studentParam = params.get('student');
+  const linkedConversation = allConversations.find(({ id }) => id === chatParam);
+  const student = (studentParam ? studentById.get(studentParam) : undefined)
+    ?? (linkedConversation ? studentById.get(linkedConversation.studentId) : undefined)
+    ?? students[0];
+  const conversations = staff
+    ? allConversations.filter(isStaffConversation)
+    : allConversations.filter(conversation => conversation.studentId === student?.id);
   const preferredChat = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
-  const selected = staff && !conversations.some(({ id }) => id === preferredChat)
-    ? conversations[0]?.id ?? null : preferredChat;
+  const selected = conversations.some(({ id }) => id === preferredChat) ? preferredChat : conversations[0]?.id ?? null;
+  const selectedStudentId = allConversations.find(({ id }) => id === selected)?.studentId;
   const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const chatLocks = useRef(new Set<string>());
@@ -448,10 +457,11 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     } finally { setAssisting(false); }
   }
 
-  function href(view: string, id = selected, asStaff = staff) {
+  function href(view: string, id = selected, asStaff = staff, studentId = student?.id) {
     const path = workspaceId ? '/admin/workspaces' : asStaff ? '/workspace/staff' : '/workspace';
     const search = new URLSearchParams({ view });
     if (workspaceId) search.set('workspace', workspaceId);
+    else if (studentId && studentId !== PRIMARY_STUDENT_ID) search.set('student', studentId);
     if (id) search.set('chat', id);
     return `${path}?${search}`;
   }
@@ -461,9 +471,14 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   }
 
 
+  function switchStudent(id: string) {
+    const conversation = allConversations.find(item => item.studentId === id);
+    window.history.replaceState(null, '', href(section, conversation?.id ?? null, false, id));
+  }
+
   async function newConversation(fromGuest = false) {
-    if (newChatLock.current) return;
-    const empty = !fromGuest && data?.conversations.find(conversation =>
+    if (newChatLock.current || !student) return;
+    const empty = !fromGuest && conversations.find(conversation =>
       conversation.mode !== 'ended' && conversation.messageCount === 0 && !chatLocks.current.has(conversation.id));
     if (empty) {
       acceptThread({ conversation: empty, messages: [] });
@@ -476,7 +491,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     setError('');
     try {
       const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation; copied?: boolean }>('/conversations', {
-        method: 'POST', body: { fromGuest },
+        method: 'POST', body: { fromGuest, studentId: student.id },
       });
       if (result.conversation) {
         const conversation = result.conversation;
@@ -502,10 +517,11 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const staffChat = thread?.conversation ?? allConversations.find(({ id }) => id === selected);
   const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
   const staffHref = href('chats', staffChatId, true);
-  const studentHref = href('chats', selected, false);
+  const studentHref = href('chats', selected, false, staff ? selectedStudentId ?? student?.id : student?.id);
   const hasData = Boolean(data?.profile.displayName);
-  const sessions = conversations.map(({ id, title, mode, updatedAt, preview }) => ({
-    id, title, mode, preview, createdAt: updatedAt, lastActiveAt: updatedAt,
+  const sessions = conversations.map(({ id, studentId, title, mode, updatedAt, preview }) => ({
+    id, title, mode, preview, studentName: staff ? studentById.get(studentId)?.name : undefined,
+    createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
   const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
     setData(current => current ? { ...current, lifetime } : current);
@@ -515,7 +531,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   return (
     <DeskShell staff={staff}
-      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected} name={staff ? data?.profile.displayName : data?.student.name}
+      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected} name={staff ? data?.profile.displayName : student?.name}
         loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
@@ -533,7 +549,14 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           ? { href: studentHref, label: 'Student view', accessibleLabel: 'Switch to student view' }
           : { href: staffHref, label: 'Staff view', accessibleLabel: 'Switch to staff view' }}
         sessionControl={sessionControl}
-        actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
+        actions={workspaceId ? <WorkspaceSwitcher selected={workspaceId} /> : !staff && student && students.length > 1 && (
+          <label className="desk-student-switch">
+            <span className="sr-only">Demo student</span>
+            <select value={student.id} disabled={Boolean(creating)} onChange={event => switchStudent(event.target.value)}>
+              {students.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+        )} />}
     >
       {workspaceId && <div className="desk-workspace-status">
         <p><strong>{data?.profile.displayName ?? 'Education Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
@@ -547,25 +570,26 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
         onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
       {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
-      {data && section === 'chats' && (staff && !selected
-        ? <p className="workspace-inbox-empty">Student messages and staff requests will appear here.</p>
+      {data && section === 'chats' && (!selected
+        ? <p className="workspace-inbox-empty">{staff ? 'Student messages and staff requests will appear here.' : 'Start a new chat for this student.'}</p>
         : threadError
         ? <section className="workspace-card"><p role="alert">{threadError}</p>
           <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
             pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
         : thread?.conversation.id === selected
           ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} starterQuestions={starterQuestions} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
-            staffHref={staffHref} state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
+            staffHref={staffHref} studentName={selectedStudentId ? studentById.get(selectedStudentId)?.name : undefined}
+            state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
             update={change => setChatStates(current => ({
               ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
             }))} onThread={acceptThread} onMode={acceptMode} />
-          : <RouteLoading>{selected ? 'Loading conversation…' : 'Choose a conversation.'}</RouteLoading>)}
-      {data && section === 'profile' && <WorkspacePage title="Student profile"
+          : <RouteLoading>Loading conversation…</RouteLoading>)}
+      {data && student && section === 'profile' && <WorkspacePage title="Student profile"
         description="Use fictional details. Staff can review this profile in the workspace." narrow>
-        <WorkspaceStudentProfile student={data.student} onSave={setData} />
+        <WorkspaceStudentProfile student={student} onSave={setData} />
         <section className="workspace-page-section workspace-card">
           <h2>Bring a guest chat</h2>
-          <p>Copy the latest public chat from this browser into your workspace.</p>
+          <p>Copy the latest public chat from this browser to this student’s chat history.</p>
           <PendingButton className="workspace-button" disabled={creating === 'new'} pending={creating === 'copy'}
             pendingLabel="Copying…" onClick={() => void newConversation(true)}>Copy latest guest chat</PendingButton>
         </section>
@@ -585,9 +609,10 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         {conversations.length > 0 && <section className="workspace-page-section">
           <div className="workspace-heading-row"><h2>Recent conversations</h2><Link href={staffHref}>Open inbox</Link></div>
           <div className="workspace-table" role="region" aria-label="Recent conversations" tabIndex={0}>
-            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Status</th><th scope="col">Last activity</th></tr></thead>
+            <table><thead><tr><th scope="col">Conversation</th><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Last activity</th></tr></thead>
               <tbody>{conversations.slice(0, 5).map(conversation => <tr key={conversation.id}>
                 <th scope="row"><Link href={href('chats', conversation.id)}>{conversation.title}</Link></th>
+                <td>{studentById.get(conversation.studentId)?.name}</td>
                 <td><span className="staff-status" data-mode={conversation.mode}>{statusLabel[conversation.mode]}</span></td>
                 <td><time dateTime={conversation.updatedAt}>{new Date(conversation.updatedAt).toLocaleString()}</time></td>
               </tr>)}</tbody>
@@ -597,7 +622,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       </WorkspacePage>}
       {data && section === 'sources' && <WorkspaceSources sources={data.sources} onUpdate={loadData}
         workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} />}
-      {data && section === 'students' && <WorkspaceLeads student={data.student} />}
+      {data && section === 'students' && <WorkspaceLeads students={students} studentLimit={data.studentLimit}
+        workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={setData} />}
       {data && section === 'settings' && <WorkspacePage title="Settings">
         <div className="desk-settings-grid">
           <WorkspaceSettings workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={() => void loadData()} />

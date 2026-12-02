@@ -5,44 +5,51 @@ import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
-import type { WorkspaceConversation, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from './contracts';
+import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
+import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 
 type Action = 'request' | 'join' | 'leave' | 'end';
-const maxConversations = 40;
 const maxMessages = 160;
 
 const conversationColumns = 'id, title, mode, revision, updated_at AS "updatedAt"';
 
-export async function createWorkspaceConversation(ownerId: string) {
+export async function createWorkspaceConversation(ownerId: string, studentId = PRIMARY_STUDENT_ID) {
   return workspaceTransaction(async (client) => {
-    const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [ownerId]);
-    if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
+    const profile = await lockWorkspaceProfile(client, ownerId);
+    await requireWorkspaceStudent(client, ownerId, studentId, profile.additionalEnabled);
     const { rows: [empty] } = await client.query<WorkspaceConversation>(
       `SELECT ${conversationColumns}, to_jsonb(c)->>'gemini_model' AS "geminiModel" FROM workspace_conversation c
-       WHERE workspace_id = $1 AND mode <> 'ended'
+       WHERE workspace_id = $1 AND ${conversationStudentId} = $2 AND mode <> 'ended'
          AND NOT EXISTS (SELECT 1 FROM workspace_message m WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id)
        ORDER BY updated_at DESC LIMIT 1`,
-      [ownerId],
+      [ownerId, studentId],
     );
-    if (empty) return { ...empty, messageCount: 0, hasStudentMessage: false, preview: null };
+    if (empty) return { ...empty, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
     const count = await client.query<{ total: number }>(
       'SELECT count(*)::int AS total FROM workspace_conversation WHERE workspace_id = $1',
       [ownerId],
     );
-    if (count.rows[0].total >= maxConversations) throw new WorkspaceError('This workspace has reached its conversation limit.', 409);
-    const { rows: [conversation] } = await client.query<WorkspaceConversation>(
-      `INSERT INTO workspace_conversation (id, workspace_id, title)
-       VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
-      [randomUUID(), ownerId],
-    );
-    return { ...conversation, geminiModel: null, messageCount: 0, hasStudentMessage: false, preview: null };
+    if (count.rows[0].total >= WORKSPACE_MAX_CONVERSATIONS) throw new WorkspaceError('This workspace has reached its conversation limit.', 409);
+    const id = randomUUID();
+    const { rows: [conversation] } = studentId === PRIMARY_STUDENT_ID
+      ? await client.query<WorkspaceConversation>(
+        `INSERT INTO workspace_conversation (id, workspace_id, title)
+         VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
+        [id, ownerId],
+      )
+      : await client.query<WorkspaceConversation>(
+        `INSERT INTO workspace_conversation (id, workspace_id, student_id, title)
+         VALUES ($1, $2, $3, 'New conversation') RETURNING ${conversationColumns}`,
+        [id, ownerId, studentId],
+      );
+    return { ...conversation, studentId, geminiModel: null, messageCount: 0, hasStudentMessage: false, preview: null };
   });
 }
 
 export async function getWorkspaceThread(ownerId: string, id: string): Promise<WorkspaceThread> {
   const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[] }>(
     `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
-      to_jsonb(c)->>'gemini_model' AS "geminiModel",
+      to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', m.id, 'role', m.role, 'text', m.body, 'timestamp', m.created_at,

@@ -4,8 +4,11 @@ import type { ModelId } from '@/app/chat/constants';
 export const WORKSPACE_MAX_UPLOAD_BYTES = 262_144;
 export const WORKSPACE_MAX_SOURCE_ROWS = 500;
 export const WORKSPACE_MAX_SOURCES = 5;
+export const WORKSPACE_MAX_STUDENTS = 3;
+export const WORKSPACE_MAX_CONVERSATIONS = 40;
+export const PRIMARY_STUDENT_ID = 'primary';
 
-export type WorkspaceConversation = { id: string; title: string; mode: SessionMode; updatedAt: string; revision?: number; messageCount?: number; hasStudentMessage: boolean; preview?: string | null; geminiModel?: ModelId | null };
+export type WorkspaceConversation = { id: string; studentId: string; title: string; mode: SessionMode; updatedAt: string; revision?: number; messageCount?: number; hasStudentMessage: boolean; preview?: string | null; geminiModel?: ModelId | null };
 export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceConversation, 'mode' | 'hasStudentMessage'>) {
   return hasStudentMessage || mode === 'requested' || mode === 'human';
 }
@@ -15,10 +18,12 @@ export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'r
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; createdAt: string; institutions: string[] };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][] };
 
-export type WorkspaceStudent = { name: string; program: string };
+export type WorkspaceStudent = { id: string; name: string; program: string };
 
 export type WorkspaceData = {
   student: WorkspaceStudent;
+  students: WorkspaceStudent[];
+  studentLimit: number;
   lifetime: { expiresAt: string; maxExpiresAt: string };
   profile: { email: string; displayName: string | null };
   conversations: WorkspaceConversation[];
