@@ -81,6 +81,7 @@ export async function deleteTemporaryWorkspace(email: string) {
     transaction: workspaceTransaction,
     vectorIndex: workspaceVectorIndex(5000),
     apply: true,
+    temporaryOnly: true,
   });
 }
 

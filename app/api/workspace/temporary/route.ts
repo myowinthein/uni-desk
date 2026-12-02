@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type NextRequest } from 'next/server';
 import { redis } from '@/lib/redis';
+import { WorkspaceVectorDeletionError } from '@/lib/workspace/delete-account.mjs';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import {
@@ -70,5 +71,11 @@ export async function DELETE(request: NextRequest) {
     const response = workspaceJson({ removed: true });
     response.cookies.set(TEMPORARY_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
     return response;
-  } catch (error) { return workspaceFailure(error); }
+  } catch (error) {
+    if (error instanceof WorkspaceVectorDeletionError) {
+      console.error('Workspace end failed:', error.message);
+      return workspaceJson({ error: 'We couldn’t confirm removal of indexed sources. Try ending the workspace again later.' }, 503);
+    }
+    return workspaceFailure(error);
+  }
 }

@@ -75,7 +75,12 @@ export async function indexWorkspaceSource(workspaceId: string, sourceId: string
     if (!vector) return;
     await workspaceTransaction(async (client) => {
       // Account deletion holds an exclusive lock until its namespace and SQL rows are gone.
-      const owner = await client.query('SELECT 1 FROM workspace_auth_user WHERE id = $1 FOR KEY SHARE', [workspaceId]);
+      const owner = await client.query(
+        `SELECT 1 FROM workspace_auth_user u WHERE u.id = $1
+         AND EXISTS (SELECT 1 FROM workspace_activity WHERE workspace_id = u.id AND kind = 'upload')
+         FOR KEY SHARE`,
+        [workspaceId],
+      );
       if (!owner.rowCount) return;
       for (let index = 0; index < rows.length; index += 100) {
         await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt, institution }) => ({
