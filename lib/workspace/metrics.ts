@@ -21,11 +21,16 @@ export async function activeWorkspaceMetrics(ownerId: string) {
     `WITH active AS (
        SELECT owner_id AS id FROM workspace_temporary_session
        WHERE expires_at > now() AND owner_id = $1
+     ), message_counts AS (
+       SELECT count(*)::int AS messages,
+         count(*) FILTER (WHERE m.role = 'ai' AND m.sources->>'kind' IS DISTINCT FROM 'summary')::int AS "aiReplies"
+       FROM workspace_message m JOIN active a ON m.workspace_id = a.id
      )
      SELECT
        (SELECT count(*)::int FROM workspace_conversation c JOIN active a ON c.workspace_id = a.id WHERE ${staffConversation}) AS conversations,
-       (SELECT count(*)::int FROM workspace_message m JOIN active a ON m.workspace_id = a.id WHERE m.role = 'ai' AND m.sources->>'kind' IS DISTINCT FROM 'summary') AS "aiReplies",
-       (SELECT count(*)::int FROM workspace_activity e JOIN active a ON e.workspace_id = a.id WHERE e.kind = 'handoff') AS handoffs`,
+       message_counts.messages, message_counts."aiReplies",
+       (SELECT count(*)::int FROM workspace_activity e JOIN active a ON e.workspace_id = a.id WHERE e.kind = 'handoff') AS handoffs
+     FROM message_counts`,
     [ownerId],
   );
   return metrics;

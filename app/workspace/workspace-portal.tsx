@@ -605,8 +605,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         </section>
       </WorkspacePage>}
       {data && section === 'dashboard' && <WorkspaceDashboard name={data.profile.displayName ?? undefined}
-        conversations={conversations} students={studentById} metrics={metrics} metricsError={metricsError}
-        refreshing={refreshAction === 'dashboard'} onRefresh={() => void refreshFromButton('dashboard')} href={href} />}
+        conversations={conversations} students={studentById} sourceCount={data.sources.length}
+        metrics={metrics} metricsError={metricsError} refreshing={refreshAction === 'dashboard'}
+        onRefresh={() => void refreshFromButton('dashboard')} chatHref={(id) => href('chats', id)} />}
       {data && section === 'sources' && <WorkspaceSources sources={data.sources} onUpdate={loadData}
         workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} />}
       {data && section === 'students' && <WorkspaceLeads students={students} studentLimit={data.studentLimit}

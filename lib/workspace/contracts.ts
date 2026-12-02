@@ -20,7 +20,7 @@ export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]
 
 export type WorkspaceStudent = { id: string; name: string; program: string };
 
-export type WorkspaceMetrics = { conversations: number; aiReplies: number; handoffs: number };
+export type WorkspaceMetrics = { conversations: number; messages: number; aiReplies: number; handoffs: number };
 
 export type WorkspaceData = {
   student: WorkspaceStudent;

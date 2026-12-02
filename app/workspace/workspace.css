@@ -661,8 +661,7 @@
   align-items: center;
   gap: 0.375rem 1.25rem;
 }
-.desk-dashboard-links a,
-.desk-dashboard-attention .workspace-heading-row a {
+.desk-dashboard-links a {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -697,6 +696,16 @@
   .desk-metrics { grid-template-columns: 1fr; gap: .375rem; }
   .desk-metrics div { display: flex; gap: .75rem; justify-content: space-between; align-items: baseline; }
   .desk-metrics dd { margin: 0; }
+}
+
+.workspace-dashboard-totals .desk-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 27%)), 1fr));
+  gap: 1rem clamp(.75rem, 2vw, 1.25rem);
+}
+.workspace-dashboard-totals .desk-metrics div { display: block; }
+.workspace-dashboard-totals .desk-metrics dd {
+  margin-top: .25rem;
+  font-size: clamp(1.625rem, 1.5rem + .5vw, 2rem);
 }
 
 .desk-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
