@@ -9,7 +9,7 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
   staff?: boolean;
   home: string;
   links: DeskLink[];
-  viewSwitch?: Omit<DeskLink, 'current'>;
+  viewSwitch?: Omit<DeskLink, 'current'> & { accessibleLabel: string };
   label?: string;
   actions?: ReactNode;
   session?: ReactNode;
@@ -44,7 +44,7 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
       <div className="desk-nav-actions">
         {!workspaceSections && (staff ? <div className="staff-nav-links">{renderLinks()}</div> : renderLinks())}
         {sessionControl}
-        {viewSwitch && <Link href={viewSwitch.href} className="desk-view-switch">
+        {viewSwitch && <Link href={viewSwitch.href} className="desk-view-switch" aria-label={viewSwitch.accessibleLabel}>
           <span className="desk-view-switch-symbol" aria-hidden="true">⇄</span>
           {viewSwitch.label}
         </Link>}

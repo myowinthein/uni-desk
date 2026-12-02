@@ -530,8 +530,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
             { href: href('profile'), label: 'Profile', current: section === 'profile' },
           ]}
         viewSwitch={workspaceId ? undefined : staff
-          ? { href: studentHref, label: 'Switch to student view' }
-          : { href: staffHref, label: 'Switch to staff view' }}
+          ? { href: studentHref, label: 'Student view', accessibleLabel: 'Switch to student view' }
+          : { href: staffHref, label: 'Staff view', accessibleLabel: 'Switch to staff view' }}
         sessionControl={sessionControl}
         actions={workspaceId && <WorkspaceSwitcher selected={workspaceId} />} />}
     >
