@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import {
@@ -14,7 +15,6 @@ import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
-import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
@@ -41,18 +41,21 @@ function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSour
 
   return (
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
-      <header>
-        <h2 id={headingId}>{source.filename}</h2>
-        <button type="button" onClick={() => dialog.current?.close()} className="workspace-button">Close preview</button>
+      <header className="source-preview-heading">
+        <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
+        <div className="source-preview-actions">
+          <button type="button" onClick={() => dialog.current?.close()} className="workspace-button">Close preview</button>
+          {!pdf && <SourceExportButton
+            filename={source.filename}
+            sheet={error ? undefined : sheets?.[tab]}
+            includeSheetName={Boolean(sheets && sheets.length > 1)}
+          />}
+        </div>
       </header>
       {error && <p className="workspace-error" role="alert">{error}{' '}
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
       </p>}
       {!error && !sheets && <p role="status">Loading preview…</p>}
-      {!pdf && sheets?.[tab] && <button type="button" className="workspace-button" onClick={() => {
-        const sheet = sheets[tab];
-        downloadCsv(`${source.filename.replace(/\.[^.]+$/, '')}${sheets.length > 1 ? ` - ${sheet.name}` : ''}.csv`, [sheet.headers, ...sheet.rows]);
-      }}>Export CSV</button>}
       {pdf && sheets?.[tab] ? (
         <>
           <div className="workspace-actions workspace-pagination" role="group" aria-label="PDF pages">

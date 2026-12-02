@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
+import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { readFileBase64 } from '@/lib/file-base64';
-import { downloadCsv } from '@/lib/csv-export';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
@@ -105,8 +105,8 @@ function SourcePreview({ src }: { src: SourceEntry }) {
 
   return (
     <section className="source-detail" aria-labelledby={`${tabId}-title`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-        <div style={{ minWidth: 0 }}>
+      <header className="source-preview-heading" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+        <div className="source-preview-title">
           <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
           {!loading && !error && (
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
@@ -114,12 +114,10 @@ function SourcePreview({ src }: { src: SourceEntry }) {
             </div>
           )}
         </div>
-        {current?.rows.length > 0 && <button type="button" className="staff-button" onClick={() => {
-          const suffix = current.name ? ` - ${current.name}` : '';
-          downloadCsv(`${src.filename.replace(/\.[^.]+$/, '')}${suffix}.csv`, [current.headers, ...current.rows]);
-        }}>Export CSV</button>}
-
-      </div>
+        <div className="source-preview-actions">
+          <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />
+        </div>
+      </header>
 
       {loading ? (
         <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 24, color: 'var(--text-3)', fontSize: 14 }}>
