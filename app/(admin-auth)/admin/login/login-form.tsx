@@ -1,14 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { passkeyRequest } from '../passkey-client';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { passkeyRequest } from '@/app/admin/passkey-client';
 import { PendingButton } from '@/app/components/PendingButton';
 
-export default function AdminLoginPage() {
-  const router = useRouter();
+export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boolean }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -25,7 +21,7 @@ export default function AdminLoginPage() {
       const optionsJSON = await passkeyRequest<Parameters<typeof startAuthentication>[0]['optionsJSON']>({ action: 'sign-in-options' });
       const response = await startAuthentication({ optionsJSON });
       await passkeyRequest({ action: 'sign-in', response });
-      router.push('/admin');
+      window.location.replace('/admin');
     } catch (failure) {
       setError(failure instanceof Error && failure.name !== 'NotAllowedError' ? failure.message : 'Passkey sign-in did not complete. Try again or use your password.');
     } finally { setPasskeyBusy(false); }
@@ -46,7 +42,7 @@ export default function AdminLoginPage() {
         setError(typeof data?.error === 'string' ? data.error : 'Could not sign in. Please try again.');
         return;
       }
-      router.push('/admin');
+      window.location.replace('/admin');
     } catch {
       setError('Could not connect to sign in. Check your connection and try again.');
     } finally {
@@ -55,57 +51,44 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main className="staff-login">
-      <div className="staff-login-layout">
-        <div className="staff-login-brand">
-          <Link href="/" className="staff-brand">
-            <span className="desk-mark" aria-hidden="true" />
-            Uni Desk
-          </Link>
-        </div>
-        <form onSubmit={handleSubmit} className="staff-login-card">
-          <header>
-            <div className="entry-form-heading">
-              <h1>Admin login</h1>
-              <ThemeToggle />
-            </div>
-            <p>Sign in to manage conversations, leads, and sources.</p>
-          </header>
+    <main className="desk-theme staff-login">
+      <form onSubmit={handleSubmit} className="staff-login-card" aria-labelledby="admin-sign-in-title">
+        <h1 id="admin-sign-in-title" className="sr-only">Admin sign-in</h1>
+        {error && <div role="alert" className="admin-action-error">{error}</div>}
 
-          {error && <div role="alert" className="admin-action-error">{error}</div>}
-
-          <label className="login-field">
-            Username
-            <input
-              type="text"
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              style={inputStyle}
-            />
-          </label>
-          <label className="login-field">
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              style={inputStyle}
-            />
-          </label>
-          <PendingButton type="submit" disabled={passkeyBusy} className="desk-primary" pending={loading} pendingLabel="Signing in…">
-            Sign in with password
-          </PendingButton>
+        <label className="login-field">
+          Username
+          <input
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </label>
+        <label className="login-field">
+          Password
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </label>
+        <PendingButton type="submit" disabled={passkeyBusy} className="desk-primary" pending={loading} pendingLabel="Signing in…">
+          {passkeysConfigured ? 'Sign in with password' : 'Sign in'}
+        </PendingButton>
+        {passkeysConfigured && <>
           <p className="staff-login-divider">or</p>
           <PendingButton className="workspace-button" disabled={loading} pending={passkeyBusy}
             pendingLabel="Waiting for passkey…" onClick={signInWithPasskey}>
             Sign in with a passkey
           </PendingButton>
-        </form>
-      </div>
+        </>}
+      </form>
     </main>
   );
 }

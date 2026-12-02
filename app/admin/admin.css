@@ -3,8 +3,7 @@
 }
 
 .staff-workspace-content,
-.staff-thread,
-.staff-login-shell {
+.staff-thread {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -325,7 +324,6 @@
 }
 
 .staff-page-heading h1,
-.staff-login-card h1,
 .staff-thread-header h1 {
   margin: 0;
   color: var(--text);
@@ -335,14 +333,12 @@
   letter-spacing: -0.015em;
 }
 
-.staff-page-heading h1,
-.staff-login-card h1 {
+.staff-page-heading h1 {
   font-size: clamp(1.75rem, 1.5rem + 0.75vw, 2rem);
 }
 
 .staff-page-heading p,
-.staff-thread-header p,
-.staff-login-card header p {
+.staff-thread-header p {
   margin: 0.35rem 0 0;
   color: var(--text-3);
   line-height: 1.5;
@@ -521,43 +517,22 @@
   flex: 1;
   display: flex;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
   padding: clamp(1rem, 5vw, 3rem);
   background: var(--bg);
 }
 
-.staff-login-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.875rem;
-  width: min(100%, 28rem);
-  margin: auto;
-}
-
-.staff-login-brand {
-  color: var(--text);
-}
-
-.staff-login-brand .staff-brand {
-  font-size: 1.125rem;
-}
-
-.staff-login-photo {
-  display: none;
-}
-
 .staff-login-card {
   display: grid;
   gap: 0.875rem;
+  width: min(100%, 28rem);
   min-width: 0;
+  margin: auto;
   padding: clamp(1rem, 4vw, 2rem);
   border: 1px solid var(--border-md);
   border-radius: 0.875rem;
   background: var(--bg);
-}
-
-.staff-login-card h1 {
-  font-size: clamp(1.75rem, 1.25rem + 2vw, 2.5rem);
 }
 
 .staff-login-card .admin-action-error {

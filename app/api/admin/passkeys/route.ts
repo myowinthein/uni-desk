@@ -5,6 +5,7 @@ import {
   type AuthenticationResponseJSON, type AuthenticatorTransportFuture, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { adminPasskeyConfig } from '@/lib/admin-passkey-config';
 import { issueAdminSession, validAdminPassword } from '@/lib/admin-login';
 import { redis } from '@/lib/redis';
 import { workspaceBody, WorkspaceError, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
@@ -17,19 +18,6 @@ type SavedKey = { id: string; publicKey: string; counter: number; transports?: A
 
 function hash(value: string) {
   return createHash('sha256').update(value).digest('hex');
-}
-
-function configuration(request: NextRequest) {
-  const username = process.env.ADMIN_USERNAME;
-  const rawOrigin = process.env.ADMIN_PASSKEY_ORIGIN;
-  if (!username || !rawOrigin) return null;
-  try {
-    const origin = new URL(rawOrigin);
-    if (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && origin.hostname === 'localhost')) return null;
-    if (request.headers.get('host') !== origin.host) return null;
-    const account = hash(JSON.stringify([origin.origin, username]));
-    return { username, origin, account, key: `admin:passkeys:${account}` };
-  } catch { return null; }
 }
 
 function adminBinding(request: NextRequest) {
@@ -59,7 +47,7 @@ async function takeChallenge(request: NextRequest, account: string, ceremony: Ce
 
 export async function GET(request: NextRequest) {
   if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
-  const config = configuration(request);
+  const config = adminPasskeyConfig(request.headers.get('host'));
   if (!config) return workspaceJson({ configured: false, keys: [] });
   try {
     const keys = (await redis.hvals(config.key)) as SavedKey[];
@@ -69,7 +57,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to use a passkey.' }, 403);
-  const config = configuration(request);
+  const config = adminPasskeyConfig(request.headers.get('host'));
   if (!config) return workspaceJson({ error: 'Passkeys are unavailable at this address. Sign in with your password.' }, 503);
   const { username, origin, account, key } = config;
   try {

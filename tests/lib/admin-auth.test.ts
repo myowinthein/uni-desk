@@ -3,6 +3,10 @@ import { makeAdminReq } from '@/tests/helpers/make-admin-req'
 
 const mockGet = vi.hoisted(() => vi.fn())
 
+vi.mock('next/headers', () => ({
+  cookies: () => ({ get: (name: string) => name === 'admin_token' ? { value: 'expired-token' } : undefined }),
+}))
+
 vi.mock('@/lib/redis', async () => {
   const actual = await vi.importActual<typeof import('@/lib/redis')>('@/lib/redis')
   return {
@@ -12,6 +16,7 @@ vi.mock('@/lib/redis', async () => {
 })
 
 import { verifyAdminToken } from '@/lib/admin-auth'
+import AdminLayout from '@/app/admin/layout'
 
 const makeReq = (cookie?: string) => makeAdminReq('/api/admin/test', cookie)
 
@@ -35,5 +40,12 @@ describe('verifyAdminToken', () => {
     mockGet.mockResolvedValue(null)
     const req = makeReq('expired-token')
     expect(await verifyAdminToken(req)).toBe(false)
+  })
+})
+
+it('redirects before rendering the admin shell when the cookie outlives its Redis session', async () => {
+  mockGet.mockResolvedValue(null)
+  await expect(AdminLayout({ children: 'Protected admin content' })).rejects.toMatchObject({
+    digest: expect.stringContaining('/admin/login'),
   })
 })
