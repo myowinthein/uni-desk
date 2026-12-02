@@ -17,11 +17,12 @@ interface MessageListProps {
   historyRef: Ref<HTMLDivElement>;
   onHistoryScroll: UIEventHandler<HTMLDivElement>;
   staffHref?: string;
+  starterQuestions?: readonly string[];
   onPrompt?: (prompt: string) => void;
 }
 
 export const MessageList = memo(function MessageList({
-  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, onPrompt,
+  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, starterQuestions = demoStarterQuestions, onPrompt,
 }: MessageListProps) {
   const showWelcome = messages.length === 0 && mode === 'ai' && !pendingStatus;
 
@@ -46,9 +47,9 @@ export const MessageList = memo(function MessageList({
             <h1 id="guest-chat-title">What would you like to know?</h1>
             <p>{staffHref ? 'Ask about a program in your workspace sources.' : `Try the fictional ${DEMO_CAMPUS} or ask about a real university.`}</p>
             <p className="desk-demo-note">The site owner can review demo chats. Leave out personal details.</p>
-            {onPrompt && (
+            {onPrompt && starterQuestions.length > 0 && (
               <ul className="desk-prompts">
-                {demoStarterQuestions.map((prompt) => (
+                {starterQuestions.map((prompt) => (
                   <li key={prompt}>
                     <button type="button" onClick={() => onPrompt(prompt)}>{prompt}<span aria-hidden="true">→</span></button>
                   </li>

@@ -1,0 +1,16 @@
+Institution,City,State,Institution type,College Scorecard ID,In-state tuition and fees (USD),Out-of-state tuition and fees (USD),Graduation rate (% within 150% of expected time for first-time full-time undergraduates),Median federal student loan debt among borrowers who completed (USD),Median earnings 10 years after entry (USD for working former students who received federal aid and are no longer enrolled),College Scorecard release date
+University of California-Berkeley,Berkeley,CA,Public,110635,17198,54800,93.68,12416,100212,2026-11-02
+University of California-Davis,Davis,CA,Public,110644,17346,54948,85.68,12038,86999,2026-11-02
+University of California-Irvine,Irvine,CA,Public,110653,16235,53837,86.59,12821,83432,2026-11-02
+University of California-Los Angeles,Los Angeles,CA,Public,110662,15729,53331,92.84,13750,88581,2026-11-02
+University of California-San Diego,La Jolla,CA,Public,110680,17337,54939,85.96,13000,96197,2026-11-02
+Florida International University,Miami,FL,Public,133951,6565,20204,77.62,15547,65722,2026-11-02
+Florida State University,Tallahassee,FL,Public,134097,5656,20116,85.81,13000,68225,2026-11-02
+University of Central Florida,Orlando,FL,Public,132903,6368,24076,77.85,17065,63483,2026-11-02
+University of Florida,Gainesville,FL,Public,134130,6381,30886,92.11,13496,78456,2026-11-02
+University of South Florida,Tampa,FL,Public,137351,6410,18416,77.91,16250,63660,2026-11-02
+Boston College,Chestnut Hill,MA,Private nonprofit,164924,73508,73508,89.81,19000,112178,2026-11-02
+Boston University,Boston,MA,Private nonprofit,164988,71372,71372,89.54,17500,89087,2026-11-02
+Northeastern University,Boston,MA,Private nonprofit,167358,69289,69289,90.67,20000,99371,2026-11-02
+Tufts University,Medford,MA,Private nonprofit,168148,73616,73616,93.61,16250,89187,2026-11-02
+University of Massachusetts-Amherst,Amherst,MA,Public,166629,18487,41759,81.21,21500,80486,2026-11-02

@@ -25,6 +25,8 @@ import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { UUID_RE } from '@/lib/uuid';
+import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
+import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
 import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
 import { WorkspaceLeads } from './workspace-leads';
@@ -61,8 +63,8 @@ function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConv
   ));
 }
 
-function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
-  thread: WorkspaceThread; staff: boolean; workspaceId?: string; assistToken?: string; readOnly: boolean;
+function WorkspaceChat({ thread, staff, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
+  thread: WorkspaceThread; staff: boolean; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
 }) {
@@ -218,7 +220,7 @@ function WorkspaceChat({ thread, staff, workspaceId, assistToken, readOnly, staf
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
     <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
-      historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref}
+      historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref} starterQuestions={starterQuestions}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'} mode={mode} textareaRef={draftRef}
@@ -279,6 +281,12 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     : params.get('view') === 'profile' ? 'profile' : 'chats';
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
+  const discoverUniAdded = data?.sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
+  const scorecardAdded = data?.sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
+  const starterQuestions = [
+    ...(discoverUniAdded ? DISCOVER_UNI_QUESTIONS.slice(0, scorecardAdded ? 2 : 3) : []),
+    ...(scorecardAdded ? [COLLEGE_SCORECARD_QUESTION] : []),
+  ];
   const [defaultChat, setDefaultChat] = useState<string | null>(null);
   const selected = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
   const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
@@ -535,7 +543,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
           <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
             pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
         : thread?.conversation.id === selected
-          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
+          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} starterQuestions={starterQuestions} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
             staffHref={staffHref} state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
             update={change => setChatStates(current => ({
               ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },

@@ -6,7 +6,8 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
-import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, DISCOVER_UNI_SAMPLE_PATH, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
+import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME, COLLEGE_SCORECARD_SAMPLE_PATH } from '@/lib/workspace/college-scorecard';
+import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import { downloadCsv } from '@/lib/csv-export';
 import { workspaceApi } from './client-api';
@@ -104,7 +105,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const query = search.trim().toLowerCase();
   const visible = sources.filter(({ filename, institutions }) =>
     [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
-  const sampleAdded = sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
+  const discoverUniAdded = sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
+  const scorecardAdded = sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
   const [pending, setPending] = useState<'read' | 'upload' | 'sample' | 'remove'>();
@@ -149,17 +151,17 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     }
   }
 
-  async function addSample() {
-    if (!canUpload || sampleAdded) return;
+  async function addScorecard() {
+    if (!canUpload || scorecardAdded) return;
     setPending('sample');
     setError('');
     try {
-      const response = await fetch(DISCOVER_UNI_SAMPLE_PATH);
-      if (!response.ok) throw new Error('Could not load the Discover Uni sample.');
-      await saveSource(DISCOVER_UNI_SAMPLE_NAME, await response.text());
+      const response = await fetch(COLLEGE_SCORECARD_SAMPLE_PATH);
+      if (!response.ok) throw new Error('Could not load the College Scorecard sample.');
+      await saveSource(COLLEGE_SCORECARD_SAMPLE_NAME, await response.text());
     } catch (error) {
       await onUpdate();
-      setError(error instanceof Error ? error.message : 'Could not add the Discover Uni sample.');
+      setError(error instanceof Error ? error.message : 'Could not add the College Scorecard sample.');
     } finally {
       setPending(undefined);
     }
@@ -192,7 +194,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
           <p>Use sample data without personal details. Uni Desk can send matching rows to Gemini.</p>
           <label className="desk-model-picker">Institution for the entire file (optional)
             <input value={institution} maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} disabled={Boolean(pending)}
-              placeholder="e.g. Cedarbridge University" onChange={(event) => setInstitution(event.target.value)} />
+              placeholder="e.g. University of Bath" onChange={(event) => setInstitution(event.target.value)} />
           </label>
           <input ref={fileInput} type="file" accept=".csv,.xls,.xlsx" hidden onChange={upload} />
           <div className="workspace-actions">
@@ -201,20 +203,23 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
               onClick={() => fileInput.current?.click()}>Choose file to upload</PendingButton>
           </div>
         </section>
+      </>}
+      {(!readOnly || scorecardAdded) && (
         <section className="workspace-page-section workspace-card" aria-labelledby="sample-source-heading">
           <div className="workspace-heading-row">
-            <h2 id="sample-source-heading">Discover Uni sample</h2>
-            {sampleAdded ? <span className="workspace-muted">Added</span> : (
+            <h2 id="sample-source-heading">U.S. College Scorecard sample</h2>
+            {scorecardAdded ? <span className="workspace-muted">Added</span> : (
               <PendingButton className="workspace-button" disabled={!canUpload}
-                pending={pending === 'sample'} pendingLabel="Adding…" onClick={addSample}>Add sample</PendingButton>
+                pending={pending === 'sample'} pendingLabel="Adding…" onClick={addScorecard}>Add College Scorecard</PendingButton>
             )}
           </div>
-          <p>Explore undergraduate courses at Bath, Bristol, and York. In Student View, try “Compare Computer Science at Bath, Bristol, and York.”</p>
+          <p>Compare tuition, graduation rates, federal student loan debt, and earnings across 15 U.S. colleges.</p>
+          {scorecardAdded && !readOnly && <p>In Student View, try “{COLLEGE_SCORECARD_QUESTION}”</p>}
           <p className="workspace-muted">
-            36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+            Selected from the <a href="https://collegescorecard.ed.gov/data/">U.S. Department of Education’s 2 November 2026 College Scorecard release</a>. Figures represent different reporting periods and populations.
           </p>
         </section>
-      </>}
+      )}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
           <h2 id="workspace-sources-heading">Uploaded sources</h2>
@@ -252,6 +257,9 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
             </li>
           ))}
         </ul>}
+        {discoverUniAdded && <p className="workspace-muted">
+          Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Follow the course links for current fees and entry requirements.
+        </p>}
       </section>
       {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}
     </WorkspacePage>

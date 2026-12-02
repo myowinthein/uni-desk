@@ -22,9 +22,9 @@ export function createDemoOrganizationName() {
   return sampleOrganizationNames[randomInt(sampleOrganizationNames.length)];
 }
 
-export function createDemoStudent() {
+export function createDemoStudent(programs: readonly string[] = samplePrograms) {
   return {
     name: sampleNames[randomInt(sampleNames.length)],
-    program: samplePrograms[randomInt(samplePrograms.length)],
+    program: programs[randomInt(programs.length)],
   };
 }

@@ -5,8 +5,8 @@ import { guestSessionsKey, redis, sessionMessagesKey, sessionMetaKey } from '@/l
 import type { SessionMessage, SessionMeta } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
-import { parseWorkspaceSpreadsheet, STARTER_SOURCE_CSV, STARTER_SOURCE_NAME } from './spreadsheet';
-import { listWorkspaceSources, storeWorkspaceSource } from './sources';
+import { listWorkspaceSources } from './sources';
+import { storeWorkspaceStarterSource } from './starter-source';
 import type { WorkspaceData, WorkspaceConversation } from './contracts';
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {
@@ -47,7 +47,7 @@ export async function saveWorkspaceProfile(ownerId: string, displayName: string)
       [ownerId, displayName],
     );
     if (created.rowCount) {
-      await storeWorkspaceSource(client, ownerId, STARTER_SOURCE_NAME, parseWorkspaceSpreadsheet(STARTER_SOURCE_CSV));
+      await storeWorkspaceStarterSource(client, ownerId);
     } else {
       await client.query('UPDATE workspace_profile SET display_name = $2 WHERE owner_id = $1', [ownerId, displayName]);
     }

@@ -77,8 +77,8 @@ export default function Home() {
         <h2 id="practice-title">Explore an education workspace</h2>
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
-            <li><strong>Open a temporary workspace.</strong> Start immediately with a fictional education organization and sample sources. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
-            <li><strong>Add something to ask about.</strong> In Staff View, open Sources to upload a CSV or Excel file or add the Discover Uni sample. Assign a file to one institution or use the Institution column to cover several.</li>
+            <li><strong>Open a temporary workspace.</strong> Start immediately with a fictional education organization and 36 undergraduate courses from Discover Uni. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
+            <li><strong>Add something to ask about.</strong> In Staff View, open Sources to add the U.S. College Scorecard sample or upload a CSV or Excel file. Assign a file to one institution or use the Institution column to cover several.</li>
             <li><strong>Try the student side.</strong> Ask about a course or compare institutions and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
             <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
           </ol>

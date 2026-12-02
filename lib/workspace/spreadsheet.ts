@@ -1,13 +1,4 @@
-import { DEMO_CAMPUS, DEMO_PROGRAMS } from '@/lib/demo-admissions';
 import { WORKSPACE_MAX_SOURCE_ROWS, type WorkspaceSheet } from './contracts';
-
-export const STARTER_SOURCE_NAME = 'Cedarbridge sample.csv';
-export const STARTER_SOURCE_CSV = [
-  'Institution,Program,Next intake,Length,Entry requirements,Documents',
-  `${DEMO_CAMPUS},${DEMO_PROGRAMS.computerScience},September 2027,3 years,Secondary school qualification with mathematics,Transcript and ID`,
-  `${DEMO_CAMPUS},${DEMO_PROGRAMS.businessManagement},January 2027,3 years,Secondary school qualification,Transcript and statement of interest`,
-  `${DEMO_CAMPUS},${DEMO_PROGRAMS.design},September 2027,3 years,Secondary school qualification,Transcript and portfolio`,
-].join('\n');
 
 export function parseWorkspaceSpreadsheet(csv: string): WorkspaceSheet[] {
   const sheets: WorkspaceSheet[] = [];
