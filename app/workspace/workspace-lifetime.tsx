@@ -119,12 +119,23 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         </>}>
         {close => <>
           {canExtend && <button type="button" className="desk-nav-menu-action" disabled={busy !== null}
-            onClick={() => void extend(close)}>Extend 1 hr</button>}
+            onClick={() => void extend(close)}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12a9 9 0 1 0-9 9m0-14v5h4m2 3v6m-3-3h6" />
+            </svg>
+            Extend 1 hr
+          </button>}
           <button type="button" className="desk-nav-menu-action desk-nav-menu-danger" aria-haspopup="dialog"
             disabled={busy !== null} onClick={() => {
               close();
               openEndDialog();
-            }}>End workspace</button>
+            }}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx=".75" />
+            </svg>
+            End workspace
+          </button>
           {error && <p className="workspace-error">{error}</p>}
         </>}
       </DeskNavDisclosure>

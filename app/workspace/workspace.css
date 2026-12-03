@@ -730,6 +730,8 @@
 .workspace-session[data-countdown-tone='danger'] { --countdown-color: var(--danger); }
 .workspace-session[data-countdown-tone] :is(.workspace-countdown-icon, .workspace-countdown-time) { color: var(--countdown-color); }
 .workspace-countdown { font-variant-numeric: tabular-nums; }
+.workspace-countdown .desk-nav-menu-action { justify-content: flex-start; gap: .5rem; }
+.workspace-countdown .desk-nav-menu-action > svg { flex: none; }
 .workspace-countdown-icon { display: inline-grid; flex: none; place-items: center; width: 1rem; height: 1rem; }
 .workspace-countdown-label { position: relative; white-space: nowrap; }
 .workspace-countdown-progress { position: absolute; inset-block-start: 0; inset-inline-start: 0; visibility: hidden; }
