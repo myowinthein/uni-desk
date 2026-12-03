@@ -749,9 +749,6 @@
 .workspace-message[data-role='ai'] { background: var(--bg-card); border-color: var(--border); }
 .workspace-message[data-role='admin'] { border-color: var(--success-br); }
 
-@media (width > 52rem) {
-  .workspace-thread .desk-chat-heading { flex: 1 1 9rem; }
-}
 .workspace-thread .workspace-history { min-height: 0; border: 0; border-radius: 0; padding: clamp(0.875rem, 3vw, 2rem); gap: 1rem; background: var(--bg); }
 .workspace-message { max-width: min(100%, 35rem); padding: 0.75rem 1rem; border-radius: 0.875rem; background: var(--bg-card); }
 .workspace-card { background: var(--bg-card); }

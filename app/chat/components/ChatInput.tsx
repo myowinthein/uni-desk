@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { MessageLengthHint } from '@/app/components/MessageLengthHint';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -14,6 +14,7 @@ interface ChatInputProps {
   mode: SessionMode;
   placeholder?: string;
   inputLabel?: string;
+  modelSelector?: ReactNode;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
   onSend: () => void;
@@ -26,6 +27,7 @@ export function ChatInput({
   mode,
   placeholder = mode === 'ai' ? 'Ask about universities, programs, or admissions…' : 'Add a note for staff…',
   inputLabel = 'Message',
+  modelSelector,
   textareaRef,
   onInputChange,
   onSend,
@@ -50,6 +52,7 @@ export function ChatInput({
   };
 
   if (mode === 'ended') return null;
+  const lengthHint = <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />;
 
   return (
     <div className="desk-composer">
@@ -85,7 +88,7 @@ export function ChatInput({
       </div>
 
       <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
-      <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />
+      {modelSelector ? <div className="desk-composer-options">{modelSelector}{lengthHint}</div> : lengthHint}
     </div>
   );
 }

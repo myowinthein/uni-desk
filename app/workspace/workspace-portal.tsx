@@ -244,8 +244,6 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
       summarizing={summarizing} ending={busy === 'end'} resuming={busy === 'resume'} onSummarize={summarize}
       handoff={busy === 'request' ? 'request' : busy === 'leave' ? 'return' : undefined}
-      modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
-        disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
     <MessageList messages={messages} mode={mode} pendingStatus={(busy === 'message' || busy === 'retry-reply') && mode === 'ai' ? 'thinking' : null}
@@ -257,6 +255,8 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
         pendingLabel="Retrying answer…" onClick={() => void retryReply()}>Retry AI answer</PendingButton>
     </div>}
     <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'} mode={mode} textareaRef={draftRef}
+      modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
+        disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onInputChange={draft => update({ draft })} onSend={send} />
   </>;
 

@@ -387,8 +387,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       <ChatHeader key={sessionId} title={sessions.find(item => item.id === sessionId)?.title || 'New chat'} mode={mode}
         hasMessages={isPersisted && messages.length > 0} busy={isLoading || summarizing || Boolean(modeAction)} summarizing={summarizing}
         ending={modeAction === 'end'} handoff={modeAction === 'request-human' ? 'request' : modeAction === 'return-to-ai' ? 'return' : undefined}
-        modelSelector={<ChatModelSelector selectedModel={selectedModel} modelLabel="Session model"
-          disabled={isLoading} onSelect={selectModel} />}
         onSummarize={summarize} onRequestHuman={() => void changeMode('request-human')}
         onSwitchToAI={() => void changeMode('return-to-ai')} onEnd={() => void changeMode('end')} />
       <MessageList
@@ -421,6 +419,8 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         isLoading={isLoading || Boolean(modeAction)}
         sending={isLoading}
         mode={mode}
+        modelSelector={<ChatModelSelector key={sessionId} selectedModel={selectedModel}
+          disabled={isLoading} onSelect={selectModel} />}
         textareaRef={textareaRef}
         onInputChange={setInputText}
         onSend={sendMessage}

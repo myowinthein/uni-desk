@@ -13,11 +13,11 @@ const header = {
   title: 'Admissions questions', mode: 'ended' as const, hasMessages: true,
   busy: false, summarizing: false, onSummarize: noop, onRequestHuman: noop,
   onSwitchToAI: noop, onEnd: noop,
-  modelSelector: createElement(ChatModelSelector, { onSelect: noop }),
 };
 const composer = {
   inputText: '', isLoading: false, mode: 'ended' as const,
   textareaRef: { current: null }, onInputChange: noop, onSend: noop,
+  modelSelector: createElement(ChatModelSelector, { onSelect: noop }),
 };
 
 it('keeps ended workspace recovery in the header while retaining the saved summary and hiding the composer', () => {
@@ -53,23 +53,25 @@ it('keeps a guest summary readable after ending without offering an unsupported 
   expect(html).not.toContain('<textarea');
 });
 
-it('keeps handoff visible and secondary actions collapsed beside the model selector', () => {
+it('keeps conversation actions in the header and puts the model selector after Send', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, mode: 'ai' }),
     createElement(ChatInput, { ...composer, mode: 'ai' }),
   ));
   const model = html.indexOf('Default model');
+  const send = html.indexOf('>Send</button>');
+  const headerEnd = html.indexOf('</header>');
   const handoff = html.indexOf('>Ask for staff</button>');
   const disclosure = html.indexOf('aria-label="More chat actions"');
   const panel = html.match(/<div [^>]+class="chat-more-actions-panel"[^>]*>(.*?)<\/div>/);
-  expect(model).toBeGreaterThan(html.indexOf('</h1>'));
-  expect(handoff).toBeGreaterThan(model);
+  expect(html.slice(0, headerEnd)).toContain('>Ask for staff</button>');
   expect(disclosure).toBeGreaterThan(handoff);
+  expect(disclosure).toBeLessThan(headerEnd);
   expect(panel?.[0]).toMatch(/hidden=""/);
   expect(panel?.[1]).toContain('>Summary</button>');
   expect(panel?.[1]).toContain('>End chat</button>');
-  expect(html.indexOf('</header>')).toBeGreaterThan(model);
-  expect(html.indexOf('<textarea')).toBeGreaterThan(html.indexOf('</header>'));
+  expect(send).toBeGreaterThan(headerEnd);
+  expect(model).toBeGreaterThan(send);
 });
 
 it('shows the student name once when it already titles the sidebar', () => {
