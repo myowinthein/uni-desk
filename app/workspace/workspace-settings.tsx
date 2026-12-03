@@ -24,7 +24,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
     try {
       const state = await workspaceApi<WorkspaceModelState>('/model', { ...scope, method: 'PUT', body: { model: model || null } });
       onSave(state);
-      showToast('Default model saved.');
+      showToast('Student chat model saved.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save the model.');
     } finally { setBusy(false); }
@@ -33,13 +33,12 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
   return <section className="workspace-page-section workspace-card">
     <header>
       <h2>Gemini</h2>
-      <p>Choose the default for student chats in this workspace.</p>
     </header>
     <form className="workspace-form" onSubmit={save}>
-      <ModelPicker label="Default model" value={model} inherited="Use platform default"
-        description={`The platform default is ${saved.platform}.`} onChange={setModel} disabled={readOnly || busy} />
+      <ModelPicker label="Student chat model" value={model} inherited={`Use platform model (${saved.platform})`}
+        onChange={setModel} disabled={readOnly || busy} />
       {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={unchanged}
-        pending={busy} pendingLabel="Saving…">Save default</PendingButton>}
+        pending={busy} pendingLabel="Saving…">Save model</PendingButton>}
     </form>
     {error && <p role="alert" className="workspace-error">{error}</p>}
   </section>;
