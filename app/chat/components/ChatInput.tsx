@@ -11,6 +11,8 @@ interface ChatInputProps {
   inputText: string;
   isLoading: boolean;
   sending?: boolean;
+  sendDisabled?: boolean;
+  pendingLabel?: string;
   mode: SessionMode;
   placeholder?: string;
   inputLabel?: string;
@@ -24,6 +26,8 @@ export function ChatInput({
   inputText,
   isLoading,
   sending = isLoading,
+  sendDisabled = false,
+  pendingLabel = 'Sending…',
   mode,
   placeholder = mode === 'ai' ? 'Ask about universities, programs, or admissions…' : 'Add a note for staff…',
   inputLabel = 'Message',
@@ -44,6 +48,7 @@ export function ChatInput({
   }, [inputText, mode, textareaRef]);
 
   const send = () => {
+    if (isLoading || sendDisabled) return;
     if (overLimit) {
       textareaRef.current?.focus();
       return;
@@ -79,9 +84,9 @@ export function ChatInput({
           {modelSelector}
           <PendingButton
             onClick={send}
-            disabled={isLoading || !inputText.trim() || overLimit}
+            disabled={isLoading || sendDisabled || !inputText.trim() || overLimit}
             pending={sending}
-            pendingLabel="Sending…"
+            pendingLabel={pendingLabel}
             className="desk-primary"
           >
             Send

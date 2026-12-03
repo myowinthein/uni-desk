@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
-import { isUntitledChat, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
+import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
@@ -22,32 +22,26 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
   return workspaceTransaction(async (client) => {
     const profile = await lockWorkspaceProfile(client, ownerId);
     await requireWorkspaceStudent(client, ownerId, studentId, profile.additionalEnabled);
-    const { rows: [empty] } = await client.query<WorkspaceConversation>(
-      `SELECT ${conversationColumns}, to_jsonb(c)->>'gemini_model' AS "geminiModel" FROM workspace_conversation c
-       WHERE workspace_id = $1 AND ${conversationStudentId} = $2 AND mode <> 'ended'
-         AND NOT EXISTS (SELECT 1 FROM workspace_message m WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id)
-       ORDER BY updated_at DESC LIMIT 1`,
-      [ownerId, studentId],
-    );
-    if (empty) return { ...empty, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
-    const count = await client.query<{ total: number }>(
-      'SELECT count(*)::int AS total FROM workspace_conversation WHERE workspace_id = $1',
-      [ownerId],
-    );
-    if (count.rows[0].total >= WORKSPACE_MAX_CONVERSATIONS) throw new WorkspaceError('This workspace has reached its conversation limit.', 409);
-    const id = randomUUID();
-    const { rows: [conversation] } = studentId === PRIMARY_STUDENT_ID
-      ? await client.query<WorkspaceConversation>(
-        `INSERT INTO workspace_conversation (id, workspace_id, title)
-         VALUES ($1, $2, 'New conversation') RETURNING ${conversationColumns}`,
-        [id, ownerId],
+    const primary = studentId === PRIMARY_STUDENT_ID;
+    const { rows: [conversation] } = await client.query<WorkspaceConversation>(
+      `WITH empty_chat AS (
+        SELECT ${conversationColumns}, to_jsonb(c)->>'gemini_model' AS "geminiModel"
+        FROM workspace_conversation c
+        WHERE workspace_id = $1 AND ${conversationStudentId} = $2::text AND mode <> 'ended'
+          AND NOT EXISTS (SELECT 1 FROM workspace_message m WHERE m.conversation_id = c.id AND m.workspace_id = c.workspace_id)
+        ORDER BY updated_at DESC LIMIT 1
+      ), created AS (
+        INSERT INTO workspace_conversation (id, workspace_id, title${primary ? '' : ', student_id'})
+        SELECT $3::uuid, $1, $4${primary ? '' : ', $2::uuid'}
+        WHERE NOT EXISTS (SELECT 1 FROM empty_chat)
+          AND (SELECT count(*) FROM workspace_conversation WHERE workspace_id = $1) < $5
+        RETURNING ${conversationColumns}, NULL::text AS "geminiModel"
       )
-      : await client.query<WorkspaceConversation>(
-        `INSERT INTO workspace_conversation (id, workspace_id, student_id, title)
-         VALUES ($1, $2, $3, 'New conversation') RETURNING ${conversationColumns}`,
-        [id, ownerId, studentId],
-      );
-    return { ...conversation, studentId, geminiModel: null, messageCount: 0, hasStudentMessage: false, preview: null };
+      SELECT * FROM empty_chat UNION ALL SELECT * FROM created`,
+      [ownerId, studentId, randomUUID(), UNTITLED_CHAT, WORKSPACE_MAX_CONVERSATIONS],
+    );
+    if (!conversation) throw new WorkspaceError('This workspace has reached its conversation limit.', 409);
+    return { ...conversation, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
   });
 }
 

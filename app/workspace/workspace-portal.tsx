@@ -21,6 +21,7 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
+import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
@@ -57,6 +58,14 @@ type ChatState = {
 };
 const emptyChatState: ChatState = { draft: '', error: '' };
 
+type NewChatDraft = {
+  conversation: WorkspaceConversation;
+  sourceQuery: string;
+  sourceUrl: string;
+  confirmedId?: string;
+  error?: string;
+};
+
 function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConversation) {
   const revisionDelta = (incoming.revision ?? 0) - (current.revision ?? 0);
   return revisionDelta < 0 || (revisionDelta === 0 && (
@@ -65,10 +74,11 @@ function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConv
   ));
 }
 
-function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode }: {
+function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode, openingChat }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
+  openingChat?: { error?: string; retry: () => void };
 }) {
   const showToast = useToast();
   const { conversation } = thread;
@@ -117,7 +127,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
 
   async function send() {
     const text = draft.trim();
-    if (!text || lock.has(id) || !canReply || messageTooLong(text)) return;
+    if (openingChat || !text || lock.has(id) || !canReply || messageTooLong(text)) return;
     lock.add(id);
     update({ busy: 'message', error: '' });
     followLatest();
@@ -250,9 +260,12 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
       <PendingButton className="workspace-button" disabled={busy !== undefined} pending={busy === 'retry-reply'}
         pendingLabel="Retrying answer…" onClick={() => void retryReply()}>Retry AI answer</PendingButton>
     </div>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} mode={mode} textareaRef={draftRef}
+    {openingChat?.error && <p className="workspace-error" role="alert">{openingChat.error} <button type="button"
+      className="workspace-button" onClick={openingChat.retry}>Retry</button></p>}
+    <ChatInput inputText={draft} isLoading={busy !== undefined} sending={openingChat ? !openingChat.error : sending}
+      sendDisabled={Boolean(openingChat)} pendingLabel={openingChat ? 'Opening chat…' : undefined} mode={mode} textareaRef={draftRef}
       modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
-        disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
+        disabled={Boolean(openingChat) || busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onInputChange={draft => update({ draft })} onSend={send} />
   </>;
 
@@ -335,6 +348,15 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const chatLocks = useRef(new Set<string>());
   const thread = selected ? threads[selected] : undefined;
+  const [newChatDraft, setNewChatDraft] = useState<NewChatDraft>();
+  const newChatSelection = useRef<string>();
+  const visibleDraft = !staff && section === 'chats' && newChatDraft
+    && newChatDraft.conversation.studentId === student?.id
+    && (newChatDraft.sourceQuery === params.toString() || newChatDraft.confirmedId === selected) ? newChatDraft : undefined;
+  const openingChat = visibleDraft && !visibleDraft.confirmedId ? visibleDraft : undefined;
+  const displayedThread = openingChat ? { conversation: openingChat.conversation, messages: [] }
+    : visibleDraft?.confirmedId ? threads[visibleDraft.confirmedId] : thread;
+  const displayedId = displayedThread?.conversation.id ?? selected;
   const [metrics, setMetrics] = useState<WorkspaceMetrics | null>(null);
   const [metricsError, setMetricsError] = useState(false);
   const [error, setError] = useState('');
@@ -495,19 +517,32 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     } finally { setAssisting(false); }
   }
 
-  function href(view: string, id = selected, asStaff = staff, studentId = student?.id) {
+  const href = useCallback((view: string, id = selected, asStaff = staff, studentId = student?.id) => {
     const path = workspaceId ? '/admin/workspaces' : asStaff ? '/workspace/staff' : '/workspace';
     const search = new URLSearchParams({ view });
     if (workspaceId) search.set('workspace', workspaceId);
     else if (studentId && studentId !== PRIMARY_STUDENT_ID) search.set('student', studentId);
     if (id) search.set('chat', id);
     return `${path}?${search}`;
-  }
+  }, [selected, staff, student?.id, workspaceId]);
+
+  useEffect(() => {
+    if (!visibleDraft?.confirmedId || chatParam === visibleDraft.confirmedId
+      || newChatSelection.current !== visibleDraft.conversation.id || window.location.href !== visibleDraft.sourceUrl) return;
+    // Keep the mounted composer through the transition from the local draft to the saved chat.
+    window.history.replaceState(null, '', href('chats', visibleDraft.confirmedId));
+  }, [visibleDraft, chatParam, href]);
 
   function chooseConversation(id: string) {
     window.history.replaceState(null, '', href('chats', id));
   }
 
+  function switchConversation(id: string) {
+    if (id === openingChat?.conversation.id) return;
+    newChatSelection.current = undefined;
+    setNewChatDraft(undefined);
+    chooseConversation(id);
+  }
 
   function switchStudent(id: string) {
     const conversation = allConversations.find(item => item.studentId === id);
@@ -516,13 +551,25 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   async function newConversation(fromGuest = false) {
     if (newChatLock.current || !student) return;
-    const empty = !fromGuest && conversations.find(conversation =>
+    const empty = !fromGuest && !openingChat && conversations.find(conversation =>
       conversation.mode !== 'ended' && conversation.messageCount === 0 && !chatLocks.current.has(conversation.id));
     if (empty) {
       acceptThread({ conversation: empty, messages: [] });
       setThreadError('');
-      chooseConversation(empty.id);
+      switchConversation(empty.id);
       return;
+    }
+    const draft = fromGuest ? undefined : openingChat ? { ...openingChat, error: undefined } : {
+      sourceQuery: params.toString(),
+      sourceUrl: window.location.href,
+      conversation: {
+        id: crypto.randomUUID(), studentId: student.id, title: UNTITLED_CHAT, mode: 'ai' as const,
+        updatedAt: new Date().toISOString(), messageCount: 0, hasStudentMessage: false,
+      },
+    };
+    if (draft) {
+      newChatSelection.current = draft.conversation.id;
+      setNewChatDraft(draft);
     }
     newChatLock.current = true;
     setCreating(fromGuest ? 'copy' : 'new');
@@ -531,33 +578,49 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation; copied?: boolean }>('/conversations', {
         method: 'POST', body: { fromGuest, studentId: student.id },
       });
+      if (draft && !result.conversation) throw new Error('Could not confirm the new chat.');
       if (result.conversation) {
         const conversation = result.conversation;
+        dataRequest.current?.abort();
         setData(current => current ? { ...current, conversations: [
           conversation, ...current.conversations.filter(item => item.id !== conversation.id),
         ] } : current);
         acceptThread({ conversation, messages: [] });
         setThreadError('');
       }
-      chooseConversation(result.id);
+      if (draft) {
+        const draftId = draft.conversation.id;
+        setChatStates(current => {
+          if (!current[draftId]) return current;
+          const { [draftId]: started, ...remaining } = current;
+          return { ...remaining, [result.id]: { ...(remaining[result.id] ?? emptyChatState), draft: started.draft } };
+        });
+        if (newChatSelection.current === draftId) {
+          setNewChatDraft({ ...draft, confirmedId: result.id });
+        }
+      }
       if (fromGuest) {
+        chooseConversation(result.id);
         setImportedChat({ id: result.id, copied: result.copied !== false });
         void loadData();
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not open a conversation.');
+      const message = failure instanceof Error ? failure.message : 'Could not open a conversation.';
+      if (!draft) setError(message);
+      else if (newChatSelection.current === draft.conversation.id) setNewChatDraft({ ...draft, error: message });
     } finally {
       newChatLock.current = false;
       setCreating(undefined);
     }
   }
 
-  const staffChat = thread?.conversation ?? allConversations.find(({ id }) => id === selected);
+  const staffChat = displayedThread?.conversation ?? allConversations.find(({ id }) => id === displayedId);
   const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
   const staffHref = href('chats', staffChatId, true);
   const studentHref = href('chats', selected, false, staff ? selectedStudentId ?? student?.id : student?.id);
   const hasData = Boolean(data?.profile.displayName);
-  const sessions = conversations.map(({ id, studentId, title, mode, updatedAt, preview }) => ({
+  const displayedConversations = openingChat ? [openingChat.conversation, ...conversations] : conversations;
+  const sessions = displayedConversations.map(({ id, studentId, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview, studentName: staff ? studentById.get(studentId)?.name : undefined,
     createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
@@ -569,9 +632,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   return (
     <DeskShell staff={staff}
-      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected} name={staff ? data?.profile.displayName : student?.name}
-        loading={!data && !error} creating={creating === 'new'} newChatDisabled={creating === 'copy'}
-        staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={chooseConversation} />}
+      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={staff ? data?.profile.displayName : student?.name}
+        loading={!data && !error} newChatDisabled={Boolean(creating)}
+        staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
         workspaceSections={{
           collapseOnMobile: staff,
@@ -608,19 +671,20 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
         onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
       {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
-      {data && section === 'chats' && (!selected
+      {data && section === 'chats' && (!displayedId
         ? <p className="workspace-inbox-empty">{staff ? 'Student messages and staff requests will appear here.' : 'Start a new chat for this student.'}</p>
-        : threadError
-        ? <section className="workspace-card"><p role="alert">{threadError}</p>
-          <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
-            pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
-        : thread?.conversation.id === selected
-          ? <WorkspaceChat key={`${staff}-${selected}`} thread={thread} staff={staff} starterQuestions={starterQuestions} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
+        : displayedThread?.conversation.id === displayedId
+          ? <WorkspaceChat key={`${staff}-${visibleDraft?.conversation.id ?? displayedId}`} thread={displayedThread} staff={staff} starterQuestions={starterQuestions} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
             staffHref={staffHref} studentName={selectedStudentId ? studentById.get(selectedStudentId)?.name : undefined}
-            state={chatStates[selected] ?? emptyChatState} lock={chatLocks.current}
+            state={chatStates[displayedId] ?? emptyChatState} lock={chatLocks.current}
+            openingChat={openingChat ? { error: openingChat.error, retry: () => void newConversation() } : undefined}
             update={change => setChatStates(current => ({
-              ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
+              ...current, [displayedId]: { ...(current[displayedId] ?? emptyChatState), ...change },
             }))} onThread={acceptThread} onMode={acceptMode} />
+          : threadError
+          ? <section className="workspace-card"><p role="alert">{threadError}</p>
+            <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
+              pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
           : <RouteLoading>Loading conversation…</RouteLoading>)}
       {data && student && section === 'profile' && <WorkspacePage title="Student profile"
         description="Use fictional details. Staff can review this profile in the workspace." narrow>

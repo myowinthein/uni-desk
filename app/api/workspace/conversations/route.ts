@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { waitUntil } from '@vercel/functions';
 import { createWorkspaceConversation } from '@/lib/workspace/conversations';
 import { copyLatestGuestChat } from '@/lib/workspace/data';
 import { withWorkspace, workspaceBody, workspaceJson } from '@/lib/workspace/http';
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
       return workspaceJson(result, 201);
     }
     const conversation = await createWorkspaceConversation(ownerId, studentId);
-    await publishWorkspace(ownerId);
+    waitUntil(publishWorkspace(ownerId));
     return workspaceJson({ id: conversation.id, conversation }, 201);
   });
 }

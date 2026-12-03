@@ -74,6 +74,18 @@ it('keeps conversation actions in the header and the model selector beside Send'
   expect(send).toBeGreaterThan(model);
 });
 
+it('keeps the draft editable while a new workspace chat is being saved', () => {
+  const html = renderToStaticMarkup(createElement(ChatInput, {
+    ...composer, mode: 'ai', inputText: 'Admissions question', sending: true,
+    sendDisabled: true, pendingLabel: 'Opening chat…',
+  }));
+
+  const textarea = html.match(/<textarea[^>]*>Admissions question<\/textarea>/)?.[0];
+  expect(textarea).toBeDefined();
+  expect(textarea).not.toContain('disabled');
+  expect(html).toMatch(/<button[^>]*class="desk-primary"[^>]*disabled=""[^>]*>.*Opening chat…/);
+});
+
 it('shows the student name once when it already titles the sidebar', () => {
   const html = renderToStaticMarkup(createElement(ChatSidebar, {
     sessions: [], sessionId: null, name: 'Jamie Chen', onSwitchSession: noop,
