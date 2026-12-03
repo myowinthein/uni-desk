@@ -762,5 +762,7 @@
 .workspace-card { background: var(--bg-card); }
 .workspace-content > .workspace-card { max-width: 48rem; margin-inline: auto; }
 .workspace-profile-form { gap: 1rem; }
+.workspace-profile-form label { font-weight: 600; }
+.workspace-form.workspace-profile-form input { font-weight: 400; }
 .workspace-profile-form > p { margin: 0; }
 .workspace-session .workspace-button { background: var(--bg-card); }
