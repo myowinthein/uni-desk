@@ -1,12 +1,12 @@
 import { platformGemini } from '@/lib/gemini-settings';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
-import { conversationSummaryTranscript, SUMMARY_MODEL_TIMEOUT_MS } from '@/lib/conversation-summary';
+import { summarizeConversationHistory } from '@/lib/conversation-summary';
 import { isModel, getModelsToTry } from '@/app/chat/constants';
 import { suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { isEducationFollowUp, isEducationQuestion } from '@/lib/education-query';
 import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
 import { CLARIFY_PROGRAM, EDUCATION_ONLY, evidenceAnswerConfig, NO_VERIFIED_DETAILS, readEvidenceAnswer } from '@/lib/evidence-answer';
-import { CONVERSATION_SUMMARY_PROMPT, PROMPT_CHAT_TITLE, PROMPT_EVIDENCE_FORMAT, PROMPT_LOCAL_DATA } from '@/lib/prompts';
+import { PROMPT_CHAT_TITLE, PROMPT_EVIDENCE_FORMAT, PROMPT_LOCAL_DATA } from '@/lib/prompts';
 import type { WorkspaceMessage } from './contracts';
 import { DISCOVER_UNI_COURSE_COLUMN, isDiscoverUniCourseUrl } from './discover-uni';
 import { workspaceModel } from './model';
@@ -105,18 +105,5 @@ export async function summarizeWorkspace(ownerId: string, messages: WorkspaceMes
   const [{ client, model: fallback }, workspaceDefault] = await Promise.all([platformGemini(), workspaceModel(ownerId)]);
   if (!client) throw new Error('Workspace AI is not configured');
   const selected = isModel(preference) ? preference : workspaceDefault ?? fallback;
-  const transcript = conversationSummaryTranscript(messages.filter(message => message.kind !== 'summary'));
-  let quotaError: unknown;
-  for (const model of getModelsToTry(selected, fallback)) {
-    try {
-      const result = await client.getGenerativeModel({
-        model, systemInstruction: CONVERSATION_SUMMARY_PROMPT,
-      }, { timeout: SUMMARY_MODEL_TIMEOUT_MS }).generateContent(transcript);
-      const text = result.response.text().trim();
-      if (text) return text;
-    } catch (error) {
-      if (isGeminiRateLimit(error)) quotaError = error;
-    }
-  }
-  throw quotaError ?? new Error('Workspace summary is temporarily unavailable');
+  return summarizeConversationHistory(client, messages, selected, fallback);
 }

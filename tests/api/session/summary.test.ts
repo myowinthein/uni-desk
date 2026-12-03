@@ -135,7 +135,9 @@ it('starts from the retained nondefault preference and tries each remaining mode
   expect(res.status).toBe(200)
   expect(await res.json()).toEqual({ summary: 'Fallback summary' })
   expect(mockGetGenerativeModel.mock.calls.map(([opts]) => opts.model)).toEqual(order)
-  for (const attempt of attempts.values()) expect(attempt).toHaveBeenCalledExactlyOnceWith('[{"role":"guest","text":"Hello"}]')
+  for (const attempt of attempts.values()) {
+    expect(attempt).toHaveBeenCalledExactlyOnceWith('[{"role":"guest","text":"Hello"}]', expect.objectContaining({ timeout: expect.any(Number) }))
+  }
 })
 
 describe('GET /api/session/[id]/summary — Gemini error handling', () => {
