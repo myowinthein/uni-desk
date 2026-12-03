@@ -1317,7 +1317,7 @@ a:where(:hover) {
   transform: rotate(-45deg);
 }
 
-.desk-answer-sources[open] summary::after { transform: rotate(45deg); }
+.desk-answer-sources[open] summary::after { transform: translateY(-0.125rem) rotate(45deg); }
 
 .desk-answer-sources summary:is(:hover, :focus-visible) {
   color: var(--accent);
