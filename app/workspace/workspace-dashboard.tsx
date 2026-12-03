@@ -99,10 +99,12 @@ function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
           : <span>Time unavailable</span>}
       </li>)}
     </ol>
-    <dl className="workspace-dashboard-lifetime-limits">
-      <div><dt>Extensions left</dt><dd>{count(left)}</dd></div>
-      <div><dt>Latest expiry</dt><dd><time dateTime={lifetime.maxExpiresAt} title={lifetimeTimestamp.format(maximum)}>{lifetimeTime.format(maximum)}</time></dd></div>
-    </dl>
+    <div className="workspace-dashboard-lifetime-limits">
+      {left > 0 ? <>
+        <span><strong>{count(left)}</strong> {left === 1 ? 'extension' : 'extensions'} left</span>
+        <span>Latest expiry <time dateTime={lifetime.maxExpiresAt} title={lifetimeTimestamp.format(maximum)}>{lifetimeTime.format(maximum)}</time></span>
+      </> : <span>Extension limit reached</span>}
+    </div>
   </section>;
 }
 
