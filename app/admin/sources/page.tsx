@@ -168,6 +168,8 @@ export default function SourcesPage() {
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading' | 'parsing'>('idle');
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [fileError, setFileError] = useState('');
+  const fileErrorId = useId();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [viewSource, setViewSource] = useState<SourceEntry | null>(null);
@@ -214,9 +216,10 @@ export default function SourcesPage() {
     const file = e.target.files?.[0];
     if (!file || isBusy) return;
     setActionError('');
+    setFileError('');
 
     if (sources.some((s) => s.filename === file.name)) {
-      setActionError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
+      setFileError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
@@ -248,7 +251,9 @@ export default function SourcesPage() {
       if (resp.status === 401) { router.replace('/admin/login'); return; }
       if (!resp.ok) {
         const error = await resp.json().catch(() => null);
-        setActionError(error?.error ?? 'Could not upload the source. Try again.');
+        const message = error?.error ?? 'Could not upload the source. Try again.';
+        if (resp.status === 400 || resp.status === 413) setFileError(message);
+        else setActionError(message);
         return;
       }
       const updated = await resp.json() as SourceEntry[];
@@ -264,7 +269,7 @@ export default function SourcesPage() {
           setActionError(`Could not confirm the upload of ${file.name}. Check the source list before trying again.`);
         }
       } else {
-        setActionError(`Could not read ${file.name}. Check the file and try again.`);
+        setFileError(`Could not read ${file.name}. Check the file and try again.`);
       }
     } finally {
       setUploadStatus('idle');
@@ -338,17 +343,21 @@ export default function SourcesPage() {
             <h1 ref={headingRef} tabIndex={-1}>Sources</h1>
             <p>Enabled sources feed guest chat and are copied into new demo workspaces.</p>
           </div>
-          <div className="source-preview-actions">
-            <PendingButton
-              disabled={isBusy || loadError}
-              pending={uploadStatus !== 'idle'}
-              pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
-              onClick={() => fileInputRef.current?.click()}
-              className="desk-primary"
-            >
-              Add source
-            </PendingButton>
-            {websiteAvailable && <button type="button" className="staff-button" onClick={() => setWebsiteImport('new')} disabled={isBusy || loadError}>Import website</button>}
+          <div className="form-field">
+            <div className="source-preview-actions">
+              <PendingButton
+                disabled={isBusy || loadError}
+                pending={uploadStatus !== 'idle'}
+                pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
+                aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
+                onClick={() => { setFileError(''); fileInputRef.current?.click(); }}
+                className="desk-primary source-upload-action"
+              >
+                Add source
+              </PendingButton>
+              {websiteAvailable && <button type="button" className="staff-button" onClick={() => setWebsiteImport('new')} disabled={isBusy || loadError}>Import website</button>}
+            </div>
+            {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
           </div>
           <input
             ref={fileInputRef}

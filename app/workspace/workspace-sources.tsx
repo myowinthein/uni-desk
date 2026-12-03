@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
 import { formatDate } from '@/lib/format';
@@ -15,7 +17,7 @@ import {
 } from '@/lib/workspace/contracts';
 import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
-import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
+import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
 import { workspaceApi, workspaceUrl } from './client-api';
 import { WorkspacePage } from './workspace-page';
@@ -150,6 +152,9 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const canUpload = !pending && !updatingId && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
+  const [fileError, setFileError] = useState('');
+  const fileErrorId = useId();
+  const validation = useFieldValidation({ institution: workspaceInstitutionError(institution) });
   const fileInput = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLButtonElement>(null);
 
@@ -161,17 +166,29 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     showToast(`${filename} is ready to use.`);
   }
 
+  function chooseFile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFileError('');
+    if (canUpload && validation.validateForm(event.currentTarget)) fileInput.current?.click();
+  }
+
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file || !canUpload) return;
     const pdf = isWorkspacePdf(file.name);
     const llamaSpreadsheet = !pdf && pdfUploadsEnabled && useLlamaParse;
+    const invalidFile = pdf && !pdfUploadsEnabled ? 'PDF uploads are unavailable. Choose a spreadsheet.'
+      : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.'
+        : !pdf && file.size > WORKSPACE_MAX_UPLOAD_BYTES ? 'Choose a spreadsheet under 256 KB.' : undefined;
+    setFileError(invalidFile ?? '');
+    if (invalidFile) {
+      event.currentTarget.value = '';
+      return;
+    }
     setPending(pdf ? 'pdf' : llamaSpreadsheet ? 'spreadsheet' : 'read');
     setError('');
     try {
       if (pdf) {
-        if (!pdfUploadsEnabled) throw new Error('PDF uploads are unavailable. You can upload a spreadsheet.');
-        if (file.size > WORKSPACE_MAX_PDF_BYTES) throw new Error('Choose a PDF under 2 MB.');
         const encoded = await readFileBase64(file);
         await workspaceApi('/sources/pdf', {
           workspaceId, assistToken, method: 'POST', body: { filename: file.name, file: encoded, institution },
@@ -179,7 +196,6 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         await onUpdate();
         showToast(`${file.name} is ready to use.`);
       } else {
-        if (file.size > WORKSPACE_MAX_UPLOAD_BYTES) throw new Error('Choose a spreadsheet under 256 KB.');
         if (llamaSpreadsheet) {
           await workspaceApi('/sources', {
             workspaceId, assistToken, method: 'POST',
@@ -201,6 +217,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         }
       }
       setInstitution('');
+      validation.reset();
     } catch (error) {
       await onUpdate();
       const message = error instanceof Error ? error.message : 'Could not upload the file.';
@@ -255,23 +272,33 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
           </header>
           {pdfUploadsEnabled && <p>PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages, with a {WORKSPACE_PDF_PAGE_BUDGET}-page limit per workspace. PDF files are sent to LlamaParse for text extraction.</p>}
           <p>Use sample data without personal details. Uni Desk can send matching excerpts to Gemini.</p>
-          <label className="desk-model-picker">Institution for the entire file (optional)
-            <input value={institution} maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} disabled={Boolean(pending)}
-              placeholder="e.g. University of Bath" onChange={(event) => setInstitution(event.target.value)} />
-          </label>
-          {pdfUploadsEnabled && <label className="source-import-option">
-            <input type="checkbox" checked={useLlamaParse} disabled={!canUpload} onChange={event => setUseLlamaParse(event.target.checked)} />
-            <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
-          </label>}
-          <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
-          <div className="workspace-actions">
-            <PendingButton ref={actions} className="desk-primary" disabled={!canUpload}
-              pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
-              pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
-              onClick={() => fileInput.current?.click()}>Choose file to upload</PendingButton>
-            {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
-              onClick={() => setWebsiteImport('new')}>Import website</button>}
-          </div>
+          <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
+            <div className="form-field">
+              <label className="desk-model-picker">Institution for the entire file (optional)
+                <input value={institution} disabled={Boolean(pending)} placeholder="e.g. University of Bath"
+                  {...validation.fieldProps('institution', setInstitution)} />
+              </label>
+              <FieldError {...validation.fieldError('institution')} />
+            </div>
+            {pdfUploadsEnabled && <label className="source-import-option">
+              <input type="checkbox" checked={useLlamaParse} disabled={!canUpload} onChange={event => setUseLlamaParse(event.target.checked)} />
+              <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
+            </label>}
+            <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
+            <div className="form-field">
+              <div className="workspace-actions">
+                <PendingButton ref={actions} className="desk-primary source-upload-action" type="submit" disabled={!canUpload}
+                  aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
+                  pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
+                  pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
+                  Choose file to upload
+                </PendingButton>
+                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
+                  onClick={() => setWebsiteImport('new')}>Import website</button>}
+              </div>
+              {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
+            </div>
+          </form>
         </section>
       </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">

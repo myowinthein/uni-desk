@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
+import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import type { WorkspaceData, WorkspaceStudent } from '@/lib/workspace/contracts';
 import { workspaceApi } from './client-api';
 
@@ -17,15 +20,17 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const nameInput = useRef<HTMLInputElement>(null);
+  const validation = useFieldValidation({ name: profileNameError(name), program: profileProgramError(program) });
 
   useEffect(() => {
     if (onCancel) nameInput.current?.focus();
   }, [onCancel]);
 
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
     setError('');
+    if (busy || !validation.validateForm(event.currentTarget)) return;
+    setBusy(true);
     try {
       await onSave({ studentName: name, program });
     } catch (failure) {
@@ -35,9 +40,15 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
     }
   }
 
-  return <form className="workspace-form workspace-profile-form" onSubmit={save}>
-    <label>Display name<input ref={nameInput} required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-    <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => setProgram(event.target.value)} /></label>
+  return <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
+    <div className="form-field">
+      <label>Display name<input ref={nameInput} required value={name} {...validation.fieldProps('name', setName)} /></label>
+      <FieldError {...validation.fieldError('name')} />
+    </div>
+    <div className="form-field">
+      <label>Program of interest (optional)<input value={program} {...validation.fieldProps('program', setProgram)} /></label>
+      <FieldError {...validation.fieldError('program')} />
+    </div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <div className="workspace-actions">
       <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>

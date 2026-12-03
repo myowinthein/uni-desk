@@ -208,7 +208,3 @@ export const labelStyle: CSSProperties = {
 };
 
 export const errStyle: CSSProperties = { fontSize: 12, color: 'var(--danger)', marginTop: 4 };
-
-export function border(hasError: boolean): string {
-  return hasError ? 'var(--danger-br)' : 'var(--field-border)';
-}

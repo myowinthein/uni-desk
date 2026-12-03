@@ -2,10 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { FieldError } from '@/app/components/FieldError';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
+import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import type { LeadData } from '@/lib/types';
 import { useUserArea } from '../UserAreaContext';
 
@@ -15,10 +18,13 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
   const [program, setProgram] = useState(profile?.programOfInterest ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const validation = useFieldValidation({ name: profileNameError(name), program: profileProgramError(program) });
 
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setError('');
+    setError('');
+    if (busy || !validation.validateForm(event.currentTarget)) return;
+    setBusy(true);
     try {
       const response = await fetch(`/api/guest/${guestId}/lead`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -39,9 +45,15 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
         <h2>Profile details</h2>
         <p>Use a sample name. Staff can see these details alongside your public chats.</p>
       </header>
-      <form className="workspace-form workspace-profile-form" onSubmit={save}>
-        <label>Display name<input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label>Program of interest (optional)<input maxLength={120} value={program} onChange={(event) => setProgram(event.target.value)} /></label>
+      <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
+        <div className="form-field">
+          <label>Display name<input required value={name} {...validation.fieldProps('name', setName)} /></label>
+          <FieldError {...validation.fieldError('name')} />
+        </div>
+        <div className="form-field">
+          <label>Program of interest (optional)<input value={program} {...validation.fieldProps('program', setProgram)} /></label>
+          <FieldError {...validation.fieldError('program')} />
+        </div>
         <div className="workspace-actions">
           <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
           <Link href="/chat">Back to chat</Link>

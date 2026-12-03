@@ -874,8 +874,6 @@
 .admin-account-heading .staff-button { flex-shrink: 0; }
 .admin-account-form { margin-top: .75rem; }
 .admin-account-hint { display: block; margin: .25rem 0 0; font-size: .8125rem; font-weight: 400; color: var(--text-3); }
-.admin-account-form input[aria-invalid='true'] { border-color: var(--danger-text); }
-.admin-account-form input[aria-invalid='true']:focus-visible { outline-color: var(--danger-text); outline-offset: 2px; }
 @media (min-width: 70rem) {
   .sources-workbench { grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 2fr); align-items: start; }
 }

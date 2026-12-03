@@ -2,13 +2,19 @@
 
 import { useState } from 'react';
 import { passkeyRequest } from '@/app/admin/passkey-client';
+import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 
 export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boolean }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const validation = useFieldValidation({
+    username: username ? undefined : 'Enter your username.',
+    password: password ? undefined : 'Enter your password.',
+  });
 
   const [passkeyBusy, setPasskeyBusy] = useState(false);
 
@@ -27,9 +33,10 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
     } finally { setPasskeyBusy(false); }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
+    if (loading || passkeyBusy || !validation.validateForm(e.currentTarget)) return;
     setLoading(true);
     try {
       const res = await fetch('/api/admin/login', {
@@ -52,35 +59,26 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
 
   return (
     <main className="desk-theme staff-login">
-      <form onSubmit={handleSubmit} className="staff-login-card" aria-labelledby="admin-sign-in-title">
+      <form onSubmit={handleSubmit} className="staff-login-card" aria-labelledby="admin-sign-in-title" noValidate>
         <header>
           <h1 id="admin-sign-in-title">Admin sign-in</h1>
           <p>Manage Uni Desk chats, leads, and sources.</p>
         </header>
+        <div className="form-field">
+          <label className="login-field">Username
+            <input type="text" autoComplete="username" value={username} required style={inputStyle}
+              {...validation.fieldProps('username', setUsername)} />
+          </label>
+          <FieldError {...validation.fieldError('username')} />
+        </div>
+        <div className="form-field">
+          <label className="login-field">Password
+            <input type="password" autoComplete="current-password" value={password} required style={inputStyle}
+              {...validation.fieldProps('password', setPassword)} />
+          </label>
+          <FieldError {...validation.fieldError('password')} />
+        </div>
         {error && <div role="alert" className="admin-action-error">{error}</div>}
-
-        <label className="login-field">
-          Username
-          <input
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            style={inputStyle}
-          />
-        </label>
-        <label className="login-field">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            style={inputStyle}
-          />
-        </label>
         <PendingButton type="submit" disabled={passkeyBusy} className="desk-primary" pending={loading} pendingLabel="Signing in…">
           {passkeysConfigured ? 'Sign in with password' : 'Sign in'}
         </PendingButton>

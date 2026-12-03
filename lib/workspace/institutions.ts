@@ -3,13 +3,18 @@ import { educationRetrievalContext, isEducationFollowUp, isEducationQuestion, re
 
 export const WORKSPACE_MAX_INSTITUTION_LENGTH = 160;
 
+export function workspaceInstitutionError(value: string) {
+  const name = value.trim();
+  if (name.length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\u0000-\u001f\u007f]/.test(name)) {
+    return 'Use institution names of up to 160 characters on a single line.';
+  }
+}
+
 export function labelWorkspaceSheets(sheets: WorkspaceSheet[], assignment = ''): WorkspaceSheet[] {
   const normalizeName = (name: string) => {
-    const trimmed = name.trim();
-    if (trimmed.length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\u0000-\u001f\u007f]/.test(trimmed)) {
-      throw new Error('Use institution names of up to 160 characters on a single line.');
-    }
-    return trimmed;
+    const error = workspaceInstitutionError(name);
+    if (error) throw new Error(error);
+    return name.trim();
   };
   const institution = normalizeName(assignment);
   if (new Set(sheets.map(({ name }) => name)).size !== sheets.length) {

@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
     if (action === 'register-options' || action === 'remove') {
       if (typeof body?.password !== 'string' || !await authenticateSuperAdmin(username, body.password)) {
-        return workspaceJson({ error: 'Enter your current admin password.' }, 403);
+        return workspaceJson({ error: 'Enter your current admin password.', field: 'password' }, 403);
       }
     }
     if (action === 'remove') {

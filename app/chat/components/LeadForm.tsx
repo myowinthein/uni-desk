@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import {
   COUNTRY_CODES, COUNTRIES, EDUCATION_LEVELS, MONTHS, CURRENT_YEAR,
-  inputStyle, labelStyle, errStyle, border,
+  inputStyle, labelStyle, errStyle,
 } from './lead-form-data';
 import { useLeadForm } from './use-lead-form';
 import { ThemeToggle } from './ThemeToggle';
@@ -18,7 +19,7 @@ interface LeadFormProps {
 const req = <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span>;
 
 export function LeadForm({ guestId, onComplete }: LeadFormProps) {
-  const { fields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps } =
+  const { fields, submitting, serverError, handleSubmit, fieldId, fieldError, fieldProps } =
     useLeadForm(guestId, onComplete);
 
   return (
@@ -48,22 +49,22 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
               <div>
                 <label htmlFor={fieldId('name')} style={labelStyle}>Full name {req}</label>
                 <input
-                  style={{ ...inputStyle, borderColor: border(!!errors.name) }}
-                  type="text" {...fieldProps('name')} value={fields.name} onChange={set('name')}
+                  style={inputStyle}
+                  type="text" {...fieldProps('name')} value={fields.name}
                   placeholder="e.g. Ahmad Firdaus"
                 />
-                {errors.name && <p id={errorId('name')} style={errStyle}>{errors.name}</p>}
+                <FieldError {...fieldError('name')} />
               </div>
 
               {/* Email */}
               <div>
                 <label htmlFor={fieldId('email')} style={labelStyle}>Email {req}</label>
                 <input
-                  style={{ ...inputStyle, borderColor: border(!!errors.email) }}
-                  type="email" {...fieldProps('email')} value={fields.email} onChange={set('email')}
+                  style={inputStyle}
+                  type="email" {...fieldProps('email')} value={fields.email}
                   placeholder="you@example.com"
                 />
-                {errors.email && <p id={errorId('email')} style={errStyle}>{errors.email}</p>}
+                <FieldError {...fieldError('email')} />
               </div>
 
               {/* Phone — country code + number */}
@@ -72,11 +73,9 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <div className="lead-split-field">
                   <select
                     aria-label="Phone country code" {...fieldProps('phoneCountry')} value={fields.phoneCountry}
-                    onChange={set('phoneCountry')}
                     style={{
                       ...inputStyle,
                       paddingRight: 8,
-                      borderColor: border(!!errors.phoneCountry),
                       cursor: 'pointer',
                     }}
                   >
@@ -87,14 +86,13 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                     ))}
                   </select>
                   <input
-                    style={{ ...inputStyle, borderColor: border(!!errors.phoneNumber) }}
+                    style={inputStyle}
                     type="tel" {...fieldProps('phoneNumber')} value={fields.phoneNumber}
-                    onChange={setPhoneNumber}
                     placeholder="12 345 6789"
                   />
                 </div>
-                {errors.phoneCountry && <p id={errorId('phoneCountry')} style={errStyle}>{errors.phoneCountry}</p>}
-                {errors.phoneNumber && <p id={errorId('phoneNumber')} style={errStyle}>{errors.phoneNumber}</p>}
+                <FieldError {...fieldError('phoneCountry')} />
+                <FieldError {...fieldError('phoneNumber')} />
               </div>
 
               {/* Nationality / Country */}
@@ -102,15 +100,14 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <label htmlFor={fieldId('country')} style={labelStyle}>Nationality / Country {req}</label>
                 <select
                   {...fieldProps('country')} value={fields.country}
-                  onChange={set('country')}
-                  style={{ ...inputStyle, borderColor: border(!!errors.country), cursor: 'pointer' }}
+                  style={{ ...inputStyle, cursor: 'pointer' }}
                 >
                   <option value="">Select…</option>
                   {COUNTRIES.map((c) => (
                     <option key={c.name} value={c.name}>{c.flag} {c.name}</option>
                   ))}
                 </select>
-                {errors.country && <p id={errorId('country')} style={errStyle}>{errors.country}</p>}
+                <FieldError {...fieldError('country')} />
               </div>
 
               {/* Education level */}
@@ -118,24 +115,23 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <label htmlFor={fieldId('educationLevel')} style={labelStyle}>Highest education level {req}</label>
                 <select
                   {...fieldProps('educationLevel')} value={fields.educationLevel}
-                  onChange={set('educationLevel')}
-                  style={{ ...inputStyle, borderColor: border(!!errors.educationLevel), cursor: 'pointer' }}
+                  style={{ ...inputStyle, cursor: 'pointer' }}
                 >
                   <option value="">Select…</option>
                   {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
-                {errors.educationLevel && <p id={errorId('educationLevel')} style={errStyle}>{errors.educationLevel}</p>}
+                <FieldError {...fieldError('educationLevel')} />
               </div>
 
               {/* Program of interest */}
               <div>
                 <label htmlFor={fieldId('programOfInterest')} style={labelStyle}>Program of interest {req}</label>
                 <input
-                  style={{ ...inputStyle, borderColor: border(!!errors.programOfInterest) }}
-                  type="text" {...fieldProps('programOfInterest')} value={fields.programOfInterest} onChange={set('programOfInterest')}
+                  style={inputStyle}
+                  type="text" {...fieldProps('programOfInterest')} value={fields.programOfInterest}
                   placeholder="e.g. Computer Science, Business, Engineering…"
                 />
-                {errors.programOfInterest && <p id={errorId('programOfInterest')} style={errStyle}>{errors.programOfInterest}</p>}
+                <FieldError {...fieldError('programOfInterest')} />
               </div>
 
               {/* Intended intake — month + year */}
@@ -144,10 +140,8 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <div className="lead-split-field">
                   <select
                     {...fieldProps('intakeMonth')} value={fields.intakeMonth}
-                    onChange={set('intakeMonth')}
                     style={{
                       ...inputStyle,
-                      borderColor: border(!!errors.intakeMonth),
                       cursor: 'pointer',
                     }}
                   >
@@ -155,14 +149,14 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                     {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                   <input
-                    style={{ ...inputStyle, width: 90, flexShrink: 0, borderColor: border(!!errors.intakeYear) }}
-                    type="number" aria-label="Intended intake year" {...fieldProps('intakeYear')} value={fields.intakeYear} onChange={set('intakeYear')}
+                    style={{ ...inputStyle, width: 90, flexShrink: 0 }}
+                    type="number" aria-label="Intended intake year" {...fieldProps('intakeYear')} value={fields.intakeYear}
                     placeholder={String(CURRENT_YEAR)}
                     min={CURRENT_YEAR} max={CURRENT_YEAR + 6}
                   />
                 </div>
-                {errors.intakeMonth && <p id={errorId('intakeMonth')} style={errStyle}>{errors.intakeMonth}</p>}
-                {errors.intakeYear && <p id={errorId('intakeYear')} style={errStyle}>{errors.intakeYear}</p>}
+                <FieldError {...fieldError('intakeMonth')} />
+                <FieldError {...fieldError('intakeYear')} />
               </div>
 
             </div>

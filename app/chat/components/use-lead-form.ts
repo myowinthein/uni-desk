@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 import type { LeadData } from '@/lib/types';
-import { validate, type FormFields, type FieldKey, type FormErrors } from './lead-form-data';
+import { validate, type FormFields, type FieldKey } from './lead-form-data';
 
 const EMPTY_FIELDS: FormFields = {
   name: '', email: '', phoneCountry: '+60', phoneNumber: '',
@@ -11,47 +12,21 @@ const EMPTY_FIELDS: FormFields = {
 
 export function useLeadForm(guestId: string | null, onSuccess: (lead: LeadData) => void) {
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
-  const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
-  const invalidForm = useRef<HTMLFormElement | null>(null);
-  const formId = useId();
-  const fieldId = (key: FieldKey) => `${formId}-${key}`;
-  const errorId = (key: FieldKey) => `${fieldId(key)}-error`;
+  const validation = useFieldValidation<FieldKey>(validate(fields));
   const fieldProps = (key: FieldKey) => ({
-    id: fieldId(key),
     required: true,
-    'aria-invalid': errors[key] ? true : undefined,
-    'aria-describedby': errors[key] ? errorId(key) : undefined,
+    ...validation.fieldProps(key, value => setFields(current => ({
+      ...current, [key]: key === 'phoneNumber' ? value.replace(/\D/g, '') : value,
+    }))),
   });
-
-  const set = (key: FieldKey) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-      setFields((f) => ({ ...f, [key]: e.target.value }));
-      if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }));
-    };
-
-  const setPhoneNumber = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFields((f) => ({ ...f, phoneNumber: e.target.value.replace(/\D/g, '') }));
-    if (errors.phoneNumber) setErrors((er) => ({ ...er, phoneNumber: undefined }));
-  };
-
-  useEffect(() => {
-    invalidForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    invalidForm.current = null;
-  }, [errors]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const errs = validate(fields);
-    if (Object.keys(errs).length > 0) {
-      invalidForm.current = e.currentTarget;
-      setErrors(errs);
-      return;
-    }
-
-    setSubmitting(true);
     setServerError('');
+    if (submitting || !validation.validateForm(e.currentTarget)) return;
+    setSubmitting(true);
     try {
       const res = await fetch('/api/lead', {
         method: 'POST',
@@ -81,5 +56,5 @@ export function useLeadForm(guestId: string | null, onSuccess: (lead: LeadData) 
     }
   };
 
-  return { fields, setFields, errors, submitting, serverError, set, setPhoneNumber, handleSubmit, fieldId, errorId, fieldProps };
+  return { fields, submitting, serverError, handleSubmit, fieldProps, fieldId: validation.fieldId, fieldError: validation.fieldError };
 }

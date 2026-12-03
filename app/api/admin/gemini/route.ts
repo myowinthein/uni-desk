@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { isModel } from '@/app/chat/constants';
+import { geminiKeyError } from '@/lib/gemini-key-format';
 import { encryptGeminiKey, platformGemini, readGeminiSettings, writeGeminiSettings } from '@/lib/gemini-settings';
 import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
@@ -28,9 +29,8 @@ export async function PUT(request: NextRequest) {
     if (!isModel(model)) return workspaceJson({ error: 'Choose an available model.' }, 400);
     const current = await readGeminiSettings();
     const key = typeof body?.key === 'string' ? body.key.trim() : '';
-    if (key && !/^[a-zA-Z0-9_-]{20,140}$/.test(key)) {
-      return workspaceJson({ error: 'Paste the Gemini API key without spaces.' }, 400);
-    }
+    const keyError = geminiKeyError(key);
+    if (keyError) return workspaceJson({ error: keyError }, 400);
     if (key && !describe(current).canSaveKey) {
       return workspaceJson({ error: 'Configure server encryption before saving a key.' }, 503);
     }

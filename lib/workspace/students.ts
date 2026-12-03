@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { UUID_RE } from '@/lib/uuid';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, WORKSPACE_MAX_STUDENTS, type WorkspaceStudent } from './contracts';
 import { workspacePool, workspaceTransaction } from './db';
@@ -16,7 +17,7 @@ export function readWorkspaceStudentId(value: unknown) {
 export function readWorkspaceStudentDetails(nameInput: unknown, programInput: unknown) {
   const name = typeof nameInput === 'string' ? nameInput.trim() : '';
   const program = typeof programInput === 'string' ? programInput.trim() : '';
-  if (!name || name.length > 80 || program.length > 120) {
+  if (profileNameError(name) || profileProgramError(program)) {
     throw new WorkspaceError('Enter a name up to 80 characters and a program up to 120 characters.', 400);
   }
   return { name, program };

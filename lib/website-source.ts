@@ -29,3 +29,10 @@ export function publicHttpsUrl(value: unknown) {
     return null;
   }
 }
+
+export const websiteHostKey = (host: string) => host.toLowerCase().replace(/^www\./, '');
+
+export function allowedWebsiteUrl(value: unknown, allowedHosts: readonly string[]) {
+  const url = publicHttpsUrl(value);
+  return url && !url.search && allowedHosts.includes(websiteHostKey(url.hostname)) ? url : null;
+}

@@ -192,10 +192,20 @@ body {
   outline-offset: var(--border-focus-offset);
 }
 
-:where(input, select, textarea)[aria-invalid="true"]:focus-visible {
+:where(input, select, textarea, .source-upload-action)[aria-invalid="true"]:focus-visible {
   outline-color: var(--danger);
-  outline-offset: 2px;
+  outline-width: 3px;
+  outline-offset: var(--border-focus-offset);
 }
+
+:is(input, select, textarea)[aria-invalid='true'][aria-describedby]:not(.desk-composer-input textarea) {
+  --field-border: var(--danger);
+  border-color: var(--danger);
+}
+
+.form-field { min-width: 0; }
+.form-field-error { margin: 0.25rem 0 0; color: var(--danger); font-size: 0.8125rem; }
+.source-upload-action[aria-invalid='true'] { border-color: var(--danger); }
 
 .theme-icon-sun,
 html.dark .theme-icon-moon {
@@ -1596,7 +1606,7 @@ a:where(:hover) {
 .desk-composer-actions { display: flex; flex: none; align-items: center; gap: 4px; }
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
 .desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
-.desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-offset: 2px; }
+.desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-width: 3px; }
 .desk-composer-input textarea {
   flex: 1;
   min-width: 0;

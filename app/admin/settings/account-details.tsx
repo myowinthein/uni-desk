@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { MAX_ADMIN_PASSWORD_LENGTH, MAX_ADMIN_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH } from '@/lib/admin-account-policy';
 
@@ -23,10 +25,24 @@ export function AccountDetails() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [editor, setEditor] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; field?: Field; expired?: boolean }>();
+  const [error, setError] = useState<{ message: string; expired?: boolean }>();
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const trimmedUsername = draftUsername.trim();
+  const passwordLength = Array.from(newPassword).length;
+  const validation = useFieldValidation<Field>({
+    username: !trimmedUsername ? 'Enter a username.'
+      : Array.from(trimmedUsername).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(trimmedUsername)
+        ? `Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.`
+        : trimmedUsername === username ? 'Enter a different username.' : undefined,
+    currentPassword: currentPassword ? undefined : 'Enter your current password.',
+    newPassword: passwordLength < MIN_ADMIN_PASSWORD_LENGTH || passwordLength > MAX_ADMIN_PASSWORD_LENGTH
+      ? `Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`
+      : newPassword === currentPassword ? 'Choose a different password.' : undefined,
+    confirmPassword: !confirmPassword ? 'Confirm your new password.'
+      : newPassword !== confirmPassword ? 'The new passwords do not match.' : undefined,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,24 +67,15 @@ export function AccountDetails() {
     setEditor(current => current === action ? null : action);
     setDraftUsername(username ?? '');
     clearSecrets(); setError(undefined);
+    validation.reset();
   }
 
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor || busy) return;
     const action = editor;
     setError(undefined);
-    if (action === 'password') {
-      const length = Array.from(newPassword).length;
-      if (length < MIN_ADMIN_PASSWORD_LENGTH || length > MAX_ADMIN_PASSWORD_LENGTH) {
-        setError({ message: `Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`, field: 'newPassword' });
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        setError({ message: 'The new passwords do not match.', field: 'confirmPassword' });
-        return;
-      }
-    }
+    if (!validation.validateForm(event.currentTarget)) return;
     setBusy(true);
     try {
       const response = await fetch('/api/admin/account', {
@@ -78,7 +85,11 @@ export function AccountDetails() {
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        setError({ message: result?.error ?? 'Could not update your account. Try again.', field: result?.field, expired: response.status === 401 });
+        const field = result?.field;
+        const message = result?.error ?? 'Could not update your account. Try again.';
+        if (field === 'username' || field === 'currentPassword' || field === 'newPassword' || field === 'confirmPassword') {
+          validation.showFieldError(field, message);
+        } else setError({ message, expired: response.status === 401 });
         return;
       }
       setUsername(result.username);
@@ -97,10 +108,6 @@ export function AccountDetails() {
   </p>;
   if (username === undefined) return <p role="status">Loading account details…</p>;
 
-  function fieldError(field: Field) {
-    return error?.field === field ? { 'aria-invalid': true as const, 'aria-describedby': 'admin-account-error' } : {};
-  }
-
   return <div className="admin-account-details">
     {actions.map(({ action, title, button, pending }) => <section className="admin-account-section" key={action} aria-labelledby={`account-${action}-title`}>
       <div className="admin-account-heading">
@@ -112,31 +119,41 @@ export function AccountDetails() {
           {editor === action ? 'Cancel' : button}
         </button>
       </div>
-      {editor === action && <form id={`account-${action}-form`} className="workspace-form admin-account-form" onSubmit={save}>
-        {action === 'username' && <label>New username
-          <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
-            aria-describedby={error?.field === 'username' ? 'admin-account-error' : 'admin-username-hint'}
-            {...fieldError('username')} onChange={event => setDraftUsername(event.target.value)} />
+      {editor === action && <form id={`account-${action}-form`} className="workspace-form admin-account-form" onSubmit={save} noValidate>
+        {action === 'username' && <div className="form-field">
+          <label>New username
+            <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
+              {...validation.fieldProps('username', setDraftUsername, 'admin-username-hint')} />
+          </label>
+          <FieldError {...validation.fieldError('username')} />
           <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
-        </label>}
-        <label>Current password
-          <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
-            {...fieldError('currentPassword')} onChange={event => setCurrentPassword(event.target.value)} />
-        </label>
+        </div>}
+        <div className="form-field">
+          <label>Current password
+            <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
+              {...validation.fieldProps('currentPassword', setCurrentPassword)} />
+          </label>
+          <FieldError {...validation.fieldError('currentPassword')} />
+        </div>
         {action === 'password' && <>
-          <label>New password
-            <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
-              aria-describedby={error?.field === 'newPassword' ? 'admin-password-hint admin-account-error' : 'admin-password-hint'}
-              aria-invalid={error?.field === 'newPassword' || undefined} onChange={event => setNewPassword(event.target.value)} />
+          <div className="form-field">
+            <label>New password
+              <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
+                {...validation.fieldProps('newPassword', setNewPassword, 'admin-password-hint')} />
+            </label>
+            <FieldError {...validation.fieldError('newPassword')} />
             <span className="admin-account-hint" id="admin-password-hint">Use {MIN_ADMIN_PASSWORD_LENGTH}–{MAX_ADMIN_PASSWORD_LENGTH} characters. Spaces are welcome.</span>
-          </label>
-          <label>Confirm new password
-            <input className="desk-key-field" type="password" autoComplete="new-password" value={confirmPassword} disabled={busy} required
-              {...fieldError('confirmPassword')} onChange={event => setConfirmPassword(event.target.value)} />
-          </label>
+          </div>
+          <div className="form-field">
+            <label>Confirm new password
+              <input className="desk-key-field" type="password" autoComplete="new-password" value={confirmPassword} disabled={busy} required
+                {...validation.fieldProps('confirmPassword', setConfirmPassword)} />
+            </label>
+            <FieldError {...validation.fieldError('confirmPassword')} />
+          </div>
         </>}
         <p className="admin-account-hint">{action === 'sessions' ? 'Other browsers and devices will need to sign in again.' : 'Saving will also sign out your other sessions.'}</p>
-        {error && <p role="alert" className="workspace-error" id="admin-account-error">{error.message}
+        {error && <p role="alert" className="workspace-error">{error.message}
           {error.expired && <> <Link href="/admin/login">Sign in again</Link></>}
         </p>}
         <PendingButton type="submit" className="staff-button" pending={busy} pendingLabel={pending}>

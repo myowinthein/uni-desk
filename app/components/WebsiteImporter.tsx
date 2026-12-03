@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
+import { FieldError } from './FieldError';
 import { PendingButton } from './PendingButton';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
+import { useFieldValidation } from './use-field-validation';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
-import { WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
@@ -53,6 +55,24 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
   const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
   const available = state ? Math.min(state.allowance.site, state.allowance.demo ?? Infinity) : 0;
   const pageAllowance = Math.min(available, state?.allowance.pages ?? Infinity);
+  const requestLimit = Math.min(limit, pageAllowance);
+  const allowedHosts = state?.hosts ?? [];
+  const startUrl = mode === 'batch' ? null : allowedWebsiteUrl(url, allowedHosts);
+  const invalidUrl = mode === 'batch' ? listedUrls.findIndex(value => !allowedWebsiteUrl(value, allowedHosts)) : -1;
+  const pages = Number(crawlLimit);
+  const validation = useFieldValidation({
+    url: !url.trim() ? 'Enter a university URL.'
+      : !startUrl ? 'Enter a public HTTPS URL from an approved university, without URL parameters.'
+        : mode === 'crawl' && startUrl.pathname === '/' ? 'Enter a section URL such as /admissions/.' : undefined,
+    urls: !listedUrls.length ? 'Enter at least one university URL.'
+      : requestLimit > 0 && listedUrls.length > requestLimit ? `Enter ${requestLimit} URLs or fewer for this import.`
+        : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page from an approved university, without URL parameters.` : undefined,
+    topic: topic.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
+    crawlLimit: requestLimit > 0 && (!Number.isInteger(pages) || pages < 1 || pages > requestLimit)
+      ? `Enter a whole number from 1 to ${requestLimit}.` : undefined,
+    institution: institution.trim().length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\x00-\x1f]/.test(institution.trim())
+      ? `Use up to ${WORKSPACE_MAX_INSTITUTION_LENGTH} characters on one line.` : undefined,
+  });
 
   const send = useCallback(async (body?: unknown, signal?: AbortSignal): Promise<ImportState> => {
     const response = await fetch(endpoint, {
@@ -121,8 +141,10 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
     }
   }
 
-  function start(event: FormEvent) {
+  function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError('');
+    if (busy || !canStart || !validation.validateForm(event.currentTarget)) return;
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
@@ -169,8 +191,10 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : Math.min(limit, pageAllowance);
-  const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? Number(crawlLimit) : listedUrls.length;
-  const enough = mode === 'map' && !refresh ? available > 0 && (state?.allowance.maps ?? 1) > 0 : estimate > 0 && estimate <= pageAllowance;
+  const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
+  const mapMode = mode === 'map' && !refresh;
+  const hasAllowance = mapMode ? available > 0 && (state?.allowance.maps ?? 1) > 0 : pageAllowance > 0;
+  const canStart = hasAllowance && (refresh || state?.slots !== 0);
   const sameRefresh = draft?.pages[0]?.changed === false;
 
   return (
@@ -189,27 +213,43 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
       {!state && error && <button type="button" className="staff-button" onClick={load}>Retry</button>}
 
       {state && !showDraft && savedThisVisit > 0 && <p role="status">{savedThisVisit === 1 ? 'Website source saved.' : `${savedThisVisit} website sources saved.`}</p>}
-      {state && !showDraft && <form onSubmit={start} className="website-import-fields">
+      {state && !showDraft && <form onSubmit={start} className="website-import-fields" noValidate>
         {!refresh && <>
           <label>Import method
-            <select value={mode} onChange={event => setMode(event.target.value as WebsiteMode)} disabled={Boolean(busy)}>
+            <select value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
               {options.map(option => <option key={option.mode} value={option.mode}>{option.label}</option>)}
             </select>
           </label>
-          {mode === 'batch' ? <label>University URLs, one per line
-            <textarea required rows={4} value={urls} onChange={event => setUrls(event.target.value)} disabled={Boolean(busy)} />
-          </label> : <label>{mode === 'crawl' ? 'University section URL' : 'University URL'}
-            <input required type="url" value={url} onChange={event => setUrl(event.target.value)} disabled={Boolean(busy)} />
-          </label>}
-          {mode === 'map' && <label>Topic (optional)
-            <input value={topic} maxLength={100} onChange={event => setTopic(event.target.value)} disabled={Boolean(busy)} placeholder="e.g. scholarships" />
-          </label>}
-          {mode === 'crawl' && <label>Maximum pages to fetch
-            <input type="number" required min={1} max={limit} value={crawlLimit} onChange={event => setCrawlLimit(event.target.value)} disabled={Boolean(busy)} />
-          </label>}
-          <label>Institution name (optional)
-            <input maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} value={institution} onChange={event => setInstitution(event.target.value)} disabled={Boolean(busy)} />
-          </label>
+          {mode === 'batch' ? <div className="form-field">
+            <label>University URLs, one per line
+              <textarea required rows={4} value={urls} disabled={Boolean(busy)} {...validation.fieldProps('urls', setUrls)} />
+            </label>
+            <FieldError {...validation.fieldError('urls')} />
+          </div> : <div className="form-field">
+            <label>{mode === 'crawl' ? 'University section URL' : 'University URL'}
+              <input required type="url" value={url} disabled={Boolean(busy)} {...validation.fieldProps('url', setUrl)} />
+            </label>
+            <FieldError {...validation.fieldError('url')} />
+          </div>}
+          {mode === 'map' && <div className="form-field">
+            <label>Topic (optional)
+              <input value={topic} disabled={Boolean(busy)} placeholder="e.g. scholarships" {...validation.fieldProps('topic', setTopic)} />
+            </label>
+            <FieldError {...validation.fieldError('topic')} />
+          </div>}
+          {mode === 'crawl' && <div className="form-field">
+            <label>Maximum pages to fetch
+              <input type="number" required min={1} max={Math.max(1, requestLimit)} value={crawlLimit} disabled={Boolean(busy)}
+                {...validation.fieldProps('crawlLimit', setCrawlLimit)} />
+            </label>
+            <FieldError {...validation.fieldError('crawlLimit')} />
+          </div>}
+          <div className="form-field">
+            <label>Institution name (optional)
+              <input value={institution} disabled={Boolean(busy)} {...validation.fieldProps('institution', setInstitution)} />
+            </label>
+            <FieldError {...validation.fieldError('institution')} />
+          </div>
         </>}
         {refresh && <p className="website-import-url">{refresh.url}</p>}
         {!refresh && <details>
@@ -219,10 +259,11 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
         <p className="website-import-muted">Firecrawl receives the public URL to extract its content.</p>
         <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
           {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
-          {!enough && estimate > 0 && ' This request exceeds the remaining allowance.'}
+          {!hasAllowance && ' There is no remaining allowance for this action.'}
+          {hasAllowance && !mapMode && estimate > pageAllowance && ' This request exceeds the remaining allowance.'}
         </p>
         <PendingButton type="submit" className="desk-primary" pending={busy === 'start'} pendingLabel="Starting…"
-          disabled={Boolean(busy) || !enough || estimate > limit || state.slots === 0 && !refresh}>
+          disabled={Boolean(busy) || !canStart}>
           {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
         </PendingButton>
       </form>}

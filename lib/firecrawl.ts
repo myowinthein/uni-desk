@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 import { WorkspaceError } from './workspace/error';
 import type { WorkspaceSheet } from './workspace/contracts';
-import { publicHttpsUrl, type WebsitePage } from './website-source';
+import { allowedWebsiteUrl, websiteHostKey as hostKey, type WebsitePage } from './website-source';
 
 const api = 'https://api.firecrawl.dev';
 const maxPageText = 40_000;
 const defaultHosts = 'bath.ac.uk,ox.ac.uk,cam.ac.uk,ed.ac.uk,mit.edu,stanford.edu,harvard.edu';
-const hostKey = (host: string) => host.toLowerCase().replace(/^www\./, '');
 
 export function approvedWebsiteHosts() {
   return [...new Set((process.env.FIRECRAWL_ALLOWED_HOSTS || defaultHosts).split(',').map(host => hostKey(host.trim()))
@@ -14,11 +13,7 @@ export function approvedWebsiteHosts() {
 }
 
 export function approvedWebsiteUrl(value: unknown) {
-  const url = publicHttpsUrl(value);
-  if (!url || !approvedWebsiteHosts().includes(hostKey(url.hostname))) return null;
-  // Keep the public page identity independent of tracking and arbitrary parameters.
-  if (url.search) return null;
-  return url;
+  return allowedWebsiteUrl(value, approvedWebsiteHosts());
 }
 
 export function requireWebsiteUrl(value: unknown) {

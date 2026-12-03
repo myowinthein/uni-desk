@@ -1,4 +1,5 @@
 import { guestExpiryOption } from '@/lib/guest-lifetime';
+import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { workspaceBody, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, leadKey, LEADS_ALL_KEY } from '@/lib/redis';
@@ -26,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: { params: { guestId: str
   const body = await workspaceBody(req).catch(() => null);
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const program = typeof body?.programOfInterest === 'string' ? body.programOfInterest.trim() : '';
-  if (!name || name.length > 80 || program.length > 120) {
+  if (profileNameError(name) || profileProgramError(program)) {
     return workspaceJson({ error: 'Enter a name up to 80 characters and a program up to 120 characters.' }, 400);
   }
   const lead: LeadData = {
