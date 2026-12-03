@@ -19,19 +19,24 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const validation = useFieldValidation({ name: profileNameError(name), program: profileProgramError(program) });
+  const unchanged = profile !== null
+    && name.trim() === profile.name.trim()
+    && program.trim() === profile.programOfInterest.trim();
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    if (busy || !validation.validateForm(event.currentTarget)) return;
+    if (busy || unchanged || !validation.validateForm(event.currentTarget)) return;
     setBusy(true);
     try {
       const response = await fetch(`/api/guest/${guestId}/lead`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, programOfInterest: program }),
       });
-      const payload = await response.json();
+      const payload = await response.json() as LeadData & { error?: string };
       if (!response.ok) throw new Error(payload.error);
+      setName(current => current === name ? payload.name : current);
+      setProgram(current => current === program ? payload.programOfInterest : current);
       onSave(payload);
       showToast('Profile saved.');
     } catch (failure) {
@@ -55,7 +60,7 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
           <FieldError {...validation.fieldError('program')} />
         </div>
         <div className="workspace-actions">
-          <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
+          <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
           <Link href="/chat">Back to chat</Link>
         </div>
         {error && <p className="workspace-error" role="alert">{error}</p>}

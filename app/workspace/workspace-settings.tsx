@@ -15,9 +15,11 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
   const [model, setModel] = useState<ModelId | ''>(saved.preferred ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const unchanged = model === (saved.preferred ?? '');
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    if (readOnly || busy || unchanged) return;
     setBusy(true); setError('');
     try {
       const state = await workspaceApi<WorkspaceModelState>('/model', { ...scope, method: 'PUT', body: { model: model || null } });
@@ -36,7 +38,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
     <form className="workspace-form" onSubmit={save}>
       <ModelPicker label="Default model" value={model} inherited="Use platform default"
         description={`The platform default is ${saved.platform}.`} onChange={setModel} disabled={readOnly || busy} />
-      {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={model === (saved.preferred ?? '')}
+      {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={unchanged}
         pending={busy} pendingLabel="Saving…">Save default</PendingButton>}
     </form>
     {error && <p role="alert" className="workspace-error">{error}</p>}

@@ -16,11 +16,12 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const validation = useFieldValidation({ name: profileNameError(name, 'Enter an organization name.') });
+  const unchanged = displayName !== null && name.trim() === displayName.trim();
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    if (saving || !validation.validateForm(event.currentTarget)) return;
+    if (saving || unchanged || !validation.validateForm(event.currentTarget)) return;
     setSaving(true);
     try {
       const data = await workspaceApi<{ displayName: string }>('/profile', { workspaceKey, method: 'PUT', body: { displayName: name, response: 'staff' } });
@@ -46,7 +47,7 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
           </label>
           <FieldError {...validation.fieldError('name')} />
         </div>
-        <PendingButton type="submit" className="desk-primary" pending={saving} pendingLabel="Saving…">
+        <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
           {displayName ? 'Save profile' : 'Open Education Workspace'}
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}

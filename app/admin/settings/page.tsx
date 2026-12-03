@@ -27,6 +27,8 @@ export default function AdminSettingsPage() {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const validation = useFieldValidation({ key: geminiKeyError(key) });
+  const hasNewKey = Boolean(key.trim());
+  const changed = state !== undefined && (model !== state.model || hasNewKey);
 
   useEffect(() => {
     let disposed = false;
@@ -45,7 +47,7 @@ export default function AdminSettingsPage() {
 
   async function update(action: 'save' | 'test' | 'remove', form: HTMLFormElement | null = null) {
     setError('');
-    if (busy || (form && !validation.validateForm(form))) return;
+    if (!state || busy || (action === 'save' && !changed) || (form && !validation.validateForm(form))) return;
     setBusy(action);
     try {
       const response = await admin.request('/api/admin/gemini', {
@@ -86,9 +88,9 @@ export default function AdminSettingsPage() {
           <ModelPicker label="Default model" value={model} onChange={(value) => { if (value) setModel(value); }} disabled={busy !== null} />
           {error && <p role="alert" className="workspace-error">{error}</p>}
           <div className="workspace-actions">
-            <PendingButton type="submit" className="desk-primary" disabled={busy !== null || (!key && model === state.model)}
+            <PendingButton type="submit" className="desk-primary" disabled={busy !== null || !changed}
               pending={busy === 'save'} pendingLabel="Saving…">Save settings</PendingButton>
-            <PendingButton className="staff-button" disabled={busy !== null || (!key && state.keySource === 'none')}
+            <PendingButton className="staff-button" disabled={busy !== null || (!hasNewKey && state.keySource === 'none')}
               pending={busy === 'test'} pendingLabel="Testing…" onClick={event => update('test', event.currentTarget.form)}>Test connection</PendingButton>
             {state.keySource === 'admin' && !confirmRemove && <button type="button" className="staff-button"
               disabled={busy !== null} onClick={() => setConfirmRemove(true)}>Remove saved key</button>}

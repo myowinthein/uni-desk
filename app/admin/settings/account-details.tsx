@@ -31,11 +31,12 @@ export function AccountDetails() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const trimmedUsername = draftUsername.trim();
   const passwordLength = Array.from(newPassword).length;
+  const unchanged = editor === 'username' ? trimmedUsername === username
+    : editor === 'password' && (!newPassword || newPassword === currentPassword);
   const validation = useFieldValidation<Field>({
     username: !trimmedUsername ? 'Enter a username.'
       : Array.from(trimmedUsername).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(trimmedUsername)
-        ? `Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.`
-        : trimmedUsername === username ? 'Enter a different username.' : undefined,
+        ? `Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.` : undefined,
     currentPassword: currentPassword ? undefined : 'Enter your current password.',
     newPassword: passwordLength < MIN_ADMIN_PASSWORD_LENGTH || passwordLength > MAX_ADMIN_PASSWORD_LENGTH
       ? `Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`
@@ -72,7 +73,7 @@ export function AccountDetails() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editor || busy) return;
+    if (!editor || busy || unchanged) return;
     const action = editor;
     setError(undefined);
     if (!validation.validateForm(event.currentTarget)) return;
@@ -156,7 +157,7 @@ export function AccountDetails() {
         {error && <p role="alert" className="workspace-error">{error.message}
           {error.expired && <> <Link href="/admin/login">Sign in again</Link></>}
         </p>}
-        <PendingButton type="submit" className="staff-button" pending={busy} pendingLabel={pending}>
+        <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
           {action === 'username' ? 'Save username' : action === 'password' ? 'Save password' : 'Confirm sign out'}
         </PendingButton>
       </form>}

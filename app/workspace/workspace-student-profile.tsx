@@ -22,7 +22,9 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   const previous = useRef({ name: student?.name ?? '', program: student?.program ?? '' });
   const nameInput = useRef<HTMLInputElement>(null);
   const validation = useFieldValidation({ name: profileNameError(name), program: profileProgramError(program) });
-  const changed = name.trim() !== (student?.name ?? '') || program.trim() !== (student?.program ?? '');
+  const unchanged = student !== undefined
+    && name.trim() === student.name.trim()
+    && program.trim() === student.program.trim();
 
   useEffect(() => {
     const next = { name: student?.name ?? '', program: student?.program ?? '' };
@@ -39,7 +41,7 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    if (busy || (student && !changed) || !validation.validateForm(event.currentTarget)) return;
+    if (busy || unchanged || !validation.validateForm(event.currentTarget)) return;
     setBusy(true);
     try {
       await onSave({ studentName: name, program });
@@ -63,7 +65,7 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
     </div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <div className="workspace-actions">
-      <PendingButton type="submit" className="desk-primary" disabled={Boolean(student && !changed)} pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>
+      <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>
       {onCancel && <button className="workspace-button" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
     </div>
   </form>;
