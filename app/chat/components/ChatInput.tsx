@@ -24,7 +24,7 @@ export function ChatInput({
   isLoading,
   sending = isLoading,
   mode,
-  placeholder = mode === 'ai' ? 'Ask about a university…' : 'Add a note for staff…',
+  placeholder = mode === 'ai' ? 'Ask about universities, programs, or admissions…' : 'Add a note for staff…',
   inputLabel = 'Message',
   textareaRef,
   onInputChange,
