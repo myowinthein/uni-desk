@@ -26,11 +26,14 @@ button[aria-disabled="true"] {
 }
 
 .action-toast {
+  --toast-side-gap: calc(1rem + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
   position: fixed;
   z-index: 60;
-  inset-inline-end: 1rem;
-  inset-block-end: max(1rem, env(safe-area-inset-bottom));
-  max-width: min(26rem, calc(100% - 2rem));
+  inset-block-start: calc(1rem + env(safe-area-inset-top, 0px));
+  inset-inline: var(--toast-side-gap);
+  inline-size: fit-content;
+  max-inline-size: min(26rem, calc(100% - var(--toast-side-gap) - var(--toast-side-gap)));
+  margin-inline: auto;
   pointer-events: none;
 }
 
@@ -70,10 +73,6 @@ button[aria-disabled="true"] {
 }
 
 .action-toast-dismiss:hover { background: var(--bg-hover); color: var(--text); }
-
-body:has(.desk-composer) .action-toast {
-  inset-block-end: max(7rem, env(safe-area-inset-bottom) + 7rem);
-}
 
 .message-length { margin: 0; font-size: 12px; color: var(--text-3); }
 .message-length[data-over="true"] { color: var(--danger); }
