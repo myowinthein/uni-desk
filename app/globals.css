@@ -1612,6 +1612,7 @@ a:where(:hover) {
   background: var(--bg-card);
 }
 .desk-composer-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.desk-composer-input[data-unavailable] { background: var(--bg); border-color: var(--border); }
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
 .desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
 .desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-width: 3px; }

@@ -20,7 +20,7 @@ const composer = {
   modelSelector: createElement(ChatModelSelector, { onSelect: noop }),
 };
 
-it('keeps ended workspace recovery in the header while retaining the saved summary and hiding the composer', () => {
+it('keeps ended workspace recovery in the header while retaining the saved summary and disabling the composer', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, onResume: noop }),
     createElement(MessageList, {
@@ -35,9 +35,9 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
   expect(html.match(/aria-label="Summarize conversation"/g)).toHaveLength(1);
   expect(html.match(/>Resume chat<\/button>/g)).toHaveLength(1);
   expect(html).toContain('The student asked about entry requirements.');
-  expect(html).not.toContain('<textarea');
-  expect(html).not.toContain('desk-composer');
-  expect(html).not.toContain('Default model');
+  expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
+  expect(html).not.toContain('Choose Gemini model');
 });
 
 it('keeps a guest summary readable after ending without offering an unsupported resume action', () => {
@@ -50,7 +50,22 @@ it('keeps a guest summary readable after ending without offering an unsupported 
   expect(html).toContain('Review the program prerequisites.');
   expect(html).toContain('aria-label="Close summary"');
   expect(html).not.toContain('Resume chat');
-  expect(html).not.toContain('<textarea');
+  expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
+});
+
+it('blocks staff replies during a handoff and displays the existing draft when replies become available', () => {
+  const draft = 'Please share the name of the program.';
+  const blocked = renderToStaticMarkup(createElement(ChatInput, {
+    ...composer, mode: 'requested', inputText: draft, disabledReason: 'Accept the request to reply',
+  }));
+  const available = renderToStaticMarkup(createElement(ChatInput, { ...composer, mode: 'human', inputText: draft }));
+
+  expect(blocked).toMatch(/<textarea[^>]*placeholder="Accept the request to reply"[^>]*disabled=""/);
+  expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
+  expect(blocked).not.toContain(draft);
+  expect(available).toMatch(/<textarea(?![^>]*disabled=)[^>]*>Please share the name of the program\.<\/textarea>/);
+  expect(available).toMatch(/<button(?![^>]*disabled=)[^>]*>Send<\/button>/);
 });
 
 it('keeps conversation actions in the header and the model selector beside Send', () => {

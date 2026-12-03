@@ -267,6 +267,11 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       onInputChange={changeDraft} onSend={send} />
   </>;
 
+  const replyUnavailable = mode === 'ended' ? undefined
+    : readOnly ? 'Assist as staff to reply'
+      : mode === 'requested' ? 'Accept the request to reply'
+        : mode === 'ai' ? 'Take over to reply' : undefined;
+
   return (
     <section className="workspace-thread" aria-labelledby="workspace-thread-title">
       <header className="desk-chat-header">
@@ -302,9 +307,9 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         {messages.map(message => <StaffMessageRow key={message.id} message={message} studentName={studentName} />)}
       </div>
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      {canReply && <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending}
+      <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} disabledReason={replyUnavailable}
         mode={mode} placeholder="Reply as staff…" inputLabel="Staff reply" textareaRef={draftRef}
-        onInputChange={changeDraft} onSend={send} />}
+        onInputChange={changeDraft} onSend={send} />
     </section>
   );
 }

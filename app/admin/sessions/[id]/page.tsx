@@ -243,6 +243,11 @@ function AdminThread({ id }: { id: string }) {
     }
   }
 
+  const replyUnavailable = snapshotState === 'loading' ? 'Loading conversation…'
+    : snapshotState === 'error' ? 'Retry loading to reply'
+      : mode === 'requested' ? 'Accept the request to reply'
+        : mode === 'ai' ? 'Take over to reply' : undefined;
+
   return (
     <main className="staff-thread">
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
@@ -294,8 +299,8 @@ function AdminThread({ id }: { id: string }) {
 
       {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
       <span role="status" className="sr-only">{actionStatus}</span>
-      <ChatInput inputText={inputText} isLoading={updatingChat || snapshotState !== 'ready' || mode !== 'human'}
-        sending={sending} mode={mode} placeholder={mode === 'human' ? 'Reply to guest…' : 'Take over to reply'}
+      <ChatInput inputText={inputText} isLoading={updatingChat} disabledReason={replyUnavailable}
+        sending={sending} mode={mode} placeholder="Reply to guest…"
         inputLabel="Reply as admin" textareaRef={textareaRef} onInputChange={handleReplyChange} onSend={sendMessage} />
     </main>
   );
