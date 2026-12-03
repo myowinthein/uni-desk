@@ -16,8 +16,8 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useAnchoredPopover<HTMLFieldSetElement>(toggleRef, open, 'start');
-  const modelName = selectedModel ?? defaultModelLabel;
+  const popoverRef = useAnchoredPopover<HTMLFieldSetElement>(toggleRef, open, 'end');
+  const label = saving ? 'Saving model…' : `Gemini model, ${selectedModel ?? defaultModelLabel}`;
 
   useEffect(() => {
     if (!open) return;
@@ -48,17 +48,16 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
         type="button"
         className="chat-model-trigger"
         ref={toggleRef}
-        aria-label={saving ? 'Saving model…' : `${modelName}, Gemini model`}
+        aria-label={label}
+        title={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-disabled={disabled || undefined}
         aria-busy={saving || undefined}
         onClick={() => { if (!disabled) setOpen(!open); }}
       >
-        {saving && <SpinnerIcon />}
-        <span>{saving ? 'Saving model…' : modelName}</span>
-        {!saving && <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <path d="M6 9l6 6 6-6" />
+        {saving ? <SpinnerIcon /> : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M6 4v5m0 4v7m6-16v10m0 4v2m6-16v3m0 4v9M3 9h6m0 5h6m0-7h6" />
         </svg>}
       </button>
       {open && (

@@ -53,12 +53,12 @@ it('keeps a guest summary readable after ending without offering an unsupported 
   expect(html).not.toContain('<textarea');
 });
 
-it('keeps conversation actions in the header and puts the model selector after Send', () => {
+it('keeps conversation actions in the header and the model selector beside Send', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, mode: 'ai' }),
     createElement(ChatInput, { ...composer, mode: 'ai' }),
   ));
-  const model = html.indexOf('Default model');
+  const model = html.indexOf('aria-label="Gemini model, Default model"');
   const send = html.indexOf('>Send</button>');
   const headerEnd = html.indexOf('</header>');
   const handoff = html.indexOf('>Ask for staff</button>');
@@ -70,8 +70,8 @@ it('keeps conversation actions in the header and puts the model selector after S
   expect(panel?.[0]).toMatch(/hidden=""/);
   expect(panel?.[1]).toContain('>Summary</button>');
   expect(panel?.[1]).toContain('>End chat</button>');
-  expect(send).toBeGreaterThan(headerEnd);
-  expect(model).toBeGreaterThan(send);
+  expect(model).toBeGreaterThan(html.indexOf('</textarea>'));
+  expect(send).toBeGreaterThan(model);
 });
 
 it('shows the student name once when it already titles the sidebar', () => {

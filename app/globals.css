@@ -72,10 +72,8 @@ button[aria-disabled="true"] {
 .action-toast-dismiss:hover { background: var(--bg-hover); color: var(--text); }
 
 body:has(.desk-composer) .action-toast {
-  inset-block-end: calc(var(--composer-toast-offset, 7rem) + env(safe-area-inset-bottom));
+  inset-block-end: max(7rem, env(safe-area-inset-bottom) + 7rem);
 }
-
-body:has(.desk-composer-options) .action-toast { --composer-toast-offset: 9rem; }
 
 .message-length { margin: 0; font-size: 12px; color: var(--text-3); }
 .message-length[data-over="true"] { color: var(--danger); }
@@ -532,18 +530,13 @@ a:where(:hover) {
   overflow-wrap: anywhere;
 }
 
-.chat-model-control {
-  position: relative;
-  max-width: 100%;
-  justify-self: start;
+.chat-model-control { flex: none; }
+.chat-model-trigger {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
-
-.chat-model-control > button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.chat-model-control > button > svg { flex: none; }
 
 .chat-model-popover {
   z-index: 20;
@@ -1546,14 +1539,6 @@ a:where(:hover) {
   .desk-chat-title:focus .desk-chat-title-preview { display: block; }
 }
 .desk-composer { gap: 0.75rem; border-top: 0; }
-.desk-composer:has(.desk-composer-options) { gap: 0.25rem; }
-.desk-composer-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-}
 .desk-composer-input {
   display: flex;
   align-items: flex-end;

@@ -52,7 +52,6 @@ export function ChatInput({
   };
 
   if (mode === 'ended') return null;
-  const lengthHint = <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />;
 
   return (
     <div className="desk-composer">
@@ -76,6 +75,7 @@ export function ChatInput({
           disabled={isLoading}
           rows={1}
         />
+        {modelSelector}
         <PendingButton
           onClick={send}
           disabled={isLoading || !inputText.trim() || overLimit}
@@ -88,7 +88,7 @@ export function ChatInput({
       </div>
 
       <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
-      {modelSelector ? <div className="desk-composer-options">{modelSelector}{lengthHint}</div> : lengthHint}
+      <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />
     </div>
   );
 }
