@@ -752,7 +752,7 @@
 .platform-data-controls > .workspace-actions + .workspace-actions { margin-top: .5rem; }
 
 .workspace-session { font-size: .8125rem; }
-.workspace-session .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
+.workspace-countdown .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
 .workspace-session[data-countdown-tone='warning'] { --countdown-color: var(--requested-text); }
 .workspace-session[data-countdown-tone='danger'] { --countdown-color: var(--danger); }
 .workspace-session[data-countdown-tone] :is(.workspace-countdown-icon, .workspace-countdown-time) { color: var(--countdown-color); }
@@ -789,4 +789,3 @@
 .workspace-profile-form label { font-weight: 600; }
 .workspace-form.workspace-profile-form input { font-weight: 400; }
 .workspace-profile-form > p { margin: 0; }
-.workspace-session .workspace-button { background: var(--bg-card); }
