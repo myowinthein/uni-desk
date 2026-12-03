@@ -77,7 +77,7 @@ export function ChatMoreActions({ disabled, summarizing, ending, onSummarize, on
           {onSummarize && <button type="button" className="chat-more-action" disabled={unavailable} onClick={() => {
             closeAndRestoreFocus();
             onSummarize();
-          }}>Summary</button>}
+          }}>Summarize conversation</button>}
           {onEnd && <button type="button" className="chat-more-action chat-end-button" disabled={unavailable}
             onClick={() => setPanel('confirm')}>End chat</button>}
         </>}

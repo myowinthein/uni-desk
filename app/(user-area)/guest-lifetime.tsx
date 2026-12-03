@@ -67,7 +67,7 @@ export function GuestLifetime() {
     </> : <>
       <p role={minutes !== null && minutes <= 10 ? 'status' : undefined}>Guest session{minutes !== null && ` · ${minutes} min left`}</p>
       {lifetime.expiresAt < lifetime.maxExpiresAt && <PendingButton className="workspace-button" onClick={extend}
-        pending={busy} pendingLabel="Extending…">Extend by 1 h</PendingButton>}
+        pending={busy} pendingLabel="Extending…">Extend 1 hr</PendingButton>}
     </>}
     {error && !expired && <p role="alert" className="workspace-error">{error}</p>}
   </section>;

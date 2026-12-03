@@ -315,7 +315,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
                   pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
                   pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
-                  Choose file to upload
+                  Upload file
                 </PendingButton>
                 {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
                   onClick={() => setWebsiteImport('new')}>Import website</button>}
@@ -365,7 +365,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   <>
                     <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)} onClick={() => setRemove(null)}>Cancel</button>
                     <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
-                      pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Confirm removal</PendingButton>
+                      pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Remove source</PendingButton>
                   </>
                 ) : (
                   <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}

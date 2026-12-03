@@ -89,7 +89,7 @@ export default function AdminSettingsPage() {
           {error && <p role="alert" className="workspace-error">{error}</p>}
           <div className="workspace-actions">
             <PendingButton type="submit" className="desk-primary" disabled={busy !== null || !changed}
-              pending={busy === 'save'} pendingLabel="Saving…">Save settings</PendingButton>
+              pending={busy === 'save'} pendingLabel="Saving…">Save changes</PendingButton>
             <PendingButton className="staff-button" disabled={busy !== null || (!hasNewKey && state.keySource === 'none')}
               pending={busy === 'test'} pendingLabel="Testing…" onClick={event => update('test', event.currentTarget.form)}>Test connection</PendingButton>
             {state.keySource === 'admin' && !confirmRemove && <button type="button" className="staff-button"

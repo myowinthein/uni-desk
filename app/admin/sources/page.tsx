@@ -370,12 +370,12 @@ export default function SourcesPage() {
               <PendingButton
                 disabled={isBusy || loadError}
                 pending={uploadStatus !== 'idle'}
-                pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
+                pendingLabel={uploadStatus === 'converting' ? 'Reading spreadsheet…' : uploadStatus === 'parsing' ? 'Processing spreadsheet…' : 'Uploading…'}
                 aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
                 onClick={() => { setFileError(''); fileInputRef.current?.click(); }}
                 className="desk-primary source-upload-action"
               >
-                Add source
+                Upload file
               </PendingButton>
               {websiteAvailable && <button type="button" className="staff-button" onClick={() => setWebsiteImport('new')} disabled={isBusy || loadError}>Import website</button>}
             </div>

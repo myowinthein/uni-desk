@@ -99,7 +99,7 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           {editing !== 'new' && <p id="workspace-student-instructions">Use fictional details.</p>}
         </header>
         <WorkspaceStudentForm key={editing === 'new' ? editing : editing.id} student={editing === 'new' ? undefined : editing}
-          submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={dismissEditor} onSave={async (details) => {
+          onCancel={dismissEditor} onSave={async (details) => {
             const creating = editing === 'new';
             saveLock.current = true;
             try {

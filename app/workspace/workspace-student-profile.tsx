@@ -11,9 +11,9 @@ import { workspaceApi } from './client-api';
 
 type StudentDetails = { studentName: string; program: string };
 
-export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }: {
+export function WorkspaceStudentForm({ student, onSave, onCancel }: {
   student?: WorkspaceStudent; onSave: (details: StudentDetails) => Promise<void>;
-  onCancel?: () => void; submitLabel: string;
+  onCancel?: () => void;
 }) {
   const [name, setName] = useState(student?.name ?? '');
   const [program, setProgram] = useState(student?.program ?? '');
@@ -65,7 +65,8 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
     </div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <div className="workspace-actions">
-      <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>
+      <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy}
+        pendingLabel={student ? 'Saving…' : 'Creating…'}>{student ? 'Save changes' : 'Create student'}</PendingButton>
       {onCancel && <button className="workspace-button" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
     </div>
   </form>;
@@ -81,7 +82,7 @@ export function WorkspaceStudentProfile({ student, onSave, studentWorkspaceKey }
       <h2>Profile details</h2>
       <p>Use fictional details because staff can see your profile.</p>
     </header>
-    <WorkspaceStudentForm key={student.id} student={student} submitLabel="Save profile" onSave={async (details) => {
+    <WorkspaceStudentForm key={student.id} student={student} onSave={async (details) => {
       const result = await workspaceApi<{ student: WorkspaceStudent; students?: WorkspaceStudent[] }>('/profile', {
         method: 'PUT', studentWorkspaceKey, body: { ...details, studentId: student.id, response: 'student' },
       });

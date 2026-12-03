@@ -24,19 +24,18 @@ it('disables Save for a saved guest profile and permits the first save when the 
   const firstSave = renderToStaticMarkup(<ToastProvider><ProfilePage /></ToastProvider>);
 
   expect(saved).toContain('value="Jamie Chen"');
-  expect(saved).toMatch(/<button[^>]*disabled=""[^>]*>Save profile<\/button>/);
-  expect(firstSave).toMatch(/<button(?![^>]*disabled=)[^>]*>Save profile<\/button>/);
+  expect(saved).toMatch(/<button[^>]*disabled=""[^>]*>Save changes<\/button>/);
+  expect(firstSave).toMatch(/<button(?![^>]*disabled=)[^>]*>Save changes<\/button>/);
 });
 
 it('disables Save for existing organization and student profiles while allowing student creation', () => {
   const html = renderToStaticMarkup(<ToastProvider>
     <WorkspaceProfile displayName="Sample Advising" workspaceKey="workspace" onSave={noop} />
     <WorkspaceStudentForm student={{ id: 'student', name: 'Jamie Chen', program: '' }}
-      submitLabel="Save changes" onSave={async () => {}} />
-    <WorkspaceStudentForm submitLabel="Create student" onSave={async () => {}} />
+      onSave={async () => {}} />
+    <WorkspaceStudentForm onSave={async () => {}} />
   </ToastProvider>);
 
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save profile<\/button>/);
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save changes<\/button>/);
+  expect(html.match(/<button[^>]*disabled=""[^>]*>Save changes<\/button>/g)).toHaveLength(2);
   expect(html).toMatch(/<button(?![^>]*disabled=)[^>]*>Create student<\/button>/);
 });

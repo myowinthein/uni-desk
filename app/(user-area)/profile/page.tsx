@@ -60,7 +60,7 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
           <FieldError {...validation.fieldError('program')} />
         </div>
         <div className="workspace-actions">
-          <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel="Saving…">Save profile</PendingButton>
+          <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel="Saving…">Save changes</PendingButton>
           <Link href="/chat">Back to chat</Link>
         </div>
         {error && <p className="workspace-error" role="alert">{error}</p>}

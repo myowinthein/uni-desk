@@ -48,7 +48,7 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
           <FieldError {...validation.fieldError('name')} />
         </div>
         <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
-          {displayName ? 'Save profile' : 'Open Education Workspace'}
+          Save changes
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}
       </form>

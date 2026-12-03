@@ -259,7 +259,7 @@ function AdminThread({ id }: { id: string }) {
           <div className="staff-thread-actions">
             <span className="staff-status" data-mode={mode} role="status">{staffModeLabel[mode]}</span>
             {messages.length > 0 && <PendingButton className="staff-button" disabled={updatingChat} onClick={summarize}
-              pending={summarizing} pendingLabel="Summarizing…">Summary</PendingButton>}
+              pending={summarizing} pendingLabel="Summarizing…">Summarize conversation</PendingButton>}
             {mode !== 'ended' && (
               <PendingButton disabled={updatingChat}
                 pending={changingMode === 'human' || (changingMode === 'ai' && mode !== 'requested')}

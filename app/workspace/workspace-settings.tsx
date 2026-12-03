@@ -39,7 +39,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
       <ModelPicker label="Chat model" value={model} inherited={`Use platform default (${saved.platform})`}
         onChange={setModel} disabled={readOnly || busy} />
       {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={unchanged}
-        pending={busy} pendingLabel="Saving…">Save model</PendingButton>}
+        pending={busy} pendingLabel="Saving…">Save changes</PendingButton>}
     </form>
     {error && <p role="alert" className="workspace-error">{error}</p>}
   </section>;
