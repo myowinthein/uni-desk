@@ -216,7 +216,7 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   });
   await retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired);
   await indexWorkspaceSource(scope.ownerId, saved.id, saved.rows);
-  await publishWorkspace(scope.ownerId);
+  await publishWorkspace(scope.ownerId, { kind: 'sources' });
 }
 
 export async function websiteImportAction(request: NextRequest, scope: ImportScope) {

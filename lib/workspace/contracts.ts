@@ -34,7 +34,7 @@ export type WorkspaceData = {
   student: WorkspaceStudent;
   students: WorkspaceStudent[];
   studentLimit: number;
-  lifetime: { expiresAt: string; maxExpiresAt: string };
+  lifetime: { expiresAt: string; maxExpiresAt: string; serverNow?: string };
   profile: { email: string; displayName: string | null };
   conversations: WorkspaceConversation[];
   sources: WorkspaceSource[];
@@ -43,3 +43,26 @@ export type WorkspaceData = {
 };
 
 export type WorkspaceThread = { conversation: WorkspaceConversation; messages: WorkspaceMessage[] };
+
+export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'>;
+export type WorkspaceLifetimeData = WorkspaceData['lifetime'];
+export type StudentWorkspaceSeed = {
+  workspaceKey: string;
+  roster: WorkspaceRoster;
+  lifetime: WorkspaceLifetimeData;
+  studentId: string;
+  chat?: { conversations: WorkspaceConversation[]; thread?: WorkspaceThread; prompts: string[] };
+};
+
+export type WorkspaceConversationUpdate = WorkspaceModeUpdate & {
+  title?: string;
+  geminiModel?: ModelId | null;
+};
+
+export type WorkspaceEvent =
+  | { kind: 'thread'; id: string; origin?: string }
+  | { kind: 'conversation'; conversation: WorkspaceConversation; origin?: string }
+  | { kind: 'metadata'; conversation: WorkspaceConversationUpdate; origin?: string }
+  | { kind: 'roster'; removedStudentId?: string; origin?: string }
+  | { kind: 'sources' | 'ended'; origin?: string }
+  | { kind: 'lifetime'; lifetime: WorkspaceLifetimeData; origin?: string };

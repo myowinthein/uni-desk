@@ -13,7 +13,9 @@ vi.mock('@/lib/workspace/temporary', async (importOriginal) => ({
   temporarySession: async () => ({ id: workspaceId, email: '', expiresAt: new Date() }),
 }));
 vi.mock('@/lib/workspace/conversations', () => ({ createWorkspaceConversation: createConversation }));
-vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: publish }));
+vi.mock('@/lib/workspace/events', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/workspace/events')>(), publishWorkspace: publish,
+}));
 
 function post(body: unknown) {
   return POST(new NextRequest('http://localhost/api/workspace/conversations', {
@@ -40,5 +42,5 @@ it('still opens an empty conversation for the selected workspace student', async
   expect(response.status).toBe(201);
   expect(await response.json()).toEqual({ id: conversation.id, conversation });
   expect(createConversation).toHaveBeenCalledWith(workspaceId, studentId);
-  expect(publish).toHaveBeenCalledWith(workspaceId);
+  expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'conversation', conversation });
 });

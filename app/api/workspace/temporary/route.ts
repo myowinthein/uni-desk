@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { type NextRequest } from 'next/server';
 import { redis } from '@/lib/redis';
 import { WorkspaceVectorDeletionError } from '@/lib/workspace/delete-account.mjs';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import {
   cleanupTemporaryWorkspaces, createTemporaryWorkspace, deleteTemporaryWorkspace,
@@ -53,10 +53,12 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to extend a workspace.' }, 403);
   try {
-    const lifetime = await extendTemporaryWorkspace(request.headers);
+    const expected = request.headers.get('x-uni-desk-workspace');
+    const lifetime = await extendTemporaryWorkspace(request.headers, expected);
     if (!lifetime) return workspaceJson({ error: 'This workspace has expired or reached its four-hour limit.' }, 409);
-    const { ownerId, ...result } = lifetime;
-    await publishWorkspace(ownerId);
+    const { ownerId, expiresAt, maxExpiresAt } = lifetime;
+    const result = { expiresAt: expiresAt.toISOString(), maxExpiresAt: maxExpiresAt.toISOString(), serverNow: new Date().toISOString() };
+    await publishWorkspace(ownerId, { kind: 'lifetime', lifetime: result, origin: workspaceEventOrigin(request) });
     return workspaceJson(result);
   } catch (error) { return workspaceFailure(error); }
 }
@@ -65,8 +67,11 @@ export async function DELETE(request: NextRequest) {
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk before deleting a workspace.' }, 403);
   try {
     const current = await temporarySession(request.headers, true);
+    const expected = request.headers.get('x-uni-desk-workspace');
+    if (expected && current?.id !== expected) return workspaceJson({ error: 'Your workspace changed. Open it again to continue.' }, 401);
     if (current) {
       await deleteTemporaryWorkspace(current.email);
+      await publishWorkspace(current.id, { kind: 'ended', origin: workspaceEventOrigin(request) });
     }
     const response = workspaceJson({ removed: true });
     response.cookies.set(TEMPORARY_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });

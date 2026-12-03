@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { DeskNavDisclosure } from './DeskNavDisclosure';
 
-export type DeskLink = { href: string; label: string; current?: boolean };
+export type DeskLink = { href: string; label: string; current?: boolean; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void };
 
 export function DeskNavigation({ staff = false, home, links, viewSwitch, label, actions, session, workspaceSections, sessionControl, brandInSidebar = false }: {
   staff?: boolean;
@@ -21,9 +21,9 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
   const waitingBadge = waiting > 0 && <span className="staff-status desk-nav-waiting" data-mode="requested">
     {waiting}<span className="sr-only"> waiting for staff</span>
   </span>;
-  const renderLinks = (close?: () => void) => links.map(({ href, label, current }) => (
+  const renderLinks = (close?: () => void) => links.map(({ href, label, current, onClick }) => (
     <Link key={href} href={href} className={staff ? undefined : 'nav-link'} aria-current={current ? 'page' : undefined}
-      prefetch={close ? false : undefined} onClick={close}>
+      prefetch={close || onClick ? false : undefined} onClick={event => { close?.(); onClick?.(event); }}>
       {label}
       {label === 'Chats' && waitingBadge}
     </Link>

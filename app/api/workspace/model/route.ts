@@ -23,7 +23,7 @@ export async function PUT(request: NextRequest) {
     const model = body?.model;
     if (model !== null && !isModel(model)) return workspaceJson({ error: 'Choose an available model.' }, 400);
     await workspacePool().query('UPDATE workspace_profile SET gemini_model = $2 WHERE owner_id = $1', [ownerId, model]);
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'roster' });
     return workspaceJson(await modelState(ownerId));
   });
 }

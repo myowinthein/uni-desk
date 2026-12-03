@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest, params: Params) {
       [ownerId, sourceId(params), body.enabled],
     );
     if (!changed.rowCount) throw new WorkspaceError('Source not found.', 404);
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'sources' });
     return workspaceJson({ enabled: body.enabled });
   });
 }
@@ -44,7 +44,7 @@ export async function DELETE(request: NextRequest, params: Params) {
     const id = sourceId(params);
     const removed = await workspacePool().query('DELETE FROM workspace_source WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
     if (!removed.rowCount) throw new WorkspaceError('Source not found.', 404);
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'sources' });
     await removeWorkspaceVectors(ownerId, id);
     return workspaceJson({ removed: true });
   });

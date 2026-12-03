@@ -6,7 +6,7 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { profileNameError, profileProgramError } from '@/lib/profile-fields';
-import type { WorkspaceData, WorkspaceStudent } from '@/lib/workspace/contracts';
+import type { WorkspaceStudent } from '@/lib/workspace/contracts';
 import { workspaceApi } from './client-api';
 
 type StudentDetails = { studentName: string; program: string };
@@ -57,8 +57,8 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   </form>;
 }
 
-export function WorkspaceStudentProfile({ student, onSave }: {
-  student: WorkspaceStudent; onSave: (data: WorkspaceData) => void;
+export function WorkspaceStudentProfile({ student, onSave, studentWorkspaceKey }: {
+  student: WorkspaceStudent; onSave: (student: WorkspaceStudent) => void; studentWorkspaceKey?: string;
 }) {
   const showToast = useToast();
 
@@ -68,8 +68,12 @@ export function WorkspaceStudentProfile({ student, onSave }: {
       <p>Use fictional details. Workspace staff can see this profile.</p>
     </header>
     <WorkspaceStudentForm key={student.id} student={student} submitLabel="Save profile" onSave={async (details) => {
-      const data = await workspaceApi<WorkspaceData>('/profile', { method: 'PUT', body: { ...details, studentId: student.id } });
-      onSave(data);
+      const result = await workspaceApi<{ student: WorkspaceStudent; students?: WorkspaceStudent[] }>('/profile', {
+        method: 'PUT', studentWorkspaceKey, body: { ...details, studentId: student.id, response: 'student' },
+      });
+      const saved = result.students?.find(({ id }) => id === student.id) ?? result.student;
+      if (saved.id !== student.id) throw new Error('Could not confirm the saved profile.');
+      onSave(saved);
       showToast('Profile saved.');
     }} />
   </section>;

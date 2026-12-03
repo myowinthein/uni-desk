@@ -81,6 +81,8 @@ export async function withWorkspace(
     }
     const user = await temporarySession(request.headers);
     if (!user) return workspaceJson({ error: 'Your temporary workspace has expired. Open a new workspace to continue.' }, 401);
+    const expected = request.headers.get('x-uni-desk-workspace');
+    if (expected && expected !== user.id) return workspaceJson({ error: 'Your workspace changed. Open it again to continue.' }, 401);
     return await handle(user.id, user.email, user.expiresAt, false);
   } catch (error) {
     return workspaceFailure(error);

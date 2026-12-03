@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ChatInput } from '@/app/chat/components/ChatInput';
@@ -29,8 +29,9 @@ import { UUID_RE } from '@/lib/uuid';
 import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
 import { isStaffConversation, PRIMARY_STUDENT_ID } from '@/lib/workspace/contracts';
-import type { WorkspaceConversation, WorkspaceData, WorkspaceMessage, WorkspaceMetrics, WorkspaceModeUpdate, WorkspaceThread } from '@/lib/workspace/contracts';
-import { WorkspaceRequestError, workspaceApi, workspaceUrl } from './client-api';
+import type { StudentWorkspaceSeed, WorkspaceConversation, WorkspaceConversationUpdate, WorkspaceData, WorkspaceEvent, WorkspaceLifetimeData, WorkspaceMessage, WorkspaceMetrics, WorkspaceRoster, WorkspaceStudent, WorkspaceThread } from '@/lib/workspace/contracts';
+import { WorkspaceRequestError, workspaceApi, workspaceInvalidatedEvent, workspaceRequestOrigin, workspaceUrl } from './client-api';
+import { createStudentReadCache, studentRosterFreshMs, studentThreadFreshMs } from './student-read-cache';
 import { WorkspaceLeads } from './workspace-leads';
 import { WorkspaceStudentProfile } from './workspace-student-profile';
 import { WorkspaceProfile } from './workspace-profile';
@@ -74,10 +75,17 @@ function isOlderSnapshot(incoming: WorkspaceConversation, current: WorkspaceConv
   ));
 }
 
-function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, readOnly, staffHref, state, update, lock, onThread, onMode, openingChat }: {
+function mergeConversationSnapshot(incoming: WorkspaceConversation, current?: WorkspaceConversation) {
+  if (!current || !isOlderSnapshot(incoming, current)) return incoming;
+  if ((incoming.messageCount ?? 0) <= (current.messageCount ?? 0)) return current;
+  return { ...current, messageCount: incoming.messageCount, preview: incoming.preview, hasStudentMessage: incoming.hasStudentMessage };
+}
+
+function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, studentWorkspaceKey, readOnly, staffHref, state, update, lock, onThread, onMode, openingChat }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
+  studentWorkspaceKey?: string;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
-  onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceModeUpdate) => void;
+  onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceConversationUpdate) => void;
   openingChat?: { error?: string; retry: () => void };
 }) {
   const showToast = useToast();
@@ -99,26 +107,29 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, busy);
   const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
+  const requestScope = { workspaceId, assistToken, studentWorkspaceKey };
 
   async function changeMode(action: ChatAction) {
     if (lock.has(id) || readOnly) return;
     lock.add(id);
     update({ busy: action, error: '' });
     try {
-      if (action === 'end' || action === 'resume') {
-        const { conversation } = await workspaceApi<{ conversation: WorkspaceModeUpdate }>(`/conversations/${id}`, {
-          workspaceId, assistToken, method: 'POST', body: { action },
+      if (studentWorkspaceKey || action === 'end' || action === 'resume') {
+        const { conversation } = await workspaceApi<{ conversation: WorkspaceConversationUpdate }>(`/conversations/${id}`, {
+          ...requestScope, method: 'POST', body: { action, response: 'metadata' },
         });
         onMode(conversation);
       } else {
-        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId, assistToken, method: 'POST', body: { action } });
+        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { ...requestScope, method: 'POST', body: { action } });
         onThread(latest);
       }
     } catch (failure) {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
       if (latest) onThread(latest);
       const alreadyChanged = (action === 'end' && latest?.conversation.mode === 'ended')
-        || (action === 'resume' && latest && latest.conversation.mode !== 'ended');
+        || (action === 'resume' && latest && latest.conversation.mode !== 'ended')
+        || (action === 'request' && latest?.conversation.mode === 'requested')
+        || (action === 'leave' && latest?.conversation.mode === 'ai');
       if (!alreadyChanged) update({ error: failure instanceof Error ? failure.message : 'Could not confirm the change. Try again.' });
     } finally {
       lock.delete(id);
@@ -137,7 +148,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
 
     try {
       if (retryTurn) {
-        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+        const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
         if (!latest) {
           update({ error: 'Could not check whether your message was saved. Try again to check its status.' });
           return;
@@ -154,12 +165,12 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
         text, timestamp: new Date().toISOString(),
       } });
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        workspaceId, assistToken, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text },
+        ...requestScope, method: 'POST', body: { action: 'message', role: staff ? 'admin' : 'guest', requestId, text },
       });
       onThread(latest);
       update({ retry: undefined, outgoing: undefined });
     } catch (failure) {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
       const saved = latest?.messages.some(message => message.clientMessageId === requestId)
         || (failure instanceof WorkspaceRequestError && failure.messageSaved);
       if (latest) onThread(latest);
@@ -193,11 +204,15 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     followLatest();
     try {
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        workspaceId, assistToken, method: 'POST', body: { action: 'summarize' },
+        ...requestScope, method: 'POST', body: { action: 'summarize' },
       });
       onThread(latest);
     } catch (failure) {
-      update({ error: failure instanceof Error ? failure.message : 'Could not save a summary.' });
+      const latest = studentWorkspaceKey && await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
+      if (latest) onThread(latest);
+      if (!latest || latest.messages.at(-1)?.kind !== 'summary') {
+        update({ error: failure instanceof Error ? failure.message : 'Could not save a summary.' });
+      }
     } finally {
       lock.delete(id);
       update({ busy: undefined });
@@ -211,12 +226,12 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     followLatest();
     try {
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        method: 'POST',
+        ...requestScope, method: 'POST',
         body: { action: 'retry-reply', messageId: lastTurn.id, revision: conversation.revision },
       });
       onThread(latest);
     } catch (failure) {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`).catch(() => null);
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
       if (latest) onThread(latest);
       const last = latest?.messages.findLast(message => message.kind !== 'summary');
       if (!last || last.id === lastTurn.id) {
@@ -235,10 +250,13 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     lock.add(id);
     update({ busy: 'model', error: '' });
     try {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
-        workspaceId, assistToken, method: 'POST', body: { action: 'model', model: requestedModel },
-      }).catch(() => workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null));
-      if (latest) onThread(latest);
+      const latest = await workspaceApi<{ conversation: WorkspaceConversationUpdate }>(`/conversations/${id}`, {
+        ...requestScope, method: 'POST', body: { action: 'model', model: requestedModel, response: 'metadata' },
+      }).catch(() => workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null));
+      if (latest) {
+        if ('messages' in latest) onThread(latest);
+        else onMode(latest.conversation);
+      }
       if (latest?.conversation.geminiModel === requestedModel) showToast(confirmation);
       else update({ error: 'Could not save the chat model. Try again.' });
     } finally {
@@ -315,36 +333,55 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   );
 }
 
-export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolean; workspaceId?: string }) {
+export function WorkspacePortal({ staff = false, workspaceId, studentSeed }: { staff?: boolean; workspaceId?: string; studentSeed?: StudentWorkspaceSeed }) {
   staff ||= Boolean(workspaceId);
   const params = useSearchParams();
   const chatParam = params.get('chat');
   const section = staff ? sections.find(([id]) => id === params.get('view'))?.[0] ?? (chatParam ? 'chats' : 'dashboard')
     : params.get('view') === 'profile' ? 'profile' : 'chats';
   const router = useRouter();
-  const [data, setData] = useState<WorkspaceData | null>(null);
+  const studentWorkspaceKey = studentSeed?.workspaceKey;
+  const [data, setData] = useState<WorkspaceData | null>(() => studentSeed ? {
+    ...studentSeed.roster, lifetime: studentSeed.lifetime, sources: [], conversations: studentSeed.chat?.conversations ?? [],
+  } : null);
+  const [studentCache] = useState(() => createStudentReadCache(studentSeed ? [
+    'roster', 'lifetime', ...(studentSeed.chat ? [`list:${studentSeed.studentId}`, 'prompts'] : []),
+    ...(studentSeed.chat?.thread ? [`thread:${studentSeed.chat.thread.conversation.id}`] : []),
+  ] : []));
+  const [loadedStudentLists, setLoadedStudentLists] = useState(() => new Set(studentSeed?.chat ? [studentSeed.studentId] : []));
+  const [studentPrompts, setStudentPrompts] = useState(studentSeed?.chat?.prompts ?? []);
+  const [checkingLifetime, setCheckingLifetime] = useState(false);
+  const [lifetimeCheckError, setLifetimeCheckError] = useState(false);
+  const lifetimeCheck = useRef<Promise<void>>();
+  const requireLifetimeCheck = useRef(false);
   const discoverUniAdded = data?.sources.some(({ filename, enabled }) => filename === DISCOVER_UNI_SAMPLE_NAME && enabled !== false);
   const scorecardAdded = data?.sources.some(({ filename, enabled }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME && enabled !== false);
-  const starterQuestions = [
+  const starterQuestions = studentSeed ? studentPrompts : [
     ...(discoverUniAdded ? DISCOVER_UNI_QUESTIONS.slice(0, scorecardAdded ? 2 : 3) : []),
     ...(scorecardAdded ? [COLLEGE_SCORECARD_QUESTION] : []),
   ];
   const [defaultChat, setDefaultChat] = useState<string | null>(null);
-  const allConversations = data?.conversations ?? [];
+  const allConversations = studentSeed && data ? [...data.conversations].sort((a, b) =>
+    Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id)) : data?.conversations ?? [];
   const students = data?.students ?? [];
   const studentById = new Map(students.map(student => [student.id, student]));
   const studentParam = params.get('student');
   const linkedConversation = allConversations.find(({ id }) => id === chatParam);
   const student = (studentParam ? studentById.get(studentParam) : undefined)
     ?? (linkedConversation ? studentById.get(linkedConversation.studentId) : undefined)
+    ?? (studentSeed ? studentById.get(studentSeed.studentId) : undefined)
     ?? students[0];
+  const studentId = student?.id;
   const conversations = staff
     ? allConversations.filter(isStaffConversation)
     : allConversations.filter(conversation => conversation.studentId === student?.id);
   const preferredChat = chatParam && UUID_RE.test(chatParam) ? chatParam : defaultChat;
   const selected = conversations.some(({ id }) => id === preferredChat) ? preferredChat : conversations[0]?.id ?? null;
   const selectedStudentId = allConversations.find(({ id }) => id === selected)?.studentId;
-  const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
+  const [threads, setThreads] = useState<Record<string, WorkspaceThread>>(() => {
+    const initialThread = studentSeed?.chat?.thread;
+    return initialThread ? { [initialThread.conversation.id]: initialThread } : {};
+  });
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const chatLocks = useRef(new Set<string>());
   const thread = selected ? threads[selected] : undefined;
@@ -373,6 +410,108 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const threadRequest = useRef<AbortController | null>(null);
   const metricsRequest = useRef<AbortController | null>(null);
   const readOnly = Boolean(workspaceId && !assistUntil);
+  const lifetime = data?.lifetime;
+  const clientDeadline = useMemo(() => {
+    if (!studentWorkspaceKey || !lifetime) return undefined;
+    const expiresAt = Date.parse(lifetime.expiresAt);
+    return lifetime.serverNow ? Date.now() + Math.max(0, expiresAt - Date.parse(lifetime.serverNow)) : expiresAt;
+  }, [lifetime, studentWorkspaceKey]);
+
+  useEffect(() => () => studentCache.abortReads(), [studentCache]);
+
+  const closeStudentWorkspace = useCallback((navigate = true) => {
+    if (!studentCache.active()) return;
+    studentCache.close();
+    setData(null);
+    setThreads({});
+    setChatStates({});
+    setNewChatDraft(undefined);
+    setStudentPrompts([]);
+    setLoadedStudentLists(new Set());
+    if (navigate) window.location.replace('/workspace/start?expired=1');
+  }, [studentCache]);
+
+  useEffect(() => {
+    if (!studentWorkspaceKey) return;
+    function onInvalidated(event: Event) {
+      if ((event as CustomEvent<string>).detail === studentWorkspaceKey) closeStudentWorkspace();
+    }
+    window.addEventListener(workspaceInvalidatedEvent, onInvalidated);
+    return () => window.removeEventListener(workspaceInvalidatedEvent, onInvalidated);
+  }, [closeStudentWorkspace, studentWorkspaceKey]);
+
+  const readStudentResource = useCallback(<T,>(resource: string, signal: AbortSignal, student?: string) => {
+    const query = new URLSearchParams({ resource, workspaceKey: studentWorkspaceKey ?? '' });
+    if (student) query.set('student', student);
+    return workspaceApi<T>(`/student-view?${query}`, { signal, studentWorkspaceKey });
+  }, [studentWorkspaceKey]);
+
+  const acceptLifetime = useCallback((next: WorkspaceLifetimeData) => {
+    if (studentWorkspaceKey && !studentCache.active()) return;
+    setData(current => current && Date.parse(next.expiresAt) >= Date.parse(current.lifetime.expiresAt)
+      ? { ...current, lifetime: next } : current);
+  }, [studentCache, studentWorkspaceKey]);
+
+  const verifyStudentLifetime = useCallback((block = false) => {
+    if (!studentWorkspaceKey || !studentCache.active()) return;
+    if (block) {
+      requireLifetimeCheck.current = true;
+      setCheckingLifetime(true);
+    }
+    if (lifetimeCheck.current) return;
+    setLifetimeCheckError(false);
+    studentCache.invalidate('lifetime');
+    lifetimeCheck.current = studentCache.read('lifetime', 0,
+      signal => readStudentResource<WorkspaceLifetimeData>('lifetime', signal), acceptLifetime,
+    ).then(() => {
+      requireLifetimeCheck.current = false;
+    }).catch(() => {
+      if (studentCache.active() && (requireLifetimeCheck.current || (clientDeadline !== undefined && Date.now() >= clientDeadline))) {
+        requireLifetimeCheck.current = true;
+        setLifetimeCheckError(true);
+      }
+    }).finally(() => {
+      lifetimeCheck.current = undefined;
+      if (studentCache.active()) setCheckingLifetime(false);
+    });
+  }, [acceptLifetime, clientDeadline, readStudentResource, studentCache, studentWorkspaceKey]);
+
+  const expireStudentView = useCallback(() => verifyStudentLifetime(true), [verifyStudentLifetime]);
+  const endStudentView = useCallback(() => closeStudentWorkspace(false), [closeStudentWorkspace]);
+
+  const loadStudentRoster = useCallback(() => {
+    return studentCache.read('roster', studentRosterFreshMs,
+      signal => readStudentResource<WorkspaceRoster>('roster', signal), roster => {
+        const ids = new Set(roster.students.map(({ id }) => id));
+        setData(current => current ? {
+          ...current, ...roster, conversations: current.conversations.filter(conversation => ids.has(conversation.studentId)),
+        } : current);
+        setThreads(current => Object.fromEntries(Object.entries(current).filter(([, thread]) => ids.has(thread.conversation.studentId))));
+        setLoadedStudentLists(current => new Set([...current].filter(id => ids.has(id))));
+        setError('');
+      });
+  }, [readStudentResource, studentCache]);
+
+  const loadStudentConversations = useCallback((id: string) => {
+    return studentCache.read(`list:${id}`, studentThreadFreshMs,
+      signal => readStudentResource<WorkspaceConversation[]>('conversations', signal, id), list => {
+        const ids = new Set(list.map(conversation => conversation.id));
+        setData(current => {
+          if (!current?.students.some(student => student.id === id)) return current;
+          const known = new Map(current.conversations.filter(conversation => conversation.studentId === id).map(item => [item.id, item]));
+          const next = list.map(item => mergeConversationSnapshot(item, known.get(item.id)));
+          return { ...current, conversations: [...current.conversations.filter(item => item.studentId !== id), ...next] };
+        });
+        setThreads(current => Object.fromEntries(Object.entries(current).filter(([chatId, thread]) =>
+          thread.conversation.studentId !== id || ids.has(chatId))));
+        setLoadedStudentLists(current => new Set(current).add(id));
+        setError('');
+      });
+  }, [readStudentResource, studentCache]);
+
+  const loadStudentPrompts = useCallback(() => studentCache.read('prompts', studentRosterFreshMs,
+    signal => readStudentResource<string[]>('prompts', signal), setStudentPrompts,
+  ), [readStudentResource, studentCache]);
 
   const loadData = useCallback(async () => {
     dataRequest.current?.abort();
@@ -397,15 +536,28 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
 
   const acceptThread = useCallback((latest: WorkspaceThread) => {
     const id = latest.conversation.id;
+    if (studentWorkspaceKey) {
+      if (!studentCache.active()) return;
+      studentCache.remember(`thread:${id}`);
+      studentCache.fence(`list:${latest.conversation.studentId}`);
+    }
     setThreads(current => {
-      if (current[id] && isOlderSnapshot(latest.conversation, current[id].conversation)) return current;
-      return { ...current, [id]: latest };
+      const previous = current[id];
+      const conversation = mergeConversationSnapshot(latest.conversation, previous?.conversation);
+      if (previous && conversation === previous.conversation) return current;
+      return { ...current, [id]: { conversation, messages: latest.messages } };
     });
     setData(current => current ? { ...current, conversations: current.conversations.map(conversation =>
-      conversation.id === id && !isOlderSnapshot(latest.conversation, conversation) ? { ...conversation, ...latest.conversation } : conversation) } : current);
-  }, []);
+      conversation.id === id ? mergeConversationSnapshot(latest.conversation, conversation) : conversation) } : current);
+  }, [studentCache, studentWorkspaceKey]);
 
-  function acceptMode(mode: WorkspaceModeUpdate) {
+  function acceptMode(mode: WorkspaceConversationUpdate) {
+    if (studentWorkspaceKey) {
+      if (!studentCache.active()) return;
+      const owner = allConversations.find(item => item.id === mode.id)?.studentId;
+      if (owner) studentCache.fence(`list:${owner}`);
+      studentCache.invalidatePending(`thread:${mode.id}`);
+    }
     setThreads(current => {
       const thread = current[mode.id];
       if (!thread || isOlderSnapshot({ ...thread.conversation, ...mode }, thread.conversation)) return current;
@@ -415,8 +567,45 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       conversation.id === mode.id && !isOlderSnapshot({ ...conversation, ...mode }, conversation) ? { ...conversation, ...mode } : conversation) } : current);
   }
 
+  function acceptStudentConversation(conversation: WorkspaceConversation) {
+    if (!studentCache.active()) return;
+    studentCache.fence(`list:${conversation.studentId}`);
+    setData(current => {
+      if (!current?.students.some(student => student.id === conversation.studentId)) return current;
+      const known = current.conversations.find(item => item.id === conversation.id);
+      if (known && isOlderSnapshot(conversation, known)) return current;
+      return { ...current, conversations: [conversation, ...current.conversations.filter(item => item.id !== conversation.id)] };
+    });
+  }
+
+  function acceptStudentProfile(saved: WorkspaceStudent) {
+    if (!studentCache.active()) return;
+    studentCache.fence('roster');
+    setData(current => current ? {
+      ...current, students: current.students.map(student => student.id === saved.id ? saved : student),
+      student: current.student.id === saved.id ? saved : current.student,
+    } : current);
+  }
+
   const loadThread = useCallback(async () => {
     if (!selected || section !== 'chats') return;
+    if (studentWorkspaceKey) {
+      try {
+        await studentCache.read(`thread:${selected}`, studentThreadFreshMs,
+          signal => workspaceApi<WorkspaceThread>(`/conversations/${selected}`, { studentWorkspaceKey, signal }),
+          latest => { acceptThread(latest); setThreadError(''); },
+        );
+      } catch (failure) {
+        if (!studentCache.active()) return;
+        if (failure instanceof WorkspaceRequestError && failure.status === 404 && studentId) {
+          setThreads(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== selected)));
+          studentCache.invalidate(`list:${studentId}`);
+          void loadStudentConversations(studentId).catch(() => setError('Could not refresh your conversations.'));
+        }
+        setThreadError(failure instanceof Error ? failure.message : 'Could not load the conversation.');
+      }
+      return;
+    }
     threadRequest.current?.abort();
     const controller = new AbortController();
     threadRequest.current = controller;
@@ -428,7 +617,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     } catch (error) {
       if (!controller.signal.aborted) setThreadError(error instanceof Error ? error.message : 'Could not load the conversation.');
     }
-  }, [selected, section, workspaceId, acceptThread]);
+  }, [selected, section, workspaceId, acceptThread, loadStudentConversations, studentCache, studentId, studentWorkspaceKey]);
 
   const loadMetrics = useCallback(async () => {
     if (section !== 'dashboard') return;
@@ -447,15 +636,17 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   }, [section, workspaceId]);
 
   useEffect(() => {
+    if (studentWorkspaceKey) return;
     void loadData();
     return () => dataRequest.current?.abort();
-  }, [loadData]);
+  }, [loadData, studentWorkspaceKey]);
 
   useEffect(() => {
     setThreadError('');
+    if (studentWorkspaceKey) return;
     void loadThread();
     return () => threadRequest.current?.abort();
-  }, [loadThread]);
+  }, [loadThread, studentWorkspaceKey]);
 
   useEffect(() => {
     void loadMetrics();
@@ -466,23 +657,138 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     await Promise.all([loadData(), loadThread(), loadMetrics()]);
   }, [loadData, loadThread, loadMetrics]);
 
+  const refreshStudentView = useCallback(async (force = false) => {
+    if (!studentWorkspaceKey || !studentCache.active()) return;
+    if (force) {
+      studentCache.invalidate('roster');
+      studentCache.invalidate('prompts');
+      if (studentId) studentCache.invalidate(`list:${studentId}`);
+      if (selected) studentCache.invalidate(`thread:${selected}`);
+    }
+    try {
+      const visibleChat = section === 'chats' && studentId;
+      await Promise.all([
+        loadStudentRoster(),
+        visibleChat && loadStudentConversations(visibleChat),
+        visibleChat && loadStudentPrompts(),
+        visibleChat && loadThread(),
+      ]);
+    } catch {
+      if (studentCache.active()) setError('Could not refresh your workspace.');
+    }
+  }, [loadStudentConversations, loadStudentPrompts, loadStudentRoster, loadThread, section, selected, studentCache, studentId, studentWorkspaceKey]);
+
+  useEffect(() => { void refreshStudentView(); }, [refreshStudentView]);
+
+  useEffect(() => {
+    if (!studentWorkspaceKey) return;
+    function onVisible() {
+      if (document.hidden) return;
+      if (clientDeadline !== undefined && Date.now() >= clientDeadline) expireStudentView();
+      else void refreshStudentView();
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        verifyStudentLifetime(true);
+        void refreshStudentView(true);
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [clientDeadline, expireStudentView, refreshStudentView, studentWorkspaceKey, verifyStudentLifetime]);
+
   async function refreshFromButton(action: NonNullable<typeof refreshAction>) {
     if (refreshAction) return;
     setRefreshAction(action);
     try {
-      await (action === 'thread' ? loadThread() : refresh());
+      if (studentWorkspaceKey && action === 'thread' && selected) studentCache.invalidate(`thread:${selected}`);
+      await (action === 'thread' ? loadThread() : studentWorkspaceKey ? refreshStudentView(true) : refresh());
     } finally {
       setRefreshAction(undefined);
     }
   }
 
-  useEventSource(data?.profile.displayName ? workspaceUrl('/stream', workspaceId) : null, refresh, refresh, true, setConnection);
+  function reconnectStudentView() {
+    if (!document.hidden) {
+      verifyStudentLifetime();
+      void refreshStudentView(true);
+    } else {
+      studentCache.invalidate('roster');
+      studentCache.invalidate('prompts');
+      studentCache.invalidatePrefix('list:');
+      studentCache.invalidatePrefix('thread:');
+    }
+  }
+
+  function reportStudentRefreshFailure() {
+    if (studentCache.active()) setError('Could not refresh your workspace.');
+  }
+
+  function handleWorkspaceEvent(event: MessageEvent<string>) {
+    if (!studentWorkspaceKey) { void refresh(); return; }
+    let change: WorkspaceEvent;
+    try { change = JSON.parse(event.data) as WorkspaceEvent; }
+    catch { reconnectStudentView(); return; }
+    if (!change?.kind) return;
+    if (!studentCache.active() || (change.origin && change.origin === workspaceRequestOrigin())) return;
+    const visible = !document.hidden;
+    switch (change.kind) {
+      case 'thread': {
+        studentCache.invalidate(`thread:${change.id}`);
+        if (visible && section === 'chats' && selected === change.id) void loadThread();
+        else {
+          const owner = allConversations.find(item => item.id === change.id)?.studentId;
+          if (owner) {
+            studentCache.invalidate(`list:${owner}`);
+            if (visible && section === 'chats' && studentId === owner) void loadStudentConversations(owner).catch(reportStudentRefreshFailure);
+          }
+        }
+        break;
+      }
+      case 'conversation': acceptStudentConversation(change.conversation); break;
+      case 'metadata': acceptMode(change.conversation); break;
+      case 'roster':
+        studentCache.invalidate('roster');
+        if (change.removedStudentId) {
+          studentCache.invalidate(`list:${change.removedStudentId}`);
+          for (const item of allConversations) {
+            if (item.studentId === change.removedStudentId) studentCache.invalidate(`thread:${item.id}`);
+          }
+        }
+        if (visible) void loadStudentRoster().catch(reportStudentRefreshFailure);
+        break;
+      case 'sources':
+        studentCache.invalidate('prompts');
+        if (visible && section === 'chats') void loadStudentPrompts().catch(reportStudentRefreshFailure);
+        break;
+      case 'lifetime':
+        studentCache.remember('lifetime');
+        acceptLifetime(change.lifetime);
+        break;
+      case 'ended': closeStudentWorkspace(); break;
+    }
+  }
+
+  const streamRoute = studentWorkspaceKey ? `/stream?workspaceKey=${encodeURIComponent(studentWorkspaceKey)}` : '/stream';
+  useEventSource(data?.profile.displayName ? workspaceUrl(streamRoute, workspaceId) : null,
+    handleWorkspaceEvent, studentWorkspaceKey ? reconnectStudentView : refresh, !studentWorkspaceKey, setConnection, Boolean(studentWorkspaceKey));
 
   useEffect(() => {
     if (connection !== 'reconnecting') return;
-    const interval = setInterval(() => { if (!document.hidden) void refresh(); }, 8000);
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      if (!studentWorkspaceKey) { void refresh(); return; }
+      if (section === 'chats' && selected) {
+        studentCache.invalidate(`thread:${selected}`);
+        void loadThread();
+      }
+    }, studentWorkspaceKey ? 15000 : 8000);
     return () => clearInterval(interval);
-  }, [connection, refresh]);
+  }, [connection, loadThread, refresh, section, selected, studentCache, studentWorkspaceKey]);
 
   useEffect(() => {
     if (!workspaceId || !data) return;
@@ -514,10 +820,17 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     const path = workspaceId ? '/admin/workspaces' : asStaff ? '/workspace/staff' : '/workspace';
     const search = new URLSearchParams({ view });
     if (workspaceId) search.set('workspace', workspaceId);
-    else if (studentId && studentId !== PRIMARY_STUDENT_ID) search.set('student', studentId);
+    else if (studentId && (studentWorkspaceKey || studentId !== PRIMARY_STUDENT_ID)) search.set('student', studentId);
     if (id) search.set('chat', id);
     return `${path}?${search}`;
-  }, [selected, staff, student?.id, workspaceId]);
+  }, [selected, staff, student?.id, workspaceId, studentWorkspaceKey]);
+
+  function navigateStudentSection(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const url = new URL(event.currentTarget.href);
+    if (url.href !== window.location.href) window.history.pushState(null, '', url.pathname + url.search);
+  }
 
   useEffect(() => {
     if (!visibleDraft?.confirmedId || chatParam === visibleDraft.confirmedId
@@ -568,11 +881,13 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     setError('');
     try {
       const { id, conversation } = await workspaceApi<{ id: string; conversation?: WorkspaceConversation }>('/conversations', {
-        method: 'POST', body: { studentId: student.id },
+        method: 'POST', studentWorkspaceKey, body: { studentId: student.id },
       });
       if (!conversation) throw new Error('Could not confirm the new chat.');
+      if (studentWorkspaceKey && !studentCache.active()) return;
       dataRequest.current?.abort();
-      setData(current => current ? { ...current, conversations: [
+      if (studentWorkspaceKey) acceptStudentConversation(conversation);
+      else setData(current => current ? { ...current, conversations: [
         conversation, ...current.conversations.filter(item => item.id !== conversation.id),
       ] } : current);
       acceptThread({ conversation, messages: [] });
@@ -597,23 +912,32 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const staffChat = displayedThread?.conversation ?? allConversations.find(({ id }) => id === displayedId);
   const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
   const staffHref = href('chats', staffChatId, true);
-  const studentHref = href('chats', selected, false, staff ? selectedStudentId ?? student?.id : student?.id);
+  const hasLoadedList = Boolean(!studentWorkspaceKey || studentId && loadedStudentLists.has(studentId));
+  const studentHref = href('chats', selected ?? (studentWorkspaceKey && !hasLoadedList ? preferredChat : null),
+    false, staff ? selectedStudentId ?? student?.id : student?.id);
   const hasData = Boolean(data?.profile.displayName);
   const displayedConversations = openingChat ? [openingChat.conversation, ...conversations] : conversations;
   const sessions = displayedConversations.map(({ id, studentId, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview, studentName: staff ? studentById.get(studentId)?.name : undefined,
     createdAt: updatedAt, lastActiveAt: updatedAt,
   })).sort((a, b) => Number(b.mode === 'requested') - Number(a.mode === 'requested'));
-  const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={lifetime => {
-    setData(current => current ? { ...current, lifetime } : current);
-  }} />;
+  const sessionControl = data && !workspaceId && <WorkspaceLifetime lifetime={data.lifetime} onUpdate={acceptLifetime}
+    studentWorkspaceKey={studentWorkspaceKey} clientDeadline={clientDeadline} onExpire={studentWorkspaceKey ? expireStudentView : undefined}
+    onEnded={studentWorkspaceKey ? endStudentView : undefined} onUnconfirmed={studentWorkspaceKey ? verifyStudentLifetime : undefined} />;
 
-  if (!staff && !data && !error) return <RouteLoading fullPage>Opening your workspace…</RouteLoading>;
+  if (studentWorkspaceKey && (checkingLifetime || !studentCache.active())) return <RouteLoading fullPage>Checking your workspace…</RouteLoading>;
+  if (lifetimeCheckError) return <main className="workspace-gate">
+    <section className="workspace-card workspace-gate-card" aria-labelledby="workspace-check-title">
+      <h1 id="workspace-check-title">Could not verify your workspace</h1>
+      <button type="button" className="desk-primary" onClick={expireStudentView}>Try again</button>
+    </section>
+  </main>;
+  if (!staff && !data && !error) return <RouteLoading fullPage>Loading workspace…</RouteLoading>;
 
   return (
     <DeskShell staff={staff}
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={staff ? data?.profile.displayName : student?.name}
-        loading={!data && !error} newChatDisabled={creating}
+        loading={(!data || !hasLoadedList) && !error} newChatDisabled={creating || !hasLoadedList}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
         workspaceSections={{
@@ -623,8 +947,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         links={staff
           ? sections.map(([id, label]) => ({ href: href(id), label, current: section === id }))
           : [
-            { href: studentHref, label: 'Chat', current: section === 'chats' },
-            { href: href('profile'), label: 'Profile', current: section === 'profile' },
+            { href: studentHref, label: 'Chat', current: section === 'chats', onClick: studentWorkspaceKey ? navigateStudentSection : undefined },
+            { href: href('profile', selected ?? (studentWorkspaceKey && !hasLoadedList ? preferredChat : null)), label: 'Profile',
+              current: section === 'profile', onClick: studentWorkspaceKey ? navigateStudentSection : undefined },
           ]}
         viewSwitch={workspaceId ? undefined : staff
           ? { href: studentHref, label: 'Student view', accessibleLabel: 'Switch to student view' }
@@ -651,23 +976,25 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
         onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
       {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
-      {data && section === 'chats' && (!displayedId
+      {data && section === 'chats' && (!hasLoadedList && !error ? <RouteLoading>Loading conversations…</RouteLoading> : !displayedId
         ? <p className="workspace-inbox-empty">{staff ? 'Student messages and staff requests will appear here.' : 'Start a new chat for this student.'}</p>
         : displayedThread?.conversation.id === displayedId
           ? <WorkspaceChat key={`${staff}-${visibleDraft?.conversation.id ?? displayedId}`} thread={displayedThread} staff={staff} starterQuestions={starterQuestions} workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly}
+            studentWorkspaceKey={studentWorkspaceKey}
             staffHref={staffHref} studentName={selectedStudentId ? studentById.get(selectedStudentId)?.name : undefined}
             state={chatStates[displayedId] ?? emptyChatState} lock={chatLocks.current}
             openingChat={openingChat ? { error: openingChat.error, retry: () => void newConversation() } : undefined}
-            update={change => setChatStates(current => ({
-              ...current, [displayedId]: { ...(current[displayedId] ?? emptyChatState), ...change },
-            }))} onThread={acceptThread} onMode={acceptMode} />
+            update={change => {
+              if (studentWorkspaceKey && !studentCache.active()) return;
+              setChatStates(current => ({ ...current, [displayedId]: { ...(current[displayedId] ?? emptyChatState), ...change } }));
+            }} onThread={acceptThread} onMode={acceptMode} />
           : threadError
           ? <section className="workspace-card"><p role="alert">{threadError}</p>
             <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
               pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
           : <RouteLoading>Loading conversation…</RouteLoading>)}
       {data && student && section === 'profile' && <WorkspacePage title="Student profile" narrow>
-        <WorkspaceStudentProfile student={student} onSave={setData} />
+        <WorkspaceStudentProfile student={student} studentWorkspaceKey={studentWorkspaceKey} onSave={acceptStudentProfile} />
       </WorkspacePage>}
       {data && section === 'dashboard' && <WorkspaceDashboard name={data.profile.displayName ?? undefined}
         conversations={conversations} students={studentById} sourceCount={data.sources.length}

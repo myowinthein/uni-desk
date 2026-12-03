@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
         await lockActiveWorkspace(client, ownerId);
         return saveWorkspaceUpload(client, ownerId, filename, sheets);
       });
-      await Promise.all([publishWorkspace(ownerId), indexWorkspaceSource(ownerId, source.id, rows)]);
+      await Promise.all([publishWorkspace(ownerId, { kind: 'sources' }), indexWorkspaceSource(ownerId, source.id, rows)]);
       return workspaceJson({ ...source, pageCount }, 201);
     } finally {
       await releasePdfImport(ownerId, operation).catch(() => {});

@@ -3,21 +3,21 @@ import { profileNameError } from '@/lib/profile-fields';
 import { getWorkspaceData, saveWorkspaceProfile } from '@/lib/workspace/data';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 import { readWorkspaceStudentDetails, readWorkspaceStudentId, saveWorkspaceStudent } from '@/lib/workspace/students';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 
 export async function PUT(request: NextRequest) {
   return withWorkspace(request, async (ownerId, email) => {
     const body = await workspaceBody(request);
     if (body && 'studentName' in body) {
       const details = readWorkspaceStudentDetails(body.studentName, body.program);
-      await saveWorkspaceStudent(ownerId, details, readWorkspaceStudentId(body.studentId));
-      await publishWorkspace(ownerId);
-      return workspaceJson(await getWorkspaceData(ownerId, email));
+      const student = await saveWorkspaceStudent(ownerId, details, readWorkspaceStudentId(body.studentId));
+      await publishWorkspace(ownerId, { kind: 'roster', origin: workspaceEventOrigin(request) });
+      return workspaceJson(body.response === 'student' ? { student } : await getWorkspaceData(ownerId, email));
     }
     const name = typeof body?.displayName === 'string' ? body.displayName.trim() : '';
     if (profileNameError(name)) throw new WorkspaceError('Enter a display name up to 80 characters.', 400);
     await saveWorkspaceProfile(ownerId, name);
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'roster' });
     return workspaceJson(await getWorkspaceData(ownerId, email));
   });
 }

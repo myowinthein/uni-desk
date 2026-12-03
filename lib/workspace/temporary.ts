@@ -67,15 +67,16 @@ export async function createTemporaryWorkspace() {
   return token;
 }
 
-export async function extendTemporaryWorkspace(headers: Headers) {
+export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {
   const token = temporaryToken(headers);
   if (!token) return null;
-  const { rows: [session] } = await workspacePool().query(
+  const { rows: [session] } = await workspacePool().query<{ ownerId: string; expiresAt: Date; maxExpiresAt: Date }>(
     `UPDATE workspace_temporary_session
      SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)
      WHERE token_hash = $1 AND expires_at > now() AND expires_at < max_expires_at
+       AND ($2::text IS NULL OR owner_id = $2)
      RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt"`,
-    [hash(token)],
+    [hash(token), expectedOwner ?? null],
   );
   return session ?? null;
 }

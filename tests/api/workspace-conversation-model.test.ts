@@ -23,7 +23,9 @@ vi.mock('@/lib/workspace/conversations', async (importOriginal) => ({
   saveWorkspaceSummary: vi.fn(), updateWorkspaceConversationTitle: updateTitle,
 }));
 vi.mock('@/lib/workspace/answer', () => ({ generateWorkspaceAnswer: generateAnswer, generateWorkspaceChatTitle: generateTitle, summarizeWorkspace: summarize }));
-vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: publish }));
+vi.mock('@/lib/workspace/events', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/workspace/events')>(), publishWorkspace: publish,
+}));
 vi.mock('@/lib/guest-ai-budget', () => ({ checkGuestAiBudget: async () => null }));
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
@@ -88,7 +90,8 @@ it('retries title generation from saved messages and skips completed or expired 
   const turns = [{ role: 'guest', text: question }, { role: 'ai', text: 'An answer.' }];
   getThread.mockResolvedValue({ conversation, messages: turns });
   generateTitle.mockResolvedValueOnce(undefined).mockResolvedValueOnce(compactTitle);
-  updateTitle.mockResolvedValueOnce(true);
+  const renamed = { id, title: compactTitle, mode: 'ai', revision: 2, updatedAt: '2026-12-04T00:00:00.000Z' };
+  updateTitle.mockResolvedValueOnce(renamed);
 
   await expect(processWorkspaceTitle(titleJob)).rejects.toThrow('Gemini did not return a usable workspace title.');
   expect(updateTitle).not.toHaveBeenCalled();
@@ -97,7 +100,7 @@ it('retries title generation from saved messages and skips completed or expired 
   await processWorkspaceTitle(titleJob);
   expect(generateTitle).toHaveBeenCalledWith(workspaceId, question, titleFallback, MODELS[1]);
   expect(updateTitle).toHaveBeenCalledWith(workspaceId, id, titleFallback, compactTitle);
-  expect(publish).toHaveBeenCalledWith(workspaceId);
+  expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'metadata', conversation: renamed });
 
   getThread.mockResolvedValueOnce({ conversation: { ...conversation, title: compactTitle }, messages: turns });
   getThread.mockRejectedValueOnce(new WorkspaceError('Conversation not found.', 404));

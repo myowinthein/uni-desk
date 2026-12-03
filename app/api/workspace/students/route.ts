@@ -10,7 +10,7 @@ async function save(request: NextRequest, create: boolean) {
     const details = readWorkspaceStudentDetails(body?.studentName, body?.program);
     if (!create && body?.studentId === undefined) throw new WorkspaceError('Choose a student to edit.', 400);
     await saveWorkspaceStudent(ownerId, details, create ? undefined : readWorkspaceStudentId(body?.studentId));
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'roster' });
     return workspaceJson(await getWorkspaceData(ownerId, email), create ? 201 : 200);
   });
 }
@@ -25,10 +25,11 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   return withWorkspace(request, async (ownerId, email) => {
-    const id = request.nextUrl.searchParams.get('student');
-    if (!id) throw new WorkspaceError('Choose a student to remove.', 400);
-    await removeWorkspaceStudent(ownerId, readWorkspaceStudentId(id));
-    await publishWorkspace(ownerId);
+    const selection = request.nextUrl.searchParams.get('student');
+    if (!selection) throw new WorkspaceError('Choose a student to remove.', 400);
+    const id = readWorkspaceStudentId(selection);
+    await removeWorkspaceStudent(ownerId, id);
+    await publishWorkspace(ownerId, { kind: 'roster', removedStudentId: id });
     return workspaceJson(await getWorkspaceData(ownerId, email));
   });
 }

@@ -45,9 +45,8 @@ export async function processWorkspaceTitle({ ownerId, conversationId }: TitleJo
   const { title: expectedTitle, geminiModel } = thread.conversation;
   const title = await generateWorkspaceChatTitle(ownerId, question, expectedTitle, geminiModel);
   if (!title) throw new Error('Gemini did not return a usable workspace title.');
-  if (await updateWorkspaceConversationTitle(ownerId, conversationId, expectedTitle, title)) {
-    await publishWorkspace(ownerId);
-  }
+  const conversationUpdate = await updateWorkspaceConversationTitle(ownerId, conversationId, expectedTitle, title);
+  if (conversationUpdate) await publishWorkspace(ownerId, { kind: 'metadata', conversation: conversationUpdate });
 }
 
 export function workspaceTitleRetryDelay(deliveryCount: number) {

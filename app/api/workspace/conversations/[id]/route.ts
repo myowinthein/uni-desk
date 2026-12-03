@@ -9,7 +9,7 @@ import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/ans
 import type { WorkspaceThread } from '@/lib/workspace/contracts';
 import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 import { enqueueWorkspaceTitle } from '@/lib/workspace/title-queue';
 
@@ -37,13 +37,15 @@ function queueSavedQuestionTitle(ownerId: string, thread: Promise<WorkspaceThrea
     .catch(() => console.warn('Could not queue the workspace conversation title.')));
 }
 
-async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown, thread: Promise<WorkspaceThread>) {
+async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown, thread: Promise<WorkspaceThread>, origin?: string) {
   try {
     const { conversation, messages } = await thread;
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
     const model = isModel(preferred) ? preferred : conversation.geminiModel;
     const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) await publishWorkspace(ownerId);
+    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) {
+      await publishWorkspace(ownerId, { kind: 'thread', id, origin });
+    }
   } catch (error) {
     const latest = await getWorkspaceThread(ownerId, id);
     if (latest.conversation.revision !== revision || latest.messages.findLast(message => message.kind !== 'summary')?.role === 'ai') {
@@ -77,6 +79,8 @@ export async function POST(request: NextRequest, params: Params) {
     const id = conversationId(params);
     const body = await workspaceBody(request);
     const action = body?.action;
+    const origin = workspaceEventOrigin(request);
+    const metadataOnly = body?.response === 'metadata';
     if (support && (action === 'request' || action === 'retry-reply' || body?.role === 'guest')) {
       throw new WorkspaceError('Use staff actions while assisting a workspace.', 403);
     }
@@ -92,20 +96,20 @@ export async function POST(request: NextRequest, params: Params) {
       if (turn.type === 'changed') return workspaceJson(await getWorkspaceThread(ownerId, id));
       const thread = getWorkspaceThread(ownerId, id);
       queueSavedQuestionTitle(ownerId, thread);
-      return replyToSavedQuestion(ownerId, id, turn.text, turn.revision, undefined, thread);
+      return replyToSavedQuestion(ownerId, id, turn.text, turn.revision, undefined, thread, origin);
     }
 
     if (action === 'model') {
       const model = body?.model;
       if (model !== null && !isModel(model)) throw new WorkspaceError('Choose an available model.', 400);
-      await setWorkspaceConversationModel(ownerId, id, model);
-      const [thread] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId)]);
-      return workspaceJson(thread);
+      const conversation = await setWorkspaceConversationModel(ownerId, id, model);
+      await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
+      return workspaceJson(metadataOnly ? { conversation } : await getWorkspaceThread(ownerId, id));
     }
 
     if (action === 'end' || action === 'resume') {
       const conversation = await setWorkspaceEnded(ownerId, id, action === 'end');
-      await publishWorkspace(ownerId);
+      await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
       return workspaceJson({ conversation });
     }
 
@@ -119,14 +123,14 @@ export async function POST(request: NextRequest, params: Params) {
       const model = isModel(body?.model) ? body.model : thread.conversation.geminiModel;
       const summary = await summarizeConversation(ownerId, thread.messages, model);
       await saveWorkspaceSummary(ownerId, id, last.id, summary);
-      const [latest] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId)]);
+      const [latest] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId, { kind: 'thread', id, origin })]);
       return workspaceJson(latest);
     }
 
     if (action === 'request' || action === 'join' || action === 'leave') {
-      await changeWorkspaceMode(ownerId, id, action);
-      const [latest] = await Promise.all([getWorkspaceThread(ownerId, id), publishWorkspace(ownerId)]);
-      return workspaceJson(latest);
+      const conversation = await changeWorkspaceMode(ownerId, id, action);
+      await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
+      return workspaceJson(metadataOnly ? { conversation } : await getWorkspaceThread(ownerId, id));
     }
 
     const role = body?.role;
@@ -138,12 +142,12 @@ export async function POST(request: NextRequest, params: Params) {
     }
     const turn = await saveWorkspaceTurn(ownerId, id, requestId, role, text);
     if (turn.type === 'limit') return turn.response;
-    const notifySaved = publishWorkspace(ownerId);
+    const notifySaved = publishWorkspace(ownerId, { kind: 'thread', id, origin });
     const thread = getWorkspaceThread(ownerId, id);
     if (role === 'guest') queueSavedQuestionTitle(ownerId, thread);
 
     if (turn.type === 'generate') {
-      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model, thread), notifySaved]);
+      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model, thread, origin), notifySaved]);
       return response;
     }
     const [latest] = await Promise.all([thread, notifySaved]);

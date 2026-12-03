@@ -1,0 +1,77 @@
+import { expect, it, vi } from 'vitest';
+import { createStudentReadCache, studentThreadFreshMs } from '@/app/workspace/student-read-cache';
+
+it('reuses a seeded thread until its freshness window elapses', async () => {
+  let now = 1000;
+  const cache = createStudentReadCache(['thread:active'], () => now);
+  const load = vi.fn().mockResolvedValue('new thread');
+  const apply = vi.fn();
+
+  await cache.read('thread:active', studentThreadFreshMs, load, apply);
+  expect(load).not.toHaveBeenCalled();
+
+  now += studentThreadFreshMs;
+  await cache.read('thread:active', studentThreadFreshMs, load, apply);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(apply).toHaveBeenCalledWith('new thread');
+});
+
+it('coalesces live invalidations during a pending read and discards the older response', async () => {
+  let finishOld!: (value: string) => void;
+  const prior = new Promise<string>(resolve => { finishOld = resolve; });
+  const load = vi.fn().mockReturnValueOnce(prior).mockResolvedValueOnce('recent reply');
+  const apply = vi.fn();
+  const cache = createStudentReadCache();
+
+  const first = cache.read('thread:active', studentThreadFreshMs, load, apply);
+  cache.invalidate('thread:active');
+  cache.invalidate('thread:active');
+  const second = cache.read('thread:active', studentThreadFreshMs, load, apply);
+  expect(second).toBe(first);
+  expect(load).toHaveBeenCalledTimes(1);
+  finishOld('old reply');
+  await second;
+
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(apply.mock.calls).toEqual([['recent reply']]);
+});
+
+it('restarts an in-flight thread read after a metadata change and keeps idle threads fresh', async () => {
+  let now = 1000;
+  let finishOld!: (value: string) => void;
+  const cache = createStudentReadCache(['thread:active', 'thread:idle'], () => now);
+  const loadIdle = vi.fn().mockResolvedValue('idle');
+  const loadActive = vi.fn().mockReturnValueOnce(new Promise<string>(resolve => { finishOld = resolve; }))
+    .mockResolvedValueOnce('reply with updated title');
+  const apply = vi.fn();
+  cache.invalidatePending('thread:idle');
+  await cache.read('thread:idle', studentThreadFreshMs, loadIdle, apply);
+  expect(loadIdle).not.toHaveBeenCalled();
+
+  now += studentThreadFreshMs;
+  const pending = cache.read('thread:active', studentThreadFreshMs, loadActive, apply);
+  cache.invalidatePending('thread:active');
+  finishOld('reply with old title');
+  await pending;
+
+  expect(loadActive).toHaveBeenCalledTimes(2);
+  expect(apply.mock.calls).toEqual([['reply with updated title']]);
+});
+
+it('prevents a late response from repopulating an ended workspace', async () => {
+  let finishRead!: (value: string) => void;
+  const prior = new Promise<string>(resolve => { finishRead = resolve; });
+  const load = vi.fn((_signal: AbortSignal) => prior);
+  const apply = vi.fn();
+  const cache = createStudentReadCache();
+
+  const pending = cache.read('roster', studentThreadFreshMs, load, apply);
+  cache.close();
+  expect(load.mock.calls[0][0].aborted).toBe(true);
+  finishRead('closed workspace profile');
+  await pending;
+  await cache.read('roster', studentThreadFreshMs, load, apply);
+
+  expect(apply).not.toHaveBeenCalled();
+  expect(load).toHaveBeenCalledTimes(1);
+});

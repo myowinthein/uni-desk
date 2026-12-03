@@ -11,8 +11,9 @@ import { WorkspaceRequestError, workspaceApi } from './client-api';
 
 const minuteMs = 60_000;
 
-export function WorkspaceLifetime({ lifetime, onUpdate }: {
+export function WorkspaceLifetime({ lifetime, onUpdate, studentWorkspaceKey, clientDeadline, onExpire, onEnded, onUnconfirmed }: {
   lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
+  studentWorkspaceKey?: string; clientDeadline?: number; onExpire?: () => void; onEnded?: () => void; onUnconfirmed?: () => void;
 }) {
   const router = useRouter();
   const showToast = useToast();
@@ -25,25 +26,32 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
   const dismissExtensionError = useRef<(() => void) | undefined>();
   const [error, setError] = useState('');
   const [endError, setEndError] = useState('');
-  const expires = Date.parse(lifetime.expiresAt);
+  const expires = clientDeadline ?? Date.parse(lifetime.expiresAt);
   const timeLeftMs = now === null ? null : Math.max(0, expires - now);
   const minutes = timeLeftMs === null ? null : Math.ceil(timeLeftMs / minuteMs);
   const lessThanMinute = timeLeftMs !== null && timeLeftMs < minuteMs;
   const countdownTone = minutes === null || minutes > 10 ? undefined : minutes <= 2 ? 'danger' : 'warning';
-  const canExtend = expires < Date.parse(lifetime.maxExpiresAt);
+  const canExtend = Date.parse(lifetime.expiresAt) < Date.parse(lifetime.maxExpiresAt);
 
   useEffect(() => {
     const tick = () => {
       setNow(Date.now());
       if (Date.now() >= expires && !lock.current) {
+        if (onExpire) { onExpire(); return; }
         router.replace('/workspace/start?expired=1');
         router.refresh();
       }
     };
     tick();
     const timer = setInterval(tick, 10000);
-    return () => clearInterval(timer);
-  }, [expires, router]);
+    const deadline = setTimeout(tick, Math.max(0, expires - Date.now()));
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(deadline);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [expires, router, onExpire]);
 
   async function extend(close: () => void) {
     if (lock.current) return;
@@ -54,13 +62,14 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     setError('');
     close();
     try {
-      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH' });
+      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH', studentWorkspaceKey });
       onUpdate(next);
       showToast('Workspace extended.');
     } catch (failure) {
       const message = failure instanceof WorkspaceRequestError ? failure.message : 'Could not extend the workspace. Try again.';
       setError(message);
       dismissExtensionError.current = showToast(message, 'error');
+      onUnconfirmed?.();
     } finally {
       lock.current = false;
       setBusy(null);
@@ -80,13 +89,15 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
     setBusy('end');
     setEndError('');
     try {
-      await workspaceApi('/temporary', { method: 'DELETE' });
+      await workspaceApi('/temporary', { method: 'DELETE', studentWorkspaceKey });
+      onEnded?.();
       if (!startAnother) showToastOnNextPage('Workspace ended.');
       window.location.replace(startAnother ? '/workspace/start' : '/');
     } catch (failure) {
       setEndError(failure instanceof Error ? failure.message : 'Could not end this workspace. Try again.');
       lock.current = false;
       setBusy(null);
+      onUnconfirmed?.();
     }
   }
 

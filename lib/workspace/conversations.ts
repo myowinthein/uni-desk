@@ -6,7 +6,7 @@ import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
-import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
+import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
 import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 
 type Action = 'request' | 'join' | 'leave' | 'end';
@@ -67,6 +67,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
   return {
     conversation: {
       ...conversation,
+      updatedAt: new Date(conversation.updatedAt).toISOString(),
       geminiModel: isModel(geminiModel) ? geminiModel : null,
       messageCount: messages.length,
       hasStudentMessage: messages.some(({ role }) => role === 'guest'),
@@ -78,13 +79,15 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
 
 export async function setWorkspaceConversationModel(ownerId: string, id: string, model: ModelId | null) {
   // Keep the turn revision unchanged so a model change cannot discard an in-flight reply.
-  const result = await workspacePool().query(
+  const { rows: [conversation] } = await workspacePool().query<WorkspaceConversationUpdate>(
     `UPDATE workspace_conversation SET gemini_model = $3,
        updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
-     WHERE workspace_id = $1 AND id = $2`,
+     WHERE workspace_id = $1 AND id = $2
+     RETURNING ${conversationColumns}, gemini_model AS "geminiModel"`,
     [ownerId, id, model],
   );
-  if (!result.rowCount) throw new WorkspaceError('Conversation not found.', 404);
+  if (!conversation) throw new WorkspaceError('Conversation not found.', 404);
+  return conversation;
 }
 
 export async function setWorkspaceEnded(ownerId: string, id: string, ended: boolean) {
@@ -124,8 +127,8 @@ export async function saveWorkspaceSummary(ownerId: string, id: string, throughI
 }
 
 async function lockConversation(client: PoolClient, ownerId: string, id: string) {
-  const { rows: [conversation] } = await client.query<{ mode: SessionMode; revision: number; title: string }>(
-    'SELECT mode, revision, title FROM workspace_conversation WHERE workspace_id = $1 AND id = $2 FOR UPDATE',
+  const { rows: [conversation] } = await client.query<WorkspaceModeUpdate & { revision: number; title: string }>(
+    `SELECT ${conversationColumns} FROM workspace_conversation WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
     [ownerId, id],
   );
   if (!conversation) throw new WorkspaceError('Conversation not found.', 404);
@@ -143,16 +146,17 @@ function nextMode(mode: SessionMode, action: Action): SessionMode {
 
 export async function changeWorkspaceMode(ownerId: string, id: string, action: Action) {
   return workspaceTransaction(async (client) => {
-    const { mode } = await lockConversation(client, ownerId, id);
+    const conversation = await lockConversation(client, ownerId, id);
+    const { mode } = conversation;
     const next = nextMode(mode, action);
-    if (mode === next) return mode;
-    await client.query(
+    if (mode === next) return conversation;
+    const { rows: [changed] } = await client.query<WorkspaceModeUpdate>(
       `UPDATE workspace_conversation SET mode = $3, revision = revision + 1, updated_at = now()
-       WHERE workspace_id = $1 AND id = $2`,
+       WHERE workspace_id = $1 AND id = $2 RETURNING ${conversationColumns}`,
       [ownerId, id, next],
     );
     if (next === 'human') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'handoff')", [ownerId]);
-    return next;
+    return changed;
   });
 }
 
@@ -242,11 +246,12 @@ export async function saveWorkspaceAnswer(ownerId: string, id: string, revision:
 }
 
 export async function updateWorkspaceConversationTitle(ownerId: string, id: string, expectedTitle: string, title: string) {
-  const result = await workspacePool().query(
+  const { rows: [conversation] } = await workspacePool().query<WorkspaceConversationUpdate>(
     `UPDATE workspace_conversation SET title = $4,
        updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
-     WHERE workspace_id = $1 AND id = $2 AND title = $3 AND ${activeWorkspace}`,
+     WHERE workspace_id = $1 AND id = $2 AND title = $3 AND ${activeWorkspace}
+     RETURNING ${conversationColumns}`,
     [ownerId, id, expectedTitle, title],
   );
-  return Boolean(result.rowCount);
+  return conversation;
 }

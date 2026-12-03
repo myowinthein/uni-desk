@@ -2,38 +2,19 @@ import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
 import { listWorkspaceSources } from './sources';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
-import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation } from './contracts';
+import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation, type WorkspaceRoster } from './contracts';
 import { conversationStudentId, listAdditionalStudents } from './students';
 
-export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {
+export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRoster> {
   const pool = workspacePool();
-  const [profile, conversations, sources, lifetimeResult, additionalStudents] = await Promise.all([
+  const [profile, additionalStudents] = await Promise.all([
     pool.query<{ display_name: string; student_name: string; student_program: string }>(
       `SELECT display_name, COALESCE(to_jsonb(p)->>'student_name', 'Jamie Chen') AS student_name,
         COALESCE(to_jsonb(p)->>'student_program', 'Computer Science') AS student_program
        FROM workspace_profile p WHERE owner_id = $1`, [ownerId],
     ),
-    pool.query<WorkspaceConversation>(
-      `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
-        to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
-        history."messageCount", history."hasStudentMessage",
-        (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
-       FROM workspace_conversation c
-       CROSS JOIN LATERAL (
-         SELECT count(*)::int AS "messageCount", COALESCE(bool_or(m.role = 'guest'), false) AS "hasStudentMessage"
-         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
-       ) history
-       WHERE c.workspace_id = $1 ORDER BY c.updated_at DESC`,
-      [ownerId],
-    ),
-    listWorkspaceSources(ownerId),
-    pool.query<{ expiresAt: Date; maxExpiresAt: Date }>(
-      'SELECT expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt" FROM workspace_temporary_session WHERE owner_id = $1', [ownerId],
-    ),
     listAdditionalStudents(ownerId),
   ]);
-  const lifetime = lifetimeResult.rows[0];
-  if (!lifetime) throw new WorkspaceError('Open a temporary workspace to continue.', 401);
   const student = {
     id: PRIMARY_STUDENT_ID,
     name: profile.rows[0]?.student_name ?? 'Jamie Chen',
@@ -44,8 +25,42 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
     student,
     students: [student, ...(additionalStudents ?? [])],
     studentLimit: additionalStudents === null ? 1 : WORKSPACE_MAX_STUDENTS,
+  };
+}
+
+export async function listWorkspaceConversations(ownerId: string, studentId?: string) {
+  const { rows } = await workspacePool().query<WorkspaceConversation>(
+      `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
+        to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
+        history."messageCount", history."hasStudentMessage",
+        (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
+       FROM workspace_conversation c
+       CROSS JOIN LATERAL (
+         SELECT count(*)::int AS "messageCount", COALESCE(bool_or(m.role = 'guest'), false) AS "hasStudentMessage"
+         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
+       ) history
+       WHERE c.workspace_id = $1 AND ($2::text IS NULL OR ${conversationStudentId} = $2)
+       ORDER BY c.updated_at DESC, c.id`,
+    [ownerId, studentId ?? null],
+  );
+  return rows.map(conversation => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString() }));
+}
+
+export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {
+  const [roster, conversations, sources, lifetimeResult] = await Promise.all([
+    getWorkspaceRoster(ownerId),
+    listWorkspaceConversations(ownerId),
+    listWorkspaceSources(ownerId),
+    workspacePool().query<{ expiresAt: Date; maxExpiresAt: Date }>(
+      'SELECT expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt" FROM workspace_temporary_session WHERE owner_id = $1', [ownerId],
+    ),
+  ]);
+  const lifetime = lifetimeResult.rows[0];
+  if (!lifetime) throw new WorkspaceError('Open a temporary workspace to continue.', 401);
+  return {
+    ...roster,
     lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
-    conversations: conversations.rows, sources,
+    conversations, sources,
     pdfUploadsEnabled: Boolean(process.env.LLAMA_CLOUD_API_KEY),
     websiteImportsEnabled: Boolean(process.env.FIRECRAWL_API_KEY),
   };

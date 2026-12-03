@@ -86,12 +86,12 @@ export async function saveWorkspaceStudent(workspaceId: string, details: Student
     if (studentId === PRIMARY_STUDENT_ID) {
       await client.query('UPDATE workspace_profile SET student_name = $2, student_program = $3 WHERE owner_id = $1',
         [workspaceId, details.name, details.program]);
-      return;
+      return { id: studentId, ...details };
     }
     if (studentId !== undefined) {
       await client.query('UPDATE workspace_additional_student SET name = $3, program = $4 WHERE workspace_id = $1 AND id = $2',
         [workspaceId, studentId, details.name, details.program]);
-      return;
+      return { id: studentId, ...details };
     }
 
     const slots = Array.from({ length: WORKSPACE_MAX_STUDENTS - 1 }, (_, i) => i + 2);
@@ -107,6 +107,7 @@ export async function saveWorkspaceStudent(workspaceId: string, details: Student
        WHERE (SELECT count(*) FROM workspace_conversation WHERE workspace_id = $1) < $3`,
       [workspaceId, added.id, WORKSPACE_MAX_CONVERSATIONS],
     );
+    return { id: added.id, ...details };
   });
 }
 

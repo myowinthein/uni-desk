@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       if (body?.parser === 'llamaparse') await lockActiveWorkspace(client, ownerId);
       return saveWorkspaceUpload(client, ownerId, filename, sheets);
     });
-    await publishWorkspace(ownerId);
+    await publishWorkspace(ownerId, { kind: 'sources' });
     await indexWorkspaceSource(ownerId, source.id, rows);
     return workspaceJson(source, 201);
   });
