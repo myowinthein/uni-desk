@@ -58,7 +58,6 @@ export function ChatSidebar({
                 <span className="chat-sidebar-meta" data-student={Boolean(session.studentName) || undefined}>
                   {session.studentName && <span className="chat-sidebar-student" title={session.studentName}>{session.studentName}</span>}
                   <span className="chat-sidebar-mode" data-mode={session.mode}>
-                    {session.studentName && <span className="chat-sidebar-separator" aria-hidden="true">·</span>}
                     <span className="chat-sidebar-mode-dot" aria-hidden="true" />{modeLabel[session.mode]}
                   </span>
                   <time dateTime={session.lastActiveAt}>{formatRelativeTime(session.lastActiveAt)}</time>

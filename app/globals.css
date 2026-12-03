@@ -1437,14 +1437,11 @@ a:where(:hover) {
 .chat-sidebar-preview { font-size: .75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-sidebar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; font-size: .6875rem; color: var(--text-3); }
 .chat-sidebar-meta[data-student] {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) max-content minmax(max-content, 1fr);
   align-items: center;
-  column-gap: .375rem;
+  flex-wrap: nowrap;
 }
-.chat-sidebar-meta[data-student] time { justify-self: end; white-space: nowrap; }
-.chat-sidebar-student { overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
-.chat-sidebar-separator { color: var(--text-3); }
+.chat-sidebar-meta[data-student] :is(.chat-sidebar-mode, time) { flex-shrink: 0; white-space: nowrap; }
+.chat-sidebar-student { min-inline-size: 0; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
 .chat-sidebar-mode[data-mode="requested"] { color: var(--requested-text); font-weight: 650; }
 .chat-sidebar-mode[data-mode="human"] { color: var(--success-text); }
 .chat-sidebar-empty { display: flex; align-items: center; gap: .5rem; padding: .5rem; color: var(--text-3); font-size: .8125rem; }
