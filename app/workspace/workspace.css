@@ -450,7 +450,7 @@
 .desk-student-switch select {
   appearance: none;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--desk-nav-control-height);
   padding: .375rem .625rem;
   padding-inline-end: 1.875rem;
   border: 1px solid var(--border-md);
@@ -543,9 +543,6 @@
 .workspace-student-dialog > .workspace-form {
   gap: 0.875rem;
 }
-
-.workspace-student-dialog .workspace-actions { align-items: stretch; }
-.workspace-student-dialog .workspace-actions > .workspace-button { min-height: 44px; }
 
 .workspace-end-option {
   display: flex;

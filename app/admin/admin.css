@@ -553,6 +553,8 @@
   margin: 0;
 }
 
+.staff-login-card > .workspace-button { min-height: var(--desk-button-height); }
+
 .staff-thread-header {
   display: flex;
   flex: 0 0 auto;

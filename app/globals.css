@@ -127,6 +127,8 @@ button[aria-disabled="true"] {
   --info-br: var(--accent-br);
   --info-text: var(--accent);
   --info-body: var(--text-2);
+  --desk-button-height: 44px;
+  --desk-nav-control-height: 40px;
   --conversation-action-size: 2.5rem;
   --conversation-header-padding: 0.5rem;
   --conversation-header-height: calc(var(--conversation-action-size) + var(--conversation-header-padding) * 2 + 1px);
@@ -495,7 +497,8 @@ a:where(:hover) {
 .chat-icon-action:not(:disabled, [aria-expanded='true']):is(:hover, :focus-visible) .chat-icon-label { display: block; }
 .chat-icon-label::before { content: ''; position: absolute; inset: -0.375rem 0 100%; }
 @media (pointer: coarse) {
-  .chat-icon-action { inline-size: 44px; block-size: 44px; }
+  .chat-icon-action { inline-size: var(--desk-button-height); block-size: var(--desk-button-height); }
+  .chat-toolbar { --conversation-action-size: var(--desk-button-height); }
 }
 
 .chat-more-actions-toggle {
@@ -581,8 +584,8 @@ a:where(:hover) {
 
 .chat-model-control { flex: none; }
 .chat-icon-action.chat-model-trigger {
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--desk-button-height);
+  block-size: var(--desk-button-height);
   border: 0;
   color: var(--text-3);
 }
@@ -1038,7 +1041,7 @@ a:where(:hover) {
   align-items: center;
   justify-content: center;
   gap: 0.75em;
-  min-height: 44px;
+  min-height: var(--desk-button-height);
   padding: 0.625em 1.125em;
   border: 1px solid transparent;
   border-radius: 0.625rem;
@@ -1049,6 +1052,12 @@ a:where(:hover) {
   font-weight: 700;
   line-height: 1.35;
   text-decoration: none;
+}
+
+:is(.workspace-actions, .source-preview-actions, .staff-leads-search):has(> .desk-primary)
+  > :is(.desk-primary, .workspace-button, .staff-button) {
+  min-height: var(--desk-button-height);
+  align-self: stretch;
 }
 
 .desk-primary:not(:disabled):is(:hover, :active) {
@@ -1067,14 +1076,14 @@ a:where(:hover) {
 }
 
 .desk-theme .theme-toggle {
-  min-width: 40px;
+  min-width: var(--desk-nav-control-height);
 }
 
 .desk-theme .theme-toggle,
 .desk-nav .desk-view-switch,
 .desk-nav-disclosure-toggle,
 .desk-nav-menu-action {
-  min-height: 40px;
+  min-height: var(--desk-nav-control-height);
 }
 
 .desk-nav {
@@ -1453,7 +1462,7 @@ a:where(:hover) {
 
 .workspace-shell .chat-sidebar-tools p { margin: 0; }
 
-.chat-toolbar > .workspace-button { display: inline-flex; align-items: center; gap: .375rem; }
+.chat-toolbar > .workspace-button { display: inline-flex; align-items: center; gap: .375rem; min-height: var(--conversation-action-size); }
 .chat-sidebar-mode { display: inline-flex; align-items: center; gap: .3rem; }
 .chat-sidebar-mode-dot { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
 .chat-sidebar-mode[data-mode="ai"] { color: var(--accent); }
@@ -1478,6 +1487,7 @@ a:where(:hover) {
 .desk-section-menu-content nav a:hover { background: var(--bg-card); color: var(--text); text-decoration: none; }
 .desk-section-menu-content nav a[aria-current] { background: var(--bg-card); border-color: var(--border); color: var(--text); }
 .desk-section-menu-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: auto; }
+.desk-section-menu-actions > .staff-button { min-height: var(--desk-nav-control-height); }
 .desk-section-menu-actions .desk-scope { flex-basis: 100%; }
 .desk-section-menu-actions .desk-scope select { width: 100%; max-width: 100%; }
 .desk-section-menu .desk-menu-toggle { display: none; }
@@ -1490,8 +1500,12 @@ a:where(:hover) {
 .desk-nav > :is(.desk-nav-home, .staff-brand) { grid-area: brand; }
 .desk-nav-actions { grid-area: navigation; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; min-width: 0; }
 .desk-nav-session { grid-area: session; min-width: 0; }
-.desk-nav .nav-link { border-radius: 0.5rem; color: var(--text-2); min-height: 44px; }
+.desk-nav .nav-link { border-radius: 0.5rem; color: var(--text-2); min-height: var(--desk-button-height); }
 .desk-nav-actions > .nav-link { display: inline-flex; align-items: center; justify-content: center; }
+.desk-nav:not(.desk-workspace-nav) .desk-nav-actions > .theme-toggle {
+  min-height: var(--desk-button-height);
+  min-width: var(--desk-button-height);
+}
 .desk-nav .nav-link:hover { color: var(--accent); text-decoration: none; }
 .desk-nav .desk-view-switch {
   display: inline-flex;
@@ -1528,7 +1542,7 @@ a:where(:hover) {
   display: inline-flex;
   align-items: center;
   gap: .375rem;
-  min-height: 40px;
+  min-height: var(--desk-nav-control-height);
   padding: .375rem .625rem;
   font-size: .875rem;
 }
