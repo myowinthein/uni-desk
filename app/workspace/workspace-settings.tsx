@@ -36,7 +36,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
       <p>Choose the default for student chats in this workspace.</p>
     </header>
     <form className="workspace-form" onSubmit={save}>
-      <ModelPicker label="Chat model" value={model} inherited="Use platform default"
+      <ModelPicker label="Chat model" value={model} inherited={`Use platform default (${saved.platform})`}
         onChange={setModel} disabled={readOnly || busy} />
       {!readOnly && <PendingButton type="submit" className="desk-primary" disabled={unchanged}
         pending={busy} pendingLabel="Saving…">Save model</PendingButton>}
