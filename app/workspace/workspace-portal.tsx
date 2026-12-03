@@ -73,13 +73,16 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   const showToast = useToast();
   const { conversation } = thread;
   const { outgoing, draft, busy, error, retry } = state;
-  const messages = outgoing && !thread.messages.some(message => message.clientMessageId === outgoing.clientMessageId)
-    ? [...thread.messages, outgoing] : thread.messages;
+  const outgoingSaved = outgoing && thread.messages.some(message => message.clientMessageId === outgoing.clientMessageId);
+  const messages = outgoing && !outgoingSaved ? [...thread.messages, outgoing] : thread.messages;
   const { id, mode } = conversation;
   const model = isModel(conversation.geminiModel) ? conversation.geminiModel : undefined;
   const summarizing = busy === 'summary';
   const hasMessages = thread.messages.some(message => message.kind !== 'summary');
   const lastTurn = thread.messages.findLast(message => message.kind !== 'summary');
+  const sending = busy === 'message' && !outgoingSaved;
+  const thinking = mode === 'ai' && lastTurn?.role === 'guest' && (busy === 'retry-reply'
+    || (busy === 'message' && outgoingSaved && lastTurn.clientMessageId === outgoing?.clientMessageId));
   const canRetryReply = !staff && !readOnly && mode === 'ai' && lastTurn?.role === 'guest'
     && conversation.revision !== undefined && busy !== 'message';
   const draftRef = useRef<HTMLTextAreaElement>(null);
@@ -239,7 +242,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
       handoff={busy === 'request' ? 'request' : busy === 'leave' ? 'return' : undefined}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
-    <MessageList messages={messages} mode={mode} pendingStatus={(busy === 'message' || busy === 'retry-reply') && mode === 'ai' ? 'thinking' : null}
+    <MessageList messages={messages} mode={mode} pendingStatus={thinking ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref} starterQuestions={starterQuestions}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
@@ -247,7 +250,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
       <PendingButton className="workspace-button" disabled={busy !== undefined} pending={busy === 'retry-reply'}
         pendingLabel="Retrying answer…" onClick={() => void retryReply()}>Retry AI answer</PendingButton>
     </div>}
-    <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'} mode={mode} textareaRef={draftRef}
+    <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} mode={mode} textareaRef={draftRef}
       modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
         disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onInputChange={draft => update({ draft })} onSend={send} />
@@ -291,7 +294,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
         ))}
       </div>
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      {canReply && <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'}
+      {canReply && <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending}
         mode={mode} placeholder="Reply as staff…" inputLabel="Staff reply" textareaRef={draftRef}
         onInputChange={draft => update({ draft })} onSend={send} />}
     </section>

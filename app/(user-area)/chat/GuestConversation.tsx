@@ -24,6 +24,7 @@ const modeActionErrors = {
   end: 'Could not end the chat. Try again.',
 };
 type ModeAction = keyof typeof modeActionErrors;
+type PendingSend = { clientMessageId: string; saved: boolean };
 
 export default function GuestConversation({ guestId }: { guestId: string }) {
   const showToast = useToast();
@@ -42,7 +43,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [messages, setMessages] = useState<SessionMessage[]>([]);
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelId>();
   const [deviceInfo, setDeviceInfo] = useState<Partial<DeviceInfo>>({});
   const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
@@ -50,9 +51,11 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [modeAction, setModeAction] = useState<ModeAction>();
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const isLoading = pendingSend !== null;
+  const thinking = mode === 'ai' && pendingSend?.saved && messages.at(-1)?.clientMessageId === pendingSend.clientMessageId;
   const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
     ? 'typing'
-    : mode === 'ai' && isLoading ? 'thinking' : null;
+    : thinking ? 'thinking' : null;
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(sessionId, messages, pendingStatus);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -133,6 +136,14 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setActiveSessionId(sessionId);
   }, [sessionId, setActiveSessionId]);
 
+  const confirmSentMessage = useCallback((savedMessages: SessionMessage[]) => {
+    setPendingSend(current => {
+      if (!current || current.saved) return current;
+      return savedMessages.some(message => message.clientMessageId === current.clientMessageId)
+        ? { ...current, saved: true } : current;
+    });
+  }, []);
+
   const fetchSession = useCallback(async (id: string, signal?: AbortSignal, preserveOptimistic = false) => {
     const previous = confirmedMessages.current;
     const res = await fetch(`/api/session/${id}`, { signal, cache: 'no-store' });
@@ -143,6 +154,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     // Keep any live update received while the snapshot request was in flight.
     if (!signal?.aborted && confirmedMessages.current === previous) {
       confirmedMessages.current = data.messages;
+      confirmSentMessage(data.messages);
       if (preserveOptimistic) {
         const previousIds = new Set(previous.map((message) => message.clientMessageId));
         const savedIds = new Set(data.messages.map((message) => message.clientMessageId));
@@ -157,7 +169,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       setMode(data.mode);
     }
     return data.messages;
-  }, []);
+  }, [confirmSentMessage]);
 
   const refreshSession = useCallback((id: string, preserveOptimistic = false) => {
     snapshotRequest.current?.abort();
@@ -173,7 +185,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     confirmedMessages.current = [];
     setMessages([]);
     setMode('ai');
-    setIsLoading(false);
+    setPendingSend(null);
     setTypingSessionId(null);
     setSummarizing(false);
     setModeAction(undefined);
@@ -213,7 +225,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
 
   useEffect(() => () => sessionsRequest.current?.abort(), [guestId]);
 
-  useEventSource(isPersisted ? `/api/session/${sessionId}/stream` : null, (e) => {
+  useEventSource(sessionId && (isPersisted || isLoading) ? `/api/session/${sessionId}/stream` : null, (e) => {
     try {
       const data = JSON.parse(e.data);
       if (data.typing) {
@@ -224,6 +236,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
         fetchSessions().catch(console.error);
       } else if (Array.isArray(data.messages)) {
         confirmedMessages.current = data.messages;
+        confirmSentMessage(data.messages);
         setMessages(data.messages);
         setMode(data.mode);
         setTypingSessionId(null);
@@ -233,7 +246,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     } catch (err) { console.error('SSE parse error', err); }
   }, () => {
     if (sessionId) refreshSession(sessionId, true);
-    fetchSessions().catch(console.error);
+    if (isPersisted) fetchSessions().catch(console.error);
   }, true);
 
   const sendMessage = async () => {
@@ -253,7 +266,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     const unknownDelivery = 'Could not check whether your message was saved. Try sending again to check its status.';
     sendRequest.current = controller;
     setActionError(null);
-    setIsLoading(true);
+    setPendingSend({ clientMessageId, saved: false });
 
     try {
       if (retry) {
@@ -331,7 +344,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     } finally {
       if (sendRequest.current === controller) {
         sendRequest.current = null;
-        setIsLoading(false);
+        setPendingSend(null);
       }
     }
   };
@@ -421,7 +434,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       <ChatInput
         inputText={inputText}
         isLoading={isLoading || Boolean(modeAction)}
-        sending={isLoading}
+        sending={pendingSend !== null && !pendingSend.saved}
         mode={mode}
         modelSelector={<ChatModelSelector key={sessionId} selectedModel={selectedModel}
           disabled={isLoading} onSelect={selectModel} />}
