@@ -6,12 +6,13 @@ import { UUID_RE } from '@/lib/guest-auth';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { messageTooLong } from '@/lib/message-limits';
 import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
-import { changeWorkspaceMode, getWorkspaceThread, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
+import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 type Params = { params: { id: string } };
 
@@ -27,6 +28,31 @@ async function summarizeConversation(...parameters: Parameters<typeof summarizeW
     if (isGeminiRateLimit(error)) throw new WorkspaceError('The AI has reached its request limit. Wait a moment and try again.', 429);
     throw new WorkspaceError('The summary is temporarily unavailable. Try again.', 503);
   }
+}
+
+async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown, titleSeed?: string) {
+  try {
+    const { conversation, messages } = await getWorkspaceThread(ownerId, id);
+    if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
+    const model = isModel(preferred) ? preferred : conversation.geminiModel;
+    const answer = await generateWorkspaceAnswer(ownerId, text, messages, model, Boolean(titleSeed));
+    const title = titleSeed && 'title' in answer ? suggestedChatTitle(answer.title, WORKSPACE_CHAT_TITLE_LIMIT) : undefined;
+    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, title)) await publishWorkspace(ownerId);
+  } catch (error) {
+    const latest = await getWorkspaceThread(ownerId, id);
+    if (latest.conversation.revision !== revision || latest.messages.findLast(message => message.kind !== 'summary')?.role === 'ai') {
+      return workspaceJson(latest);
+    }
+    await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId])
+      .catch(() => console.warn('Could not record workspace AI failure.'));
+    return workspaceJson({
+      ...latest, messageSaved: true,
+      error: isGeminiRateLimit(error)
+        ? 'Your question was saved. The AI reached its request limit. Wait a moment or request staff.'
+        : 'Your question was saved. The AI couldn’t answer right now. Retry the answer or request staff.',
+    }, 503);
+  }
+  return workspaceJson(await getWorkspaceThread(ownerId, id));
 }
 
 export async function GET(request: NextRequest, params: Params) {
@@ -45,8 +71,20 @@ export async function POST(request: NextRequest, params: Params) {
     const id = conversationId(params);
     const body = await workspaceBody(request);
     const action = body?.action;
-    if (support && (action === 'request' || body?.role === 'guest')) {
+    if (support && (action === 'request' || action === 'retry-reply' || body?.role === 'guest')) {
       throw new WorkspaceError('Use staff actions while assisting a workspace.', 403);
+    }
+
+    if (action === 'retry-reply') {
+      const messageId = body?.messageId;
+      const revision = body?.revision;
+      if (typeof messageId !== 'string' || !UUID_RE.test(messageId) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
+        throw new WorkspaceError('Choose a saved question to retry.', 400);
+      }
+      const turn = await reserveWorkspaceReplyRetry(ownerId, id, messageId, revision);
+      if (turn.type === 'limit') return turn.response;
+      if (turn.type === 'changed') return workspaceJson(await getWorkspaceThread(ownerId, id));
+      return replyToSavedQuestion(ownerId, id, turn.text, turn.revision, undefined);
     }
 
     if (action === 'model') {
@@ -95,26 +133,8 @@ export async function POST(request: NextRequest, params: Params) {
     const notifySaved = publishWorkspace(ownerId);
 
     if (turn.type === 'generate') {
-      try {
-        const { conversation, messages } = await getWorkspaceThread(ownerId, id);
-        const model = isModel(body?.model) ? body.model : conversation.geminiModel;
-        const answer = await generateWorkspaceAnswer(ownerId, text, messages, model, Boolean(turn.titleSeed));
-        const title = turn.titleSeed && 'title' in answer ? suggestedChatTitle(answer.title, WORKSPACE_CHAT_TITLE_LIMIT) : undefined;
-        if (await saveWorkspaceAnswer(ownerId, id, turn.revision, answer.text, answer.sources, title)) {
-          await publishWorkspace(ownerId);
-        }
-      } catch (error) {
-        await notifySaved;
-        await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId]);
-        const rateLimited = isGeminiRateLimit(error);
-        return workspaceJson({
-          ...await getWorkspaceThread(ownerId, id),
-          messageSaved: true,
-          error: rateLimited
-            ? 'Your question was saved. The AI reached its request limit. Wait a moment or request staff.'
-            : 'Your question was saved. The AI couldn’t answer right now. Try another message or request staff.',
-        }, 503);
-      }
+      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model, turn.titleSeed), notifySaved]);
+      return response;
     }
     const [thread] = await Promise.all([getWorkspaceThread(ownerId, id), notifySaved]);
     return workspaceJson(thread);

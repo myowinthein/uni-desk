@@ -307,6 +307,11 @@
   border-radius: 0.5rem;
 }
 
+.workspace-retry-actions {
+  display: flex;
+  padding: 0.375rem 1rem 0.625rem;
+}
+
 .workspace-callout {
   color: var(--requested-text);
   border-color: var(--requested-br);

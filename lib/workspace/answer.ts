@@ -59,12 +59,12 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
 
   let invalidEvidence = false;
   let quotaError: unknown;
-  for (const model of getModelsToTry(modelId, fallback)) {
+  for (const [attempt, model] of getModelsToTry(modelId, fallback).entries()) {
     try {
       const result = await generativeAI.getGenerativeModel({
         model, systemInstruction: discovery ? DISCOVERY_PROMPT : systemInstruction,
         generationConfig: discovery ? discoveryConfig : evidenceAnswerConfig,
-      }, { timeout: 9_000 }).generateContent(prompt);
+      }, { timeout: attempt === 0 ? 15_000 : 9_000 }).generateContent(prompt);
       const answer = discovery
         ? readDiscoveryAnswer(result.response.text(), sources, question, prior)
         : readEvidenceAnswer(result.response.text(), sources);
@@ -72,6 +72,10 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
       invalidEvidence = true;
     } catch (error) {
       if (isGeminiRateLimit(error)) quotaError = error;
+      else {
+        const status = typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+        console.warn('Workspace AI request failed', { model, status });
+      }
     }
   }
   if (discovery) return readDiscoveryAnswer('{}', sources, question, prior)!;

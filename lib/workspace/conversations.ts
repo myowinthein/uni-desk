@@ -204,6 +204,28 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
   });
 }
 
+export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, messageId: string, expectedRevision: number) {
+  return workspaceTransaction(async (client) => {
+    const current = await lockConversation(client, ownerId, id);
+    if (current.mode !== 'ai' || current.revision !== expectedRevision) return { type: 'changed' } as const;
+    const { rows: [last] } = await client.query<{ id: string; role: string; body: string }>(
+      `SELECT id, role, body FROM workspace_message
+       WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'
+       ORDER BY position DESC LIMIT 1`,
+      [ownerId, id],
+    );
+    if (last?.id !== messageId || last.role !== 'guest') return { type: 'changed' } as const;
+    const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+    if (limited) return { type: 'limit', response: limited } as const;
+    const revision = current.revision + 1;
+    await client.query(
+      'UPDATE workspace_conversation SET revision = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2',
+      [ownerId, id, revision],
+    );
+    return { type: 'generate', revision, text: last.body } as const;
+  });
+}
+
 export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[], title?: string) {
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);

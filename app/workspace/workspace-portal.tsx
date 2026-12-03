@@ -51,7 +51,7 @@ type ChatState = {
   draft: string;
   outgoing?: WorkspaceMessage;
   retry?: { requestId: string; text: string };
-  busy?: 'message' | 'summary' | 'model' | ChatAction;
+  busy?: 'message' | 'retry-reply' | 'summary' | 'model' | ChatAction;
   error: string;
 };
 const emptyChatState: ChatState = { draft: '', error: '' };
@@ -78,6 +78,9 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   const model = isModel(conversation.geminiModel) ? conversation.geminiModel : undefined;
   const summarizing = busy === 'summary';
   const hasMessages = thread.messages.some(message => message.kind !== 'summary');
+  const lastTurn = thread.messages.findLast(message => message.kind !== 'summary');
+  const canRetryReply = !staff && !readOnly && mode === 'ai' && lastTurn?.role === 'guest'
+    && conversation.revision !== undefined && busy !== 'message';
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, busy);
   const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
@@ -186,6 +189,30 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     }
   }
 
+  async function retryReply() {
+    if (!canRetryReply || lock.has(id) || !lastTurn) return;
+    lock.add(id);
+    update({ busy: 'retry-reply', error: '' });
+    followLatest();
+    try {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
+        method: 'POST',
+        body: { action: 'retry-reply', messageId: lastTurn.id, revision: conversation.revision },
+      });
+      onThread(latest);
+    } catch (failure) {
+      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`).catch(() => null);
+      if (latest) onThread(latest);
+      const last = latest?.messages.findLast(message => message.kind !== 'summary');
+      if (!last || last.id === lastTurn.id) {
+        update({ error: failure instanceof Error ? failure.message : 'Could not retry the answer. Try again.' });
+      }
+    } finally {
+      lock.delete(id);
+      update({ busy: undefined });
+    }
+  }
+
   async function saveModel(next?: ModelId) {
     if (lock.has(id) || readOnly || next === model) return;
     const requestedModel = next ?? null;
@@ -220,10 +247,14 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
         disabled={busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onRequestHuman={() => void changeMode('request')} onSwitchToAI={() => void changeMode('leave')}
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
-    <MessageList messages={messages} mode={mode} pendingStatus={busy === 'message' && mode === 'ai' ? 'thinking' : null}
+    <MessageList messages={messages} mode={mode} pendingStatus={(busy === 'message' || busy === 'retry-reply') && mode === 'ai' ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref} starterQuestions={starterQuestions}
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
+    {canRetryReply && <div className="workspace-retry-actions">
+      <PendingButton className="workspace-button" disabled={busy !== undefined} pending={busy === 'retry-reply'}
+        pendingLabel="Retrying answer…" onClick={() => void retryReply()}>Retry AI answer</PendingButton>
+    </div>}
     <ChatInput inputText={draft} isLoading={busy !== undefined} sending={busy === 'message'} mode={mode} textareaRef={draftRef}
       onInputChange={draft => update({ draft })} onSend={send} />
   </>;
