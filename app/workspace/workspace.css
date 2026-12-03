@@ -790,7 +790,8 @@
 .workspace-dashboard-reply-times th:first-child { padding-inline-start: 0; text-align: start; }
 .workspace-dashboard-reply-times :is(th, td):last-child { padding-inline-end: 0; }
 .workspace-dashboard-reply-times thead th { padding-block-start: 0.625rem; vertical-align: top; }
-.workspace-dashboard-reply-times thead small { display: block; color: var(--text-3); font-weight: 400; }
+.workspace-dashboard-reply-count { position: relative; display: inline-block; cursor: help; }
+.workspace-dashboard-reply-count:is(:hover, :focus-within) .chat-icon-label:not([hidden]) { display: block; }
 .workspace-dashboard-reply-times tbody th { color: var(--text-2); font-weight: 400; }
 .workspace-dashboard-reply-times td { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .workspace-dashboard-reply-times tr[data-metric='averageSeconds'] :is(th, td) { font-weight: 650; }

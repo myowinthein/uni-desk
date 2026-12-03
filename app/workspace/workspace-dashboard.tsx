@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useEffect, useId, useState } from 'react';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
 import { MODELS } from '@/app/chat/constants';
@@ -138,8 +139,7 @@ function DashboardReplyTimes({ replyTimes }: Pick<StaffDashboardData, 'replyTime
     <thead><tr>
       <th scope="col">Reply time</th>
       {columns.map(({ role, label, timing }) => <th key={role} scope="col">
-        {label}
-        {timing && <small>{count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'}</small>}
+        <ReplyCountHint label={label} samples={timing?.samples ?? 0} />
       </th>)}
     </tr></thead>
     <tbody>{replyTimeMetrics.map(([metric, label]) => <tr key={metric} data-metric={metric}>
@@ -150,6 +150,25 @@ function DashboardReplyTimes({ replyTimes }: Pick<StaffDashboardData, 'replyTime
       })}
     </tr>)}</tbody>
   </table>;
+}
+
+function ReplyCountHint({ label, samples }: { label: string; samples: number }) {
+  const id = useId();
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape') setDismissed(true);
+    }
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, []);
+
+  return <span className="workspace-dashboard-reply-count" onPointerEnter={() => setDismissed(false)}>
+    <span tabIndex={0} aria-describedby={id} onFocus={() => setDismissed(false)}>{label}</span>
+    <span className="chat-icon-label" id={id} role="tooltip" hidden={dismissed}>
+      {count(samples)} measured {samples === 1 ? 'reply' : 'replies'}
+    </span>
+  </span>;
 }
 
 function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
