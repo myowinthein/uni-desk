@@ -317,7 +317,6 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
 
 export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolean; workspaceId?: string }) {
   staff ||= Boolean(workspaceId);
-  const showToast = useToast();
   const params = useSearchParams();
   const chatParam = params.get('chat');
   const section = staff ? sections.find(([id]) => id === params.get('view'))?.[0] ?? (chatParam ? 'chats' : 'dashboard')
@@ -362,8 +361,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   const [metricsError, setMetricsError] = useState(false);
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
-  const [creating, setCreating] = useState<'new' | 'copy'>();
-  const [importedChat, setImportedChat] = useState<{ id: string; copied: boolean }>();
+  const [creating, setCreating] = useState(false);
   const [refreshAction, setRefreshAction] = useState<'dashboard' | 'workspace' | 'thread'>();
   const newChatLock = useRef(false);
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
@@ -460,12 +458,6 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   }, [loadThread]);
 
   useEffect(() => {
-    if (!importedChat || section !== 'chats' || selected !== importedChat.id || thread?.conversation.id !== importedChat.id || threadError) return;
-    setImportedChat(undefined);
-    showToast(importedChat.copied ? 'Guest chat copied to your workspace.' : 'Opened the existing guest chat copy.');
-  }, [importedChat, section, selected, thread, threadError, showToast]);
-
-  useEffect(() => {
     void loadMetrics();
     return () => metricsRequest.current?.abort();
   }, [loadMetrics]);
@@ -550,9 +542,9 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
     window.history.replaceState(null, '', href(section, conversation?.id ?? null, false, id));
   }
 
-  async function newConversation(fromGuest = false) {
+  async function newConversation() {
     if (newChatLock.current || !student) return;
-    const empty = !fromGuest && !openingChat && conversations.find(conversation =>
+    const empty = !openingChat && conversations.find(conversation =>
       conversation.mode !== 'ended' && conversation.messageCount === 0 && !chatLocks.current.has(conversation.id));
     if (empty) {
       acceptThread({ conversation: empty, messages: [] });
@@ -560,7 +552,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       switchConversation(empty.id);
       return;
     }
-    const draft = fromGuest ? undefined : openingChat ? { ...openingChat, error: undefined } : {
+    const draft = openingChat ? { ...openingChat, error: undefined } : {
       sourceQuery: params.toString(),
       sourceUrl: window.location.href,
       conversation: {
@@ -568,50 +560,37 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         updatedAt: new Date().toISOString(), messageCount: 0, hasStudentMessage: false,
       },
     };
-    if (draft) {
-      newChatSelection.current = draft.conversation.id;
-      setNewChatDraft(draft);
-    }
+    const draftId = draft.conversation.id;
+    newChatSelection.current = draftId;
+    setNewChatDraft(draft);
     newChatLock.current = true;
-    setCreating(fromGuest ? 'copy' : 'new');
+    setCreating(true);
     setError('');
     try {
-      const result = await workspaceApi<{ id: string; conversation?: WorkspaceConversation; copied?: boolean }>('/conversations', {
-        method: 'POST', body: { fromGuest, studentId: student.id },
+      const { id, conversation } = await workspaceApi<{ id: string; conversation?: WorkspaceConversation }>('/conversations', {
+        method: 'POST', body: { studentId: student.id },
       });
-      if (draft && !result.conversation) throw new Error('Could not confirm the new chat.');
-      if (result.conversation) {
-        const conversation = result.conversation;
-        dataRequest.current?.abort();
-        setData(current => current ? { ...current, conversations: [
-          conversation, ...current.conversations.filter(item => item.id !== conversation.id),
-        ] } : current);
-        acceptThread({ conversation, messages: [] });
-        setThreadError('');
-      }
-      if (draft) {
-        const draftId = draft.conversation.id;
-        setChatStates(current => {
-          if (!current[draftId]) return current;
-          const { [draftId]: started, ...remaining } = current;
-          return { ...remaining, [result.id]: { ...(remaining[result.id] ?? emptyChatState), draft: started.draft } };
-        });
-        if (newChatSelection.current === draftId) {
-          setNewChatDraft({ ...draft, confirmedId: result.id });
-        }
-      }
-      if (fromGuest) {
-        chooseConversation(result.id);
-        setImportedChat({ id: result.id, copied: result.copied !== false });
-        void loadData();
+      if (!conversation) throw new Error('Could not confirm the new chat.');
+      dataRequest.current?.abort();
+      setData(current => current ? { ...current, conversations: [
+        conversation, ...current.conversations.filter(item => item.id !== conversation.id),
+      ] } : current);
+      acceptThread({ conversation, messages: [] });
+      setThreadError('');
+      setChatStates(current => {
+        if (!current[draftId]) return current;
+        const { [draftId]: started, ...remaining } = current;
+        return { ...remaining, [id]: { ...(remaining[id] ?? emptyChatState), draft: started.draft } };
+      });
+      if (newChatSelection.current === draftId) {
+        setNewChatDraft({ ...draft, confirmedId: id });
       }
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'Could not open a conversation.';
-      if (!draft) setError(message);
-      else if (newChatSelection.current === draft.conversation.id) setNewChatDraft({ ...draft, error: message });
+      if (newChatSelection.current === draftId) setNewChatDraft({ ...draft, error: message });
     } finally {
       newChatLock.current = false;
-      setCreating(undefined);
+      setCreating(false);
     }
   }
 
@@ -634,7 +613,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
   return (
     <DeskShell staff={staff}
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={staff ? data?.profile.displayName : student?.name}
-        loading={!data && !error} newChatDisabled={Boolean(creating)}
+        loading={!data && !error} newChatDisabled={creating}
         staff={staff} onNewChat={staff ? undefined : () => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label={staff ? 'Staff workspace navigation' : undefined}
         workspaceSections={{
@@ -654,7 +633,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         actions={workspaceId ? <WorkspaceSwitcher selected={workspaceId} /> : !staff && student && students.length > 1 && (
           <label className="desk-student-switch">
             <span className="sr-only">Demo student</span>
-            <select value={student.id} disabled={Boolean(creating)} onChange={event => switchStudent(event.target.value)}>
+            <select value={student.id} disabled={creating} onChange={event => switchStudent(event.target.value)}>
               {students.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
@@ -690,12 +669,6 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
       {data && student && section === 'profile' && <WorkspacePage title="Student profile"
         description="Use fictional details. Staff can review this profile in the workspace." narrow>
         <WorkspaceStudentProfile student={student} onSave={setData} />
-        <section className="workspace-page-section workspace-card">
-          <h2>Bring a guest chat</h2>
-          <p>Copy the latest public chat from this browser to this student’s chat history.</p>
-          <PendingButton className="workspace-button" disabled={creating === 'new'} pending={creating === 'copy'}
-            pendingLabel="Copying…" onClick={() => void newConversation(true)}>Copy latest guest chat</PendingButton>
-        </section>
       </WorkspacePage>}
       {data && section === 'dashboard' && <WorkspaceDashboard name={data.profile.displayName ?? undefined}
         conversations={conversations} students={studentById} sourceCount={data.sources.length}
