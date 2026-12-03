@@ -58,7 +58,7 @@ it('keeps conversation actions in the header and the model selector beside Send'
     createElement(ChatHeader, { ...header, mode: 'ai' }),
     createElement(ChatInput, { ...composer, mode: 'ai' }),
   ));
-  const model = html.indexOf('aria-label="Gemini model, Default model"');
+  const model = html.indexOf('aria-label="Choose Gemini model"');
   const send = html.indexOf('>Send</button>');
   const headerEnd = html.indexOf('</header>');
   const toolbar = html.slice(0, headerEnd);
