@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
-import { educationChatTitle, isUntitledChat, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
+import { isUntitledChat, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspacePool, workspaceTransaction } from './db';
@@ -14,13 +14,9 @@ const maxMessages = 160;
 
 const conversationColumns = 'id, title, mode, revision, updated_at AS "updatedAt"';
 
-export function workspaceOpeningTitleQuestion(title: string, messages: WorkspaceMessage[]) {
-  for (const message of messages) {
-    if (message.role !== 'guest') continue;
-    const provisionalTitle = educationChatTitle(message.text, WORKSPACE_CHAT_TITLE_LIMIT);
-    if (provisionalTitle) return title === provisionalTitle ? message.text : undefined;
-  }
-}
+const activeWorkspace = `EXISTS (
+  SELECT 1 FROM workspace_temporary_session s WHERE s.owner_id = $1 AND s.expires_at > now()
+)`;
 
 export async function createWorkspaceConversation(ownerId: string, studentId = PRIMARY_STUDENT_ID) {
   return workspaceTransaction(async (client) => {
@@ -55,7 +51,7 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
   });
 }
 
-export async function getWorkspaceThread(ownerId: string, id: string): Promise<WorkspaceThread> {
+export async function getWorkspaceThread(ownerId: string, id: string, activeOnly = false): Promise<WorkspaceThread> {
   const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[] }>(
     `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
       to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
@@ -68,8 +64,8 @@ export async function getWorkspaceThread(ownerId: string, id: string): Promise<W
         ) ORDER BY m.position)
         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
       ), '[]') AS messages
-     FROM workspace_conversation c WHERE c.workspace_id = $1 AND c.id = $2`,
-    [ownerId, id],
+     FROM workspace_conversation c WHERE c.workspace_id = $1 AND c.id = $2 AND (NOT $3 OR ${activeWorkspace})`,
+    [ownerId, id, activeOnly],
   );
   if (!thread) throw new WorkspaceError('Conversation not found.', 404);
   const { messages, geminiModel, ...conversation } = thread;
@@ -200,12 +196,11 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       [randomUUID(), ownerId, id, requestId, role, text],
     );
     const revision = conversation.revision + 1;
-    const titleSeed = role === 'guest' && isUntitledChat(conversation.title)
-      ? educationChatTitle(text, WORKSPACE_CHAT_TITLE_LIMIT)
-      : undefined;
+    const title = role === 'guest' && isUntitledChat(conversation.title)
+      ? WORKSPACE_PENDING_CHAT_TITLE : conversation.title;
     await client.query(
       'UPDATE workspace_conversation SET title = $3, revision = $4, updated_at = now() WHERE workspace_id = $1 AND id = $2',
-      [ownerId, id, titleSeed ?? conversation.title, revision],
+      [ownerId, id, title, revision],
     );
     if (role === 'guest') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'guest_message')", [ownerId]);
     return generate ? { type: 'generate', revision } as const : { type: 'saved' } as const;
@@ -256,7 +251,7 @@ export async function updateWorkspaceConversationTitle(ownerId: string, id: stri
   const result = await workspacePool().query(
     `UPDATE workspace_conversation SET title = $4,
        updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
-     WHERE workspace_id = $1 AND id = $2 AND title = $3`,
+     WHERE workspace_id = $1 AND id = $2 AND title = $3 AND ${activeWorkspace}`,
     [ownerId, id, expectedTitle, title],
   );
   return Boolean(result.rowCount);

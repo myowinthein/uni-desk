@@ -5,11 +5,13 @@ import { isModel } from '@/app/chat/constants';
 import { UUID_RE } from '@/lib/guest-auth';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { messageTooLong } from '@/lib/message-limits';
-import { generateWorkspaceAnswer, generateWorkspaceChatTitle, summarizeWorkspace } from '@/lib/workspace/answer';
-import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded, updateWorkspaceConversationTitle, workspaceOpeningTitleQuestion } from '@/lib/workspace/conversations';
+import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
+import type { WorkspaceThread } from '@/lib/workspace/contracts';
+import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
+import { enqueueWorkspaceTitle } from '@/lib/workspace/title-queue';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -30,21 +32,18 @@ async function summarizeConversation(...parameters: Parameters<typeof summarizeW
   }
 }
 
-async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown) {
+function queueSavedQuestionTitle(ownerId: string, thread: Promise<WorkspaceThread>) {
+  waitUntil(thread.then(snapshot => enqueueWorkspaceTitle(ownerId, snapshot))
+    .catch(() => console.warn('Could not queue the workspace conversation title.')));
+}
+
+async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown, thread: Promise<WorkspaceThread>) {
   try {
-    const { conversation, messages } = await getWorkspaceThread(ownerId, id);
+    const { conversation, messages } = await thread;
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
     const model = isModel(preferred) ? preferred : conversation.geminiModel;
     const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) {
-      const question = workspaceOpeningTitleQuestion(conversation.title, messages);
-      if (question) {
-        waitUntil(generateWorkspaceChatTitle(ownerId, question, conversation.title, model).then(async title => {
-          if (title && await updateWorkspaceConversationTitle(ownerId, id, conversation.title, title)) await publishWorkspace(ownerId);
-        }).catch(() => console.warn('Could not update the workspace conversation title.')));
-      }
-      await publishWorkspace(ownerId);
-    }
+    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) await publishWorkspace(ownerId);
   } catch (error) {
     const latest = await getWorkspaceThread(ownerId, id);
     if (latest.conversation.revision !== revision || latest.messages.findLast(message => message.kind !== 'summary')?.role === 'ai') {
@@ -91,7 +90,9 @@ export async function POST(request: NextRequest, params: Params) {
       const turn = await reserveWorkspaceReplyRetry(ownerId, id, messageId, revision);
       if (turn.type === 'limit') return turn.response;
       if (turn.type === 'changed') return workspaceJson(await getWorkspaceThread(ownerId, id));
-      return replyToSavedQuestion(ownerId, id, turn.text, turn.revision, undefined);
+      const thread = getWorkspaceThread(ownerId, id);
+      queueSavedQuestionTitle(ownerId, thread);
+      return replyToSavedQuestion(ownerId, id, turn.text, turn.revision, undefined, thread);
     }
 
     if (action === 'model') {
@@ -138,12 +139,14 @@ export async function POST(request: NextRequest, params: Params) {
     const turn = await saveWorkspaceTurn(ownerId, id, requestId, role, text);
     if (turn.type === 'limit') return turn.response;
     const notifySaved = publishWorkspace(ownerId);
+    const thread = getWorkspaceThread(ownerId, id);
+    if (role === 'guest') queueSavedQuestionTitle(ownerId, thread);
 
     if (turn.type === 'generate') {
-      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model), notifySaved]);
+      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model, thread), notifySaved]);
       return response;
     }
-    const [thread] = await Promise.all([getWorkspaceThread(ownerId, id), notifySaved]);
-    return workspaceJson(thread);
+    const [latest] = await Promise.all([thread, notifySaved]);
+    return workspaceJson(latest);
   });
 }

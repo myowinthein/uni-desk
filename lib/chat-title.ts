@@ -1,6 +1,7 @@
 import { isEducationQuestion } from './education-query';
 
 export const UNTITLED_CHAT = 'New conversation';
+export const WORKSPACE_PENDING_CHAT_TITLE = 'Student conversation';
 export const GUEST_CHAT_TITLE_LIMIT = 40;
 export const WORKSPACE_CHAT_TITLE_LIMIT = 72;
 

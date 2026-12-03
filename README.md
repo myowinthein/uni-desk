@@ -71,6 +71,8 @@ Start the development server:
 npm run dev
 ```
 
+Workspace chat titles use Vercel Queues. To test title retries locally, run `vercel dev` with Vercel CLI 59.26.0 or later for its local queue broker. The deployed worker uses Vercel's built-in authentication.
+
 Open [admin login](http://localhost:3000/admin/login) and sign in with the account migrated into PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
 
 Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Account changes require your current password. Saving a username or password refreshes your current session and signs out the others. Revoked sessions also stop receiving live admin chat updates.

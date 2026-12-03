@@ -2,14 +2,18 @@ import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MODELS } from '@/app/chat/constants';
 import { GET, POST } from '@/app/api/workspace/conversations/[id]/route';
+import { processWorkspaceTitle, workspaceTitleRetryDelay } from '@/lib/workspace/title-queue';
+import { WorkspaceError } from '@/lib/workspace/error';
 
-const { getThread, setModel, saveTurn, reserveRetry, saveAnswer, generateAnswer, generateTitle, updateTitle, summarize, publish, waitUntil } = vi.hoisted(() => ({
+const { getThread, setModel, saveTurn, reserveRetry, saveAnswer, generateAnswer, generateTitle, updateTitle, summarize, publish, waitUntil, send } = vi.hoisted(() => ({
   getThread: vi.fn(), setModel: vi.fn(), saveTurn: vi.fn(), reserveRetry: vi.fn(), saveAnswer: vi.fn(), generateAnswer: vi.fn(),
-  generateTitle: vi.fn(), updateTitle: vi.fn(), summarize: vi.fn(), publish: vi.fn(), waitUntil: vi.fn(),
+  generateTitle: vi.fn(), updateTitle: vi.fn(), summarize: vi.fn(), publish: vi.fn(), waitUntil: vi.fn(), send: vi.fn(),
 }));
 
 vi.mock('@vercel/functions', () => ({ waitUntil }));
-vi.mock('@/lib/workspace/temporary', () => ({
+vi.mock('@vercel/queue', () => ({ send }));
+vi.mock('@/lib/workspace/temporary', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/workspace/temporary')>(),
   temporarySession: async () => ({ id: 'test-workspace', email: '', expiresAt: new Date() }),
 }));
 vi.mock('@/lib/workspace/conversations', async (importOriginal) => ({
@@ -26,6 +30,10 @@ const id = '550e8400-e29b-41d4-a716-446655440000';
 const params = { params: { id } };
 const url = `http://localhost/api/workspace/conversations/${id}`;
 const workspaceId = 'test-workspace';
+const titleJob = { ownerId: workspaceId, conversationId: id };
+const titleFallback = 'Student conversation';
+const question = 'Compare graduation rates at the University of Florida and Florida State University.';
+const compactTitle = 'UF and FSU graduation rates';
 const messages = [{ id: 'first-message', role: 'guest', text: 'What can I study?' }];
 
 function post(body: unknown) {
@@ -41,14 +49,10 @@ beforeEach(() => {
   summarize.mockResolvedValue('The student asked about available programs.');
 });
 
-it('retries a saved question and renames its provisional title without blocking the reply', async () => {
+it('retries a saved question and queues a rename for its legacy title', async () => {
   const messageId = '8a08cff7-12fa-4806-9c56-adcd2fcec9fe';
-  const question = 'Compare graduation rates at the University of Florida and Florida State University.';
   const title = 'Compare graduation rates at the University of Florida and Florida State …';
   const turns = [{ role: 'guest', text: 'Hi' }, { id: messageId, role: 'guest', text: question }];
-  const pendingTitle = Promise.withResolvers<string>();
-  generateTitle.mockReturnValueOnce(pendingTitle.promise);
-  updateTitle.mockResolvedValueOnce(true);
   reserveRetry.mockResolvedValue({ type: 'generate', revision: 2, text: question });
   getThread.mockResolvedValue({ conversation: { id, title, mode: 'ai', revision: 2, geminiModel: MODELS[1] }, messages: turns });
 
@@ -59,13 +63,48 @@ it('retries a saved question and renames its provisional title without blocking 
   expect(generateAnswer).toHaveBeenCalledWith(workspaceId, question, turns, MODELS[1]);
   expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 2, 'Computer science.', []);
   expect(saveTurn).not.toHaveBeenCalled();
-  expect(generateTitle).toHaveBeenCalledWith(workspaceId, question, title, MODELS[1]);
-  expect(updateTitle).not.toHaveBeenCalled();
-
-  pendingTitle.resolve('Florida university graduation rates');
   await waitUntil.mock.calls[0][0];
-  expect(updateTitle).toHaveBeenCalledWith(workspaceId, id, title, 'Florida university graduation rates');
-  expect(publish.mock.calls).toEqual([[workspaceId], [workspaceId]]);
+  expect(send).toHaveBeenCalledWith('workspace-conversation-title', titleJob, expect.objectContaining({ idempotencyKey: id }));
+});
+
+it('queues the first university question in staff mode and skips a chat containing only a greeting', async () => {
+  const conversation = { id, title: titleFallback, mode: 'human', revision: 1 };
+  const greeting = { role: 'guest', text: 'Hi' };
+  saveTurn.mockResolvedValue({ type: 'saved' });
+  getThread.mockResolvedValueOnce({ conversation, messages: [greeting] });
+  expect((await post({ action: 'message', role: 'guest', requestId: id, text: greeting.text })).status).toBe(200);
+  await waitUntil.mock.calls[0][0];
+  expect(send).not.toHaveBeenCalled();
+
+  getThread.mockResolvedValue({ conversation, messages: [greeting, { role: 'guest', text: question }] });
+  expect((await post({ action: 'message', role: 'guest', requestId: id, text: question })).status).toBe(200);
+  await waitUntil.mock.calls[1][0];
+  expect(send).toHaveBeenCalledWith('workspace-conversation-title', titleJob, expect.objectContaining({ idempotencyKey: id }));
+  expect(generateAnswer).not.toHaveBeenCalled();
+});
+
+it('retries title generation from saved messages and skips completed or expired conversations', async () => {
+  const conversation = { id, title: titleFallback, geminiModel: MODELS[1] };
+  const turns = [{ role: 'guest', text: question }, { role: 'ai', text: 'An answer.' }];
+  getThread.mockResolvedValue({ conversation, messages: turns });
+  generateTitle.mockResolvedValueOnce(undefined).mockResolvedValueOnce(compactTitle);
+  updateTitle.mockResolvedValueOnce(true);
+
+  await expect(processWorkspaceTitle(titleJob)).rejects.toThrow('Gemini did not return a usable workspace title.');
+  expect(updateTitle).not.toHaveBeenCalled();
+  expect([1, 2, 3, 4, 5].map(workspaceTitleRetryDelay)).toEqual([30, 120, 600, 900, 900]);
+
+  await processWorkspaceTitle(titleJob);
+  expect(generateTitle).toHaveBeenCalledWith(workspaceId, question, titleFallback, MODELS[1]);
+  expect(updateTitle).toHaveBeenCalledWith(workspaceId, id, titleFallback, compactTitle);
+  expect(publish).toHaveBeenCalledWith(workspaceId);
+
+  getThread.mockResolvedValueOnce({ conversation: { ...conversation, title: compactTitle }, messages: turns });
+  getThread.mockRejectedValueOnce(new WorkspaceError('Conversation not found.', 404));
+  await processWorkspaceTitle(titleJob);
+  await processWorkspaceTitle(titleJob);
+  expect(generateTitle).toHaveBeenCalledTimes(2);
+  expect(getThread).toHaveBeenLastCalledWith(workspaceId, id, true);
 });
 
 it('returns the latest thread without calling Gemini when another reply already won the retry', async () => {
@@ -93,7 +132,8 @@ it('uses the stored conversation model for replies and both summary actions with
   const answer = await post({ action: 'message', role: 'guest', requestId: id, text: 'What can I study?' });
   expect(answer.status).toBe(200);
   expect(generateAnswer).toHaveBeenCalledWith(workspaceId, 'What can I study?', messages, MODELS[1]);
-  expect(generateTitle).not.toHaveBeenCalled();
+  await waitUntil.mock.calls[0][0];
+  expect(send).not.toHaveBeenCalled();
 
   expect((await post({ action: 'summarize' })).status).toBe(200);
   expect((await GET(new NextRequest(`${url}?summary=1`), params)).status).toBe(200);

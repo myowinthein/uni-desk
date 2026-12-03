@@ -73,6 +73,7 @@ export default function DeveloperGuide() {
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
           <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, SheetJS for Excel, and optional LlamaParse for PDFs and complex spreadsheets.</dd></div>
           <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
+          <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini conversation titles until they are saved or the workspace expires.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>

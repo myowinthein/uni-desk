@@ -1,4 +1,9 @@
 {
   "framework": "nextjs",
+  "functions": {
+    "app/api/queues/workspace-title/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "workspace-conversation-title" }]
+    }
+  },
   "crons": [{ "path": "/api/workspace/cleanup", "schedule": "0 0 * * *" }]
 }
