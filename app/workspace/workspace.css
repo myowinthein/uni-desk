@@ -530,8 +530,18 @@
   background: rgb(0 0 0 / 50%);
 }
 
-.workspace-end-dialog {
+.workspace-end-dialog,
+.workspace-student-dialog {
   width: min(calc(100% - 1.5rem), 28rem);
+}
+
+.workspace-student-dialog > header {
+  display: block;
+  margin-block-end: 1rem;
+}
+
+.workspace-student-dialog > .workspace-form {
+  gap: 0.875rem;
 }
 
 .workspace-end-option {

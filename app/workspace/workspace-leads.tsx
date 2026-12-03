@@ -22,7 +22,9 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const removeLock = useRef(false);
+  const saveLock = useRef(false);
   const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const atLimit = students.length >= studentLimit;
@@ -34,6 +36,14 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
     if (editTrigger.current?.isConnected && !editTrigger.current.disabled) editTrigger.current.focus();
     else sectionHeading.current?.focus();
   }, []);
+
+  const dismissEditor = useCallback(() => editor.current?.close(), []);
+
+  useEffect(() => {
+    if (!editing) return;
+    if (readOnly) closeEditor();
+    else if (editor.current && !editor.current.open) editor.current.showModal();
+  }, [closeEditor, editing, readOnly]);
 
   useEffect(() => {
     if (confirmingId && !readOnly) cancelRemoval.current?.focus();
@@ -77,33 +87,41 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           onClick={() => downloadCsv('uni-desk-students.csv', [['Name', 'Program'], ...visible.map(({ name, program }) => [name, program])])}>
           Export CSV
         </button>
-        {!readOnly && studentLimit > 1 && <button type="button" className="desk-primary" disabled={atLimit || removalInProgress}
+        {!readOnly && studentLimit > 1 && <button type="button" className="desk-primary" aria-haspopup="dialog" disabled={atLimit || removalInProgress}
           onClick={event => { editTrigger.current = event.currentTarget; setEditing('new'); }}>Add student</button>}
       </div>
     }>
-      {editing && !readOnly && <section className="workspace-page-section workspace-card" aria-labelledby="workspace-student-editor">
+      {editing && !readOnly && <dialog ref={editor} className="workspace-dialog workspace-student-dialog"
+        aria-labelledby="workspace-student-editor" aria-describedby="workspace-student-instructions"
+        onCancel={event => { if (saveLock.current) event.preventDefault(); }} onClose={closeEditor}>
         <header>
           <h2 id="workspace-student-editor">{editing === 'new' ? 'New student' : 'Edit student'}</h2>
-          <p>Use fictional details.</p>
+          <p id="workspace-student-instructions">Use fictional details.</p>
         </header>
         <WorkspaceStudentForm key={editing === 'new' ? editing : editing.id} student={editing === 'new' ? undefined : editing}
-          submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={closeEditor} onSave={async (details) => {
+          submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={dismissEditor} onSave={async (details) => {
             const creating = editing === 'new';
-            const next = await workspaceApi<{ student: WorkspaceStudent }>('/students', {
-              ...scope, method: creating ? 'POST' : 'PUT',
-              body: { ...details, response: 'staff', ...(!creating && { studentId: editing.id }) },
-            });
-            onChange({ kind: 'roster', student: next.student });
-            closeEditor();
-            if (creating && students.length + 1 >= studentLimit) sectionHeading.current?.focus();
-            showToast(creating ? 'Student added.' : 'Student updated.');
+            saveLock.current = true;
+            try {
+              const next = await workspaceApi<{ student: WorkspaceStudent }>('/students', {
+                ...scope, method: creating ? 'POST' : 'PUT',
+                body: { ...details, response: 'staff', ...(!creating && { studentId: editing.id }) },
+              });
+              onChange({ kind: 'roster', student: next.student });
+              if (creating && students.length + 1 >= studentLimit) editTrigger.current = null;
+              dismissEditor();
+              showToast(creating ? 'Student added.' : 'Student updated.');
+            } finally { saveLock.current = false; }
           }} />
-      </section>}
+      </dialog>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-student-records">
-        <div className="workspace-heading-row">
-          <h2 id="workspace-student-records" ref={sectionHeading} tabIndex={-1}>Student records</h2>
-          {studentLimit > 1 && <span className="workspace-muted">{students.length} of {studentLimit} students</span>}
-        </div>
+        <header>
+          <div className="workspace-heading-row">
+            <h2 id="workspace-student-records" ref={sectionHeading} tabIndex={-1}>Student records</h2>
+            {studentLimit > 1 && <span className="workspace-muted">{students.length} of {studentLimit} students</span>}
+          </div>
+          <p>These profiles are available in the workspace’s Student View.</p>
+        </header>
         <label className="desk-model-picker">Search students
           <input type="search" value={search} disabled={removing} onChange={(event) => {
             setRemoveId(undefined);
@@ -117,7 +135,10 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
               {!readOnly && <th scope="col"><span className="sr-only">Actions</span></th>}
             </tr></thead>
             <tbody>{visible.map(student => <tr key={student.id}>
-              <th scope="row">{student.name}</th><td>{student.program}</td>
+              <th scope="row">{student.name}</th>
+              <td>{student.program.trim() || <span className="workspace-muted">
+                <span aria-hidden="true">—</span><span className="sr-only">No program listed</span>
+              </span>}</td>
               {!readOnly && <td>
                 {confirmingId === student.id ? <>
                   <p id={`remove-student-${student.id}`} className="workspace-student-removal-note">
@@ -130,7 +151,7 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
                       aria-describedby={`remove-student-${student.id}`} onClick={() => void removeStudent(student)}>Confirm removal</PendingButton>
                   </div>
                 </> : <div className="workspace-actions">
-                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} disabled={removalInProgress}
+                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={removalInProgress}
                     onClick={event => { editTrigger.current = event.currentTarget; setEditing(student); }}>Edit</button>
                   {student.id !== PRIMARY_STUDENT_ID && <button className="workspace-button" type="button"
                     aria-label={`Remove ${student.name}`} disabled={Boolean(editing) || removalInProgress}
