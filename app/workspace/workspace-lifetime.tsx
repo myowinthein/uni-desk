@@ -29,7 +29,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
   const timeLeftMs = now === null ? null : Math.max(0, expires - now);
   const minutes = timeLeftMs === null ? null : Math.ceil(timeLeftMs / minuteMs);
   const lessThanMinute = timeLeftMs !== null && timeLeftMs < minuteMs;
-  const countdownTone = minutes === null || minutes > 5 ? undefined : minutes <= 1 ? 'danger' : 'warning';
+  const countdownTone = minutes === null || minutes > 10 ? undefined : minutes <= 2 ? 'danger' : 'warning';
   const canExtend = expires < Date.parse(lifetime.maxExpiresAt);
 
   useEffect(() => {
