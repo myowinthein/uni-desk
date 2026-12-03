@@ -138,7 +138,7 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           if (!removeLock.current) dismissRemoval();
         }}>
         <h2 id="workspace-remove-student-title">{removalStudent ? `Remove ${removalStudent.name}?` : 'Remove student?'}</h2>
-        <p id="workspace-remove-student-description" className="workspace-confirm-description">This permanently deletes the student’s profile and chats.</p>
+        <p id="workspace-remove-student-description">This permanently deletes their profile and chats.</p>
         {removeError && <p className="workspace-error" role="alert">{removeError}</p>}
         <div className="workspace-actions">
           <button ref={cancelRemoval} type="button" className="workspace-button" disabled={removing} onClick={dismissRemoval}>Cancel</button>
