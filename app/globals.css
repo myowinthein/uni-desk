@@ -1440,6 +1440,7 @@ a:where(:hover) {
   background: var(--accent-bg);
   color: var(--accent-hover);
 }
+.desk-workspace-nav .desk-view-switch + .theme-toggle { margin-inline-start: 0.25rem; }
 .desk-nav.desk-workspace-nav {
   display: grid;
   grid-template-areas: "brand sections navigation";
