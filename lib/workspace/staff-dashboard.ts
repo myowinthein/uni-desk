@@ -49,6 +49,7 @@ function readMessages(ownerId: string, trackModels: boolean) {
   ).then(({ rows: [result] }) => result);
 }
 
+// Keep the combined count in the response for dashboard tabs opened before the split.
 function readSources(ownerId: string, trackSizes: boolean) {
   return workspacePool().query<StaffSourceMetrics>(
     `WITH sources AS (
@@ -70,7 +71,7 @@ function readSources(ownerId: string, trackSizes: boolean) {
        COALESCE(sum(sheets) FILTER (WHERE format = 'pdf'), 0)::int AS "pdfPages",
        sum(original_size_bytes)::int AS bytes, count(original_size_bytes)::int AS "filesWithSize"
      FROM sources`, [ownerId],
-  ).then(({ rows: [result] }) => result);
+  ).then(({ rows: [result] }) => ({ ...result, spreadsheetRows: result.csvRows + result.excelRows }));
 }
 
 function readGeminiUsage(ownerId: string) {

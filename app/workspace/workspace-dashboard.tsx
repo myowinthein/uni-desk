@@ -24,6 +24,10 @@ function count(value: number | null) {
   return value === null ? '—' : countFormat.format(value);
 }
 
+function countWithUnit(value: number | undefined, unit: string) {
+  return value === undefined ? '—' : `${count(value)} ${unit}${value === 1 ? '' : 's'}`;
+}
+
 function rate(value: number | null) {
   return value === null ? '—' : rateFormat.format(value);
 }
@@ -46,12 +50,9 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
     <dl className="workspace-dashboard-details">
-      <div><dt>CSV files</dt><dd>{count(sources.csv)}</dd></div>
-      <div><dt>CSV rows</dt><dd>{count(sources.csvRows)}</dd></div>
-      <div><dt>Excel files</dt><dd>{count(sources.excel)}</dd></div>
-      <div><dt>Excel rows</dt><dd>{count(sources.excelRows)}</dd></div>
-      <div><dt>PDF files</dt><dd>{count(sources.pdf)}</dd></div>
-      <div><dt>PDF pages</dt><dd>{count(sources.pdfPages)}</dd></div>
+      <div><dt>CSV</dt><dd>{countWithUnit(sources.csv, 'file')} · {countWithUnit(sources.csvRows, 'row')}</dd></div>
+      <div><dt>Excel</dt><dd>{countWithUnit(sources.excel, 'file')} · {countWithUnit(sources.excelRows, 'row')}</dd></div>
+      <div><dt>PDF</dt><dd>{countWithUnit(sources.pdf, 'file')} · {countWithUnit(sources.pdfPages, 'page')}</dd></div>
       <div><dt>Imported web pages</dt><dd>{count(sources.websites)}</dd></div>
       {sources.other > 0 && <div><dt>Other sources</dt><dd>{count(sources.other)}</dd></div>}
       <div><dt>Shared catalog copies</dt><dd>{count(sources.inherited)}</dd></div>
