@@ -11,6 +11,7 @@ import { MessageList } from '@/app/chat/components/MessageList';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
+import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
 import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle } from '@/lib/chat-title';
 import { useUserArea } from '../UserAreaContext';
@@ -25,6 +26,7 @@ const modeActionErrors = {
 type ModeAction = keyof typeof modeActionErrors;
 
 export default function GuestConversation({ guestId }: { guestId: string }) {
+  const showToast = useToast();
   const {
     sessions,
     setSessions,
@@ -82,6 +84,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   }, [guestId]);
 
   function selectModel(model?: ModelId) {
+    if (model === selectedModel) return;
     setSelectedModel(model);
     try {
       if (model) sessionStorage.setItem(guestModelStorageKey, `${guestId}:${model}`);
@@ -89,6 +92,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     } catch {
       // The choice remains available in memory.
     }
+    showToast(model ? `Gemini model set to ${model}.` : 'Default model restored.');
   }
 
   // Session initialization + pendingSession handling

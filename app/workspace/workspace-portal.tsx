@@ -217,23 +217,16 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   async function saveModel(next?: ModelId) {
     if (lock.has(id) || readOnly || next === model) return;
     const requestedModel = next ?? null;
-    const confirmation = next ? 'Chat model saved.' : 'Workspace default restored.';
+    const confirmation = next ? `Gemini model set to ${next}.` : 'Workspace default restored.';
     lock.add(id);
     update({ busy: 'model', error: '' });
     try {
       const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, {
         workspaceId, assistToken, method: 'POST', body: { action: 'model', model: requestedModel },
-      });
-      onThread(latest);
-      if (latest.conversation.geminiModel === requestedModel) showToast(confirmation);
-    } catch {
-      const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null);
+      }).catch(() => workspaceApi<WorkspaceThread>(`/conversations/${id}`, { workspaceId }).catch(() => null));
       if (latest) onThread(latest);
-      if (!latest || latest.conversation.geminiModel !== requestedModel) {
-        update({ error: 'Could not save the chat model. Try again.' });
-      } else {
-        showToast(confirmation);
-      }
+      if (latest?.conversation.geminiModel === requestedModel) showToast(confirmation);
+      else update({ error: 'Could not save the chat model. Try again.' });
     } finally {
       lock.delete(id);
       update({ busy: undefined });

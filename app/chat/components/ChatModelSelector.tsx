@@ -39,7 +39,8 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
       ref={containerRef}
       className="chat-model-control"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        const nextFocus = event.relatedTarget;
+        if (nextFocus && !event.currentTarget.contains(nextFocus)) setOpen(false);
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) closeAndRestoreFocus();
@@ -69,8 +70,11 @@ export function ChatModelSelector({ selectedModel, defaultModelLabel = 'Default 
               <input type="radio" name={id} value={model ?? 'default'}
                 disabled={disabled}
                 checked={model === selectedModel}
-                onChange={() => onSelect(model)}
-                onClick={closeAndRestoreFocus} />
+                onChange={() => {
+                  onSelect(model);
+                  closeAndRestoreFocus();
+                }}
+                onClick={() => { if (model === selectedModel) closeAndRestoreFocus(); }} />
               {model ?? `Use ${defaultModelLabel.toLowerCase()}`}
             </label>
           ))}
