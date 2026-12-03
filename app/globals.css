@@ -128,7 +128,9 @@ body:has(.desk-composer) .action-toast {
   --info-br: var(--accent-br);
   --info-text: var(--accent);
   --info-body: var(--text-2);
-  --conversation-header-height: 3.5rem;
+  --conversation-action-size: 2.5rem;
+  --conversation-header-padding: 0.5rem;
+  --conversation-header-height: calc(var(--conversation-action-size) + var(--conversation-header-padding) * 2 + 1px);
   --border-focus-offset: -2px;
 }
 html.dark {
@@ -464,8 +466,8 @@ a:where(:hover) {
   display: inline-grid;
   flex: none;
   place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: var(--conversation-action-size);
+  block-size: var(--conversation-action-size);
   padding: 0;
   border: 1px solid var(--field-border);
   border-radius: 0.5rem;
@@ -1561,7 +1563,7 @@ a:where(:hover) {
 .desk-nav-menu-action.desk-nav-menu-danger:not(:disabled) { color: var(--danger); }
 .desk-nav-waiting { min-width: 1.25rem; padding-inline: .25rem; text-align: center; }
 .desk-message-row[data-role='guest'] .desk-message-role { color: inherit; }
-.desk-chat-header { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 0.75rem; min-height: var(--conversation-header-height); padding: 0.5rem clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); background: var(--bg); }
+.desk-chat-header { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 0.75rem; min-height: var(--conversation-header-height); padding: var(--conversation-header-padding) clamp(0.875rem, 3vw, 2rem); border-bottom: 1px solid var(--border); background: var(--bg); }
 .desk-chat-heading { display: flex; flex: 1 1 9rem; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; }
 .desk-chat-heading .staff-status { flex: none; }
 .desk-chat-header .desk-chat-title {
