@@ -82,6 +82,30 @@ function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
   </section>;
 }
 
+function DashboardChatMix({ conversations: { active, ai, staff, waiting } }: Pick<StaffDashboardData, 'conversations'>) {
+  const aiEnd = active ? (ai / active) * 100 : 0;
+  const staffEnd = active ? ((ai + staff) / active) * 100 : 0;
+  const backgroundImage = active ? `conic-gradient(
+    var(--accent) 0% ${aiEnd}%,
+    var(--success-text) ${aiEnd}% ${staffEnd}%,
+    var(--requested-text) ${staffEnd}% 100%
+  )` : undefined;
+
+  return <div className="workspace-dashboard-chat-mix">
+    <div className="workspace-dashboard-donut" style={{ backgroundImage }}>
+      <div className="workspace-dashboard-donut-total">
+        <strong>{count(active)}</strong>
+        <span>{active === 1 ? 'Active chat' : 'Active chats'}</span>
+      </div>
+    </div>
+    <dl className="workspace-dashboard-chat-legend">
+      <div data-mode="ai"><dt>AI handling</dt><dd>{count(ai)}</dd></div>
+      <div data-mode="human"><dt>Staff handling</dt><dd>{count(staff)}</dd></div>
+      <div data-mode="requested"><dt>Waiting for staff</dt><dd>{count(waiting)}</dd></div>
+    </dl>
+  </div>;
+}
+
 function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
   const requests = gemini?.reduce((total, item) => total + item.requests, 0) ?? 0;
   const measured = gemini?.reduce((total, item) => total + item.measured, 0) ?? 0;
@@ -138,10 +162,8 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
       <WorkspaceDashboardActivity rows={data.activity} observedAt={data.observedAt} startedAt={lifetime?.startedAt} />
       <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-handling">
         <h2 id="dashboard-handling">Chat handling</h2>
+        <DashboardChatMix conversations={conversations} />
         <dl className="workspace-dashboard-details">
-          <div><dt>With AI</dt><dd>{count(conversations.ai)}</dd></div>
-          <div><dt>With staff</dt><dd>{count(conversations.staff)}</dd></div>
-          <div><dt>Waiting for staff</dt><dd>{count(conversations.waiting)}</dd></div>
           {(['ai', 'staff'] as const).map(role => {
             const timing = data.replyTimes.find(item => item.role === role);
             return <div key={role}><dt>Average {role === 'ai' ? 'AI' : 'staff'} reply time</dt>
