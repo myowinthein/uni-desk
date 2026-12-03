@@ -475,12 +475,6 @@
   transform: translateY(-80%) rotate(45deg);
 }
 
-.workspace-student-removal-note {
-  max-width: 26ch;
-  margin: 0 0 .5rem;
-  color: var(--text-3);
-}
-
 .workspace-inbox-empty {
   display: grid;
   flex: 1;
@@ -530,7 +524,7 @@
   background: rgb(0 0 0 / 50%);
 }
 
-.workspace-end-dialog,
+.workspace-confirm-dialog,
 .workspace-student-dialog {
   width: min(calc(100% - 1.5rem), 28rem);
 }

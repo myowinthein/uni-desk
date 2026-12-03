@@ -162,7 +162,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
       <span className="sr-only" role="status">
         {countdownTone && (canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your workspace expires soon.')}
       </span>
-      <dialog ref={dialog} className="workspace-dialog workspace-end-dialog"
+      <dialog ref={dialog} className="workspace-dialog workspace-confirm-dialog"
         aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
         onCancel={(event) => { if (lock.current) event.preventDefault(); }}>
         <h2 id="workspace-end-title">End this workspace?</h2>

@@ -23,13 +23,14 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
   const [removeError, setRemoveError] = useState('');
   const removeLock = useRef(false);
   const saveLock = useRef(false);
+  const removalDialog = useRef<HTMLDialogElement>(null);
   const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const editor = useRef<HTMLDialogElement>(null);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const atLimit = students.length >= studentLimit;
-  const confirmingId = students.some(({ id }) => id === removeId) ? removeId : undefined;
-  const removalInProgress = removing || Boolean(confirmingId);
+  const removalStudent = students.find(({ id }) => id === removeId);
 
   const closeEditor = useCallback(() => {
     setEditing(undefined);
@@ -45,37 +46,54 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
     else if (editor.current && !editor.current.open) editor.current.showModal();
   }, [closeEditor, editing, readOnly]);
 
-  useEffect(() => {
-    if (confirmingId && !readOnly) cancelRemoval.current?.focus();
-  }, [confirmingId, readOnly]);
-
-  function dismissRemoval() {
+  const dismissRemoval = useCallback(() => {
+    removalDialog.current?.close();
     setRemoveId(undefined);
-    sectionHeading.current?.focus();
-  }
+    setRemoveError('');
+    const trigger = removeTrigger.current;
+    removeTrigger.current = null;
+    if (trigger?.isConnected && !trigger.disabled) trigger.focus();
+    else sectionHeading.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!removeId) return;
+    if (readOnly || (!removalStudent && !removing)) {
+      dismissRemoval();
+    } else if (removalDialog.current && !removalDialog.current.open) {
+      removalDialog.current.showModal();
+      cancelRemoval.current?.focus();
+    }
+  }, [dismissRemoval, readOnly, removeId, removalStudent, removing]);
 
   async function removeStudent(student: WorkspaceStudent) {
-    if (removeLock.current) return;
+    if (readOnly || removeLock.current) return;
     removeLock.current = true;
     setRemoving(true);
     setRemoveError('');
+    let removedStudentId: string | undefined;
     try {
       const latest = await workspaceApi<{ removedStudentId: string }>(`/students?student=${encodeURIComponent(student.id)}&response=staff`, {
         ...scope, method: 'DELETE',
       });
-      onChange({ kind: 'roster', removedStudentId: latest.removedStudentId });
-      showToast('Student removed.');
+      removedStudentId = latest.removedStudentId;
     } catch (failure) {
       // A response can fail after deletion. Reconcile the list before allowing a retry.
       const latest = await workspaceApi<WorkspaceRoster>('/staff-view?resource=panel&view=students', scope).catch(() => null);
       if (latest && !latest.students.some(({ id }) => id === student.id)) {
-        onChange({ kind: 'roster', removedStudentId: student.id });
-      } else await onReload().catch(() => {});
-      if (latest && !latest.students.some(({ id }) => id === student.id)) showToast('Student removed.');
-      else setRemoveError(failure instanceof Error ? failure.message : 'Could not confirm student removal.');
+        removedStudentId = student.id;
+      } else {
+        await onReload().catch(() => {});
+        setRemoveError(failure instanceof Error ? failure.message : 'Could not confirm student removal.');
+      }
     } finally {
       removeLock.current = false;
       setRemoving(false);
+    }
+    if (removedStudentId) {
+      onChange({ kind: 'roster', removedStudentId });
+      showToast('Student removed.');
+      removeTrigger.current = null;
       dismissRemoval();
     }
   }
@@ -87,7 +105,7 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           onClick={() => downloadCsv('uni-desk-students.csv', [['Name', 'Program'], ...visible.map(({ name, program }) => [name, program])])}>
           Export CSV
         </button>
-        {!readOnly && studentLimit > 1 && <button type="button" className="desk-primary" aria-haspopup="dialog" disabled={atLimit || removalInProgress}
+        {!readOnly && studentLimit > 1 && <button type="button" className="desk-primary" aria-haspopup="dialog" disabled={atLimit || removing}
           onClick={event => { editTrigger.current = event.currentTarget; setEditing('new'); }}>Add student</button>}
       </div>
     }>
@@ -113,6 +131,21 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
             } finally { saveLock.current = false; }
           }} />
       </dialog>}
+      {removeId && !readOnly && <dialog ref={removalDialog} className="workspace-dialog workspace-confirm-dialog"
+        aria-labelledby="workspace-remove-student-title" aria-describedby="workspace-remove-student-description"
+        onCancel={event => {
+          event.preventDefault();
+          if (!removeLock.current) dismissRemoval();
+        }}>
+        <h2 id="workspace-remove-student-title">{removalStudent ? `Remove ${removalStudent.name}?` : 'Remove student?'}</h2>
+        <p id="workspace-remove-student-description">This permanently deletes the student’s profile and chats.</p>
+        {removeError && <p className="workspace-error" role="alert">{removeError}</p>}
+        <div className="workspace-actions">
+          <button ref={cancelRemoval} type="button" className="workspace-button" disabled={removing} onClick={dismissRemoval}>Cancel</button>
+          <PendingButton className="workspace-button workspace-danger" disabled={!removalStudent} pending={removing}
+            pendingLabel="Removing…" onClick={() => { if (removalStudent) void removeStudent(removalStudent); }}>Remove student</PendingButton>
+        </div>
+      </dialog>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-student-records">
         <header>
           <div className="workspace-heading-row">
@@ -122,12 +155,8 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           <p>These profiles are available in the workspace’s Student View.</p>
         </header>
         <label className="desk-model-picker">Search students
-          <input type="search" value={search} disabled={removing} onChange={(event) => {
-            setRemoveId(undefined);
-            setSearch(event.target.value);
-          }} />
+          <input type="search" value={search} disabled={removing} onChange={event => setSearch(event.target.value)} />
         </label>
-        {removeError && <p className="workspace-error" role="alert">{removeError}</p>}
         {visible.length ? <div className="workspace-table" role="region" aria-label="Students" tabIndex={0}>
           <table>
             <thead><tr><th scope="col">Name</th><th scope="col">Program</th>
@@ -139,23 +168,13 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
                 <span aria-hidden="true">—</span><span className="sr-only">No program listed</span>
               </span>}</td>
               {!readOnly && <td>
-                {confirmingId === student.id ? <>
-                  <p id={`remove-student-${student.id}`} className="workspace-student-removal-note">
-                    Permanently removes this student’s profile and chats.
-                  </p>
-                  <div className="workspace-actions">
-                    <button ref={cancelRemoval} type="button" className="workspace-button" disabled={removing}
-                      onClick={dismissRemoval}>Cancel</button>
-                    <PendingButton className="workspace-button workspace-danger" pending={removing} pendingLabel="Removing…"
-                      aria-describedby={`remove-student-${student.id}`} onClick={() => void removeStudent(student)}>Confirm removal</PendingButton>
-                  </div>
-                </> : <div className="workspace-actions">
-                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={removalInProgress}
+                <div className="workspace-actions">
+                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={removing}
                     onClick={event => { editTrigger.current = event.currentTarget; setEditing(student); }}>Edit</button>
                   {student.id !== PRIMARY_STUDENT_ID && <button className="workspace-button" type="button"
-                    aria-label={`Remove ${student.name}`} disabled={Boolean(editing) || removalInProgress}
-                    onClick={() => { setRemoveError(''); setRemoveId(student.id); }}>Remove</button>}
-                </div>}
+                    aria-label={`Remove ${student.name}`} aria-haspopup="dialog" disabled={Boolean(editing) || removing}
+                    onClick={event => { removeTrigger.current = event.currentTarget; setRemoveId(student.id); }}>Remove</button>}
+                </div>
               </td>}
             </tr>)}</tbody>
           </table>
