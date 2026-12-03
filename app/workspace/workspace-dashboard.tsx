@@ -47,8 +47,9 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
     <h2 id="dashboard-sources">Source library</h2>
     <dl className="workspace-dashboard-details">
       <div><dt>CSV files</dt><dd>{count(sources.csv)}</dd></div>
+      <div><dt>CSV rows</dt><dd>{count(sources.csvRows)}</dd></div>
       <div><dt>Excel files</dt><dd>{count(sources.excel)}</dd></div>
-      <div><dt>Spreadsheet rows</dt><dd>{count(sources.spreadsheetRows)}</dd></div>
+      <div><dt>Excel rows</dt><dd>{count(sources.excelRows)}</dd></div>
       <div><dt>PDF files</dt><dd>{count(sources.pdf)}</dd></div>
       <div><dt>PDF pages</dt><dd>{count(sources.pdfPages)}</dd></div>
       <div><dt>Imported web pages</dt><dd>{count(sources.websites)}</dd></div>

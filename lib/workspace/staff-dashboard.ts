@@ -65,7 +65,8 @@ function readSources(ownerId: string, trackSizes: boolean) {
        count(*) FILTER (WHERE format = 'csv')::int AS csv, count(*) FILTER (WHERE format = 'excel')::int AS excel,
        count(*) FILTER (WHERE format = 'pdf')::int AS pdf, count(*) FILTER (WHERE format = 'website')::int AS websites,
        count(*) FILTER (WHERE format = 'other')::int AS other,
-       COALESCE(sum(row_count) FILTER (WHERE format IN ('csv', 'excel')), 0)::int AS "spreadsheetRows",
+       COALESCE(sum(row_count) FILTER (WHERE format = 'csv'), 0)::int AS "csvRows",
+       COALESCE(sum(row_count) FILTER (WHERE format = 'excel'), 0)::int AS "excelRows",
        COALESCE(sum(sheets) FILTER (WHERE format = 'pdf'), 0)::int AS "pdfPages",
        sum(original_size_bytes)::int AS bytes, count(original_size_bytes)::int AS "filesWithSize"
      FROM sources`, [ownerId],

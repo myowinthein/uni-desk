@@ -15,7 +15,7 @@ export type StaffMessageCounts = { student: number; ai: number; staff: number; t
 export type StaffStudentActivity = { id: string; title: string; studentId: string; studentName: string; preview: string; lastActiveAt: string };
 export type StaffSourceMetrics = {
   total: number; enabled: number; inherited: number; csv: number; excel: number; pdf: number; websites: number; other: number;
-  spreadsheetRows: number; pdfPages: number; bytes: number | null; filesWithSize: number;
+  csvRows: number; excelRows: number; pdfPages: number; bytes: number | null; filesWithSize: number;
 };
 export type StaffGeminiUsage = {
   purpose: 'reply' | 'title' | 'summary'; model: string; requests: number; failures: number;
