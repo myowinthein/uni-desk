@@ -38,7 +38,7 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
     <section className="workspace-page-section workspace-card">
       <header>
         <h2>Organization profile</h2>
-        <p>Use a fictional name for the education organization that runs this workspace.</p>
+        <p>Give your organization a fictional name.</p>
       </header>
       <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
         <div className="form-field">
