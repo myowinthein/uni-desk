@@ -44,7 +44,6 @@ function DashboardTotal({ label, value, children }: { label: string; value: numb
 }
 
 function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
-  const files = sources.total - sources.websites;
   const storage = sources.bytes === null ? '—' : sources.bytes >= 1_048_576
     ? `${rate(sources.bytes / 1_048_576)} MiB` : `${rate(sources.bytes / 1024)} KiB`;
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
@@ -58,7 +57,6 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
       <div><dt>Shared catalog copies</dt><dd>{count(sources.inherited)}</dd></div>
       <div><dt>Known original file size</dt><dd>{storage}</dd></div>
     </dl>
-    {sources.filesWithSize < files && <p className="workspace-muted">Original sizes recorded for {count(sources.filesWithSize)} of {count(files)} files.</p>}
   </section>;
 }
 
