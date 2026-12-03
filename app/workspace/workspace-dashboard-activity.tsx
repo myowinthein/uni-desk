@@ -12,22 +12,25 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
   const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0);
   const highest = Math.max(2, Math.ceil(Math.max(...buckets.map(bucket => bucket.total)) / 2) * 2);
   const elapsedMinutes = activityWindow ? (Date.parse(observedAt) - Date.parse(activityWindow.startedAt)) / 60_000 : 0;
-  const rate = total / Math.max(1, elapsedMinutes);
+  const rate = rateFormat.format(total / Math.max(1, elapsedMinutes));
+  const rateUnit = rate === rateFormat.format(1) ? 'message' : 'messages';
   const midpoint = Math.floor(buckets.length / 2);
   const firstThird = Math.round(buckets.length / 3);
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-activity">
     <header>
       <h2 id="dashboard-activity">Message activity</h2>
-      {activityWindow && <p>Since workspace start · {activityWindow.intervalMinutes} min intervals · {rateFormat.format(rate)} messages per minute</p>}
+      {activityWindow && <p>The workspace has averaged {rate} {rateUnit} per minute since it started, with activity grouped into {activityWindow.intervalMinutes}-minute intervals.</p>}
     </header>
     {activityWindow && total ? <>
       <div className="workspace-dashboard-chart" aria-hidden="true" style={{ '--activity-bucket-count': buckets.length } as CSSProperties}>
         <div className="workspace-dashboard-chart-scale"><span>{highest}</span><span>{highest / 2}</span><span>0</span></div>
         <div className="workspace-dashboard-chart-plot">
-          {buckets.map(bucket => <div className="workspace-dashboard-chart-bucket" key={bucket.start}
-            title={`${bucket.label} · ${bucket.student} student, ${bucket.ai} AI, ${bucket.staff} staff`}>
-            {roles.map(([role]) => bucket[role] > 0 && <span key={role} data-role={role} style={{ height: `${bucket[role] / highest * 100}%` }} />)}
+          {buckets.map(bucket => <div className="workspace-dashboard-chart-bucket" key={bucket.start}>
+            {bucket.total > 0 && <div className="workspace-dashboard-chart-bar" style={{ height: `${bucket.total / highest * 100}%` }}
+              title={`${bucket.label} · ${bucket.student} student, ${bucket.ai} AI, ${bucket.staff} staff`}>
+              {roles.map(([role]) => bucket[role] > 0 && <span key={role} data-role={role} style={{ height: `${bucket[role] / bucket.total * 100}%` }} />)}
+            </div>}
           </div>)}
         </div>
         <div className="workspace-dashboard-chart-times">

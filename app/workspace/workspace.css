@@ -860,8 +860,9 @@
   border-block: 1px solid var(--border);
   background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
 }
-.workspace-dashboard-chart-bucket { display: flex; flex-direction: column-reverse; min-width: 0; }
-.workspace-dashboard-chart-bucket > span { width: 100%; min-height: 1px; }
+.workspace-dashboard-chart-bucket,
+.workspace-dashboard-chart-bar { display: flex; flex-direction: column-reverse; min-width: 0; }
+.workspace-dashboard-chart-bar > span { width: 100%; min-height: 1px; }
 .workspace-dashboard-chart-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin: 0; padding: 0; list-style: none; }
 .workspace-dashboard-chart-legend li { display: flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text-2); }
 .workspace-dashboard-chart-legend span { width: 0.625rem; height: 0.625rem; border-radius: 0.125rem; }
