@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       const sheets = labelWorkspaceSheets(await parseWorkspacePdf(apiKey, bytes, pageCount), institution);
       const { source, rows } = await workspaceTransaction(async client => {
         await lockActiveWorkspace(client, ownerId);
-        return saveWorkspaceUpload(client, ownerId, filename, sheets);
+        return saveWorkspaceUpload(client, ownerId, filename, sheets, bytes.length);
       });
       const saved = { ...source, pageCount };
       waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source: saved, origin: workspaceEventOrigin(request) }),

@@ -1,54 +1,185 @@
 import Link from 'next/link';
-import { DeskMetrics } from '@/app/components/DeskMetrics';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
-import type { MouseEventHandler } from 'react';
+import { MODELS } from '@/app/chat/constants';
 import { formatRelativeTime } from '@/lib/format';
-import type { StaffDashboardData } from '@/lib/workspace/staff-contracts';
+import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
+import type { StaffDashboardData, StaffSourceMetrics } from '@/lib/workspace/staff-contracts';
 import { WorkspacePage } from './workspace-page';
+import { WorkspaceDashboardActivity } from './workspace-dashboard-activity';
 
-export function WorkspaceDashboard({ name, data, waitingCount, refreshing, onRefresh, chatHref, onChatClick }: {
+const modelLabels: Record<string, string> = {
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
+  local: 'Without Gemini',
+  unknown: 'Model not recorded',
+};
+const purposeLabels = { reply: 'Replies', title: 'Titles', summary: 'Summaries' };
+const countFormat = new Intl.NumberFormat();
+const rateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const absoluteTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const hourMs = 3_600_000;
+
+function count(value: number | null) {
+  return value === null ? '—' : countFormat.format(value);
+}
+
+function rate(value: number | null) {
+  return value === null ? '—' : rateFormat.format(value);
+}
+
+function replyTime(seconds: number) {
+  if (seconds < 1) return 'Under 1 sec';
+  return seconds < 60 ? `${rate(seconds)} sec` : `${rate(seconds / 60)} min`;
+}
+
+function DashboardTotal({ label, value, children }: { label: string; value: number; children: ReactNode }) {
+  return <div className="workspace-dashboard-total">
+    <dt>{label}</dt><dd className="workspace-dashboard-number">{count(value)}</dd><dd>{children}</dd>
+  </div>;
+}
+
+function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
+  const files = sources.total - sources.websites;
+  const storage = sources.bytes === null ? '—' : sources.bytes >= 1_048_576
+    ? `${rate(sources.bytes / 1_048_576)} MiB` : `${rate(sources.bytes / 1024)} KiB`;
+  return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
+    <h2 id="dashboard-sources">Source library</h2>
+    <dl className="workspace-dashboard-details">
+      <div><dt>CSV files</dt><dd>{count(sources.csv)}</dd></div>
+      <div><dt>Excel files</dt><dd>{count(sources.excel)}</dd></div>
+      <div><dt>Spreadsheet rows</dt><dd>{count(sources.spreadsheetRows)}</dd></div>
+      <div><dt>PDF files</dt><dd>{count(sources.pdf)}</dd></div>
+      <div><dt>PDF pages</dt><dd>{count(sources.pdfPages)}</dd></div>
+      <div><dt>Imported web pages</dt><dd>{count(sources.websites)}</dd></div>
+      {sources.other > 0 && <div><dt>Other sources</dt><dd>{count(sources.other)}</dd></div>}
+      <div><dt>Shared catalog copies</dt><dd>{count(sources.inherited)}</dd></div>
+      <div><dt>Known original file size</dt><dd>{storage}</dd></div>
+    </dl>
+    {sources.filesWithSize < files && <p className="workspace-muted">Original sizes recorded for {count(sources.filesWithSize)} of {count(files)} files.</p>}
+  </section>;
+}
+
+function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
+  const ends = Date.parse(lifetime.expiresAt);
+  const maximum = Date.parse(lifetime.maxExpiresAt);
+  const left = Math.max(0, Math.ceil((maximum - ends) / hourMs));
+  const extensions = lifetime.extensionTimes ?? [];
+  const granted = lifetime.startedAt ? Math.max(0, Math.ceil((ends - Date.parse(lifetime.startedAt) - hourMs) / hourMs)) : extensions.length;
+  const events = [
+    ...(lifetime.startedAt ? [{ at: lifetime.startedAt, label: 'Started' }] : []),
+    ...extensions.map(at => ({ at, label: 'Extended by 1 hr' })),
+    { at: lifetime.expiresAt, label: 'Expires' },
+  ];
+  return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-lifetime">
+    <h2 id="dashboard-lifetime">Workspace lifetime</h2>
+    <ol className="workspace-dashboard-timeline">
+      {events.map(({ at, label }, index) => <li key={`${at}-${index}`}>
+        <strong>{label}</strong><time dateTime={at} title={new Date(at).toLocaleString()}>{absoluteTime.format(new Date(at))}</time>
+      </li>)}
+    </ol>
+    <p className="workspace-muted">{left ? `${left} ${left === 1 ? 'extension' : 'extensions'} left` : 'Extension limit reached'} · Maximum {absoluteTime.format(maximum)}</p>
+    {granted > extensions.length && <p className="workspace-muted">{count(granted - extensions.length)} earlier {granted - extensions.length === 1 ? 'extension has' : 'extensions have'} no recorded time.</p>}
+  </section>;
+}
+
+function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
+  const requests = gemini?.reduce((total, item) => total + item.requests, 0) ?? 0;
+  const measured = gemini?.reduce((total, item) => total + item.measured, 0) ?? 0;
+  const usedModels = [...new Set([...MODELS, ...Object.keys(replyModels)])];
+  return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-gemini">
+    <header><h2 id="dashboard-gemini">AI usage</h2><p>Replies are attributed to the model that answered. Request counts include retries.</p></header>
+    <dl className="workspace-dashboard-reply-models" aria-label="AI replies by model">
+      {usedModels.map(model => <div key={model}>
+        <dt>{modelLabels[model] ?? model}</dt><dd>{count(replyModels[model] ?? 0)} {replyModels[model] === 1 ? 'reply' : 'replies'}</dd>
+      </div>)}
+    </dl>
+    {gemini?.length ? <>
+      <div className="workspace-table desk-dashboard-table" role="region" aria-label="Gemini usage by task and model" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Failed</th>
+            <th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Total tokens</th></tr></thead>
+          <tbody>{gemini.map(row => <tr key={`${row.purpose}-${row.model}`}>
+            <th scope="row">{purposeLabels[row.purpose]}</th><td>{modelLabels[row.model] ?? row.model}</td>
+            <td>{count(row.requests)}</td><td>{count(row.failures)}</td><td>{count(row.inputTokens)}</td>
+            <td>{count(row.outputTokens)}</td><td>{count(row.totalTokens)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {measured < requests && <p className="workspace-muted">Token totals cover {count(measured)} of {count(requests)} requests.</p>}
+    </> : <p className="workspace-muted">{gemini === null ? 'Gemini request tracking is unavailable for this workspace.' : 'Model requests will appear here as they’re recorded.'}</p>}
+  </section>;
+}
+
+export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh, chatHref, onChatClick }: {
   name?: string;
   data: StaffDashboardData;
-  waitingCount: number;
+  lifetime?: WorkspaceLifetimeData;
   refreshing: boolean;
   onRefresh: () => void;
   chatHref: (conversationId: string) => string;
   onChatClick: MouseEventHandler<HTMLAnchorElement>;
 }) {
-  const { metrics, studentCount, sourceCount, waiting } = data;
-  return (
-    <WorkspacePage title="Workspace dashboard" description={name}
-      action={<PendingButton className="workspace-button" pending={refreshing} pendingLabel="Refreshing…" onClick={onRefresh}>Refresh</PendingButton>}>
-      <section className="workspace-page-section workspace-dashboard-totals" aria-labelledby="workspace-activity">
-        <h2 id="workspace-activity">This session</h2>
-        <DeskMetrics items={[
-          ['Conversations', metrics.conversations],
-          ['Demo students', studentCount],
-          ['Sources', sourceCount],
-          ['Messages', metrics.messages],
-          ['AI replies', metrics.aiReplies],
-          ['Staff takeovers', metrics.handoffs],
-        ]} />
+  const { students, conversations, messages, sources, waiting, recent } = data;
+  return <WorkspacePage title="Workspace dashboard" description={name}
+    action={<PendingButton className="workspace-button" pending={refreshing} pendingLabel="Refreshing…" onClick={onRefresh}>Refresh</PendingButton>}>
+    <dl className="workspace-dashboard-totals" aria-label="Workspace totals">
+      <DashboardTotal label="Students" value={students.total}>{count(students.participating)} have sent a message</DashboardTotal>
+      <DashboardTotal label="Conversations" value={conversations.total}>
+        {count(conversations.active)} active · {count(conversations.ended)} ended · {count(conversations.empty)} empty
+      </DashboardTotal>
+      <DashboardTotal label="Messages" value={messages.total}>
+        {count(messages.student)} student · {count(messages.ai)} AI · {count(messages.staff)} staff
+      </DashboardTotal>
+      <DashboardTotal label="Sources" value={sources.total}>
+        {count(sources.enabled)} enabled · {count(sources.total - sources.enabled)} disabled
+      </DashboardTotal>
+    </dl>
+    <div className="workspace-dashboard-grid workspace-dashboard-insights">
+      <WorkspaceDashboardActivity rows={data.activity} observedAt={data.observedAt} startedAt={lifetime?.startedAt} />
+      <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-handling">
+        <h2 id="dashboard-handling">Chat handling</h2>
+        <dl className="workspace-dashboard-details">
+          <div><dt>With AI</dt><dd>{count(conversations.ai)}</dd></div>
+          <div><dt>With staff</dt><dd>{count(conversations.staff)}</dd></div>
+          <div><dt>Waiting for staff</dt><dd>{count(conversations.waiting)}</dd></div>
+          {(['ai', 'staff'] as const).map(role => {
+            const timing = data.replyTimes.find(item => item.role === role);
+            return <div key={role}><dt>Average {role === 'ai' ? 'AI' : 'staff'} reply time</dt>
+              <dd>{timing ? replyTime(timing.averageSeconds) : '—'}{timing && <small>{count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'}</small>}</dd>
+            </div>;
+          })}
+        </dl>
+        {waiting.length > 0 && <ul className="workspace-dashboard-queue" aria-label="Chats waiting for staff">
+          {waiting.map(row => <li key={row.id}>
+            <Link href={chatHref(row.id)} onClick={onChatClick}>{row.studentName} · {row.title || 'Untitled chat'}</Link>
+            <time dateTime={row.requestedAt} title={new Date(row.requestedAt).toLocaleString()}>{formatRelativeTime(row.requestedAt)}</time>
+          </li>)}
+        </ul>}
       </section>
-      <section className="workspace-page-section" aria-labelledby="workspace-waiting">
-        <h2 id="workspace-waiting">Needs attention{waitingCount > 0 && ` · ${waitingCount.toLocaleString()}`}</h2>
-        {waiting.length ? (
-          <div className="workspace-table desk-dashboard-table" role="region" aria-label="Chats waiting for staff" tabIndex={0}>
-            <table>
-              <thead><tr><th scope="col">Conversation</th><th scope="col">Student</th><th scope="col">Waiting since</th></tr></thead>
-              <tbody>{waiting.map(conversation => (
-                <tr key={conversation.id}>
-                  <th scope="row"><Link href={chatHref(conversation.id)} onClick={onChatClick}>{conversation.title || 'Untitled chat'}</Link></th>
-                  <td>{conversation.studentName}</td>
-                  <td><time dateTime={conversation.requestedAt} title={new Date(conversation.requestedAt).toLocaleString()}>
-                    {formatRelativeTime(conversation.requestedAt)}
-                  </time></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        ) : <p className="workspace-muted">No chats waiting for staff.</p>}
-      </section>
-    </WorkspacePage>
-  );
+    </div>
+    <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-recent">
+      <header>
+        <h2 id="dashboard-recent">Recent student activity</h2>
+        <p>{students.participating ? `${rate(students.conversationsPerStudent)} conversations and ${rate(students.messagesPerStudent)} messages sent per participating student.`
+          : 'Conversations appear here after a student sends a message.'}</p>
+      </header>
+      {recent.length > 0 && <div className="workspace-table desk-dashboard-table workspace-dashboard-recent" role="region" aria-label="Recent student activity" tabIndex={0}>
+        <table>
+          <thead><tr><th scope="col">Student</th><th scope="col">Conversation</th><th scope="col">Latest student message</th><th scope="col">Last active</th></tr></thead>
+          <tbody>{recent.map(row => <tr key={row.id}>
+            <th scope="row">{row.studentName}</th>
+            <td><Link href={chatHref(row.id)} onClick={onChatClick}>{row.title || 'Untitled chat'}</Link></td>
+            <td className="workspace-dashboard-preview">{row.preview}</td>
+            <td><time dateTime={row.lastActiveAt} title={new Date(row.lastActiveAt).toLocaleString()}>{formatRelativeTime(row.lastActiveAt)}</time></td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </section>
+    <div className="workspace-dashboard-grid">
+      <DashboardSources sources={sources} />
+      {lifetime && <DashboardLifetime lifetime={lifetime} />}
+    </div>
+    <DashboardGemini gemini={data.gemini} replyModels={data.replyModels} />
+  </WorkspacePage>;
 }

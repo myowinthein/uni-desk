@@ -51,7 +51,7 @@ function continueWorkspaceReply(ownerId: string, id: string, text: string, revis
       const { conversation, messages } = await thread;
       if (conversation.mode !== 'ai' || conversation.revision !== revision) return;
       const answer = await generateWorkspaceAnswer(ownerId, text, messages, conversation.geminiModel);
-      if (!await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) return;
+      if (!await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel)) return;
     } catch (error) {
       if (error instanceof WorkspaceError && error.status === 404) return;
       if (!await failWorkspaceReply(ownerId, id, revision, answerFailureText(error))) return;
@@ -68,7 +68,7 @@ async function replyToSavedQuestion(ownerId: string, id: string, text: string, r
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
     const model = isModel(preferred) ? preferred : conversation.geminiModel;
     const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) {
+    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel)) {
       await publishWorkspace(ownerId, { kind: 'thread', id, origin });
     }
   } catch (error) {

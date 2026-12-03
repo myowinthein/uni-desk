@@ -1,11 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { DEFAULT_MODEL } from '@/app/chat/constants';
+import { DEFAULT_MODEL, MODELS } from '@/app/chat/constants';
 import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
+import { recordWorkspaceGeneration } from '@/lib/workspace/gemini-usage';
 import type { WorkspaceMessage } from '@/lib/workspace/contracts';
 
 const { searchRows, generate } = vi.hoisted(() => ({ searchRows: vi.fn(), generate: vi.fn() }));
 vi.mock('@/lib/workspace/sources', () => ({ searchWorkspaceRows: searchRows }));
 vi.mock('@/lib/workspace/model', () => ({ workspaceModel: async () => null }));
+vi.mock('@/lib/workspace/gemini-usage', () => ({ recordWorkspaceGeneration: vi.fn() }));
 vi.mock('@/lib/gemini-settings', () => ({
   platformGemini: async () => ({ client: { getGenerativeModel: () => ({ generateContent: generate }) }, model: DEFAULT_MODEL }),
 }));
@@ -33,7 +35,7 @@ it('retrieves both institutions from the preceding question and supports an ambi
   const response = await generateWorkspaceAnswer(owner, question, messages);
 
   expect(searchRows).toHaveBeenCalledExactlyOnceWith(owner, question, [messages[0]], false);
-  expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [] });
+  expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [], replyModel: DEFAULT_MODEL });
 });
 
 it('keeps sourced figures and identifies the missing institution in a partial comparison', async () => {
@@ -50,6 +52,18 @@ it('keeps sourced figures and identifies the missing institution in a partial co
 
   expect(response.text).toBe('Bristol lists tuition at £9,000. [S1]\n\nI couldn’t verify York University tuition from these sources.');
   expect(response.sources).toMatchObject([{ id: 'S1', title: 'Bristol University · fees.csv · Row 2' }]);
+});
+
+it('attributes a fallback reply to the model that answered and tracks both attempts', async () => {
+  const alternative = MODELS[1];
+  const response = { text: () => '{"status":"clarify","claims":[]}', usageMetadata: { totalTokenCount: 74 } };
+  generate.mockRejectedValueOnce(new Error('Model unavailable')).mockResolvedValueOnce({ response });
+
+  const answer = await generateWorkspaceAnswer(owner, question, messages);
+
+  expect(answer.replyModel).toBe(alternative);
+  expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(1, owner, 'reply', DEFAULT_MODEL, undefined);
+  expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(2, owner, 'reply', alternative, response);
 });
 
 it('attaches the PDF page used to answer a deadline question', async () => {

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createDemoOrganizationName, createDemoStudent } from '@/lib/demo-profile';
+import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
 import { DISCOVER_UNI_INTERESTS } from './discover-uni';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
@@ -86,12 +87,17 @@ export async function createTemporaryWorkspace() {
 export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {
   const token = temporaryToken(headers);
   if (!token) return null;
-  const { rows: [session] } = await workspacePool().query<{ ownerId: string; expiresAt: Date; maxExpiresAt: Date }>(
-    `UPDATE workspace_temporary_session
-     SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)
+  const pool = workspacePool();
+  const { available } = await workspaceAnalyticsSchema(pool);
+  const { rows: [session] } = await pool.query<{
+    ownerId: string; expiresAt: Date; maxExpiresAt: Date; startedAt: Date; extensionTimes: Date[] | null;
+  }>(
+    `UPDATE workspace_temporary_session t
+     SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)${available ? ', extended_at = array_append(extended_at, clock_timestamp())' : ''}
      WHERE token_hash = $1 AND expires_at > now() AND expires_at < max_expires_at
        AND ($2::text IS NULL OR owner_id = $2)
-     RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt"`,
+     RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
+       created_at AS "startedAt", ${available ? 't.extended_at' : 'NULL'} AS "extensionTimes"`,
     [hash(token), expectedOwner ?? null],
   );
   return session ?? null;

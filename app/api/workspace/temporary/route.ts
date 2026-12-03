@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
+import { studentWorkspaceLifetime } from '@/lib/workspace/student-defaults';
 import { type NextRequest } from 'next/server';
 import { redis } from '@/lib/redis';
 import { WorkspaceVectorDeletionError } from '@/lib/workspace/delete-account.mjs';
@@ -58,9 +59,8 @@ export async function PATCH(request: NextRequest) {
     const expected = request.headers.get('x-uni-desk-workspace');
     const lifetime = await extendTemporaryWorkspace(request.headers, expected);
     if (!lifetime) return workspaceJson({ error: 'This workspace has expired or reached its four-hour limit.' }, 409);
-    const { ownerId, expiresAt, maxExpiresAt } = lifetime;
-    const result = { expiresAt: expiresAt.toISOString(), maxExpiresAt: maxExpiresAt.toISOString(), serverNow: new Date().toISOString() };
-    await publishWorkspace(ownerId, { kind: 'lifetime', lifetime: result, origin: workspaceEventOrigin(request) });
+    const result = studentWorkspaceLifetime(lifetime);
+    await publishWorkspace(lifetime.ownerId, { kind: 'lifetime', lifetime: result, origin: workspaceEventOrigin(request) });
     return workspaceJson(result);
   } catch (error) { return workspaceFailure(error); }
 }

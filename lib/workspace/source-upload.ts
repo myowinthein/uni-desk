@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { workspaceAnalyticsSchema } from './analytics-schema';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet } from './contracts';
 import { WorkspaceError } from './error';
 import { storeWorkspaceSource } from './sources';
@@ -21,9 +22,13 @@ export async function checkWorkspaceSourceSlot(client: PoolClient, workspaceId: 
   if (existing.rows.filter(source => !source.inherited).length >= WORKSPACE_MAX_SOURCES) throw new WorkspaceError(`You can upload up to ${WORKSPACE_MAX_SOURCES} sources in this workspace.`, 409);
 }
 
-export async function saveWorkspaceUpload(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) {
+export async function saveWorkspaceUpload(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], originalBytes?: number) {
   await checkWorkspaceSourceSlot(client, workspaceId, filename);
   const saved = await storeWorkspaceSource(client, workspaceId, filename, sheets);
+  if (originalBytes !== undefined && (await workspaceAnalyticsSchema(client)).available) {
+    await client.query('UPDATE workspace_source SET original_size_bytes = $3 WHERE workspace_id = $1 AND id = $2',
+      [workspaceId, saved.source.id, originalBytes]);
+  }
   await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'upload')", [workspaceId]);
   return saved;
 }

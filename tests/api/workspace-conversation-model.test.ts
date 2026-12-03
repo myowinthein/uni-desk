@@ -47,7 +47,7 @@ beforeEach(() => {
   getThread.mockResolvedValue({ conversation: { id, title: 'Program options', mode: 'ai', revision: 1, geminiModel: MODELS[1] }, messages });
   saveTurn.mockResolvedValue({ type: 'generate', revision: 1 });
   saveAnswer.mockResolvedValue(true);
-  generateAnswer.mockResolvedValue({ text: 'Computer science.', sources: [] });
+  generateAnswer.mockResolvedValue({ text: 'Computer science.', sources: [], replyModel: MODELS[0] });
   summarize.mockResolvedValue('The student asked about available programs.');
 });
 
@@ -63,7 +63,7 @@ it('retries a saved question and queues a rename for its legacy title', async ()
   expect(response.status).toBe(200);
   expect(reserveRetry).toHaveBeenCalledWith(workspaceId, id, messageId, 1);
   expect(generateAnswer).toHaveBeenCalledWith(workspaceId, question, turns, MODELS[1]);
-  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 2, 'Computer science.', []);
+  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 2, 'Computer science.', [], MODELS[0]);
   expect(saveTurn).not.toHaveBeenCalled();
   await waitUntil.mock.calls[0][0];
   expect(send).toHaveBeenCalledWith('workspace-conversation-title', titleJob, expect.objectContaining({ idempotencyKey: id }));
@@ -148,7 +148,7 @@ it('uses the stored conversation model for replies and both summary actions with
 
 it('acknowledges the saved student turn before Gemini responds and publishes the later reply', async () => {
   const previous = '8a08cff7-12fa-4806-9c56-adcd2fcec9fe';
-  let finish!: (answer: { text: string; sources: [] }) => void;
+  let finish!: (answer: { text: string; sources: []; replyModel: typeof MODELS[number] }) => void;
   generateAnswer.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   const change = { conversation: { id, mode: 'ai', revision: 1, messageCount: 2 }, messages, anchor: previous };
   getThread.mockResolvedValueOnce({ conversation: { id, mode: 'ai', revision: 1 }, messages });
@@ -160,8 +160,8 @@ it('acknowledges the saved student turn before Gemini responds and publishes the
   expect(await response.json()).toEqual(change);
   expect(getThread).toHaveBeenCalledWith(workspaceId, id, false, previous);
   expect(saveAnswer).not.toHaveBeenCalled();
-  finish({ text: 'The answer.', sources: [] });
+  finish({ text: 'The answer.', sources: [], replyModel: MODELS[1] });
   await Promise.all(waitUntil.mock.calls.map(([work]) => work));
-  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', []);
+  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', [], MODELS[1]);
   expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'thread', id });
 });

@@ -184,12 +184,12 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     if (preview && !previewSource) setPreview(null);
   }, [preview, previewSource, previews, sources]);
 
-  async function saveSource(filename: string, csv: string, assignedInstitution?: string) {
+  async function saveSource(file: File, csv: string, assignedInstitution?: string) {
     const source = await workspaceApi<WorkspaceSource>('/sources', {
-      ...scope, method: 'POST', body: { filename, csv, institution: assignedInstitution },
+      ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution: assignedInstitution },
     });
     onChange({ kind: 'sources', source });
-    showToast(`${filename} is ready to use.`);
+    showToast(`${file.name} is ready to use.`);
   }
 
   function chooseFile(event: React.FormEvent<HTMLFormElement>) {
@@ -239,7 +239,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
           }
           setPending('upload');
-          await saveSource(file.name, csv, institution);
+          await saveSource(file, csv, institution);
         }
       }
       setInstitution('');

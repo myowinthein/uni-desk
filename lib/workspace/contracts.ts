@@ -35,7 +35,7 @@ export type WorkspaceData = {
   student: WorkspaceStudent;
   students: WorkspaceStudent[];
   studentLimit: number;
-  lifetime: { expiresAt: string; maxExpiresAt: string; serverNow?: string };
+  lifetime: { expiresAt: string; maxExpiresAt: string; serverNow?: string; startedAt?: string; extensionTimes?: string[] };
   profile: { email: string; displayName: string | null };
   conversations: WorkspaceConversation[];
   sources: WorkspaceSource[];

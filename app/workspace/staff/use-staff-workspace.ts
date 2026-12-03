@@ -178,7 +178,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   function patchLifetime(lifetime: WorkspaceLifetimeData) {
     cache.fence('header');
     setHeader(current => current && Date.parse(lifetime.expiresAt) >= Date.parse(current.lifetime.expiresAt)
-      ? { ...current, lifetime } : current);
+      ? { ...current, lifetime: { ...current.lifetime, ...lifetime } } : current);
   }
 
   const refreshDashboard = () => {
@@ -243,11 +243,17 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
               ? roster.students.map(item => item.id === student.id ? student : item) : [...roster.students, student],
           }));
           patchPanel('chats', inbox => ({ ...inbox, studentNames: { ...inbox.studentNames, [student.id]: student.name } }));
-          patchPanel('dashboard', dashboard => ({ ...dashboard, waiting: dashboard.waiting.map(item =>
-            item.studentId === student.id ? { ...item, studentName: student.name } : item) }));
+          patchPanel('dashboard', dashboard => ({ ...dashboard,
+            waiting: dashboard.waiting.map(item => item.studentId === student.id ? { ...item, studentName: student.name } : item),
+            recent: dashboard.recent.map(item => item.studentId === student.id ? { ...item, studentName: student.name } : item),
+          }));
         } else if (removedStudentId && removedStudentId !== PRIMARY_STUDENT_ID) {
           patchPanel('students', roster => ({ ...roster, students: roster.students.filter(item => item.id !== removedStudentId) }));
           patchPanel('chats', inbox => ({ ...inbox, conversations: inbox.conversations.filter(item => item.studentId !== removedStudentId) }));
+          patchPanel('dashboard', dashboard => ({ ...dashboard,
+            waiting: dashboard.waiting.filter(item => item.studentId !== removedStudentId),
+            recent: dashboard.recent.filter(item => item.studentId !== removedStudentId),
+          }));
           threadRef.current = Object.fromEntries(Object.entries(threadRef.current).filter(([, item]) => item.conversation.studentId !== removedStudentId));
           setThreads(threadRef.current);
           if (!document.hidden) void loadHeader(true);
@@ -274,7 +280,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
           cache.invalidate('sources');
           if (section === 'sources' && !document.hidden) void loadPanel('sources').catch(reportError);
         }
-        if (change.source || change.removed || change.enabled === undefined) refreshDashboard();
+        refreshDashboard();
         break;
     }
   }

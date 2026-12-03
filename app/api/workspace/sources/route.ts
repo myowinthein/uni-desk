@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
       throw new WorkspaceError('Choose a CSV or Excel file.', 400);
     }
     const institution = typeof body?.institution === 'string' ? body.institution : '';
+    let originalBytes: number | undefined;
     let sheets;
     if (body?.parser === 'llamaparse') {
       const key = process.env.LLAMA_CLOUD_API_KEY;
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
       try { labelWorkspaceSheets([], institution); }
       catch (error) { throw new WorkspaceError(error instanceof Error ? error.message : 'Enter a valid institution name.', 400); }
       const input = readLlamaSpreadsheet(filename, body.file);
+      originalBytes = input.bytes.length;
       await workspaceTransaction(async (client) => {
         const session = await lockActiveWorkspace(client, ownerId);
         await checkWorkspaceSourceSlot(client, ownerId, filename);
@@ -39,6 +41,8 @@ export async function POST(request: NextRequest) {
       if (Buffer.byteLength(body.csv) > WORKSPACE_MAX_UPLOAD_BYTES) {
         throw new WorkspaceError('Use a spreadsheet under 256 KB after conversion.', 413);
       }
+      if (typeof body.originalBytes === 'number' && Number.isSafeInteger(body.originalBytes)
+        && body.originalBytes > 0 && body.originalBytes <= WORKSPACE_MAX_UPLOAD_BYTES) originalBytes = body.originalBytes;
       try { sheets = parseWorkspaceSpreadsheet(body.csv); }
       catch (error) { throw new WorkspaceError(error instanceof Error ? error.message : 'Could not read the spreadsheet.', 400); }
     }
@@ -48,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     const { source, rows } = await workspaceTransaction(async client => {
       await lockActiveWorkspace(client, ownerId);
-      return saveWorkspaceUpload(client, ownerId, filename, sheets);
+      return saveWorkspaceUpload(client, ownerId, filename, sheets, originalBytes);
     });
     waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source, origin: workspaceEventOrigin(request) }),
       indexWorkspaceSource(ownerId, source.id, rows)]));

@@ -1,4 +1,4 @@
-import type { GoogleGenerativeAI } from '@google/generative-ai';
+import type { EnhancedGenerateContentResponse, GoogleGenerativeAI } from '@google/generative-ai';
 import { getModelsToTry, type ModelId } from '@/app/chat/constants';
 import { isGeminiRateLimit } from './gemini-errors';
 import { CONVERSATION_SUMMARY_PROMPT } from './prompts';
@@ -82,7 +82,8 @@ function olderSections(turns: Entry[][]) {
   return sections;
 }
 
-export async function summarizeConversationHistory(client: GoogleGenerativeAI, messages: readonly SummaryMessage[], selected: ModelId, fallback: ModelId) {
+export async function summarizeConversationHistory(client: GoogleGenerativeAI, messages: readonly SummaryMessage[], selected: ModelId, fallback: ModelId,
+  onGeneration?: (model: ModelId, response?: EnhancedGenerateContentResponse) => void) {
   const previousIndex = messages.findLastIndex(message => message.kind === 'summary');
   const previous = messages[previousIndex]?.text;
   const recentMessages = messages.slice(previousIndex + 1);
@@ -105,13 +106,14 @@ export async function summarizeConversationHistory(client: GoogleGenerativeAI, m
       const timeout = Math.min(modelTimeoutMs, Math.floor((until - Date.now()) / (models.length - index)));
       if (timeout <= 0) break;
       attempted = true;
+      let response: EnhancedGenerateContentResponse | undefined;
       try {
-        const result = await generator.generateContent(input, { timeout });
-        const text = result.response.text().trim();
+        ({ response } = await generator.generateContent(input, { timeout }));
+        const text = response.text().trim();
         if (text) return text;
       } catch (error) {
         if (isGeminiRateLimit(error)) quotaError = error;
-      }
+      } finally { onGeneration?.(model, response); }
     }
     if (attempted) throw quotaError ?? new Error('Gemini did not return a summary');
   }

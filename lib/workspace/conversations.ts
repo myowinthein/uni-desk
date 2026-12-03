@@ -4,6 +4,7 @@ import { isModel, type ModelId } from '@/app/chat/constants';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
+import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './http';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
@@ -274,14 +275,15 @@ export async function failWorkspaceReply(ownerId: string, id: string, revision: 
   });
 }
 
-export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[]) {
+export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[], replyModel: ModelId | 'local') {
+  const { available } = await workspaceAnalyticsSchema();
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== revision) return false;
     const saved = await client.query(
-      `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources)
-       SELECT $3::uuid, $1, $2::uuid, 'ai', $4, $5::jsonb WHERE ${activeWorkspace}`,
-      [ownerId, id, randomUUID(), text, JSON.stringify(sources)],
+      `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources${available ? ', reply_model' : ''})
+       SELECT $3::uuid, $1, $2::uuid, 'ai', $4, $5::jsonb${available ? ', $6' : ''} WHERE ${activeWorkspace}`,
+      [ownerId, id, randomUUID(), text, JSON.stringify(sources), ...(available ? [replyModel] : [])],
     );
     if (!saved.rowCount) return false;
     await touchWorkspaceConversation(client, ownerId, id);
