@@ -33,6 +33,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
   return <section className="workspace-page-section workspace-card">
     <header>
       <h2>Gemini</h2>
+      <p>Choose the default for student chats in this workspace.</p>
     </header>
     <form className="workspace-form" onSubmit={save}>
       <ModelPicker label="Student chat model" value={model} inherited={`Use platform model (${saved.platform})`}
