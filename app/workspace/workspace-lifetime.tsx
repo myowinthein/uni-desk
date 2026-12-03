@@ -8,11 +8,14 @@ import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { PendingButton } from '@/app/components/PendingButton';
 import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
+import { announceWorkspaceLifecycle } from './workspace-lifecycle';
+import { clearStudentSnapshot } from './student-snapshot';
 
 const minuteMs = 60_000;
 
-export function WorkspaceLifetime({ lifetime, onUpdate, studentWorkspaceKey, clientDeadline, onExpire, onEnded, onUnconfirmed }: {
+export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWorkspaceKey, clientDeadline, onExpire, onEnded, onUnconfirmed }: {
   lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
+  workspaceKey?: string;
   studentWorkspaceKey?: string; clientDeadline?: number; onExpire?: () => void; onEnded?: () => void; onUnconfirmed?: () => void;
 }) {
   const router = useRouter();
@@ -64,6 +67,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, studentWorkspaceKey, cli
     try {
       const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH', studentWorkspaceKey });
       onUpdate(next);
+      if (workspaceKey) announceWorkspaceLifecycle({ kind: 'extended', workspaceKey, lifetime: next });
       showToast('Workspace extended.');
     } catch (failure) {
       const message = failure instanceof WorkspaceRequestError ? failure.message : 'Could not extend the workspace. Try again.';
@@ -91,6 +95,10 @@ export function WorkspaceLifetime({ lifetime, onUpdate, studentWorkspaceKey, cli
     try {
       await workspaceApi('/temporary', { method: 'DELETE', studentWorkspaceKey });
       onEnded?.();
+      if (workspaceKey) {
+        clearStudentSnapshot(workspaceKey);
+        announceWorkspaceLifecycle({ kind: 'ended', workspaceKey });
+      }
       if (!startAnother) showToastOnNextPage('Workspace ended.');
       window.location.replace(startAnother ? '/workspace/start' : '/');
     } catch (failure) {

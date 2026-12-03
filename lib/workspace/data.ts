@@ -59,6 +59,7 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
   if (!lifetime) throw new WorkspaceError('Open a temporary workspace to continue.', 401);
   return {
     ...roster,
+    workspaceKey: ownerId,
     lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
     conversations, sources,
     pdfUploadsEnabled: Boolean(process.env.LLAMA_CLOUD_API_KEY),

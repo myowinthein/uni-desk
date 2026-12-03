@@ -19,8 +19,18 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   const [program, setProgram] = useState(student?.program ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const previous = useRef({ name: student?.name ?? '', program: student?.program ?? '' });
   const nameInput = useRef<HTMLInputElement>(null);
   const validation = useFieldValidation({ name: profileNameError(name), program: profileProgramError(program) });
+  const changed = name.trim() !== (student?.name ?? '') || program.trim() !== (student?.program ?? '');
+
+  useEffect(() => {
+    const next = { name: student?.name ?? '', program: student?.program ?? '' };
+    const old = previous.current;
+    previous.current = next;
+    setName(current => current === old.name ? next.name : current);
+    setProgram(current => current === old.program ? next.program : current);
+  }, [student?.name, student?.program]);
 
   useEffect(() => {
     if (onCancel) nameInput.current?.focus();
@@ -29,10 +39,12 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    if (busy || !validation.validateForm(event.currentTarget)) return;
+    if (busy || (student && !changed) || !validation.validateForm(event.currentTarget)) return;
     setBusy(true);
     try {
       await onSave({ studentName: name, program });
+      setName(current => current === name ? name.trim() : current);
+      setProgram(current => current === program ? program.trim() : current);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save this student.');
     } finally {
@@ -51,7 +63,7 @@ export function WorkspaceStudentForm({ student, onSave, onCancel, submitLabel }:
     </div>
     {error && <p className="workspace-error" role="alert">{error}</p>}
     <div className="workspace-actions">
-      <PendingButton type="submit" className="desk-primary" pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>
+      <PendingButton type="submit" className="desk-primary" disabled={Boolean(student && !changed)} pending={busy} pendingLabel="Saving…">{submitLabel}</PendingButton>
       {onCancel && <button className="workspace-button" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
     </div>
   </form>;

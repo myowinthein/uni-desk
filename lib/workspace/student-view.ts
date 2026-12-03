@@ -1,32 +1,23 @@
 import { UUID_RE } from '@/lib/uuid';
-import { COLLEGE_SCORECARD_QUESTION, COLLEGE_SCORECARD_SAMPLE_NAME } from './college-scorecard';
 import { getWorkspaceThread } from './conversations';
 import type { StudentWorkspaceSeed } from './contracts';
 import { getWorkspaceRoster, listWorkspaceConversations } from './data';
 import { workspacePool } from './db';
-import { DISCOVER_UNI_QUESTIONS, DISCOVER_UNI_SAMPLE_NAME } from './discover-uni';
 import { WorkspaceError } from './error';
+import { studentWorkspaceLifetime, workspaceStarterQuestions } from './student-defaults';
 import { conversationStudentId } from './students';
 import type { temporarySession } from './temporary';
 
 type Session = NonNullable<Awaited<ReturnType<typeof temporarySession>>>;
 type PageParams = { view?: string | string[]; student?: string | string[]; chat?: string | string[] };
 
-export function studentWorkspaceLifetime(session: Session) {
-  return { expiresAt: session.expiresAt.toISOString(), maxExpiresAt: session.maxExpiresAt.toISOString(), serverNow: new Date().toISOString() };
-}
-
 export async function studentWorkspacePrompts(ownerId: string) {
   const { rows } = await workspacePool().query<{ filename: string }>(
-    'SELECT filename FROM workspace_source WHERE workspace_id = $1 AND enabled AND filename = ANY($2::text[])',
-    [ownerId, [DISCOVER_UNI_SAMPLE_NAME, COLLEGE_SCORECARD_SAMPLE_NAME]],
+    `SELECT COALESCE(sheets #>> '{0,website,title}', filename) AS filename
+     FROM workspace_source WHERE workspace_id = $1 AND enabled ORDER BY created_at, id`,
+    [ownerId],
   );
-  const discover = rows.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
-  const scorecard = rows.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
-  return [
-    ...(discover ? DISCOVER_UNI_QUESTIONS.slice(0, scorecard ? 2 : 3) : []),
-    ...(scorecard ? [COLLEGE_SCORECARD_QUESTION] : []),
-  ];
+  return workspaceStarterQuestions(rows.map(({ filename }) => filename));
 }
 
 async function linkedStudent(ownerId: string, conversationId: string) {
@@ -43,6 +34,16 @@ async function readThread(ownerId: string, id: string) {
     if (error instanceof WorkspaceError && error.status === 404) return undefined;
     throw error;
   }
+}
+
+export async function readStudentChatList(ownerId: string, studentId: string, chat?: string, includePrompts = false) {
+  const [conversations, prompts] = await Promise.all([
+    listWorkspaceConversations(ownerId, studentId),
+    includePrompts ? studentWorkspacePrompts(ownerId) : undefined,
+  ]);
+  const selected = conversations.find(item => item.id === chat) ?? conversations[0];
+  const thread = selected ? await readThread(ownerId, selected.id) : undefined;
+  return { conversations, prompts, thread };
 }
 
 export async function getStudentWorkspaceSeed(session: Session, params: PageParams): Promise<StudentWorkspaceSeed> {

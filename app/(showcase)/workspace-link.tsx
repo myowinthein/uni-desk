@@ -4,18 +4,30 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type MouseEvent } from 'react';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
+import { watchWorkspaceLifecycle } from '@/app/workspace/workspace-lifecycle';
+import { clearStudentSnapshot } from '@/app/workspace/student-snapshot';
 import styles from './showcase.module.css';
 
 const minuteMs = 60_000;
+type WorkspaceStatus = { workspaceKey: string; lifetime: WorkspaceLifetimeData };
 
-export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number }) {
+function timeLeft(status?: WorkspaceStatus | null) {
+  if (!status) return 0;
+  const { expiresAt, serverNow } = status.lifetime;
+  return Math.max(0, Date.parse(expiresAt) - (serverNow ? Date.parse(serverNow) : Date.now()));
+}
+
+export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStatus | null }) {
   const router = useRouter();
   const [isOpening, startOpening] = useTransition();
-  const [minutesLeft, setMinutesLeft] = useState(() => Math.ceil(initialLifetimeMs / minuteMs));
+  const [minutesLeft, setMinutesLeft] = useState(() => Math.ceil(timeLeft(initialStatus) / minuteMs));
 
   useEffect(() => {
     let request: AbortController | undefined;
     let countdown: number | undefined;
+    let workspaceKey = initialStatus?.workspaceKey;
+    let verifiedAt = initialStatus === undefined ? 0 : Date.now();
 
     function updateCountdown(expiresAt: number) {
       const remaining = Math.max(0, expiresAt - Date.now());
@@ -33,12 +45,13 @@ export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number
       try {
         const response = await fetch('/api/workspace/temporary', { cache: 'no-store', signal: controller.signal });
         if (!response.ok) return;
-        const { expiresInMs } = await response.json();
+        const { status }: { status: WorkspaceStatus | null } = await response.json();
         if (controller.signal.aborted) return;
 
         window.clearTimeout(countdown);
-        const lifetime = typeof expiresInMs === 'number' && Number.isFinite(expiresInMs) ? expiresInMs : 0;
-        updateCountdown(Date.now() + lifetime);
+        workspaceKey = status?.workspaceKey;
+        verifiedAt = Date.now();
+        updateCountdown(Date.now() + timeLeft(status));
       } catch {
         // The link still opens the workspace route if the status check fails.
       } finally {
@@ -47,27 +60,37 @@ export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number
     }
 
     function whenVisible() {
-      if (!document.hidden) void refresh();
+      if (!document.hidden && Date.now() - verifiedAt >= minuteMs) void refresh();
     }
 
     function onPageShow(event: PageTransitionEvent) {
-      if (event.persisted) void refresh();
+      if (event.persisted) whenVisible();
     }
 
-    updateCountdown(Date.now() + initialLifetimeMs);
-    void refresh();
+    updateCountdown(Date.now() + timeLeft(initialStatus));
+    whenVisible();
+    const stopWatching = watchWorkspaceLifecycle(notice => {
+      if (!notice || (notice.kind !== 'started' && notice.workspaceKey !== workspaceKey)) return;
+      if (notice.kind === 'ended') clearStudentSnapshot(notice.workspaceKey);
+      request?.abort();
+      window.clearTimeout(countdown);
+      workspaceKey = notice.kind === 'ended' ? undefined : notice.workspaceKey;
+      verifiedAt = Date.now();
+      updateCountdown(Date.now() + (notice.kind === 'ended' ? 0 : timeLeft(notice)));
+    });
     window.addEventListener('focus', whenVisible);
     document.addEventListener('visibilitychange', whenVisible);
     window.addEventListener('pageshow', onPageShow);
 
     return () => {
       request?.abort();
+      stopWatching();
       window.clearTimeout(countdown);
       window.removeEventListener('focus', whenVisible);
       document.removeEventListener('visibilitychange', whenVisible);
       window.removeEventListener('pageshow', onPageShow);
     };
-  }, [initialLifetimeMs]);
+  }, [initialStatus]);
 
   function openWorkspace(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

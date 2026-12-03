@@ -11,11 +11,12 @@ import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } 
 
 type Action = 'request' | 'join' | 'leave' | 'end';
 const maxMessages = 160;
+const replyPendingMs = 65_000;
 
 const conversationColumns = 'id, title, mode, revision, updated_at AS "updatedAt"';
 
 const activeWorkspace = `EXISTS (
-  SELECT 1 FROM workspace_temporary_session s WHERE s.owner_id = $1 AND s.expires_at > now()
+  SELECT 1 FROM workspace_temporary_session s WHERE s.owner_id = $1 AND s.expires_at > clock_timestamp()
 )`;
 
 export async function createWorkspaceConversation(ownerId: string, studentId = PRIMARY_STUDENT_ID) {
@@ -45,35 +46,40 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
   });
 }
 
-export async function getWorkspaceThread(ownerId: string, id: string, activeOnly = false): Promise<WorkspaceThread> {
-  const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[] }>(
+export async function getWorkspaceThread(ownerId: string, id: string, activeOnly = false, after?: string): Promise<WorkspaceThread> {
+  const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[]; anchor: string | null }>(
     `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
       to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
-      COALESCE((
-        SELECT jsonb_agg(jsonb_build_object(
+      anchor.id AS anchor, history."messageCount", history."hasStudentMessage", COALESCE(history.messages, '[]') AS messages
+     FROM workspace_conversation c
+     LEFT JOIN workspace_message anchor ON anchor.workspace_id = c.workspace_id AND anchor.conversation_id = c.id AND anchor.id = $4
+     CROSS JOIN LATERAL (
+        SELECT count(*)::int AS "messageCount", COALESCE(bool_or(m.role = 'guest'), false) AS "hasStudentMessage",
+          jsonb_agg(jsonb_build_object(
           'id', m.id, 'role', m.role, 'text', m.body, 'timestamp', m.created_at,
           'clientMessageId', m.request_id,
           'kind', m.sources->>'kind',
+          'replyPendingUntil', m.sources->>'replyPendingUntil',
+          'replyRevision', m.sources->'replyRevision',
+          'replyError', m.sources->>'replyError',
           'sources', CASE WHEN jsonb_typeof(m.sources) = 'array' THEN m.sources ELSE '[]'::jsonb END
-        ) ORDER BY m.position)
+        ) ORDER BY m.position) FILTER (WHERE anchor.position IS NULL OR m.position >= anchor.position) AS messages
         FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
-      ), '[]') AS messages
-     FROM workspace_conversation c WHERE c.workspace_id = $1 AND c.id = $2 AND (NOT $3 OR ${activeWorkspace})`,
-    [ownerId, id, activeOnly],
+     ) history WHERE c.workspace_id = $1 AND c.id = $2 AND (NOT $3 OR ${activeWorkspace})`,
+    [ownerId, id, activeOnly, after ?? null],
   );
   if (!thread) throw new WorkspaceError('Conversation not found.', 404);
-  const { messages, geminiModel, ...conversation } = thread;
+  const { messages, geminiModel, anchor, ...conversation } = thread;
   const last = messages.at(-1);
   return {
     conversation: {
       ...conversation,
       updatedAt: new Date(conversation.updatedAt).toISOString(),
       geminiModel: isModel(geminiModel) ? geminiModel : null,
-      messageCount: messages.length,
-      hasStudentMessage: messages.some(({ role }) => role === 'guest'),
       preview: last?.kind === 'summary' ? 'Conversation summary' : last?.text ?? null,
     },
     messages,
+    ...(anchor && { anchor }),
   };
 }
 
@@ -118,11 +124,13 @@ export async function saveWorkspaceSummary(ownerId: string, id: string, throughI
     if (last?.kind === 'summary') return;
     if (last?.id !== throughId) throw new WorkspaceError('The conversation changed. Try summarizing again.', 409);
     // Older rows store a citation array. Summary rows have typed metadata and no citations.
-    await client.query(
+    const saved = await client.query(
       `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources)
-       VALUES ($1, $2, $3, 'ai', $4, '{"kind":"summary"}'::jsonb)`,
-      [randomUUID(), ownerId, id, text],
+       SELECT $3::uuid, $1, $2::uuid, 'ai', $4, '{"kind":"summary"}'::jsonb WHERE ${activeWorkspace}`,
+      [ownerId, id, randomUUID(), text],
     );
+    if (!saved.rowCount) throw new WorkspaceError('Your temporary workspace has expired.', 401);
+    await touchWorkspaceConversation(client, ownerId, id);
   });
 }
 
@@ -188,12 +196,12 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       if (limited) return { type: 'limit', response: limited } as const;
     }
 
-    await client.query(
-      `INSERT INTO workspace_message (id, workspace_id, conversation_id, request_id, role, body)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [randomUUID(), ownerId, id, requestId, role, text],
-    );
     const revision = conversation.revision + 1;
+    await client.query(
+      `INSERT INTO workspace_message (id, workspace_id, conversation_id, request_id, role, body, sources)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [randomUUID(), ownerId, id, requestId, role, text, JSON.stringify(generate ? pendingReply(revision) : [])],
+    );
     const title = role === 'guest' && isUntitledChat(conversation.title)
       ? WORKSPACE_PENDING_CHAT_TITLE : conversation.title;
     await client.query(
@@ -209,13 +217,16 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== expectedRevision) return { type: 'changed' } as const;
-    const { rows: [last] } = await client.query<{ id: string; role: string; body: string }>(
-      `SELECT id, role, body FROM workspace_message
+    const { rows: [last] } = await client.query<{ id: string; role: string; body: string; pendingUntil: string | null; pendingRevision: number | null }>(
+      `SELECT id, role, body, sources->>'replyPendingUntil' AS "pendingUntil", sources->'replyRevision' AS "pendingRevision" FROM workspace_message
        WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'
        ORDER BY position DESC LIMIT 1`,
       [ownerId, id],
     );
     if (last?.id !== messageId || last.role !== 'guest') return { type: 'changed' } as const;
+    if (last.pendingRevision === current.revision && last.pendingUntil && Date.parse(last.pendingUntil) > Date.now()) {
+      return { type: 'changed' } as const;
+    }
     const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
     if (limited) return { type: 'limit', response: limited } as const;
     const revision = current.revision + 1;
@@ -223,7 +234,34 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
       'UPDATE workspace_conversation SET revision = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2',
       [ownerId, id, revision],
     );
+    await client.query('UPDATE workspace_message SET sources = $3 WHERE workspace_id = $1 AND id = $2',
+      [ownerId, messageId, JSON.stringify(pendingReply(revision))]);
     return { type: 'generate', revision, text: last.body } as const;
+  });
+}
+
+function pendingReply(replyRevision: number) {
+  return { replyPendingUntil: new Date(Date.now() + replyPendingMs).toISOString(), replyRevision };
+}
+
+function touchWorkspaceConversation(client: PoolClient, ownerId: string, id: string) {
+  return client.query(`UPDATE workspace_conversation SET updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
+    WHERE workspace_id = $1 AND id = $2`, [ownerId, id]);
+}
+
+export async function failWorkspaceReply(ownerId: string, id: string, revision: number, replyError: string) {
+  return workspaceTransaction(async client => {
+    const current = await lockConversation(client, ownerId, id);
+    if (current.mode !== 'ai' || current.revision !== revision) return false;
+    const changed = await client.query(
+      `UPDATE workspace_message SET sources = $3 WHERE workspace_id = $1 AND conversation_id = $2 AND role = 'guest'
+       AND id = (SELECT id FROM workspace_message WHERE workspace_id = $1 AND conversation_id = $2
+         AND sources->>'kind' IS DISTINCT FROM 'summary' ORDER BY position DESC LIMIT 1)
+       AND ${activeWorkspace}`, [ownerId, id, JSON.stringify({ replyError })],
+    );
+    if (!changed.rowCount) return false;
+    await touchWorkspaceConversation(client, ownerId, id);
+    return true;
   });
 }
 
@@ -231,16 +269,13 @@ export async function saveWorkspaceAnswer(ownerId: string, id: string, revision:
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== revision) return false;
-    await client.query(
+    const saved = await client.query(
       `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources)
-       VALUES ($1, $2, $3, 'ai', $4, $5)`,
-      [randomUUID(), ownerId, id, text, JSON.stringify(sources)],
+       SELECT $3::uuid, $1, $2::uuid, 'ai', $4, $5::jsonb WHERE ${activeWorkspace}`,
+      [ownerId, id, randomUUID(), text, JSON.stringify(sources)],
     );
-    await client.query(
-      `UPDATE workspace_conversation SET updated_at = GREATEST(updated_at, clock_timestamp())
-       WHERE workspace_id = $1 AND id = $2`,
-      [ownerId, id],
-    );
+    if (!saved.rowCount) return false;
+    await touchWorkspaceConversation(client, ownerId, id);
     return true;
   });
 }

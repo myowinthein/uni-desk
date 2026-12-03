@@ -3,8 +3,8 @@ type Entry = { version: number; readAt?: number; pending?: Promise<void>; contro
 export const studentRosterFreshMs = 60_000;
 export const studentThreadFreshMs = 20_000;
 
-export function createStudentReadCache(initial: readonly string[] = [], now = Date.now) {
-  const entries = new Map<string, Entry>(initial.map(key => [key, { version: 0, readAt: now() }]));
+export function createStudentReadCache(initial: readonly string[] = [], now = Date.now, savedTimes?: Record<string, number>) {
+  const entries = new Map<string, Entry>(initial.map(key => [key, { version: 0, readAt: savedTimes ? savedTimes[key] : now() }]));
   let closed = false;
 
   function entryFor(key: string) {
@@ -40,10 +40,15 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
     if (entry) entry.version++;
   }
 
+  function isFresh(key: string, freshMs: number) {
+    const readAt = entries.get(key)?.readAt;
+    return readAt !== undefined && now() - readAt < freshMs;
+  }
+
   function read<T>(key: string, freshMs: number, load: (signal: AbortSignal) => Promise<T>, apply: (value: T) => void) {
     if (closed) return Promise.resolve();
     const entry = entryFor(key);
-    if (entry.readAt !== undefined && now() - entry.readAt < freshMs) return Promise.resolve();
+    if (isFresh(key, freshMs)) return Promise.resolve();
     if (entry.pending) return entry.pending;
 
     const controller = new AbortController();
@@ -90,5 +95,9 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
     entries.clear();
   }
 
-  return { read, remember, invalidate, invalidatePrefix, invalidatePending, fence, abortReads, close, active: () => !closed };
+  function timestamps() {
+    return Object.fromEntries([...entries].flatMap(([key, entry]) => entry.readAt === undefined ? [] : [[key, entry.readAt]]));
+  }
+
+  return { read, remember, isFresh, invalidate, invalidatePrefix, invalidatePending, fence, abortReads, close, timestamps, active: () => !closed };
 }

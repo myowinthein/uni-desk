@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { PUT } from '@/app/api/workspace/profile/route';
 import { GET } from '@/app/api/workspace/student-view/route';
 import { getStudentWorkspaceSeed } from '@/lib/workspace/student-view';
+import { studentResourceVersion } from '@/lib/workspace/student-sync';
 
 const reads = vi.hoisted(() => ({
   session: vi.fn(), roster: vi.fn(), list: vi.fn(), prompts: vi.fn(), thread: vi.fn(), save: vi.fn(), full: vi.fn(),
@@ -74,4 +75,20 @@ it('rejects reads and writes from a tab whose workspace changed', async () => {
   expect(write.status).toBe(401);
   expect(reads.roster).not.toHaveBeenCalled();
   expect(reads.save).not.toHaveBeenCalled();
+});
+
+it('reconnects with only session and selected chat metadata when visible resources are unchanged', async () => {
+  const roster = await reads.roster();
+  const params = new URLSearchParams({ resource: 'sync', workspaceKey: session.id, student: alternate.id, chat: conversation.id });
+  params.set('rosterVersion', await studentResourceVersion('roster', roster));
+  params.set('conversationVersion', await studentResourceVersion('conversations', [{ ...conversation, mode: 'ai' }]));
+  params.set('promptVersion', await studentResourceVersion('prompts', []));
+
+  const response = await GET(new NextRequest(`http://localhost/api/workspace/student-view?${params}`));
+  const payload = await response.json();
+
+  expect(response.status).toBe(200);
+  expect(Object.keys(payload).sort()).toEqual(['lifetime', 'selected']);
+  expect(payload.selected.id).toBe(conversation.id);
+  expect(reads.thread).not.toHaveBeenCalled();
 });

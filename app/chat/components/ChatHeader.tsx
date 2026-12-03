@@ -8,12 +8,13 @@ const labels: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending, resuming, handoff, onSummarize, onRequestHuman, onSwitchToAI, onEnd, onResume }: {
+export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summaryDisabled, ending, resuming, handoff, onSummarize, onRequestHuman, onSwitchToAI, onEnd, onResume }: {
   title: string;
   mode: SessionMode;
   hasMessages: boolean;
   busy: boolean;
   summarizing: boolean;
+  summaryDisabled?: boolean;
   ending?: boolean;
   resuming?: boolean;
   handoff?: 'request' | 'return';
@@ -40,7 +41,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending
             : 'M9 15 4 10l5-5m-5 5h11a4 4 0 0 1 4 4v4'} />
         </svg>
       </ChatActionIcon>}
-      {hasMessages && <ChatActionIcon disabled={busy} pending={summarizing} onClick={onSummarize}
+      {hasMessages && <ChatActionIcon disabled={busy || summaryDisabled} pending={summarizing} onClick={onSummarize}
         label={summarizing ? 'Summarizing…' : 'Summarize conversation'}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h6" />

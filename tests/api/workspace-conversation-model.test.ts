@@ -145,3 +145,23 @@ it('uses the stored conversation model for replies and both summary actions with
     [workspaceId, messages, MODELS[1]],
   ]);
 });
+
+it('acknowledges the saved student turn before Gemini responds and publishes the later reply', async () => {
+  const previous = '8a08cff7-12fa-4806-9c56-adcd2fcec9fe';
+  let finish!: (answer: { text: string; sources: [] }) => void;
+  generateAnswer.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const change = { conversation: { id, mode: 'ai', revision: 1, messageCount: 2 }, messages, anchor: previous };
+  getThread.mockResolvedValueOnce({ conversation: { id, mode: 'ai', revision: 1 }, messages });
+  getThread.mockResolvedValueOnce(change);
+
+  const response = await post({ action: 'message', role: 'guest', requestId: id, text: question, response: 'changes', after: previous });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(change);
+  expect(getThread).toHaveBeenCalledWith(workspaceId, id, false, previous);
+  expect(saveAnswer).not.toHaveBeenCalled();
+  finish({ text: 'The answer.', sources: [] });
+  await Promise.all(waitUntil.mock.calls.map(([work]) => work));
+  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', []);
+  expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'thread', id });
+});

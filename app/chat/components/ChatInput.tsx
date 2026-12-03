@@ -12,6 +12,7 @@ interface ChatInputProps {
   isLoading: boolean;
   sending?: boolean;
   sendDisabled?: boolean;
+  allowDraftWhileLoading?: boolean;
   pendingLabel?: string;
   mode: SessionMode;
   placeholder?: string;
@@ -27,6 +28,7 @@ export function ChatInput({
   isLoading,
   sending = isLoading,
   sendDisabled = false,
+  allowDraftWhileLoading = false,
   pendingLabel = 'Sending…',
   mode,
   placeholder = mode === 'ai' ? 'Ask about universities, programs, or admissions…' : 'Add a note for staff…',
@@ -77,7 +79,7 @@ export function ChatInput({
               send();
             }
           }}
-          disabled={isLoading}
+          disabled={isLoading && !allowDraftWhileLoading}
           rows={1}
         />
         <div className="desk-composer-actions">

@@ -17,7 +17,7 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
   return hasStudentMessage || mode === 'requested' || mode === 'human';
 }
 
-export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary' };
+export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary'; replyPendingUntil?: string; replyRevision?: number; replyError?: string };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt'>;
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };
@@ -31,6 +31,7 @@ export type WorkspaceStudent = { id: string; name: string; program: string };
 export type WorkspaceMetrics = { conversations: number; messages: number; aiReplies: number; handoffs: number };
 
 export type WorkspaceData = {
+  workspaceKey?: string;
   student: WorkspaceStudent;
   students: WorkspaceStudent[];
   studentLimit: number;
@@ -42,7 +43,7 @@ export type WorkspaceData = {
   websiteImportsEnabled?: boolean;
 };
 
-export type WorkspaceThread = { conversation: WorkspaceConversation; messages: WorkspaceMessage[] };
+export type WorkspaceThread = { conversation: WorkspaceConversation; messages: WorkspaceMessage[]; anchor?: string };
 
 export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'>;
 export type WorkspaceLifetimeData = WorkspaceData['lifetime'];

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { RouteLoading } from '@/app/components/RouteLoading';
+import type { StudentWorkspaceSeed } from '@/lib/workspace/contracts';
 import { workspaceApi } from '../client-api';
+import { clearStudentSnapshot, snapshotFromSeed, storeStudentSnapshot } from '../student-snapshot';
+import { announceWorkspaceLifecycle } from '../workspace-lifecycle';
 
 export function WorkspaceStart({ configured, expired }: { configured: boolean; expired: boolean }) {
-  const router = useRouter();
   const started = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -16,10 +17,13 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
     setPending(true);
     setError('');
     try {
-      const create = () => workspaceApi('/temporary', { method: 'POST' });
-      await (navigator.locks ? navigator.locks.request('uni-desk-workspace', create) : create());
-      router.replace('/workspace');
-      router.refresh();
+      const create = () => workspaceApi<{ seed?: StudentWorkspaceSeed }>('/temporary', { method: 'POST' });
+      const result = await (navigator.locks ? navigator.locks.request('uni-desk-workspace', create) : create());
+      if (result.seed) {
+        storeStudentSnapshot({ ...snapshotFromSeed(result.seed), justCreated: true });
+        announceWorkspaceLifecycle({ kind: 'started', workspaceKey: result.seed.workspaceKey, lifetime: result.seed.lifetime });
+      }
+      window.location.replace('/workspace');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not create your workspace. Try again.');
       setPending(false);
@@ -27,6 +31,7 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
   }
 
   useEffect(() => {
+    if (expired) clearStudentSnapshot();
     if (!configured || expired || started.current) return;
     started.current = true;
     void start();

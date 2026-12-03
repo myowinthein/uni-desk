@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import { type NextRequest } from 'next/server';
 import { redis } from '@/lib/redis';
 import { WorkspaceVectorDeletionError } from '@/lib/workspace/delete-account.mjs';
@@ -6,14 +7,15 @@ import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import {
   cleanupTemporaryWorkspaces, createTemporaryWorkspace, deleteTemporaryWorkspace,
-  extendTemporaryWorkspace, temporarySession, temporaryWorkspaceTimeLeft, TEMPORARY_COOKIE, TEMPORARY_MAX_SECONDS,
+  extendTemporaryWorkspace, temporarySession, temporaryWorkspaceStatus, TEMPORARY_COOKIE, TEMPORARY_MAX_SECONDS,
 } from '@/lib/workspace/temporary';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    return workspaceJson({ expiresInMs: await temporaryWorkspaceTimeLeft(request.headers) });
+    const status = await temporaryWorkspaceStatus(request.headers);
+    return workspaceJson({ status, expiresInMs: status ? Math.max(0, Date.parse(status.lifetime.expiresAt) - Date.now()) : 0 });
   } catch (error) { return workspaceFailure(error); }
 }
 
@@ -38,10 +40,10 @@ export async function POST(request: NextRequest) {
       [5, 3600, 50, 3600, 200, 86400],
     );
     if (Number(limited)) return workspaceJson({ error: 'The demo has reached its workspace creation limit. Please try again later.' }, 429);
-    // Expired records can also be removed during traffic between scheduled runs.
-    await cleanupTemporaryWorkspaces(3).catch(() => {});
-    const token = await createTemporaryWorkspace();
-    const response = workspaceJson({ ready: true }, 201);
+    const { token, seed } = await createTemporaryWorkspace();
+    // Keep opportunistic cleanup between scheduled runs off the creation path.
+    waitUntil(cleanupTemporaryWorkspaces(3).catch(() => {}));
+    const response = workspaceJson({ ready: true, seed }, 201);
     response.cookies.set(TEMPORARY_COOKIE, token, {
       httpOnly: true, sameSite: 'lax', secure: request.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
       path: '/', maxAge: TEMPORARY_MAX_SECONDS,

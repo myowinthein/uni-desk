@@ -8,6 +8,9 @@ import { workspaceVectorIndex } from './vector-index.mjs';
 import { clearWorkspaceSpreadsheetBudget } from './spreadsheet-budget';
 import { clearWorkspacePdfBudget } from './pdf-budget';
 import { clearWorkspaceWebsiteImport } from '@/lib/website-import-state';
+import { UNTITLED_CHAT } from '@/lib/chat-title';
+import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type StudentWorkspaceSeed, type WorkspaceConversation } from './contracts';
+import { studentWorkspaceLifetime, workspaceStarterQuestions } from './student-defaults';
 
 export const TEMPORARY_COOKIE = 'uni_desk_temporary';
 export const TEMPORARY_MAX_SECONDS = 4 * 60 * 60;
@@ -36,35 +39,48 @@ export async function temporarySession(headers: Headers, includeExpired = false)
   return session ?? null;
 }
 
-export async function temporaryWorkspaceTimeLeft(headers: Headers) {
+export async function temporaryWorkspaceStatus(headers: Headers) {
   const session = process.env.WORKSPACE_DATABASE_URL ? await temporarySession(headers) : null;
-  return session ? Math.max(0, session.expiresAt.getTime() - Date.now()) : 0;
+  return session ? { workspaceKey: session.id, lifetime: studentWorkspaceLifetime(session) } : null;
 }
 
 export async function createTemporaryWorkspace() {
   const token = randomBytes(32).toString('base64url');
   const ownerId = randomUUID();
   const organizationName = createDemoOrganizationName();
-  const student = createDemoStudent(DISCOVER_UNI_INTERESTS);
+  const student = { id: PRIMARY_STUDENT_ID, ...createDemoStudent(DISCOVER_UNI_INTERESTS) };
   const starterSources = await readWorkspaceStarterSources();
-  await workspaceTransaction(async (client) => {
+  const seed = await workspaceTransaction(async (client): Promise<StudentWorkspaceSeed> => {
     await client.query(
       `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, false, now(), now())`,
       [ownerId, organizationName, `${ownerId}@temporary.invalid`],
     );
-    await client.query('INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)', [ownerId, hash(token)]);
+    const { rows: [lifetime] } = await client.query<{ expiresAt: Date; maxExpiresAt: Date; additionalStudents: boolean }>(
+      `INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)
+       RETURNING expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
+         to_regclass('workspace_additional_student') IS NOT NULL AS "additionalStudents"`, [ownerId, hash(token)],
+    );
     await client.query(
       'INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program) VALUES ($1, $2, $3, $4)',
       [ownerId, organizationName, student.name, student.program],
     );
     await storeWorkspaceStarterSources(client, ownerId, starterSources);
-    await client.query(
-      "INSERT INTO workspace_conversation (id, workspace_id, title) VALUES ($1, $2, 'New conversation')",
-      [randomUUID(), ownerId],
+    const { rows: [initial] } = await client.query<{ id: string; updatedAt: Date }>(
+      `INSERT INTO workspace_conversation (id, workspace_id, title) VALUES ($1, $2, $3)
+       RETURNING id, updated_at AS "updatedAt"`, [randomUUID(), ownerId, UNTITLED_CHAT],
     );
+    const conversation: WorkspaceConversation = { id: initial.id, updatedAt: initial.updatedAt.toISOString(),
+      studentId: student.id, title: UNTITLED_CHAT, mode: 'ai', revision: 0, messageCount: 0, hasStudentMessage: false };
+    return {
+      workspaceKey: ownerId, studentId: student.id, lifetime: studentWorkspaceLifetime(lifetime),
+      roster: { profile: { email: '', displayName: organizationName }, student, students: [student],
+        studentLimit: lifetime.additionalStudents ? WORKSPACE_MAX_STUDENTS : 1 },
+      chat: { conversations: [conversation], thread: { conversation, messages: [] },
+        prompts: workspaceStarterQuestions(starterSources.filter(source => source.sheets.some(sheet => sheet.rows.length)).map(source => source.filename)) },
+    };
   });
-  return token;
+  return { token, seed };
 }
 
 export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { temporaryWorkspaceTimeLeft } from '@/lib/workspace/temporary';
+import { temporaryWorkspaceStatus } from '@/lib/workspace/temporary';
 import { SampleConversation } from './sample-conversation';
 import { WorkspaceLink } from './workspace-link';
 import styles from './showcase.module.css';
@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 };
 
 async function HomeWorkspaceLink() {
-  const expiresInMs = await temporaryWorkspaceTimeLeft(headers()).catch(() => 0);
-  return <WorkspaceLink initialLifetimeMs={expiresInMs} />;
+  const status = await temporaryWorkspaceStatus(headers()).catch(() => undefined);
+  return <WorkspaceLink initialStatus={status} />;
 }
 
 export default function Home() {
