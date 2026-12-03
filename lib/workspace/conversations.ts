@@ -49,6 +49,7 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
 export async function getWorkspaceThread(ownerId: string, id: string, activeOnly = false, after?: string): Promise<WorkspaceThread> {
   const { rows: [thread] } = await workspacePool().query<WorkspaceConversation & { messages: WorkspaceMessage[]; anchor: string | null }>(
     `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
+      (to_jsonb(c)->>'staff_requested_at')::timestamptz AS "requestedAt",
       to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
       anchor.id AS anchor, history."messageCount", history."hasStudentMessage", COALESCE(history.messages, '[]') AS messages
      FROM workspace_conversation c
@@ -75,6 +76,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
     conversation: {
       ...conversation,
       updatedAt: new Date(conversation.updatedAt).toISOString(),
+      requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
       geminiModel: isModel(geminiModel) ? geminiModel : null,
       preview: last?.kind === 'summary' ? 'Conversation summary' : last?.text ?? null,
     },
@@ -135,8 +137,10 @@ export async function saveWorkspaceSummary(ownerId: string, id: string, throughI
 }
 
 async function lockConversation(client: PoolClient, ownerId: string, id: string) {
-  const { rows: [conversation] } = await client.query<WorkspaceModeUpdate & { revision: number; title: string }>(
-    `SELECT ${conversationColumns} FROM workspace_conversation WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
+  const { rows: [conversation] } = await client.query<WorkspaceModeUpdate & { revision: number; title: string; recordsRequestTime: boolean }>(
+    `SELECT ${conversationColumns}, to_jsonb(c) ? 'staff_requested_at' AS "recordsRequestTime",
+       to_jsonb(c)->>'staff_requested_at' AS "requestedAt"
+     FROM workspace_conversation c WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
     [ownerId, id],
   );
   if (!conversation) throw new WorkspaceError('Conversation not found.', 404);
@@ -157,10 +161,15 @@ export async function changeWorkspaceMode(ownerId: string, id: string, action: A
     const conversation = await lockConversation(client, ownerId, id);
     const { mode } = conversation;
     const next = nextMode(mode, action);
-    if (mode === next) return conversation;
+    if (mode === next) {
+      const { recordsRequestTime: _recordsRequestTime, ...update } = conversation;
+      return update;
+    }
+    const requestedTime = conversation.recordsRequestTime ? ", staff_requested_at = CASE WHEN $3 = 'requested' THEN now() ELSE NULL END" : '';
     const { rows: [changed] } = await client.query<WorkspaceModeUpdate>(
-      `UPDATE workspace_conversation SET mode = $3, revision = revision + 1, updated_at = now()
-       WHERE workspace_id = $1 AND id = $2 RETURNING ${conversationColumns}`,
+      `UPDATE workspace_conversation SET mode = $3, revision = revision + 1, updated_at = now()${requestedTime}
+       WHERE workspace_id = $1 AND id = $2 RETURNING ${conversationColumns},
+       ${conversation.recordsRequestTime ? 'staff_requested_at' : 'NULL::timestamptz'} AS "requestedAt"`,
       [ownerId, id, next],
     );
     if (next === 'human') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'handoff')", [ownerId]);

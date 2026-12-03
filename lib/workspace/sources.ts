@@ -43,6 +43,13 @@ export async function listWorkspaceSources(workspaceId: string) {
   return rows;
 }
 
+export async function listWorkspaceWebsiteSources(workspaceId: string) {
+  const { rows } = await workspacePool().query<Pick<WorkspaceSource, 'id' | 'inherited' | 'website'>>(
+    `SELECT id, inherited, ${website} AS website FROM workspace_source s WHERE workspace_id = $1`, [workspaceId],
+  );
+  return rows;
+}
+
 function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }
@@ -136,15 +143,26 @@ export async function indexWorkspaceSource(workspaceId: string, sourceId: string
         [workspaceId],
       );
       if (!owner.rowCount) return;
-      for (let index = 0; index < rows.length; index += 100) {
-        await vector.upsert(rows.slice(index, index + 100).map(({ id, excerpt, institution }) => ({
+      const readExistingRows = async () => {
+        const result = await client.query<{ id: string }>(
+          'SELECT id FROM workspace_source_row WHERE workspace_id = $1 AND source_id = $2 AND id = ANY($3::uuid[])',
+          [workspaceId, sourceId, rows.map(row => row.id)],
+        );
+        return new Set(result.rows.map(row => row.id));
+      };
+      const existing = await readExistingRows();
+      const entries = rows.filter(row => existing.has(row.id));
+      if (!entries.length) return;
+      for (let index = 0; index < entries.length; index += 100) {
+        await vector.upsert(entries.slice(index, index + 100).map(({ id, excerpt, institution }) => ({
           id, data: excerpt.slice(0, 800),
           metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
         })));
       }
-      // A concurrent source removal can still commit during indexing.
-      const exists = await client.query('SELECT 1 FROM workspace_source WHERE workspace_id = $1 AND id = $2', [workspaceId, sourceId]);
-      if (!exists.rowCount) await vector.delete({ filter: `sourceId = '${sourceId}'` });
+      // Removal or a website refresh can replace these rows during indexing.
+      const remaining = await readExistingRows();
+      const retired = entries.filter(row => !remaining.has(row.id)).map(row => row.id);
+      if (retired.length) await vector.delete(retired);
     });
   } catch {
     // The stored rows remain searchable when the embedding service is unavailable.

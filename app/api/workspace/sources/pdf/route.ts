@@ -1,8 +1,9 @@
+import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { WORKSPACE_MAX_PDF_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, workspaceBody, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
 import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
@@ -43,8 +44,10 @@ export async function POST(request: NextRequest) {
         await lockActiveWorkspace(client, ownerId);
         return saveWorkspaceUpload(client, ownerId, filename, sheets);
       });
-      await Promise.all([publishWorkspace(ownerId, { kind: 'sources' }), indexWorkspaceSource(ownerId, source.id, rows)]);
-      return workspaceJson({ ...source, pageCount }, 201);
+      const saved = { ...source, pageCount };
+      waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source: saved, origin: workspaceEventOrigin(request) }),
+        indexWorkspaceSource(ownerId, source.id, rows)]));
+      return workspaceJson(saved, 201);
     } finally {
       await releasePdfImport(ownerId, operation).catch(() => {});
     }

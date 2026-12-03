@@ -28,10 +28,11 @@ export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRost
   };
 }
 
-export async function listWorkspaceConversations(ownerId: string, studentId?: string) {
+export async function listWorkspaceConversations(ownerId: string, studentId?: string, { staffOnly = false, id }: { staffOnly?: boolean; id?: string } = {}) {
   const { rows } = await workspacePool().query<WorkspaceConversation>(
       `SELECT c.id, c.title, c.mode, c.revision, c.updated_at AS "updatedAt",
         to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
+        (to_jsonb(c)->>'staff_requested_at')::timestamptz AS "requestedAt",
         history."messageCount", history."hasStudentMessage",
         (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
        FROM workspace_conversation c
@@ -40,10 +41,13 @@ export async function listWorkspaceConversations(ownerId: string, studentId?: st
          FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id
        ) history
        WHERE c.workspace_id = $1 AND ($2::text IS NULL OR ${conversationStudentId} = $2)
+         AND (NOT $3 OR history."hasStudentMessage" OR c.mode IN ('requested', 'human'))
+         AND ($4::uuid IS NULL OR c.id = $4)
        ORDER BY c.updated_at DESC, c.id`,
-    [ownerId, studentId ?? null],
+    [ownerId, studentId ?? null, staffOnly, id ?? null],
   );
-  return rows.map(conversation => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString() }));
+  return rows.map(conversation => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString(),
+    requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null }));
 }
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {

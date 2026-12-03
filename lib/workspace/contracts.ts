@@ -12,13 +12,13 @@ export const WORKSPACE_MAX_STUDENTS = 3;
 export const WORKSPACE_MAX_CONVERSATIONS = 40;
 export const PRIMARY_STUDENT_ID = 'primary';
 
-export type WorkspaceConversation = { id: string; studentId: string; title: string; mode: SessionMode; updatedAt: string; revision?: number; messageCount?: number; hasStudentMessage: boolean; preview?: string | null; geminiModel?: ModelId | null };
+export type WorkspaceConversation = { id: string; studentId: string; title: string; mode: SessionMode; updatedAt: string; requestedAt?: string | null; revision?: number; messageCount?: number; hasStudentMessage: boolean; preview?: string | null; geminiModel?: ModelId | null };
 export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceConversation, 'mode' | 'hasStudentMessage'>) {
   return hasStudentMessage || mode === 'requested' || mode === 'human';
 }
 
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary'; replyPendingUntil?: string; replyRevision?: number; replyError?: string };
-export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt'>;
+export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt' | 'requestedAt'>;
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };
 
@@ -47,6 +47,7 @@ export type WorkspaceThread = { conversation: WorkspaceConversation; messages: W
 
 export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'>;
 export type WorkspaceLifetimeData = WorkspaceData['lifetime'];
+export type WorkspaceModelState = { preferred: ModelId | null; platform: ModelId };
 export type StudentWorkspaceSeed = {
   workspaceKey: string;
   roster: WorkspaceRoster;
@@ -63,7 +64,10 @@ export type WorkspaceConversationUpdate = WorkspaceModeUpdate & {
 export type WorkspaceEvent =
   | { kind: 'thread'; id: string; origin?: string }
   | { kind: 'conversation'; conversation: WorkspaceConversation; origin?: string }
-  | { kind: 'metadata'; conversation: WorkspaceConversationUpdate; origin?: string }
-  | { kind: 'roster'; removedStudentId?: string; origin?: string }
-  | { kind: 'sources' | 'ended'; origin?: string }
+  | { kind: 'metadata'; conversation: WorkspaceConversationUpdate; modeChanged?: boolean; origin?: string }
+  | { kind: 'roster'; removedStudentId?: string; student?: WorkspaceStudent; origin?: string }
+  | { kind: 'organization'; displayName: string; origin?: string }
+  | { kind: 'model'; state: WorkspaceModelState; origin?: string }
+  | { kind: 'sources'; sourceId?: string; source?: WorkspaceSource; enabled?: boolean; removed?: boolean; origin?: string }
+  | { kind: 'ended'; origin?: string }
   | { kind: 'lifetime'; lifetime: WorkspaceLifetimeData; origin?: string };

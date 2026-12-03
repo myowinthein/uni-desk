@@ -1,0 +1,35 @@
+import { expect, it, vi } from 'vitest';
+import { indexWorkspaceSource } from '@/lib/workspace/sources';
+
+const storage = vi.hoisted(() => ({
+  query: vi.fn(), upsert: vi.fn(), remove: vi.fn(),
+}));
+
+vi.mock('@/lib/workspace/db', () => ({
+  workspaceTransaction: async (work: (client: { query: typeof storage.query }) => unknown) => work({ query: storage.query }),
+}));
+vi.mock('@/lib/workspace/vector-index.mjs', () => ({
+  workspaceVectorIndex: () => ({ namespace: () => ({ upsert: storage.upsert, delete: storage.remove }) }),
+  workspaceVectorNamespace: (id: string) => id,
+}));
+
+it('removes only vectors from the old website import if its rows are replaced while indexing', async () => {
+  const retired = '33a98327-8c88-43bb-8d06-8c0669868d07';
+  const alreadyRemoved = 'e7dd7d8e-20c1-4cd6-abdf-dda4097d0838';
+  const replacement = '4cda4f14-0f83-47f1-b442-78d9e4cbfd8a';
+  const indexed = new Set([replacement]);
+  storage.query.mockResolvedValueOnce({ rowCount: 1 })
+    .mockResolvedValueOnce({ rows: [{ id: retired }] })
+    .mockResolvedValueOnce({ rows: [] });
+  storage.upsert.mockImplementation(async (rows: { id: string }[]) => rows.forEach(row => indexed.add(row.id)));
+  storage.remove.mockImplementation(async (ids: string[]) => ids.forEach(id => indexed.delete(id)));
+
+  await indexWorkspaceSource('workspace', 'source', [
+    { id: retired, excerpt: 'Old admission deadline', institution: 'Sample University' },
+    { id: alreadyRemoved, excerpt: 'Earlier admission deadline', institution: 'Sample University' },
+  ]);
+
+  expect(storage.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: retired })]);
+  expect(storage.remove).toHaveBeenCalledWith([retired]);
+  expect([...indexed]).toEqual([replacement]);
+});

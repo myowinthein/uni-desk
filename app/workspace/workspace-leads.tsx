@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { downloadCsv } from '@/lib/csv-export';
-import { PRIMARY_STUDENT_ID, type WorkspaceData, type WorkspaceStudent } from '@/lib/workspace/contracts';
-import { workspaceApi } from './client-api';
+import { PRIMARY_STUDENT_ID, type WorkspaceEvent, type WorkspaceRoster, type WorkspaceStudent } from '@/lib/workspace/contracts';
+import { workspaceApi, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceStudentForm } from './workspace-student-profile';
 
-export function WorkspaceLeads({ students, studentLimit, workspaceId, assistToken, readOnly, onSave }: {
-  students: WorkspaceStudent[]; studentLimit: number; workspaceId?: string; assistToken?: string;
-  readOnly: boolean; onSave: (data: WorkspaceData) => void;
+export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChange, onReload }: {
+  students: WorkspaceStudent[]; studentLimit: number; scope: WorkspaceRequestScope;
+  readOnly: boolean; onChange: (change: WorkspaceEvent) => void; onReload: () => Promise<void>;
 }) {
   const showToast = useToast();
   const [search, setSearch] = useState('');
@@ -50,15 +50,17 @@ export function WorkspaceLeads({ students, studentLimit, workspaceId, assistToke
     setRemoving(true);
     setRemoveError('');
     try {
-      const latest = await workspaceApi<WorkspaceData>(`/students?student=${encodeURIComponent(student.id)}`, {
-        workspaceId, assistToken, method: 'DELETE',
+      const latest = await workspaceApi<{ removedStudentId: string }>(`/students?student=${encodeURIComponent(student.id)}&response=staff`, {
+        ...scope, method: 'DELETE',
       });
-      onSave(latest);
+      onChange({ kind: 'roster', removedStudentId: latest.removedStudentId });
       showToast('Student removed.');
     } catch (failure) {
       // A response can fail after deletion. Reconcile the list before allowing a retry.
-      const latest = await workspaceApi<WorkspaceData>('', { workspaceId }).catch(() => null);
-      if (latest) onSave(latest);
+      const latest = await workspaceApi<WorkspaceRoster>('/staff-view?resource=panel&view=students', scope).catch(() => null);
+      if (latest && !latest.students.some(({ id }) => id === student.id)) {
+        onChange({ kind: 'roster', removedStudentId: student.id });
+      } else await onReload().catch(() => {});
       if (latest && !latest.students.some(({ id }) => id === student.id)) showToast('Student removed.');
       else setRemoveError(failure instanceof Error ? failure.message : 'Could not confirm student removal.');
     } finally {
@@ -87,13 +89,13 @@ export function WorkspaceLeads({ students, studentLimit, workspaceId, assistToke
         <WorkspaceStudentForm key={editing === 'new' ? editing : editing.id} student={editing === 'new' ? undefined : editing}
           submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={closeEditor} onSave={async (details) => {
             const creating = editing === 'new';
-            const next = await workspaceApi<WorkspaceData>('/students', {
-              workspaceId, assistToken, method: creating ? 'POST' : 'PUT',
-              body: creating ? details : { ...details, studentId: editing.id },
+            const next = await workspaceApi<{ student: WorkspaceStudent }>('/students', {
+              ...scope, method: creating ? 'POST' : 'PUT',
+              body: { ...details, response: 'staff', ...(!creating && { studentId: editing.id }) },
             });
-            onSave(next);
+            onChange({ kind: 'roster', student: next.student });
             closeEditor();
-            if (creating && next.students.length >= next.studentLimit) sectionHeading.current?.focus();
+            if (creating && students.length + 1 >= studentLimit) sectionHeading.current?.focus();
             showToast(creating ? 'Student added.' : 'Student updated.');
           }} />
       </section>}

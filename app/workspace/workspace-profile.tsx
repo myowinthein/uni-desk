@@ -7,13 +7,12 @@ import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { profileNameError } from '@/lib/profile-fields';
 import { workspaceApi } from './client-api';
-import type { WorkspaceData } from '@/lib/workspace/contracts';
 
-export function WorkspaceProfile({ profile, onSave }: {
-  profile: WorkspaceData['profile']; onSave: (data: WorkspaceData) => void;
+export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
+  displayName: string | null; workspaceKey: string; onSave: (displayName: string) => void;
 }) {
   const showToast = useToast();
-  const [name, setName] = useState(profile.displayName ?? '');
+  const [name, setName] = useState(displayName ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const validation = useFieldValidation({ name: profileNameError(name, 'Enter an organization name.') });
@@ -24,8 +23,8 @@ export function WorkspaceProfile({ profile, onSave }: {
     if (saving || !validation.validateForm(event.currentTarget)) return;
     setSaving(true);
     try {
-      const data = await workspaceApi<WorkspaceData>('/profile', { method: 'PUT', body: { displayName: name } });
-      onSave(data);
+      const data = await workspaceApi<{ displayName: string }>('/profile', { workspaceKey, method: 'PUT', body: { displayName: name, response: 'staff' } });
+      onSave(data.displayName);
       showToast('Organization profile saved.');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your profile.');
@@ -48,7 +47,7 @@ export function WorkspaceProfile({ profile, onSave }: {
           <FieldError {...validation.fieldError('name')} />
         </div>
         <PendingButton type="submit" className="desk-primary" pending={saving} pendingLabel="Saving…">
-          {profile.displayName ? 'Save profile' : 'Open Education Workspace'}
+          {displayName ? 'Save profile' : 'Open Education Workspace'}
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}
       </form>

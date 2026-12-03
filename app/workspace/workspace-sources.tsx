@@ -13,18 +13,26 @@ import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImpo
 import { formatDate } from '@/lib/format';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
-  WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceSheet, type WorkspaceSource,
+  WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
 } from '@/lib/workspace/contracts';
 import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
-import { workspaceApi, workspaceUrl } from './client-api';
+import { workspaceApi, workspaceUrl, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
-function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSource; workspaceId?: string; onClose: () => void }) {
+function previewKey(source: WorkspaceSource) {
+  return `${source.id}:${source.website?.fetchedAt ?? ''}`;
+}
+
+function SourcePreview({ source, scope, previews, onClose }: {
+  source: WorkspaceSource; scope: WorkspaceRequestScope; previews: Map<string, WorkspaceSheet[]>; onClose: () => void;
+}) {
+  const { workspaceKey, workspaceId } = scope;
+  const key = previewKey(source);
   const pdf = !source.website && isWorkspacePdf(source.filename);
-  const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(null);
+  const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(() => previews.get(key) ?? null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState(0);
@@ -35,13 +43,19 @@ function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSour
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
   useEffect(() => {
+    if (previews.has(key)) return;
     const controller = new AbortController();
     setError('');
-    workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${source.id}`, { workspaceId, signal: controller.signal })
-      .then(({ sheets }) => setSheets(sheets))
+    workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${source.id}`, { workspaceKey, workspaceId, signal: controller.signal })
+      .then(({ sheets }) => {
+        if (controller.signal.aborted) return;
+        if (previews.size >= 2) previews.delete(previews.keys().next().value!);
+        previews.set(key, sheets);
+        setSheets(sheets);
+      })
       .catch(() => { if (!controller.signal.aborted) setError('Could not load the source preview.'); });
     return () => controller.abort();
-  }, [source.id, attempt, workspaceId]);
+  }, [source.id, key, attempt, previews, workspaceId, workspaceKey]);
 
   return (
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
@@ -131,8 +145,9 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   );
 }
 
-export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, readOnly = false, pdfUploadsEnabled = false, websiteImportsEnabled = false }: {
-  sources: WorkspaceSource[]; onUpdate: () => Promise<void>; workspaceId?: string; assistToken?: string;
+export function WorkspaceSources({ sources, onUpdate, onChange, previews, workspaceId, workspaceKey, assistToken, readOnly = false, pdfUploadsEnabled = false, websiteImportsEnabled = false }: {
+  sources: WorkspaceSource[]; onUpdate: () => Promise<void>; onChange: (change: WorkspaceEvent) => void;
+  previews: Map<string, WorkspaceSheet[]>; workspaceId?: string; workspaceKey?: string; assistToken?: string;
   readOnly?: boolean; pdfUploadsEnabled?: boolean; websiteImportsEnabled?: boolean;
 }) {
   const [search, setSearch] = useState('');
@@ -158,11 +173,20 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const fileInput = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLButtonElement>(null);
 
+  const scope = { workspaceKey, workspaceId, assistToken };
+  const previewSource = sources.find(source => source.id === preview?.id);
+
+  useEffect(() => {
+    const keys = new Set(sources.map(previewKey));
+    for (const key of previews.keys()) if (!keys.has(key)) previews.delete(key);
+    if (preview && !previewSource) setPreview(null);
+  }, [preview, previewSource, previews, sources]);
+
   async function saveSource(filename: string, csv: string, assignedInstitution?: string) {
-    await workspaceApi('/sources', {
-      workspaceId, assistToken, method: 'POST', body: { filename, csv, institution: assignedInstitution },
+    const source = await workspaceApi<WorkspaceSource>('/sources', {
+      ...scope, method: 'POST', body: { filename, csv, institution: assignedInstitution },
     });
-    await onUpdate();
+    onChange({ kind: 'sources', source });
     showToast(`${filename} is ready to use.`);
   }
 
@@ -190,18 +214,18 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     try {
       if (pdf) {
         const encoded = await readFileBase64(file);
-        await workspaceApi('/sources/pdf', {
-          workspaceId, assistToken, method: 'POST', body: { filename: file.name, file: encoded, institution },
+        const source = await workspaceApi<WorkspaceSource>('/sources/pdf', {
+          ...scope, method: 'POST', body: { filename: file.name, file: encoded, institution },
         });
-        await onUpdate();
+        onChange({ kind: 'sources', source });
         showToast(`${file.name} is ready to use.`);
       } else {
         if (llamaSpreadsheet) {
-          await workspaceApi('/sources', {
-            workspaceId, assistToken, method: 'POST',
+          const source = await workspaceApi<WorkspaceSource>('/sources', {
+            ...scope, method: 'POST',
             body: { filename: file.name, file: await readFileBase64(file), parser: 'llamaparse', institution },
           });
-          await onUpdate();
+          onChange({ kind: 'sources', source });
           showToast(`${file.name} is ready to use.`);
         } else {
           let csv;
@@ -219,7 +243,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
       setInstitution('');
       validation.reset();
     } catch (error) {
-      await onUpdate();
+      await onUpdate().catch(() => {});
       const message = error instanceof Error ? error.message : 'Could not upload the file.';
       setError(pdf ? `PDF import failed. ${message}` : message);
     } finally {
@@ -233,8 +257,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     setUpdatingId(source.id);
     setError('');
     try {
-      await workspaceApi(`/sources/${source.id}`, { workspaceId, assistToken, method: 'PATCH', body: { enabled } });
-      await onUpdate();
+      await workspaceApi(`/sources/${source.id}`, { ...scope, method: 'PATCH', body: { enabled } });
+      onChange({ kind: 'sources', sourceId: source.id, enabled });
       showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
     } catch {
       setError('Could not confirm the source setting. Try again.');
@@ -248,11 +272,11 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
     setPending('remove');
     setError('');
     try {
-      await workspaceApi(`/sources/${source.id}`, { workspaceId, assistToken, method: 'DELETE' });
-      await onUpdate();
+      await workspaceApi(`/sources/${source.id}`, { ...scope, method: 'DELETE' });
+      onChange({ kind: 'sources', sourceId: source.id, removed: true });
       showToast(`Removed ${source.filename}.`);
     } catch {
-      await onUpdate();
+      await onUpdate().catch(() => {});
       setError('Could not confirm removal. Check the source list before trying again.');
     } finally {
       setRemove(null);
@@ -358,8 +382,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
           The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release</a>. Figures represent different reporting periods and populations.
         </p>}
       </section>
-      {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}
-      {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} assistToken={assistToken}
+      {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
+      {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
         refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}
         onSaved={async count => { await onUpdate(); showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`); }} />}
     </WorkspacePage>

@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import { approvedWebsiteHosts, approvedWebsiteUrl, readWebsitePage, requestFirecrawl, requireWebsiteUrl, websiteDigest, websitePathPattern, websiteScrapeOptions, websiteSheets, withinWebsiteScope, type FirecrawlDocument } from './firecrawl';
 import { listPlatformSources } from './source-catalog';
@@ -6,15 +7,15 @@ import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsit
 import { WEBSITE_LIMIT, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
 import { WORKSPACE_MAX_SOURCES } from './workspace/contracts';
-import { publishWorkspace } from './workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
 import { lockActiveWorkspace } from './workspace/source-upload';
-import { indexWorkspaceSource, listWorkspaceSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite } from './workspace/sources';
+import { indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite } from './workspace/sources';
 import type { NextRequest } from 'next/server';
 
 async function sources(scope: ImportScope) {
-  return scope ? listWorkspaceSources(scope.ownerId) : listPlatformSources();
+  return scope ? listWorkspaceWebsiteSources(scope.ownerId) : listPlatformSources();
 }
 
 async function verifyWorkspace(scope: ImportScope) {
@@ -188,7 +189,7 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   return { ...draft, provider: undefined, status: 'review', pages: [...pages.values()], failedUrls, failed: Math.max(failedUrls.length, expected - pages.size) };
 }
 
-async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDraft) {
+async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDraft, origin?: string) {
   const website: WebsiteSource = {
     url: page.url, title: page.title, fetchedAt: page.fetchedAt, digest: websiteDigest(page),
     ...(draft.institution ? { institution: draft.institution } : {}),
@@ -214,9 +215,11 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
     await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'upload')", [scope.ownerId]);
     return saved;
   });
-  await retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired);
-  await indexWorkspaceSource(scope.ownerId, saved.id, saved.rows);
-  await publishWorkspace(scope.ownerId, { kind: 'sources' });
+  waitUntil(Promise.all([
+    retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired)
+      .then(() => indexWorkspaceSource(scope.ownerId, saved.id, saved.rows)),
+    publishWorkspace(scope.ownerId, { kind: 'sources', sourceId: saved.id, origin }),
+  ]));
 }
 
 export async function websiteImportAction(request: NextRequest, scope: ImportScope) {
@@ -232,7 +235,9 @@ export async function websiteImportAction(request: NextRequest, scope: ImportSco
     } else {
       if (!current || body.id !== current.id) throw new WorkspaceError('This import preview has expired. Start a new import.', 409);
       if (body.action === 'poll') {
-        if (current.status === 'running') await persistDraft(scope, await pollWebsiteImport(current));
+        const next = current.status === 'running' ? await pollWebsiteImport(current) : current;
+        if (next !== current) await persistDraft(scope, next);
+        if (body.response === 'progress') return workspaceJson({ draft: visibleDraft(next) });
       } else if (body.action === 'discard') {
         await discardWebsiteDraft(scope);
       } else if (body.action === 'save') {
@@ -244,7 +249,7 @@ export async function websiteImportAction(request: NextRequest, scope: ImportSco
         const saved = new Set(current.savedUrls);
         for (const page of selected) {
           if (saved.has(page.url)) continue;
-          await storePage(scope, page, current);
+          await storePage(scope, page, current, workspaceEventOrigin(request));
           saved.add(page.url);
           current.savedUrls = [...saved];
           await persistDraft(scope, current);

@@ -11,13 +11,13 @@ export async function PUT(request: NextRequest) {
     if (body && 'studentName' in body) {
       const details = readWorkspaceStudentDetails(body.studentName, body.program);
       const student = await saveWorkspaceStudent(ownerId, details, readWorkspaceStudentId(body.studentId));
-      await publishWorkspace(ownerId, { kind: 'roster', origin: workspaceEventOrigin(request) });
+      await publishWorkspace(ownerId, { kind: 'roster', student, origin: workspaceEventOrigin(request) });
       return workspaceJson(body.response === 'student' ? { student } : await getWorkspaceData(ownerId, email));
     }
     const name = typeof body?.displayName === 'string' ? body.displayName.trim() : '';
     if (profileNameError(name)) throw new WorkspaceError('Enter a display name up to 80 characters.', 400);
     await saveWorkspaceProfile(ownerId, name);
-    await publishWorkspace(ownerId, { kind: 'roster' });
-    return workspaceJson(await getWorkspaceData(ownerId, email));
+    await publishWorkspace(ownerId, { kind: 'organization', displayName: name, origin: workspaceEventOrigin(request) });
+    return workspaceJson(body?.response === 'staff' ? { displayName: name } : await getWorkspaceData(ownerId, email));
   });
 }

@@ -11,11 +11,15 @@ import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMo
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
+import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
+
 type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; hosts: string[]; savedUrls: string[]; slots: number | null };
 
 type Props = {
   endpoint: string;
   assistToken?: string;
+  workspaceKey?: string;
+  workspaceId?: string;
   refresh?: { id: string; url: string };
   onClose: () => void;
   onSaved: (count: number) => Promise<unknown>;
@@ -35,7 +39,7 @@ export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   </div>;
 }
 
-export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSaved }: Props) {
+export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [state, setState] = useState<ImportState>();
@@ -79,14 +83,15 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
       method: body ? 'POST' : 'GET', cache: 'no-store', signal,
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
-        ...(assistToken ? { 'x-uni-desk-assist': assistToken } : {}),
+        ...workspaceRequestHeaders({ assistToken, workspaceKey, workspaceId }),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const data = await response.json().catch(() => null);
+    if (response.status === 401 && workspaceKey) window.dispatchEvent(new CustomEvent(workspaceInvalidatedEvent, { detail: workspaceKey }));
     if (!response.ok || !data) throw new Error(data?.error ?? 'Could not complete the website import. Try again.');
     return data;
-  }, [endpoint, assistToken]);
+  }, [endpoint, assistToken, workspaceKey, workspaceId]);
 
   useEffect(() => { dialog.current?.showModal(); }, []);
 
@@ -112,19 +117,39 @@ export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSav
   useEffect(() => {
     if (!jobId) return;
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let polling = false;
+    function schedule(delay: number) {
+      if (controller.signal.aborted || document.hidden || timer || polling) return;
+      timer = setTimeout(() => { timer = undefined; void poll(); }, delay);
+    }
     async function poll() {
+      if (document.hidden) return;
+      polling = true;
+      let running = false;
       try {
-        const result = await send({ action: 'poll', id: jobId }, controller.signal);
+        const result = await send({ action: 'poll', id: jobId, response: 'progress' }, controller.signal);
         if (controller.signal.aborted) return;
-        setState(result);
-        if (result.draft?.status === 'running') timer = setTimeout(poll, 3500);
+        setState(current => current ? { ...current, draft: result.draft } : current);
+        running = result.draft?.status === 'running';
       } catch (error) {
         if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not check import progress.');
+      } finally {
+        polling = false;
+        if (running) schedule(3500);
       }
     }
-    timer = setTimeout(poll, 2200);
-    return () => { controller.abort(); clearTimeout(timer); };
+    const onVisible = () => {
+      if (!document.hidden) schedule(0);
+      else { clearTimeout(timer); timer = undefined; }
+    };
+    schedule(2200);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [jobId, send, pollAgain]);
 
   async function run(kind: 'start' | 'discard', body: unknown) {

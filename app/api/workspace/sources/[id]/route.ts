@@ -1,8 +1,9 @@
+import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { UUID_RE } from '@/lib/guest-auth';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { workspacePool } from '@/lib/workspace/db';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, workspaceBody, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
 import { removeWorkspaceVectors } from '@/lib/workspace/sources';
 
@@ -34,7 +35,7 @@ export async function PATCH(request: NextRequest, params: Params) {
       [ownerId, sourceId(params), body.enabled],
     );
     if (!changed.rowCount) throw new WorkspaceError('Source not found.', 404);
-    await publishWorkspace(ownerId, { kind: 'sources' });
+    waitUntil(publishWorkspace(ownerId, { kind: 'sources', sourceId: sourceId(params), enabled: body.enabled, origin: workspaceEventOrigin(request) }));
     return workspaceJson({ enabled: body.enabled });
   });
 }
@@ -44,8 +45,8 @@ export async function DELETE(request: NextRequest, params: Params) {
     const id = sourceId(params);
     const removed = await workspacePool().query('DELETE FROM workspace_source WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
     if (!removed.rowCount) throw new WorkspaceError('Source not found.', 404);
-    await publishWorkspace(ownerId, { kind: 'sources' });
-    await removeWorkspaceVectors(ownerId, id);
+    waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', sourceId: id, removed: true, origin: workspaceEventOrigin(request) }),
+      removeWorkspaceVectors(ownerId, id)]));
     return workspaceJson({ removed: true });
   });
 }

@@ -1,7 +1,8 @@
+import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
-import { publishWorkspace } from '@/lib/workspace/events';
+import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 import { checkWorkspaceSourceSlot, lockActiveWorkspace, saveWorkspaceUpload } from '@/lib/workspace/source-upload';
 import { indexWorkspaceSource } from '@/lib/workspace/sources';
@@ -46,11 +47,11 @@ export async function POST(request: NextRequest) {
     catch (error) { throw new WorkspaceError(error instanceof Error ? error.message : 'Could not label the spreadsheet.', 400); }
 
     const { source, rows } = await workspaceTransaction(async client => {
-      if (body?.parser === 'llamaparse') await lockActiveWorkspace(client, ownerId);
+      await lockActiveWorkspace(client, ownerId);
       return saveWorkspaceUpload(client, ownerId, filename, sheets);
     });
-    await publishWorkspace(ownerId, { kind: 'sources' });
-    await indexWorkspaceSource(ownerId, source.id, rows);
+    waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source, origin: workspaceEventOrigin(request) }),
+      indexWorkspaceSource(ownerId, source.id, rows)]));
     return workspaceJson(source, 201);
   });
 }

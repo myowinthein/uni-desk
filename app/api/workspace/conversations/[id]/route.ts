@@ -148,7 +148,7 @@ export async function POST(request: NextRequest, params: Params) {
 
     if (action === 'end' || action === 'resume') {
       const conversation = await setWorkspaceEnded(ownerId, id, action === 'end');
-      await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
+      await publishWorkspace(ownerId, { kind: 'metadata', conversation, modeChanged: true, origin });
       return workspaceJson({ conversation });
     }
 
@@ -168,7 +168,7 @@ export async function POST(request: NextRequest, params: Params) {
 
     if (action === 'request' || action === 'join' || action === 'leave') {
       const conversation = await changeWorkspaceMode(ownerId, id, action);
-      await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
+      await publishWorkspace(ownerId, { kind: 'metadata', conversation, modeChanged: true, origin });
       return workspaceJson(metadataOnly ? { conversation } : await getWorkspaceThread(ownerId, id));
     }
 

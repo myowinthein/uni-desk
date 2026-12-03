@@ -65,7 +65,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     setError('');
     close();
     try {
-      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH', studentWorkspaceKey });
+      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH', workspaceKey, studentWorkspaceKey });
       onUpdate(next);
       if (workspaceKey) announceWorkspaceLifecycle({ kind: 'extended', workspaceKey, lifetime: next });
       showToast('Workspace extended.');
@@ -93,7 +93,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     setBusy('end');
     setEndError('');
     try {
-      await workspaceApi('/temporary', { method: 'DELETE', studentWorkspaceKey });
+      await workspaceApi('/temporary', { method: 'DELETE', workspaceKey, studentWorkspaceKey });
       onEnded?.();
       if (workspaceKey) {
         clearStudentSnapshot(workspaceKey);

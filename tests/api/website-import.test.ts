@@ -17,7 +17,7 @@ vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
 vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: activeWorkspace }));
 vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({}) }));
 vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ maxExpiresAt: new Date(Date.now() + 60_000) }) }));
-vi.mock('@/lib/workspace/sources', () => ({ listWorkspaceSources: () => [], saveWorkspaceWebsite: vi.fn() }));
+vi.mock('@/lib/workspace/sources', () => ({ listWorkspaceWebsiteSources: () => [], saveWorkspaceWebsite: vi.fn() }));
 vi.mock('@/lib/source-catalog', () => ({ listPlatformSources: async () => catalog.slice() }));
 vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store }));
 vi.mock('@/lib/website-import-state', () => ({
@@ -90,7 +90,8 @@ describe('website sources', () => {
     const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
     expect((await (await GET(request())).json()).draft).toMatchObject({ id: draft.id, status: 'running' });
     provider({ status: 'completed', completed: 1, total: 2, data: [page(), page(funding, 404)] });
-    const reviewed = await (await POST(request({ action: 'poll', id: draft.id }))).json();
+    const reviewed = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
+    expect(Object.keys(reviewed)).toEqual(['draft']);
     expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, pages: [expect.objectContaining({ url })] });
     expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
     expect(store.mock.calls[0][2].institution).toBe('University of Oxford');

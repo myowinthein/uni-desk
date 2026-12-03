@@ -3,7 +3,7 @@
 import { Suspense } from 'react';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useSearchParams } from 'next/navigation';
-import { WorkspacePortal } from '@/app/workspace/workspace-portal';
+import { WorkspaceStaff } from '@/app/workspace/staff/workspace-staff';
 import { UUID_RE } from '@/lib/uuid';
 import { WorkspaceSwitcher } from '../workspace-switcher';
 import Link from 'next/link';
@@ -17,7 +17,7 @@ function WorkspaceSupport() {
       <Link href="/admin">Back to platform dashboard</Link>
     </main>
   );
-  return <WorkspacePortal key={id} workspaceId={id} />;
+  return <WorkspaceStaff key={id} workspaceId={id} />;
 }
 
 
