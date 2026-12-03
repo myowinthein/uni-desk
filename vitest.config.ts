@@ -9,7 +9,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['**/*.test.ts', '**/*.spec.ts', '**/*.test.tsx', '**/*.spec.tsx'],
-    exclude: ['node_modules', '.next', 'scripts'],
+    exclude: ['node_modules', '.next', '.next-dev', 'scripts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
