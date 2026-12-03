@@ -8,7 +8,9 @@ import { checkGuestSession, getManagedGuestSession, sessionNotFound, UUID_RE } f
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { CONVERSATION_SUMMARY_PROMPT } from '@/lib/prompts';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
-import { conversationSummaryTranscript } from '@/lib/conversation-summary';
+import { conversationSummaryTranscript, SUMMARY_MODEL_TIMEOUT_MS } from '@/lib/conversation-summary';
+
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   if (!UUID_RE.test(params.id)) {
@@ -52,7 +54,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const model = genAI.getGenerativeModel({
       model: tryModel,
       systemInstruction: CONVERSATION_SUMMARY_PROMPT,
-    }, { timeout: 9_000 });
+    }, { timeout: SUMMARY_MODEL_TIMEOUT_MS });
     try {
       const result = await model.generateContent(transcript);
       const text = result.response.text().trim();

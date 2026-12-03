@@ -1,6 +1,6 @@
 import { platformGemini } from '@/lib/gemini-settings';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
-import { conversationSummaryTranscript } from '@/lib/conversation-summary';
+import { conversationSummaryTranscript, SUMMARY_MODEL_TIMEOUT_MS } from '@/lib/conversation-summary';
 import { isModel, getModelsToTry } from '@/app/chat/constants';
 import { suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { isEducationFollowUp, isEducationQuestion } from '@/lib/education-query';
@@ -111,7 +111,7 @@ export async function summarizeWorkspace(ownerId: string, messages: WorkspaceMes
     try {
       const result = await client.getGenerativeModel({
         model, systemInstruction: CONVERSATION_SUMMARY_PROMPT,
-      }, { timeout: 9_000 }).generateContent(transcript);
+      }, { timeout: SUMMARY_MODEL_TIMEOUT_MS }).generateContent(transcript);
       const text = result.response.text().trim();
       if (text) return text;
     } catch (error) {
