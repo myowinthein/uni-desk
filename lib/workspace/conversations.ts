@@ -14,6 +14,14 @@ const maxMessages = 160;
 
 const conversationColumns = 'id, title, mode, revision, updated_at AS "updatedAt"';
 
+export function workspaceOpeningTitleQuestion(title: string, messages: WorkspaceMessage[]) {
+  for (const message of messages) {
+    if (message.role !== 'guest') continue;
+    const provisionalTitle = educationChatTitle(message.text, WORKSPACE_CHAT_TITLE_LIMIT);
+    if (provisionalTitle) return title === provisionalTitle ? message.text : undefined;
+  }
+}
+
 export async function createWorkspaceConversation(ownerId: string, studentId = PRIMARY_STUDENT_ID) {
   return workspaceTransaction(async (client) => {
     const profile = await lockWorkspaceProfile(client, ownerId);
@@ -200,7 +208,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       [ownerId, id, titleSeed ?? conversation.title, revision],
     );
     if (role === 'guest') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'guest_message')", [ownerId]);
-    return generate ? { type: 'generate', revision, titleSeed } as const : { type: 'saved' } as const;
+    return generate ? { type: 'generate', revision } as const : { type: 'saved' } as const;
   });
 }
 
@@ -226,7 +234,7 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
   });
 }
 
-export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[], title?: string) {
+export async function saveWorkspaceAnswer(ownerId: string, id: string, revision: number, text: string, sources: AnswerSource[]) {
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== revision) return false;
@@ -236,10 +244,20 @@ export async function saveWorkspaceAnswer(ownerId: string, id: string, revision:
       [randomUUID(), ownerId, id, text, JSON.stringify(sources)],
     );
     await client.query(
-      `UPDATE workspace_conversation SET title = COALESCE($3, title), updated_at = GREATEST(updated_at, clock_timestamp())
+      `UPDATE workspace_conversation SET updated_at = GREATEST(updated_at, clock_timestamp())
        WHERE workspace_id = $1 AND id = $2`,
-      [ownerId, id, title ?? null],
+      [ownerId, id],
     );
     return true;
   });
+}
+
+export async function updateWorkspaceConversationTitle(ownerId: string, id: string, expectedTitle: string, title: string) {
+  const result = await workspacePool().query(
+    `UPDATE workspace_conversation SET title = $4,
+       updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
+     WHERE workspace_id = $1 AND id = $2 AND title = $3`,
+    [ownerId, id, expectedTitle, title],
+  );
+  return Boolean(result.rowCount);
 }

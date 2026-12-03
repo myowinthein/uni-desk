@@ -1,12 +1,12 @@
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
+import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { isModel } from '@/app/chat/constants';
-import { suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { UUID_RE } from '@/lib/guest-auth';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { messageTooLong } from '@/lib/message-limits';
-import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
-import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded } from '@/lib/workspace/conversations';
+import { generateWorkspaceAnswer, generateWorkspaceChatTitle, summarizeWorkspace } from '@/lib/workspace/answer';
+import { changeWorkspaceMode, getWorkspaceThread, reserveWorkspaceReplyRetry, saveWorkspaceAnswer, saveWorkspaceSummary, saveWorkspaceTurn, setWorkspaceConversationModel, setWorkspaceEnded, updateWorkspaceConversationTitle, workspaceOpeningTitleQuestion } from '@/lib/workspace/conversations';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
@@ -30,14 +30,21 @@ async function summarizeConversation(...parameters: Parameters<typeof summarizeW
   }
 }
 
-async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown, titleSeed?: string) {
+async function replyToSavedQuestion(ownerId: string, id: string, text: string, revision: number, preferred: unknown) {
   try {
     const { conversation, messages } = await getWorkspaceThread(ownerId, id);
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
     const model = isModel(preferred) ? preferred : conversation.geminiModel;
-    const answer = await generateWorkspaceAnswer(ownerId, text, messages, model, Boolean(titleSeed));
-    const title = titleSeed && 'title' in answer ? suggestedChatTitle(answer.title, WORKSPACE_CHAT_TITLE_LIMIT) : undefined;
-    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, title)) await publishWorkspace(ownerId);
+    const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
+    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources)) {
+      const question = workspaceOpeningTitleQuestion(conversation.title, messages);
+      if (question) {
+        waitUntil(generateWorkspaceChatTitle(ownerId, question, conversation.title, model).then(async title => {
+          if (title && await updateWorkspaceConversationTitle(ownerId, id, conversation.title, title)) await publishWorkspace(ownerId);
+        }).catch(() => console.warn('Could not update the workspace conversation title.')));
+      }
+      await publishWorkspace(ownerId);
+    }
   } catch (error) {
     const latest = await getWorkspaceThread(ownerId, id);
     if (latest.conversation.revision !== revision || latest.messages.findLast(message => message.kind !== 'summary')?.role === 'ai') {
@@ -133,7 +140,7 @@ export async function POST(request: NextRequest, params: Params) {
     const notifySaved = publishWorkspace(ownerId);
 
     if (turn.type === 'generate') {
-      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model, turn.titleSeed), notifySaved]);
+      const [response] = await Promise.all([replyToSavedQuestion(ownerId, id, text, turn.revision, body?.model), notifySaved]);
       return response;
     }
     const [thread] = await Promise.all([getWorkspaceThread(ownerId, id), notifySaved]);
