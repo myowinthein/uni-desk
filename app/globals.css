@@ -1202,6 +1202,8 @@ a:where(:hover) {
   line-height: 1.55;
 }
 
+.desk-message-thinking { color: var(--text-3); }
+
 .desk-message-row[data-role='guest'] .desk-message {
   border-color: var(--bubble);
   border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;

@@ -96,19 +96,9 @@ export const MessageList = memo(function MessageList({
         )}
 
         {pendingStatus === 'thinking' && (
-          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-            <div
-              style={{
-                maxWidth: 520,
-                padding: '10px 14px',
-                borderRadius: 10,
-                fontSize: 15,
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-4)',
-              }}
-            >
-              <div style={{ fontSize: 11, color: 'var(--text-4)', marginBottom: 4 }}>AI</div>
+          <div className="desk-message-row" data-role="ai" aria-hidden="true">
+            <div className="chat-message desk-message desk-message-thinking">
+              <ChatMessageIdentity role="ai" />
               Thinking…
             </div>
           </div>
