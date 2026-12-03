@@ -661,7 +661,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={student?.name}
         loading={(!data || !hasLoadedList) && !error} newChatDisabled={creating || !hasLoadedList}
         onNewChat={() => void newConversation()} onSwitchSession={switchConversation} />}
-      navigation={<DeskNavigation home="/"
+      navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[
           { href: studentHref, label: 'Chat', current: section === 'chats', onClick: navigateStudentSection },
           { href: href('profile', selected ?? (!hasLoadedList ? preferredChat : null)), label: 'Profile',
