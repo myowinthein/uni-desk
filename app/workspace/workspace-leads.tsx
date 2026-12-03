@@ -92,11 +92,11 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
       </div>
     }>
       {editing && !readOnly && <dialog ref={editor} className="workspace-dialog workspace-student-dialog"
-        aria-labelledby="workspace-student-editor" aria-describedby="workspace-student-instructions"
+        aria-labelledby="workspace-student-editor" aria-describedby={editing === 'new' ? undefined : 'workspace-student-instructions'}
         onCancel={event => { if (saveLock.current) event.preventDefault(); }} onClose={closeEditor}>
         <header>
           <h2 id="workspace-student-editor">{editing === 'new' ? 'New student' : 'Edit student'}</h2>
-          <p id="workspace-student-instructions">Use fictional details.</p>
+          {editing !== 'new' && <p id="workspace-student-instructions">Use fictional details.</p>}
         </header>
         <WorkspaceStudentForm key={editing === 'new' ? editing : editing.id} student={editing === 'new' ? undefined : editing}
           submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={dismissEditor} onSave={async (details) => {
