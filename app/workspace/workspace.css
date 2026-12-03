@@ -726,6 +726,9 @@
 
 .workspace-session { font-size: .8125rem; }
 .workspace-session .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
+.workspace-session[data-countdown-tone='warning'] { --countdown-color: var(--requested-text); }
+.workspace-session[data-countdown-tone='danger'] { --countdown-color: var(--danger); }
+.workspace-session[data-countdown-tone] :is(.workspace-countdown-icon, .workspace-countdown-time) { color: var(--countdown-color); }
 .workspace-countdown { font-variant-numeric: tabular-nums; }
 .workspace-countdown-icon { display: inline-grid; flex: none; place-items: center; width: 1rem; height: 1rem; }
 .workspace-countdown-label { position: relative; white-space: nowrap; }

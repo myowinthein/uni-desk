@@ -9,6 +9,8 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 
+const minuteMs = 60_000;
+
 export function WorkspaceLifetime({ lifetime, onUpdate }: {
   lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
 }) {
@@ -24,7 +26,10 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
   const [error, setError] = useState('');
   const [endError, setEndError] = useState('');
   const expires = Date.parse(lifetime.expiresAt);
-  const minutes = now === null ? null : Math.max(0, Math.ceil((expires - now) / 60000));
+  const timeLeftMs = now === null ? null : Math.max(0, expires - now);
+  const minutes = timeLeftMs === null ? null : Math.ceil(timeLeftMs / minuteMs);
+  const lessThanMinute = timeLeftMs !== null && timeLeftMs < minuteMs;
+  const countdownTone = minutes === null || minutes > 5 ? undefined : minutes <= 1 ? 'danger' : 'warning';
   const canExtend = expires < Date.parse(lifetime.maxExpiresAt);
 
   useEffect(() => {
@@ -88,16 +93,16 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
   const hours = Math.floor((minutes ?? 0) / 60);
   const extending = busy === 'extend';
   const remainingMinutes = (minutes ?? 0) % 60;
-  const timeLabel = minutes === null ? 'Temporary workspace' : minutes === 0 ? 'Less than 1 min left'
+  const timeLabel = minutes === null ? 'Temporary workspace' : lessThanMinute ? 'Less than 1 min left'
     : `${hours ? `${hours} hr ` : ''}${remainingMinutes} min left`;
-  const shortTimeLabel = minutes === null ? 'Time left' : minutes === 0 ? '<1m'
+  const shortTimeLabel = minutes === null ? 'Time left' : lessThanMinute ? '<1m'
     : `${hours ? `${hours}h ` : ''}${remainingMinutes}m`;
   const clock = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5h5" />
   </svg>;
 
   return (
-    <section className="workspace-session" aria-label="Temporary workspace">
+    <section className="workspace-session" aria-label="Temporary workspace" data-countdown-tone={extending ? undefined : countdownTone}>
       <DeskNavDisclosure className="workspace-countdown" contentKey={error} disabled={extending}
         accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${error ? ', extension failed' : ''}`}
         label={<>
@@ -124,9 +129,9 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         </>}
       </DeskNavDisclosure>
       <span className="sr-only" role="status">{extending && 'Extending workspace.'}</span>
-      {!extending && minutes !== null && minutes <= 10 && <span className="sr-only" role="status">
-        {canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your four-hour workspace limit is approaching.'}
-      </span>}
+      <span className="sr-only" role="status">
+        {countdownTone && (canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your workspace expires soon.')}
+      </span>
       <dialog ref={dialog} className="workspace-dialog workspace-end-dialog"
         aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
         onCancel={(event) => { if (lock.current) event.preventDefault(); }}>
