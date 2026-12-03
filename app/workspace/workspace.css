@@ -481,14 +481,6 @@
   color: var(--text-3);
 }
 
-.chat-sidebar-student {
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: .75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .workspace-inbox-empty {
   display: grid;
   flex: 1;
