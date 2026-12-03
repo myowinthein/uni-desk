@@ -544,6 +544,9 @@
   gap: 0.875rem;
 }
 
+.workspace-student-dialog .workspace-actions { align-items: stretch; }
+.workspace-student-dialog .workspace-actions > .workspace-button { min-height: 44px; }
+
 .workspace-end-option {
   display: flex;
   align-items: flex-start;
