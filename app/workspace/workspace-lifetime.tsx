@@ -131,7 +131,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate }: {
         aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
         onCancel={(event) => { if (lock.current) event.preventDefault(); }}>
         <h2 id="workspace-end-title">End this workspace?</h2>
-        <p id="workspace-end-description">This permanently deletes your uploaded sources, conversations, and profile.</p>
+        <p id="workspace-end-description">This permanently deletes the sources, conversations, and profiles saved in this workspace.</p>
         <label className="workspace-end-option">
           <input type="checkbox" checked={startAnother} disabled={busy !== null}
             onChange={(event) => setStartAnother(event.target.checked)} />
