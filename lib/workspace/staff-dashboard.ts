@@ -39,7 +39,8 @@ function readMessages(ownerId: string, trackModels: boolean) {
      ), reply_times AS (
        SELECT role, avg(greatest(seconds, 0)) AS "averageSeconds", count(*)::int AS samples FROM replies GROUP BY role
      ), models AS (
-       SELECT COALESCE(reply_model, 'unknown') AS model, count(*)::int AS count FROM messages WHERE role = 'ai' GROUP BY 1
+       SELECT reply_model AS model, count(*)::int AS count
+       FROM messages WHERE role = 'ai' AND reply_model IS NOT NULL GROUP BY reply_model
      ), totals AS (SELECT ${messageCounts} FROM messages)
      SELECT to_jsonb(totals) AS messages, now() AS "observedAt",
        COALESCE((SELECT jsonb_agg(t.* ORDER BY start) FROM timeline t), '[]') AS activity,

@@ -4,12 +4,14 @@ import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
 import { recordWorkspaceGeneration } from '@/lib/workspace/gemini-usage';
 import type { WorkspaceMessage } from '@/lib/workspace/contracts';
 
-const { searchRows, generate } = vi.hoisted(() => ({ searchRows: vi.fn(), generate: vi.fn() }));
+const { searchRows, generate, getModel, workspaceModel } = vi.hoisted(() => ({
+  searchRows: vi.fn(), generate: vi.fn(), getModel: vi.fn(), workspaceModel: vi.fn(),
+}));
 vi.mock('@/lib/workspace/sources', () => ({ searchWorkspaceRows: searchRows }));
-vi.mock('@/lib/workspace/model', () => ({ workspaceModel: async () => null }));
+vi.mock('@/lib/workspace/model', () => ({ workspaceModel }));
 vi.mock('@/lib/workspace/gemini-usage', () => ({ recordWorkspaceGeneration: vi.fn() }));
 vi.mock('@/lib/gemini-settings', () => ({
-  platformGemini: async () => ({ client: { getGenerativeModel: () => ({ generateContent: generate }) }, model: DEFAULT_MODEL }),
+  platformGemini: async () => ({ client: { getGenerativeModel: getModel }, model: DEFAULT_MODEL }),
 }));
 
 const owner = 'education-workspace';
@@ -22,6 +24,8 @@ const messages: WorkspaceMessage[] = [
 
 beforeEach(() => {
   vi.resetAllMocks();
+  getModel.mockReturnValue({ generateContent: generate });
+  workspaceModel.mockResolvedValue(null);
   searchRows.mockResolvedValue({
     institutions: ['Bristol University', 'York University'],
     omittedInstitutions: [],
@@ -52,6 +56,17 @@ it('keeps sourced figures and identifies the missing institution in a partial co
 
   expect(response.text).toBe('Bristol lists tuition at £9,000. [S1]\n\nI couldn’t verify York University tuition from these sources.');
   expect(response.sources).toMatchObject([{ id: 'S1', title: 'Bristol University · fees.csv · Row 2' }]);
+});
+
+it('attributes a reply using the workspace default to its configured Gemini model', async () => {
+  const configuredModel = MODELS[1];
+  workspaceModel.mockResolvedValue(configuredModel);
+  generate.mockResolvedValue({ response: { text: () => '{"status":"clarify","claims":[]}' } });
+
+  const answer = await generateWorkspaceAnswer(owner, question, messages, null);
+
+  expect(getModel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ model: configuredModel }), expect.anything());
+  expect(answer.replyModel).toBe(configuredModel);
 });
 
 it('attributes a fallback reply to the model that answered and tracks both attempts', async () => {

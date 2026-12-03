@@ -12,7 +12,6 @@ const modelLabels: Record<string, string> = {
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
   'gemini-3.8-flash': 'Gemini 3.8 Flash',
   local: 'Without Gemini',
-  unknown: 'Model not recorded',
 };
 const purposeLabels = { reply: 'Replies', title: 'Titles', summary: 'Summaries' };
 const countFormat = new Intl.NumberFormat();
@@ -86,9 +85,9 @@ function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
 function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
   const requests = gemini?.reduce((total, item) => total + item.requests, 0) ?? 0;
   const measured = gemini?.reduce((total, item) => total + item.measured, 0) ?? 0;
-  const usedModels = [...new Set([...MODELS, ...Object.keys(replyModels)])];
+  const usedModels = [...new Set([...MODELS, ...Object.keys(replyModels).filter(model => model !== 'unknown')])];
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-gemini">
-    <header><h2 id="dashboard-gemini">AI usage</h2><p>Replies are attributed to the model that answered. Request counts include retries.</p></header>
+    <header><h2 id="dashboard-gemini">AI usage</h2><p>Model totals cover replies with a recorded model. Request counts include retries.</p></header>
     <dl className="workspace-dashboard-reply-models" aria-label="AI replies by model">
       {usedModels.map(model => <div key={model}>
         <dt>{modelLabels[model] ?? model}</dt><dd>{count(replyModels[model] ?? 0)} {replyModels[model] === 1 ? 'reply' : 'replies'}</dd>
