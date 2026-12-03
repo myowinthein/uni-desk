@@ -6,7 +6,7 @@ import { ShowcaseFooterNav, ShowcaseNav } from './showcase-nav';
 import styles from './showcase.module.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://uni-desk-showcase.vercel.app'),
+  metadataBase: new URL('https://uni-desk.myowin.dev'),
 };
 
 const repository = 'https://github.com/myowinthein/uni-desk';

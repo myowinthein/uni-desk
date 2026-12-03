@@ -6,7 +6,7 @@ Uni Desk shows how Gemini, vector retrieval from uploaded spreadsheets, and web 
 
 The demo uses Next.js 14, React 18, and TypeScript. Upstash Redis stores conversations and supports live updates, and Upstash Vector provides retrieval.
 
-[Visit the Uni Desk showcase](https://uni-desk-showcase.vercel.app/).
+[Visit the Uni Desk showcase](https://uni-desk.myowin.dev/).
 
 ## Table of Contents
 
