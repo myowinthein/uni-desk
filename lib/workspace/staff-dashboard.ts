@@ -1,7 +1,7 @@
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { getWorkspaceRoster } from './data';
 import { workspacePool } from './db';
-import type { StaffDashboardData, StaffGeminiUsage, StaffSourceMetrics } from './staff-contracts';
+import type { StaffDashboardData, StaffGeminiUsage, StaffSourceMetrics, StaffStudentActivity } from './staff-contracts';
 import { conversationStudentId } from './students';
 import type { SessionMode } from '@/lib/types';
 
@@ -127,8 +127,8 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
   const names = new Map(roster.students.map(({ id, name }) => [id, name]));
   const studentName = (id: string) => names.get(id) ?? 'Unknown student';
   const conversations = { total: chats.length, active: 0, ended: 0, empty: 0, ai: 0, staff: 0, waiting: 0 };
-  const participants = new Set<string>();
-  const recent: StaffDashboardData['recent'] = [];
+  const latestByStudent = new Map<string, StaffStudentActivity>();
+  let conversationsWithStudentMessages = 0;
   for (const chat of chats) {
     if (chat.mode === 'ended') conversations.ended++;
     else if (chat.mode === 'ai' && !chat.lastActiveAt) conversations.empty++;
@@ -138,19 +138,21 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
       else if (chat.mode === 'human') conversations.staff++;
       else conversations.waiting++;
     }
-    if (chat.lastActiveAt) {
-      participants.add(chat.studentId);
-      recent.push({ id: chat.id, title: chat.title, studentId: chat.studentId, studentName: studentName(chat.studentId),
-        preview: chat.preview ?? '', lastActiveAt: chat.lastActiveAt.toISOString() });
-    }
+    if (!chat.lastActiveAt) continue;
+    conversationsWithStudentMessages++;
+    // The query orders by the latest student message, so keep the first chat per student.
+    if (latestByStudent.has(chat.studentId)) continue;
+    latestByStudent.set(chat.studentId, { id: chat.id, title: chat.title, studentId: chat.studentId,
+      studentName: studentName(chat.studentId), preview: chat.preview ?? '', lastActiveAt: chat.lastActiveAt.toISOString() });
   }
 
+  const participating = latestByStudent.size;
   return {
     ...messages, observedAt: messages.observedAt.toISOString(),
-    students: { total: roster.students.length, participating: participants.size,
-      conversationsPerStudent: participants.size ? recent.length / participants.size : null,
-      messagesPerStudent: participants.size ? messages.messages.student / participants.size : null },
-    conversations, sources, gemini, recent,
+    students: { total: roster.students.length, participating,
+      conversationsPerStudent: participating ? conversationsWithStudentMessages / participating : null,
+      messagesPerStudent: participating ? messages.messages.student / participating : null },
+    conversations, sources, gemini, recent: [...latestByStudent.values()],
     // Older dashboard tabs still read an array here.
     waiting: [],
   };

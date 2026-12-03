@@ -235,12 +235,12 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
       <header>
         <h2 id="dashboard-recent">Recent student activity</h2>
         <p>{students.participating ? `${rate(students.conversationsPerStudent)} conversations and ${rate(students.messagesPerStudent)} messages sent per participating student.`
-          : 'Conversations appear here after a student sends a message.'}</p>
+          : 'Students appear here after sending a message.'}</p>
       </header>
       {recent.length > 0 && <div className="workspace-table desk-dashboard-table workspace-dashboard-recent" role="region" aria-label="Recent student activity" tabIndex={0}>
         <table>
           <thead><tr><th scope="col">Student</th><th scope="col">Conversation</th><th scope="col">Latest student message</th><th scope="col">Last active</th></tr></thead>
-          <tbody>{recent.map(row => <tr key={row.id}>
+          <tbody>{recent.map(row => <tr key={row.studentId}>
             <th scope="row">{row.studentName}</th>
             <td><Link href={chatHref(row.id)} onClick={onChatClick}>{row.title || 'Untitled chat'}</Link></td>
             <td className="workspace-dashboard-preview">{row.preview}</td>

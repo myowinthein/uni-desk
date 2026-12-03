@@ -71,3 +71,35 @@ it('scopes an inbox-row refresh to the authorized support workspace and a staff-
   expect(await response.json()).toMatchObject({ id: chat, mode: 'requested' });
   expect(backend.list).toHaveBeenCalledWith(replaced, undefined, { staffOnly: true, id: chat });
 });
+
+it('shows the latest conversation per student while counting all conversations with student messages', async () => {
+  const students = [
+    { id: 'primary', name: 'Alex Tan', program: '' },
+    { id: replaced, name: 'Alex Tan', program: '' },
+    { id: chat, name: 'Casey Lee', program: '' },
+  ];
+  const latest = new Date('2026-12-04T05:00:00Z');
+  const otherStudent = new Date('2026-12-04T04:55:00Z');
+  backend.roster.mockResolvedValue({ students });
+  backend.query.mockImplementation(async (sql: string) => {
+    if (sql.includes('LEFT JOIN LATERAL')) return { rows: [
+      { id: 'latest', studentId: 'primary', mode: 'ended', title: 'Campus tours', lastActiveAt: latest, preview: 'Can I visit?' },
+      { id: 'other', studentId: replaced, mode: 'ai', title: 'Scholarships', lastActiveAt: otherStudent, preview: 'How do I apply?' },
+      { id: 'older', studentId: 'primary', mode: 'ai', title: 'Fees', lastActiveAt: new Date('2026-12-04T04:45:00Z'), preview: 'How much?' },
+      { id: 'empty', studentId: chat, mode: 'ai', title: 'New conversation', lastActiveAt: null, preview: null },
+    ] };
+    if (sql.includes('WITH activity_bounds')) return { rows: [{ observedAt: latest, messages: { student: 5 } }] };
+    if (sql.includes('WITH sources')) return { rows: [{ csvRows: 0, excelRows: 0 }] };
+    if (sql.includes('has_table_privilege')) return { rows: [{ available: false, gemini: false }] };
+    throw new Error('Unexpected staff dashboard query');
+  });
+
+  const response = await GET(read('resource=panel&view=dashboard', owner));
+  expect(response.status).toBe(200);
+  const data = await response.json();
+  expect(data.students).toEqual({ total: 3, participating: 2, conversationsPerStudent: 1.5, messagesPerStudent: 2.5 });
+  expect(data.recent).toEqual([
+    { id: 'latest', studentId: 'primary', studentName: 'Alex Tan', title: 'Campus tours', preview: 'Can I visit?', lastActiveAt: latest.toISOString() },
+    { id: 'other', studentId: replaced, studentName: 'Alex Tan', title: 'Scholarships', preview: 'How do I apply?', lastActiveAt: otherStudent.toISOString() },
+  ]);
+});
