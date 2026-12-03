@@ -10,7 +10,7 @@ type DashboardChat = {
   requestedAt: Date; lastActiveAt: Date | null; preview: string | null;
 };
 
-type DashboardMessages = Pick<StaffDashboardData, 'messages' | 'replyTimes' | 'activity' | 'replyModels'> & { observedAt: Date };
+type DashboardMessages = Pick<StaffDashboardData, 'messages' | 'replyTimes' | 'activity' | 'activityWindow' | 'replyModels'> & { observedAt: Date };
 
 const messageCounts = `count(*)::int AS total,
   count(*) FILTER (WHERE role = 'guest')::int AS student,
@@ -19,12 +19,29 @@ const messageCounts = `count(*)::int AS total,
 
 function readMessages(ownerId: string, trackModels: boolean) {
   return workspacePool().query<DashboardMessages>(
-    `WITH messages AS (
+    `WITH activity_bounds AS (
+       -- Five extra minutes per elapsed-hour band keeps the range within 12 buckets.
+       SELECT created_at AS started_at, now() AS observed_at,
+         5 * GREATEST(1, ceil(EXTRACT(epoch FROM now() - created_at) / 3600)::int) AS interval_minutes
+       FROM workspace_temporary_session WHERE owner_id = $1
+     ), activity_window AS (
+       SELECT started_at, observed_at, interval_minutes, make_interval(mins => interval_minutes) AS bucket_width
+       FROM activity_bounds
+     ), messages AS (
        SELECT conversation_id, role, position, created_at, ${trackModels ? 'reply_model' : 'NULL::text AS reply_model'}
        FROM workspace_message WHERE workspace_id = $1 AND sources->>'kind' IS DISTINCT FROM 'summary'
      ), timeline AS (
-       SELECT date_bin(interval '5 minutes', created_at, timestamptz '1970-01-01 00:00:00+00') AS start, ${messageCounts}
-       FROM messages WHERE created_at >= now() - interval '1 hour' GROUP BY 1
+       SELECT date_bin(w.bucket_width, m.created_at, w.started_at) AS start, ${messageCounts}
+       FROM messages m CROSS JOIN activity_window w
+       WHERE m.created_at >= w.started_at AND m.created_at < w.observed_at GROUP BY 1
+     ), activity_buckets AS (
+       SELECT b.start, LEAST(b.start + w.bucket_width, w.observed_at) AS "end",
+         COALESCE(t.total, 0) AS total, COALESCE(t.student, 0) AS student,
+         COALESCE(t.ai, 0) AS ai, COALESCE(t.staff, 0) AS staff
+       FROM activity_window w
+       CROSS JOIN LATERAL generate_series(w.started_at, w.observed_at, w.bucket_width) AS b(start)
+       LEFT JOIN timeline t ON t.start = b.start
+       WHERE b.start < w.observed_at
      ), turns AS (
        SELECT conversation_id, role, created_at,
          count(*) FILTER (WHERE role <> 'guest') OVER (
@@ -43,7 +60,8 @@ function readMessages(ownerId: string, trackModels: boolean) {
        FROM messages WHERE role = 'ai' AND reply_model IS NOT NULL GROUP BY reply_model
      ), totals AS (SELECT ${messageCounts} FROM messages)
      SELECT to_jsonb(totals) AS messages, now() AS "observedAt",
-       COALESCE((SELECT jsonb_agg(t.* ORDER BY start) FROM timeline t), '[]') AS activity,
+       COALESCE((SELECT jsonb_agg(b.* ORDER BY b.start) FROM activity_buckets b), '[]') AS activity,
+       (SELECT jsonb_build_object('startedAt', started_at, 'intervalMinutes', interval_minutes) FROM activity_window) AS "activityWindow",
        COALESCE((SELECT jsonb_agg(r.*) FROM reply_times r), '[]') AS "replyTimes",
        COALESCE((SELECT jsonb_object_agg(model, count) FROM models), '{}') AS "replyModels"
      FROM totals`, [ownerId],

@@ -26,7 +26,8 @@ export type StaffDashboardData = {
   conversations: { total: number; active: number; ended: number; empty: number; ai: number; staff: number; waiting: number };
   messages: StaffMessageCounts;
   replyTimes: { role: 'ai' | 'staff'; averageSeconds: number; samples: number }[];
-  activity: (StaffMessageCounts & { start: string })[];
+  activity: (StaffMessageCounts & { start: string; end: string })[];
+  activityWindow: { startedAt: string; intervalMinutes: number } | null;
   observedAt: string;
   replyModels: Record<string, number>;
   gemini: StaffGeminiUsage[] | null;

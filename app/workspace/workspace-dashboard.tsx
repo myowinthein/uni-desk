@@ -181,7 +181,7 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
       </DashboardTotal>
     </dl>
     <div className="workspace-dashboard-grid workspace-dashboard-insights">
-      <WorkspaceDashboardActivity rows={data.activity} observedAt={data.observedAt} startedAt={lifetime?.startedAt} />
+      <WorkspaceDashboardActivity activity={data.activity} activityWindow={data.activityWindow} observedAt={data.observedAt} />
       <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-handling">
         <h2 id="dashboard-handling">Chat handling</h2>
         <DashboardChatMix conversations={conversations} />
