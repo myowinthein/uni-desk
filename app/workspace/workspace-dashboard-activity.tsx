@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { StaffDashboardData } from '@/lib/workspace/staff-contracts';
 
 const roles = [['student', 'Student'], ['ai', 'AI'], ['staff', 'Staff']] as const;
@@ -12,6 +13,8 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
   const highest = Math.max(2, Math.ceil(Math.max(...buckets.map(bucket => bucket.total)) / 2) * 2);
   const elapsedMinutes = activityWindow ? (Date.parse(observedAt) - Date.parse(activityWindow.startedAt)) / 60_000 : 0;
   const rate = total / Math.max(1, elapsedMinutes);
+  const midpoint = Math.floor(buckets.length / 2);
+  const firstThird = Math.round(buckets.length / 3);
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-activity">
     <header>
@@ -19,7 +22,7 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
       {activityWindow && <p>Since workspace start · {activityWindow.intervalMinutes} min intervals · {rateFormat.format(rate)} messages per minute</p>}
     </header>
     {activityWindow && total ? <>
-      <div className="workspace-dashboard-chart" aria-hidden="true">
+      <div className="workspace-dashboard-chart" aria-hidden="true" style={{ '--activity-bucket-count': buckets.length } as CSSProperties}>
         <div className="workspace-dashboard-chart-scale"><span>{highest}</span><span>{highest / 2}</span><span>0</span></div>
         <div className="workspace-dashboard-chart-plot">
           {buckets.map(bucket => <div className="workspace-dashboard-chart-bucket" key={bucket.start}
@@ -27,7 +30,17 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
             {roles.map(([role]) => bucket[role] > 0 && <span key={role} data-role={role} style={{ height: `${bucket[role] / highest * 100}%` }} />)}
           </div>)}
         </div>
-        <div className="workspace-dashboard-chart-times"><span>{timeFormat.format(Date.parse(activityWindow.startedAt))}</span><span>{timeFormat.format(Date.parse(observedAt))}</span></div>
+        <div className="workspace-dashboard-chart-times">
+          <span data-position="start">{timeFormat.format(Date.parse(activityWindow.startedAt))}</span>
+          {buckets.length > 1 && <span data-position="middle" style={{ gridColumn: midpoint + 1 }}>
+            {timeFormat.format(Date.parse(buckets[midpoint].start))}
+          </span>}
+          {buckets.length >= 5 && [firstThird, buckets.length - firstThird].map(index =>
+            <span key={buckets[index].start} data-position="third" style={{ gridColumn: index + 1 }}>
+              {timeFormat.format(Date.parse(buckets[index].start))}
+            </span>)}
+          <span data-position="end">{timeFormat.format(Date.parse(observedAt))}</span>
+        </div>
       </div>
       <ul className="workspace-dashboard-chart-legend" aria-label="Message roles">
         {roles.map(([role, label]) => <li key={role}><span data-role={role} aria-hidden="true" />{label}</li>)}
