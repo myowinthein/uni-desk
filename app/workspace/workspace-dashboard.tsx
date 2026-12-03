@@ -57,19 +57,31 @@ function DashboardTotal({ label, value, children }: { label: string; value: numb
 }
 
 function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
-  const storage = sources.bytes === null ? '—' : sources.bytes >= 1_048_576
-    ? `${rate(sources.bytes / 1_048_576)} MiB` : `${rate(sources.bytes / 1024)} KiB`;
+  const formats = [
+    { label: 'CSV', value: sources.csv, description: `${countWithUnit(sources.csv, 'file')} · ${countWithUnit(sources.csvRows, 'row')}` },
+    { label: 'Excel', value: sources.excel, description: `${countWithUnit(sources.excel, 'file')} · ${countWithUnit(sources.excelRows, 'row')}` },
+    { label: 'PDF', value: sources.pdf, description: `${countWithUnit(sources.pdf, 'file')} · ${countWithUnit(sources.pdfPages, 'page')}` },
+    { label: 'Imported web pages', value: sources.websites, description: count(sources.websites) },
+    { label: 'Other sources', value: sources.other, description: count(sources.other) },
+  ].filter(format => format.value > 0);
+  const storage = sources.bytes === null ? null : sources.bytes >= 1_048_576
+    ? `${rate(sources.bytes / 1_048_576)} MiB` : sources.bytes >= 1024
+      ? `${rate(sources.bytes / 1024)} KiB` : `${count(sources.bytes)} B`;
+
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
-    <dl className="workspace-dashboard-details">
-      <div><dt>CSV</dt><dd>{countWithUnit(sources.csv, 'file')} · {countWithUnit(sources.csvRows, 'row')}</dd></div>
-      <div><dt>Excel</dt><dd>{countWithUnit(sources.excel, 'file')} · {countWithUnit(sources.excelRows, 'row')}</dd></div>
-      <div><dt>PDF</dt><dd>{countWithUnit(sources.pdf, 'file')} · {countWithUnit(sources.pdfPages, 'page')}</dd></div>
-      <div><dt>Imported web pages</dt><dd>{count(sources.websites)}</dd></div>
-      {sources.other > 0 && <div><dt>Other sources</dt><dd>{count(sources.other)}</dd></div>}
-      <div><dt>Shared catalog copies</dt><dd>{count(sources.inherited)}</dd></div>
-      <div><dt>Known original file size</dt><dd>{storage}</dd></div>
-    </dl>
+    {formats.length > 0 ? <ul className="workspace-dashboard-source-chart" role="list">
+      {formats.map(({ label, value, description }) => <li key={label}>
+        <div className="workspace-dashboard-source-row"><span>{label}</span><strong>{description}</strong></div>
+        <div className="workspace-dashboard-source-track" aria-hidden="true">
+          <span style={{ inlineSize: `${value / sources.total * 100}%` }} />
+        </div>
+      </li>)}
+    </ul> : <p className="workspace-muted">No sources yet.</p>}
+    {(sources.inherited > 0 || storage !== null) && <div className="workspace-dashboard-source-summary">
+      {sources.inherited > 0 && <span><strong>{count(sources.inherited)}</strong> shared catalog {sources.inherited === 1 ? 'copy' : 'copies'}</span>}
+      {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
+    </div>}
   </section>;
 }
 
