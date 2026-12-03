@@ -1441,7 +1441,7 @@ a:where(:hover) {
   flex-wrap: nowrap;
 }
 .chat-sidebar-meta[data-student] :is(.chat-sidebar-mode, time) { flex-shrink: 0; white-space: nowrap; }
-.chat-sidebar-student { min-inline-size: 0; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
+.chat-sidebar-student { min-inline-size: 0; max-inline-size: 40%; overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
 .chat-sidebar-mode[data-mode="requested"] { color: var(--requested-text); font-weight: 650; }
 .chat-sidebar-mode[data-mode="human"] { color: var(--success-text); }
 .chat-sidebar-empty { display: flex; align-items: center; gap: .5rem; padding: .5rem; color: var(--text-3); font-size: .8125rem; }
