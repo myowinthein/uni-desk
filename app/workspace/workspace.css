@@ -783,7 +783,8 @@
 .workspace-dashboard-details dd,
 .workspace-dashboard-reply-models dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .workspace-dashboard-details dd { text-align: end; }
-.workspace-dashboard-details small { display: block; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+.workspace-dashboard-reply-time { white-space: nowrap; }
+.workspace-dashboard-reply-time small { color: var(--text-3); font-weight: 400; }
 .workspace-dashboard-reply-models { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 
 .workspace-dashboard-chat-mix {

@@ -189,7 +189,9 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
           {(['ai', 'staff'] as const).map(role => {
             const timing = data.replyTimes.find(item => item.role === role);
             return <div key={role}><dt>Average {role === 'ai' ? 'AI' : 'staff'} reply time</dt>
-              <dd>{timing ? replyTime(timing.averageSeconds) : '—'}{timing && <small>{count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'}</small>}</dd>
+              <dd className="workspace-dashboard-reply-time">{timing ? <>
+                {replyTime(timing.averageSeconds)} <small>({count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'})</small>
+              </> : '—'}</dd>
             </div>;
           })}
         </dl>
