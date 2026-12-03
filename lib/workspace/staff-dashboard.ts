@@ -7,7 +7,7 @@ import type { SessionMode } from '@/lib/types';
 
 type DashboardChat = {
   id: string; studentId: string; title: string; mode: SessionMode;
-  requestedAt: Date; lastActiveAt: Date | null; preview: string | null;
+  lastActiveAt: Date | null; preview: string | null;
 };
 
 type DashboardMessages = Pick<StaffDashboardData, 'messages' | 'replyTimes' | 'activity' | 'activityWindow' | 'replyModels'> & { observedAt: Date };
@@ -111,7 +111,6 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
     getWorkspaceRoster(ownerId),
     pool.query<DashboardChat>(
       `SELECT c.id, ${conversationStudentId} AS "studentId", c.title, c.mode,
-         COALESCE((to_jsonb(c)->>'staff_requested_at')::timestamptz, c.updated_at) AS "requestedAt",
          student.created_at AS "lastActiveAt", student.preview
        FROM workspace_conversation c LEFT JOIN LATERAL (
          SELECT created_at, left(body, 160) AS preview FROM workspace_message m
@@ -130,7 +129,6 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
   const conversations = { total: chats.length, active: 0, ended: 0, empty: 0, ai: 0, staff: 0, waiting: 0 };
   const participants = new Set<string>();
   const recent: StaffDashboardData['recent'] = [];
-  const waiting: StaffDashboardData['waiting'] = [];
   for (const chat of chats) {
     if (chat.mode === 'ended') conversations.ended++;
     else if (chat.mode === 'ai' && !chat.lastActiveAt) conversations.empty++;
@@ -138,11 +136,7 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
       conversations.active++;
       if (chat.mode === 'ai') conversations.ai++;
       else if (chat.mode === 'human') conversations.staff++;
-      else {
-        conversations.waiting++;
-        waiting.push({ id: chat.id, studentId: chat.studentId, studentName: studentName(chat.studentId),
-          title: chat.title, requestedAt: chat.requestedAt.toISOString() });
-      }
+      else conversations.waiting++;
     }
     if (chat.lastActiveAt) {
       participants.add(chat.studentId);
@@ -157,6 +151,7 @@ export async function getStaffDashboard(ownerId: string): Promise<StaffDashboard
       conversationsPerStudent: participants.size ? recent.length / participants.size : null,
       messagesPerStudent: participants.size ? messages.messages.student / participants.size : null },
     conversations, sources, gemini, recent,
-    waiting: waiting.sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)).slice(0, 5),
+    // Older dashboard tabs still read an array here.
+    waiting: [],
   };
 }

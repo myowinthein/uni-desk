@@ -208,7 +208,7 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
   chatHref: (conversationId: string) => string;
   onChatClick: MouseEventHandler<HTMLAnchorElement>;
 }) {
-  const { students, conversations, messages, sources, waiting, recent } = data;
+  const { students, conversations, messages, sources, recent } = data;
   return <WorkspacePage title="Workspace dashboard" description={name}
     action={<PendingButton className="workspace-button" pending={refreshing} pendingLabel="Refreshing…" onClick={onRefresh}>Refresh</PendingButton>}>
     <dl className="workspace-dashboard-totals" aria-label="Workspace totals">
@@ -229,12 +229,6 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
         <h2 id="dashboard-handling">Chat handling</h2>
         <DashboardChatMix conversations={conversations} />
         <DashboardReplyTimes replyTimes={data.replyTimes} />
-        {waiting.length > 0 && <ul className="workspace-dashboard-queue" aria-label="Chats waiting for staff">
-          {waiting.map(row => <li key={row.id}>
-            <Link href={chatHref(row.id)} onClick={onChatClick}>{row.studentName} · {row.title || 'Untitled chat'}</Link>
-            <time dateTime={row.requestedAt} title={new Date(row.requestedAt).toLocaleString()}>{formatRelativeTime(row.requestedAt)}</time>
-          </li>)}
-        </ul>}
       </section>
     </div>
     <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-recent">

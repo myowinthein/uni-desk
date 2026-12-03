@@ -244,14 +244,12 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
           }));
           patchPanel('chats', inbox => ({ ...inbox, studentNames: { ...inbox.studentNames, [student.id]: student.name } }));
           patchPanel('dashboard', dashboard => ({ ...dashboard,
-            waiting: dashboard.waiting.map(item => item.studentId === student.id ? { ...item, studentName: student.name } : item),
             recent: dashboard.recent.map(item => item.studentId === student.id ? { ...item, studentName: student.name } : item),
           }));
         } else if (removedStudentId && removedStudentId !== PRIMARY_STUDENT_ID) {
           patchPanel('students', roster => ({ ...roster, students: roster.students.filter(item => item.id !== removedStudentId) }));
           patchPanel('chats', inbox => ({ ...inbox, conversations: inbox.conversations.filter(item => item.studentId !== removedStudentId) }));
           patchPanel('dashboard', dashboard => ({ ...dashboard,
-            waiting: dashboard.waiting.filter(item => item.studentId !== removedStudentId),
             recent: dashboard.recent.filter(item => item.studentId !== removedStudentId),
           }));
           threadRef.current = Object.fromEntries(Object.entries(threadRef.current).filter(([, item]) => item.conversation.studentId !== removedStudentId));
