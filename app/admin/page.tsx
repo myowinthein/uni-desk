@@ -8,6 +8,7 @@ import { PlatformDataControls } from './platform-data-controls';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { ActiveWorkspace } from './workspace-switcher';
+import { adminReadAborted, useAdminData } from './admin-data';
 import { AdminWorkspaceContext } from './workspace';
 
 type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
@@ -21,7 +22,8 @@ function timeUntilExpiry(expiresAt: string, now: number) {
 
 export default function AdminDashboardPage() {
   const inbox = useContext(AdminWorkspaceContext);
-  const [data, setData] = useState<PlatformActivity>();
+  const admin = useAdminData();
+  const [data, setData] = useState(() => admin.get<PlatformActivity>('dashboard'));
   const [now, setNow] = useState(0);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -29,26 +31,28 @@ export default function AdminDashboardPage() {
   const refreshInbox = inbox?.refreshInbox;
 
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
+    let disposed = false;
     let inFlight = false;
 
     async function load() {
       if (inFlight) return;
       inFlight = true;
       try {
-        const response = await fetch('/api/admin/workspace-overview', { signal, cache: 'no-store' });
-        if (!response.ok) throw new Error();
-        const activity: PlatformActivity = await response.json();
-        if (signal.aborted) return;
+        const activity = await admin.read<PlatformActivity>('dashboard', attempt ? 0 : 30_000, async signal => {
+          const response = await admin.request('/api/admin/workspace-overview', { signal });
+          if (!response.ok) throw new Error();
+          return response.json();
+        });
+        if (disposed) return;
+        admin.set('workspace-directory', activity.workspaces ?? []);
         setData(activity);
         setNow(Date.now());
         setError(false);
-      } catch {
-        if (!signal.aborted) setError(true);
+      } catch (failure) {
+        if (!disposed && !adminReadAborted(failure)) setError(true);
       } finally {
         inFlight = false;
-        if (!signal.aborted) setRefreshing(false);
+        if (!disposed) setRefreshing(false);
       }
     }
 
@@ -57,11 +61,10 @@ export default function AdminDashboardPage() {
       if (!document.hidden) {
         setNow(Date.now());
         void load();
-        refreshInbox?.();
       }
     }, 30_000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [attempt, refreshInbox]);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [admin, attempt]);
 
   function refresh() {
     setRefreshing(true);
@@ -72,9 +75,7 @@ export default function AdminDashboardPage() {
   const workspaces = data?.workspaces
     ?.filter(workspace => Date.parse(workspace.expiresAt) > now)
     .sort((a, b) => b.waiting - a.waiting);
-  const guestWaiting = inbox?.inboxState === 'ready'
-    ? inbox.sessions.filter(({ mode }) => mode === 'requested').length
-    : undefined;
+  const guestWaiting = inbox?.waiting;
   const workspaceWaiting = workspaces?.reduce((total, workspace) => total + workspace.waiting, 0);
   const waiting = guestWaiting !== undefined && workspaceWaiting !== undefined ? guestWaiting + workspaceWaiting : undefined;
 
@@ -88,7 +89,7 @@ export default function AdminDashboardPage() {
           <Link href="/admin/chats?status=requested">Public demo queue{guestWaiting !== undefined && ` (${guestWaiting.toLocaleString()})`}</Link>
           {workspaceWaiting !== undefined && <Link href="#active-workspaces">Workspace queues ({workspaceWaiting.toLocaleString()})</Link>}
         </div>
-        {inbox?.inboxState === 'error' && <p className="workspace-error" role="alert">Could not refresh the public demo queue count.</p>}
+        {inbox?.queueError && <p className="workspace-error" role="alert">Could not refresh the public demo queue count.</p>}
       </section>
       <div className="workspace-page-section">
         {error && <p role="alert" className="workspace-error">Could not refresh platform activity. Use Refresh to try again.</p>}
@@ -118,7 +119,11 @@ export default function AdminDashboardPage() {
         ) : workspaces && <p className="staff-inbox-state">No active workspaces.</p>}
         {data?.workspaces === null && <p className="staff-inbox-state">Workspace activity is unavailable.</p>}
       </section>
-      <PlatformDataControls onUpdate={refresh} />
+      <PlatformDataControls onUpdate={resource => {
+        if (resource === 'sessions') refreshInbox?.();
+        if (resource === 'leads') admin.invalidate('leads:', true);
+        if (resource === 'sources') admin.invalidate('sources', true);
+      }} />
     </WorkspacePage>
   );
 }

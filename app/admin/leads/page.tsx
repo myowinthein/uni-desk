@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useContext, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import type { LeadData } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
@@ -10,14 +9,16 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { LEAD_COLUMNS as COLUMNS, LEAD_SORT_KEYS, leadsToCSV } from '@/lib/leads-csv';
 import { AdminWorkspaceContext } from '../workspace';
+import { adminReadAborted, useAdminData } from '../admin-data';
 
-type LeadResults = { leads: LeadData[]; total: number; totalPages: number };
+type LeadRow = LeadData & { latestChatId?: string | null };
+type LeadResults = { leads: LeadRow[]; total: number; totalPages: number };
 
 export default function LeadsPage() {
-  const router = useRouter();
+  const admin = useAdminData();
   const showToast = useToast();
-  const sessions = useContext(AdminWorkspaceContext)?.sessions;
-  const [leads, setLeads] = useState<LeadData[]>([]);
+  const leadsVersion = useContext(AdminWorkspaceContext)?.leadsVersion;
+  const [leads, setLeads] = useState<LeadRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -31,52 +32,48 @@ export default function LeadsPage() {
   const [exportError, setExportError] = useState('');
   const limit = 20;
 
-  const latestChat = useMemo(() => {
-    const latest = new Map<string, string>();
-    for (const session of sessions ?? []) {
-      if (!latest.has(session.guestId)) latest.set(session.guestId, session.id);
-    }
-    return latest;
-  }, [sessions]);
-
-  const request = useRef<AbortController | null>(null);
-
-  const fetchLeads = useCallback(async () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    const { signal } = controller;
-    setLoading(true);
+  const nextRequest = useRef(0);
+  const query = new URLSearchParams({ active: '1', page: String(page), limit: String(limit), sort, order, search }).toString();
+  const fetchLeads = useCallback(async (force = false) => {
+    const key = `leads:${query}`;
+    const request = ++nextRequest.current;
+    const previous = admin.get<LeadResults>(key);
+    setLoading(!previous);
     setLoadError(false);
+    if (previous) {
+      setLeads(previous.leads);
+      setTotal(previous.total);
+      setTotalPages(previous.totalPages);
+    }
     try {
-      const params = new URLSearchParams({ active: '1',
-        page: String(page), limit: String(limit),
-        sort, order, search,
+      const data = await admin.read<LeadResults>(key, force ? 0 : 30_000, async signal => {
+        const response = await admin.request(`/api/admin/leads?${query}`, { signal });
+        if (!response.ok) throw new Error();
+        return response.json();
       });
-      const res = await fetch(`/api/admin/leads?${params}`, { signal });
-      if (signal.aborted) return;
-      if (res.status === 401) { router.replace('/admin/login'); return; }
-      if (!res.ok) throw new Error('Leads request failed');
-      const data = await res.json() as LeadResults;
-      if (signal.aborted) return;
+      if (request !== nextRequest.current) return;
       const lastPage = Math.max(1, data.totalPages);
       if (page > lastPage) { setPage(lastPage); return; }
       setLeads(data.leads);
       setTotal(data.total);
       setTotalPages(data.totalPages);
-    } catch {
-      if (!signal.aborted) setLoadError(true);
+    } catch (failure) {
+      if (request === nextRequest.current && !adminReadAborted(failure)) setLoadError(true);
     } finally {
-      if (request.current === controller && !signal.aborted) {
-        request.current = null;
-        setLoading(false);
-      }
+      if (request === nextRequest.current) setLoading(false);
     }
-  }, [page, sort, order, search, router]);
+  }, [admin, page, query]);
 
   useEffect(() => {
     void fetchLeads();
-    return () => request.current?.abort();
+    return () => { nextRequest.current++; };
+  }, [fetchLeads, leadsVersion]);
+
+  useEffect(() => {
+    const visible = () => { if (!document.hidden) void fetchLeads(); };
+    document.addEventListener('visibilitychange', visible);
+    const timer = setInterval(visible, 60_000);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, [fetchLeads]);
 
   const handleSort = (key: keyof LeadData) => {
@@ -92,29 +89,12 @@ export default function LeadsPage() {
   };
 
   const fetchAllLeadsForExport = async (): Promise<LeadData[]> => {
-    const exportLimit = 100;
-    const all: LeadData[] = [];
-    let exportPage = 1;
-    let pages = 1;
-    let expectedTotal: number | undefined;
-    do {
-      const params = new URLSearchParams({ active: '1',
-        page: String(exportPage), limit: String(exportLimit), sort, order, search,
-      });
-      const res = await fetch(`/api/admin/leads?${params}`);
-      if (res.status === 401) router.replace('/admin/login');
-      if (!res.ok) throw new Error('Lead export request failed');
-      const data = await res.json() as LeadResults;
-      expectedTotal ??= data.total;
-      if (data.total !== expectedTotal) throw new Error('Lead count changed during export');
-      all.push(...data.leads);
-      pages = data.totalPages;
-      exportPage += 1;
-    } while (exportPage <= pages);
-    if (all.length !== expectedTotal || new Set(all.map(({ guestId }) => guestId)).size !== all.length) {
-      throw new Error('Lead results changed during export');
-    }
-    return all;
+    const params = new URLSearchParams({ active: '1', export: '1', sort, order, search });
+    const response = await admin.request(`/api/admin/leads?${params}`);
+    if (!response.ok) throw new Error('Lead export request failed');
+    const { leads, total } = await response.json() as LeadResults;
+    if (leads.length !== total) throw new Error('Incomplete lead export');
+    return leads;
   };
 
   const withExportedLeads = async (format: NonNullable<typeof exporting>, run: (all: LeadData[]) => void | Promise<void>) => {
@@ -122,7 +102,7 @@ export default function LeadsPage() {
     setExporting(format);
     setExportError('');
     try {
-      const all = total > leads.length ? await fetchAllLeadsForExport() : leads;
+      const all = await fetchAllLeadsForExport();
       await run(all);
       showToast(`Download started for ${all.length} ${all.length === 1 ? 'lead' : 'leads'}.`);
     } catch {
@@ -223,7 +203,7 @@ export default function LeadsPage() {
       {loadError && (
         <div className="admin-action-error" role="alert">
           Could not load leads.{' '}
-          <button type="button" onClick={fetchLeads} className="staff-button">Retry</button>
+          <button type="button" onClick={() => void fetchLeads(true)} className="staff-button">Retry</button>
         </div>
       )}
       <div className="staff-leads-table" role="region" aria-label="Lead results" tabIndex={0}>
@@ -257,7 +237,7 @@ export default function LeadsPage() {
                 {search ? 'No leads match your search.' : 'No leads yet.'}
               </td></tr>
             ) : leads.map((lead, i) => {
-              const threadId = latestChat.get(lead.guestId);
+              const threadId = lead.latestChatId;
               return (
                 <tr
                   key={lead.guestId}

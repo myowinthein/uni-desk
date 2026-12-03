@@ -32,7 +32,7 @@ export async function POST(
   await redis.set(sessionModeKey(params.id), 'ended');
   await Promise.all([
     publishSession(params.id, { messages, mode: 'ended' }),
-    publishSessions(),
+    publishSessions({ kind: 'session', id: params.id, queueChanged: true }),
   ]);
   return NextResponse.json({ ok: true });
 }

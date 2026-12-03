@@ -108,16 +108,17 @@ export async function savePlatformSource(filename: string, sheets: WorkspaceShee
   } catch (error) {
     // Reconcile an uncertain catalog write before cleaning up the indexed rows.
     const saved = await listPlatformSources().catch(() => null);
-    if (saved?.some(source => source.id === id)) return saved;
+    const committed = saved?.find(source => source.id === id);
+    if (committed) return committed;
     if (saved) await Promise.allSettled([redis.del(sourceSheetsKey(id)), deleteSourceVectors(id, chunkCount)]);
     throw error;
   }
-  return listPlatformSources();
+  return entry;
 }
 
 export async function setPlatformSourceEnabled(id: string, enabled: boolean) {
   await changeCatalog('toggle', id, String(enabled));
-  return listPlatformSources();
+  return { id, enabled };
 }
 
 export async function removePlatformSource(source: SourceEntry) {
@@ -125,5 +126,5 @@ export async function removePlatformSource(source: SourceEntry) {
   await deleteSourceVectors(source.id, source.chunkCount);
   if (source.parsed) await redis.del(sourceSheetsKey(source.id));
   await changeCatalog('remove', source.id, '');
-  return listPlatformSources();
+  return { id: source.id };
 }

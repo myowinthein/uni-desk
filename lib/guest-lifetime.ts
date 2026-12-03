@@ -12,6 +12,10 @@ export async function activeGuestExpiry(guestId: string) {
   return expiresAt !== null && expiresAt > now ? expiresAt : null;
 }
 
+export function activeGuestCount() {
+  return redis.zcount(ACTIVE_GUESTS_KEY, Date.now() + 1, '+inf');
+}
+
 export async function activeGuestIds() {
   return new Set(await redis.zrange<string[]>(ACTIVE_GUESTS_KEY, Date.now() + 1, '+inf', { byScore: true }));
 }

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { createGuestIdentity, getGuestAccess, GUEST_COOKIE, GUEST_COOKIE_MAX_AGE, signInAsGuest } from '@/lib/guest-auth';
+import { publishSessions } from '@/lib/pubsub';
 import { extendGuest } from '@/lib/guest-lifetime';
 import { workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
@@ -9,6 +10,7 @@ export async function POST(req: NextRequest) {
   if (existing?.expiresAt) return workspaceJson({ guestId: existing.id, expiresAt: existing.expiresAt, maxExpiresAt: existing.maxExpiresAt });
 
   const { guestId, token, expiresAt, maxExpiresAt } = await createGuestIdentity();
+  await publishSessions({ kind: 'leads' }).catch(() => {});
   const response = workspaceJson({ guestId, expiresAt, maxExpiresAt });
   response.cookies.set(GUEST_COOKIE, token, {
     httpOnly: true,

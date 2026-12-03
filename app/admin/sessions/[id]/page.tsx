@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, useContext } from 'react';
-import { useRouter } from 'next/navigation';
+import { memo, useState, useEffect, useRef, useCallback, useContext } from 'react';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
@@ -13,19 +12,24 @@ import type { SessionMessage, SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { PendingButton } from '@/app/components/PendingButton';
 import { messageTooLong } from '@/lib/message-limits';
+import { adminReadAborted, useAdminData } from '../../admin-data';
 import { AdminWorkspaceContext, staffGuestLabel, staffModeLabel } from '../../workspace';
 
 export default function AdminSessionPage({ params }: { params: { id: string } }) {
   return <AdminThread key={params.id} id={params.id} />;
 }
 
+type ThreadSnapshot = { messages: SessionMessage[]; mode: SessionMode };
+
 function AdminThread({ id }: { id: string }) {
-  const router = useRouter();
+  const admin = useAdminData();
+  const cacheKey = `thread:${id}`;
+  const [initial] = useState(() => admin.get<ThreadSnapshot>(cacheKey));
   const workspace = useContext(AdminWorkspaceContext);
   const session = workspace?.sessions.find((item) => item.id === id);
-  const [messages, setMessages] = useState<SessionMessage[]>([]);
-  const [snapshotState, setSnapshotState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [mode, setMode] = useState<SessionMode>('ai');
+  const [messages, setMessages] = useState<SessionMessage[]>(initial?.messages ?? []);
+  const [snapshotState, setSnapshotState] = useState<'loading' | 'ready' | 'error'>(initial ? 'ready' : 'loading');
+  const [mode, setMode] = useState<SessionMode>(initial?.mode ?? 'ai');
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [changingMode, setChangingMode] = useState<'human' | 'ai' | 'end'>();
@@ -41,65 +45,76 @@ function AdminThread({ id }: { id: string }) {
   const pendingReply = useRef<{ id: string; text: string } | null>(null);
   const actionsInFlight = useRef(false);
   const lastTypingSentRef = useRef(0);
-  const snapshotRequest = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
   const historyRevision = useRef(0);
-  const liveSnapshot = useRef<{ messages: SessionMessage[]; mode: SessionMode } | null>(null);
+  const liveSnapshot = useRef<ThreadSnapshot | undefined>(initial);
 
-  const refreshInbox = workspace?.refreshInbox;
+  const acceptSnapshot = useCallback((data: ThreadSnapshot) => {
+    const previous = liveSnapshot.current?.messages;
+    const reconciled = data.messages.map((message, index) => {
+      const existing = previous?.[index];
+      return existing && (message === existing || JSON.stringify(existing) === JSON.stringify(message)) ? existing : message;
+    });
+    const next = { messages: reconciled, mode: data.mode };
+    historyRevision.current++;
+    liveSnapshot.current = next;
+    admin.set(cacheKey, next);
+    setMessages(reconciled);
+    setMode(data.mode);
+    setSnapshotState('ready');
+    return next;
+  }, [admin, cacheKey]);
 
-  const fetchSession = useCallback(async () => {
-    snapshotRequest.current?.abort();
-    const controller = new AbortController();
-    const { signal } = controller;
-    snapshotRequest.current = controller;
+  const fetchSession = useCallback(async (force = true) => {
     const revision = historyRevision.current;
     try {
-      const res = await fetch(`/api/admin/sessions/${id}`, { signal, cache: 'no-store' });
-      if (signal.aborted) return;
-      if (res.status === 401) { router.push('/admin/login'); return; }
-      if (!res.ok) throw new Error('Could not load this conversation');
-      const data = await res.json() as { messages: SessionMessage[]; mode: SessionMode };
-      if (signal.aborted || historyRevision.current !== revision) return liveSnapshot.current;
-      setMessages(data.messages);
-      setMode(data.mode);
-      setSnapshotState('ready');
-      return data;
-    } catch (err) {
-      if (!signal.aborted && historyRevision.current === revision) {
-        setSnapshotState('error');
-        console.error('Failed to fetch session', err);
-      }
-    } finally {
-      if (snapshotRequest.current === controller) snapshotRequest.current = null;
+      const data = await admin.read<ThreadSnapshot>(cacheKey, force ? 0 : 20_000, async signal => {
+        const response = await admin.request(`/api/admin/sessions/${id}?view=thread`, { signal });
+        if (response.status === 404) {
+          admin.invalidate(cacheKey, true);
+          if (mounted.current) {
+            liveSnapshot.current = undefined;
+            setMessages([]);
+            setSnapshotState('error');
+          }
+          throw new DOMException('Conversation expired.', 'AbortError');
+        }
+        if (!response.ok) throw new Error();
+        return response.json();
+      });
+      if (mounted.current && historyRevision.current === revision) return acceptSnapshot(data);
+    } catch (failure) {
+      if (mounted.current && historyRevision.current === revision && !adminReadAborted(failure)) setSnapshotState('error');
     }
     return historyRevision.current !== revision ? liveSnapshot.current : null;
-  }, [id, router]);
+  }, [acceptSnapshot, admin, cacheKey, id]);
 
   async function retrySession() {
     setRetrying(true);
-    try {
-      await fetchSession();
-    } finally {
-      setRetrying(false);
-    }
+    try { await fetchSession(); }
+    finally { setRetrying(false); }
   }
 
   useEffect(() => {
-    void fetchSession();
-    return () => snapshotRequest.current?.abort();
+    mounted.current = true;
+    void fetchSession(false);
+    return () => { mounted.current = false; };
   }, [fetchSession]);
 
-  useEventSource(`/api/admin/sessions/${id}/stream`, (e) => {
+  const threadReset = workspace?.threadReset;
+  const resetSeen = useRef(threadReset);
+  useEffect(() => {
+    if (resetSeen.current === threadReset) return;
+    resetSeen.current = threadReset;
+    void fetchSession();
+  }, [fetchSession, threadReset]);
+
+  useEventSource(`/api/admin/sessions/${id}/stream`, event => {
     try {
-      const data = JSON.parse(e.data);
-      if (!Array.isArray(data.messages)) return;
-      historyRevision.current += 1;
-      liveSnapshot.current = data;
-      setMessages(data.messages);
-      setMode(data.mode);
-      setSnapshotState('ready');
-    } catch (err) { console.error('SSE parse error', err); }
-  }, fetchSession, true);
+      const data: ThreadSnapshot = JSON.parse(event.data);
+      if (Array.isArray(data.messages)) acceptSnapshot(data);
+    } catch { void fetchSession(); }
+  }, () => { void fetchSession(); }, false, undefined, true);
 
   const handleReplyChange = (value: string) => {
     setInputText(value);
@@ -108,7 +123,7 @@ function AdminThread({ id }: { id: string }) {
       const now = Date.now();
       if (now - lastTypingSentRef.current > 1500) {
         lastTypingSentRef.current = now;
-        void fetch(`/api/admin/sessions/${id}/typing`, { method: 'POST' }).catch(() => {});
+        void admin.request(`/api/admin/sessions/${id}/typing`, { method: 'POST' }).catch(() => {});
       }
     }
   };
@@ -130,24 +145,31 @@ function AdminThread({ id }: { id: string }) {
     pendingReply.current = { id: clientMessageId, text };
 
     try {
-      let confirmed = false;
+      let saved: { message: SessionMessage; mode: SessionMode } | undefined;
+      const revision = historyRevision.current;
       try {
-        const res = await fetch(`/api/admin/sessions/${id}/message`, {
+        const response = await admin.request(`/api/admin/sessions/${id}/message`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, clientMessageId }),
+          body: JSON.stringify({ text, clientMessageId, response: 'message' }),
         });
-        if (res.status === 401) { router.replace('/admin/login'); return; }
-        confirmed = res.ok;
+        if (response.status === 401) return;
+        if (response.ok) saved = await response.json();
       } catch {
         // The write may have finished even when the response was lost.
       }
-      const latest = await fetchSession();
-      if (confirmed || latest?.messages.some((message) => message.role === 'admin' && message.clientMessageId === clientMessageId)) {
+      const snapshot = liveSnapshot.current;
+      const alreadyVisible = snapshot?.messages.some(message => message.role === 'admin' && message.clientMessageId === clientMessageId);
+      const canAppend = Boolean(saved?.message && snapshot && revision === historyRevision.current && !alreadyVisible);
+      if (canAppend && saved?.message && snapshot) {
+        acceptSnapshot({ messages: [...snapshot.messages, saved.message], mode: saved.mode });
+      }
+      const latest = saved?.message && (alreadyVisible || canAppend)
+        ? liveSnapshot.current : await fetchSession();
+      if (saved?.message || latest?.messages.some(message => message.role === 'admin' && message.clientMessageId === clientMessageId)) {
         pendingReply.current = null;
         setInputText('');
         setActionStatus('Reply sent.');
-        refreshInbox?.();
       } else {
         setActionError('Could not confirm the reply. Your draft is still here.');
       }
@@ -165,15 +187,17 @@ function AdminThread({ id }: { id: string }) {
     setActionError(null);
     try {
       const action = next === 'human' ? 'join' : 'leave';
-      const res = await fetch(`/api/admin/sessions/${id}/${action}`, { method: 'POST' }).catch(() => null);
-      if (res?.status === 401) { router.replace('/admin/login'); return; }
-      const latest = await fetchSession();
-      if (latest ? latest.mode === next : res?.ok) {
+      const revision = historyRevision.current;
+      const response = await admin.request(`/api/admin/sessions/${id}/${action}`, { method: 'POST' }).catch(() => null);
+      if (response?.status === 401) return;
+      const current = liveSnapshot.current;
+      if (response?.ok && current && revision === historyRevision.current) acceptSnapshot({ ...current, mode: next });
+      const latest = response?.ok ? liveSnapshot.current : await fetchSession();
+      if (latest?.mode === next) {
         setActionStatus(next === 'human' ? 'You can now reply to the guest.' : 'Handed back to AI.');
       } else {
         setActionError('Could not confirm the handoff. Check who is replying before trying again.');
       }
-      refreshInbox?.();
     } finally {
       actionsInFlight.current = false;
       setChangingMode(undefined);
@@ -186,8 +210,8 @@ function AdminThread({ id }: { id: string }) {
     setSummary(null);
     setActionError(null);
     try {
-      const res = await fetch(`/api/session/${id}/summary`);
-      if (res.status === 401) { router.replace('/admin/login'); return; }
+      const res = await admin.request(`/api/session/${id}/summary`);
+      if (res.status === 401) return;
       if (!res.ok) throw new Error('Could not generate summary');
       const data = await res.json();
       setSummary(data.summary);
@@ -205,9 +229,12 @@ function AdminThread({ id }: { id: string }) {
     setConfirmEnd(false);
     setActionError('');
     try {
-      const response = await fetch(`/api/admin/sessions/${id}`, { method: 'PATCH' });
-      if (!response.ok) throw new Error();
-      await fetchSession();
+      const revision = historyRevision.current;
+      const response = await admin.request(`/api/admin/sessions/${id}`, { method: 'PATCH' }).catch(() => null);
+      if (response?.status === 401) return;
+      const current = liveSnapshot.current;
+      if (response?.ok && current && revision === historyRevision.current) acceptSnapshot({ ...current, mode: 'ended' });
+      if (!response?.ok && (await fetchSession())?.mode !== 'ended') throw new Error();
     } catch {
       setActionError('Could not end this conversation. Try again.');
     } finally {
@@ -257,17 +284,8 @@ function AdminThread({ id }: { id: string }) {
             </div>
           )}
           {snapshotState === 'ready' && messages.length === 0 && <p className="staff-inbox-state">No messages yet.</p>}
-          {messages.map((msg) => (
-            <div key={`${msg.timestamp}-${msg.role}`} className="staff-thread-row" data-role={msg.role}>
-              <div className="chat-message desk-message">
-                <ChatMessageIdentity role={msg.role} guestLabel="Guest" />
-                {msg.role === 'ai' ? (
-                  <div className="md-body"><ReferenceMarkdown>{msg.text}</ReferenceMarkdown></div>
-                ) : msg.text}
-                <AnswerSources sources={msg.sources} />
-              </div>
-            </div>
-          ))}
+          {messages.map((message, index) => <AdminMessageRow key={message.clientMessageId ?? `${message.timestamp}-${index}`} message={message} />)}
+
         </div>
       </div>
 
@@ -282,3 +300,13 @@ function AdminThread({ id }: { id: string }) {
     </main>
   );
 }
+
+const AdminMessageRow = memo(function AdminMessageRow({ message }: { message: SessionMessage }) {
+  return <div className="staff-thread-row" data-role={message.role}>
+    <div className="chat-message desk-message">
+      <ChatMessageIdentity role={message.role} guestLabel="Guest" />
+      {message.role === 'ai' ? <div className="md-body"><ReferenceMarkdown>{message.text}</ReferenceMarkdown></div> : message.text}
+      <AnswerSources sources={message.sources} />
+    </div>
+  </div>;
+});

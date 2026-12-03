@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { redis } from './redis';
+import type { AdminInboxEvent } from './admin-inbox-events';
 import type { SessionMessage, SessionMode } from './types';
 
 export interface SessionPayload {
@@ -25,8 +26,8 @@ export async function publishGuestTitleChange(id: string) {
 
 export const SESSIONS_CHANNEL = 'admin:sessions:events';
 
-export async function publishSessions() {
-  await redis.publish(SESSIONS_CHANNEL, 'update');
+export async function publishSessions(change?: AdminInboxEvent) {
+  await redis.publish(SESSIONS_CHANNEL, change ? JSON.stringify(change) : 'update');
 }
 
 export function createSubscriber(): Redis {

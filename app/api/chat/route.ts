@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
   }
   await Promise.all([
     publishSession(sessionId, { messages, mode }),
-    publishSessions(),
+    publishSessions({ kind: 'session', id: sessionId, firstMessage: messages.length === 1 }),
     ...(metadata && titleToRefine ? [publishGuestTitleChange(sessionId).catch(() => {})] : []),
   ]);
 
@@ -322,11 +322,11 @@ export async function POST(req: NextRequest) {
   } else {
     await redis.set(sessionMessagesKey(sessionId), messages);
   }
-  await Promise.all([publishSession(sessionId, { messages, mode: 'ai' }), publishSessions()]);
+  await publishSession(sessionId, { messages, mode: 'ai' });
   if (titleToRefine && newTitle && newTitle !== titleToRefine) {
     const expected = { guestId, createdAt, title: titleToRefine };
     waitUntil(updateGuestChatTitle(sessionId, expected, newTitle).then(async changed => {
-      if (changed) await Promise.all([publishGuestTitleChange(sessionId), publishSessions()]);
+      if (changed) await Promise.all([publishGuestTitleChange(sessionId), publishSessions({ kind: 'session', id: sessionId })]);
     }).catch(() => {}));
   }
 

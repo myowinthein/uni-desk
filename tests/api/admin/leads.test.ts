@@ -25,6 +25,10 @@ vi.mock('@/lib/redis', () => ({
   LEADS_ALL_KEY: 'leads:all',
 }))
 
+vi.mock('@/lib/guest-lifetime', () => ({
+  activeGuestIds: async () => new Set(['g2', 'g3']),
+}))
+
 import { verifyAdminToken } from '@/lib/admin-auth'
 const mockVerify = vi.mocked(verifyAdminToken)
 
@@ -156,4 +160,16 @@ describe('GET /api/admin/leads — pagination', () => {
     expect(body.leads).toHaveLength(0)
     expect(body.total).toBe(0)
   })
+})
+
+it('exports all matching active leads in one read without looking up the historical lead index or chat links', async () => {
+  mocks.zrange.mockClear()
+  mocks.pipelineGet.mockClear()
+  mocks.pipelineExec.mockResolvedValueOnce([leads[1], leads[2]])
+
+  const response = await GET(makeReq({ active: '1', export: '1', limit: '1', sort: 'name', order: 'asc' }))
+  expect(response.status).toBe(200)
+  expect((await response.json()).leads).toEqual([leads[1], leads[2]])
+  expect(mocks.zrange).not.toHaveBeenCalled()
+  expect(mocks.pipelineGet.mock.calls).toEqual([['lead:g2'], ['lead:g3']])
 })

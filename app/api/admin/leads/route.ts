@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redis, leadKey, LEADS_ALL_KEY } from '@/lib/redis';
+import { workspaceJson } from '@/lib/workspace/http';
+import { redis, leadKey, LEADS_ALL_KEY, guestSessionsKey } from '@/lib/redis';
 import { activeGuestIds } from '@/lib/guest-lifetime';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { LEAD_SORT_KEYS } from '@/lib/leads-csv';
@@ -22,10 +23,12 @@ export async function GET(req: NextRequest) {
   const order = searchParams.get('order') ?? 'desc';
   const search = (searchParams.get('search') ?? '').trim().toLowerCase();
 
-  // Fetch all guestIds from sorted set (newest first)
-  const guestIds = await redis.zrange<string[]>(LEADS_ALL_KEY, 0, -1, { rev: true });
+  const activeOnly = searchParams.has('active');
+  const exporting = activeOnly && searchParams.get('export') === '1';
+  // Active guests are the smaller candidate set and may include visitors without profiles yet.
+  const guestIds = activeOnly ? [...await activeGuestIds()] : await redis.zrange<string[]>(LEADS_ALL_KEY, 0, -1, { rev: true });
   if (!guestIds || guestIds.length === 0) {
-    return NextResponse.json({ leads: [], total: 0, page, totalPages: 0 });
+    return workspaceJson({ leads: [], total: 0, page, totalPages: 0 });
   }
 
   // Batch fetch all lead records
@@ -34,10 +37,9 @@ export async function GET(req: NextRequest) {
   const results = await pipeline.exec();
   let leads = (results as (LeadData | null)[]).filter((l): l is LeadData => l !== null);
 
-  const activeOnly = searchParams.has('active');
-  if (activeOnly || leads.some(({ temporary }) => temporary)) {
+  if (!activeOnly && leads.some(({ temporary }) => temporary)) {
     const active = await activeGuestIds();
-    leads = leads.filter(({ guestId, temporary }) => !(activeOnly || temporary) || active.has(guestId));
+    leads = leads.filter(({ guestId, temporary }) => !temporary || active.has(guestId));
   }
 
   // Search filter
@@ -60,7 +62,15 @@ export async function GET(req: NextRequest) {
 
   const total = leads.length;
   const totalPages = Math.ceil(total / limit);
-  const paginated = leads.slice((page - 1) * limit, page * limit);
-
-  return NextResponse.json({ leads: paginated, total, page, totalPages });
+  const paginated = exporting ? leads : leads.slice((page - 1) * limit, page * limit);
+  if (activeOnly && !exporting && paginated.length) {
+    const chats = redis.pipeline();
+    for (const lead of paginated) chats.zrange(guestSessionsKey(lead.guestId), 0, 0, { rev: true });
+    const recent = await chats.exec() as string[][];
+    return workspaceJson({
+      leads: paginated.map((lead, index) => ({ ...lead, latestChatId: recent[index]?.[0] ?? null })),
+      total, page, totalPages,
+    });
+  }
+  return workspaceJson({ leads: paginated, total, page, totalPages });
 }

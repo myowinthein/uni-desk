@@ -18,8 +18,9 @@ export async function POST(
   const { id } = params;
   let text: unknown;
   let clientMessageId: unknown;
+  let response: unknown;
   try {
-    ({ text, clientMessageId } = await req.json());
+    ({ text, clientMessageId, response } = await req.json());
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
@@ -30,6 +31,10 @@ export async function POST(
   if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !UUID_RE.test(clientMessageId))) {
     return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
   }
+
+  const confirmed = (reply: SessionMessage, mode: SessionMode) => NextResponse.json(
+    response === 'message' ? { message: reply, mode } : { ok: true },
+  );
 
   const session = await getManagedGuestSession(id);
   if (session.expired) return NextResponse.json({ error: 'Conversation expired.' }, { status: 404 });
@@ -43,7 +48,7 @@ export async function POST(
     const saved = messages?.find((message) => message.role === 'admin' && message.clientMessageId === clientMessageId);
     if (saved) {
       return saved.text === text
-        ? NextResponse.json({ ok: true })
+        ? confirmed(saved, currentMode ?? 'human')
         : NextResponse.json({ error: 'Message ID already used' }, { status: 409 });
     }
   }
@@ -69,7 +74,7 @@ export async function POST(
       redis.zadd(SESSIONS_ACTIVE_KEY, { score: now, member: id }),
     ]);
   }
-  await Promise.all([publishSession(id, { messages: updated, mode }), publishSessions()]);
+  await Promise.all([publishSession(id, { messages: updated, mode }), publishSessions({ kind: 'session', id: id })]);
 
-  return NextResponse.json({ ok: true });
+  return confirmed(reply, mode);
 }

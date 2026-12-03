@@ -13,6 +13,7 @@ import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { adminReadAborted, useAdminData } from '../admin-data';
 
 function formatRows(n: number) {
   return n.toLocaleString();
@@ -70,34 +71,35 @@ function SheetTable({ headers, rows }: { headers: string[]; rows: string[][] }) 
 }
 
 function SourcePreview({ src }: { src: SourceEntry }) {
-  const [sheets, setSheets] = useState<SheetData[]>([]);
+  const admin = useAdminData();
+  const key = `sources-preview:${src.id}`;
+  const [sheets, setSheets] = useState<SheetData[]>(() => admin.get<SheetData[]>(key) ?? []);
   const [activeSheet, setActiveSheet] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !admin.get(key));
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
   const tabId = useId();
 
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
+    let disposed = false;
+    setLoading(!admin.get(key));
     setError('');
     setActiveSheet(0);
-    fetch(`/api/sources/${src.id}/rows`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Could not load source rows');
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        setSheets(data.type === 'multi-sheet' ? data.sheets : [{ name: '', headers: data.headers, rows: data.rows }]);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError('Could not load source rows.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [src.id, attempt]);
+    void admin.read<SheetData[]>(key, attempt ? 0 : 120_000, async signal => {
+      const response = await admin.request(`/api/sources/${src.id}/rows`, { signal });
+      if (!response.ok) throw new Error('Could not load source rows');
+      const data = await response.json();
+      return data.type === 'multi-sheet' ? data.sheets : [{ name: '', headers: data.headers, rows: data.rows }];
+    }).then(result => {
+      if (!disposed) setSheets(result);
+    }).catch((failure) => {
+      if (!disposed && !adminReadAborted(failure)) setError('Could not load source rows.');
+    }).finally(() => {
+      if (!disposed) setLoading(false);
+    });
+    return () => { disposed = true; };
+  }, [admin, key, src.id, attempt]);
 
   const current = sheets[activeSheet];
   const totalRows = sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0);
@@ -154,17 +156,21 @@ function SourcePreview({ src }: { src: SourceEntry }) {
   );
 }
 
+type Catalog = { sources: SourceEntry[]; llama: boolean; websites: boolean };
+
 export default function SourcesPage() {
   const showToast = useToast();
   const router = useRouter();
-  const [llamaAvailable, setLlamaAvailable] = useState(false);
-  const [websiteAvailable, setWebsiteAvailable] = useState(false);
+  const admin = useAdminData();
+  const [cachedCatalog] = useState(() => admin.get<Catalog>('sources'));
+  const [llamaAvailable, setLlamaAvailable] = useState(cachedCatalog?.llama ?? false);
+  const [websiteAvailable, setWebsiteAvailable] = useState(cachedCatalog?.websites ?? false);
   const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
   const [useLlamaParse, setUseLlamaParse] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
   const [search, setSearch] = useState('');
-  const [sources, setSources] = useState<SourceEntry[]>([]);
-  const [isLoadingSources, setIsLoadingSources] = useState(true);
+  const [sources, setSources] = useState<SourceEntry[]>(cachedCatalog?.sources ?? []);
+  const [isLoadingSources, setIsLoadingSources] = useState(!cachedCatalog);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading' | 'parsing'>('idle');
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -176,41 +182,58 @@ export default function SourcesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const focusRemoveId = useRef<string | null>(null);
 
-  const request = useRef<AbortController | null>(null);
+  const active = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const filteredSources = sources.filter(({ filename }) => filename.toLowerCase().includes(search.trim().toLowerCase()));
   const selectedSource = sources.find(source => source.id === viewSource?.id) ?? sources[0];
   const isBusy = isLoadingSources || uploadStatus !== 'idle' || removingId !== null || Boolean(updatingId);
 
-  const loadSources = useCallback(async () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    const { signal } = controller;
-    setIsLoadingSources(true);
+  const loadSources = useCallback(async (force = false) => {
+    setIsLoadingSources(!admin.get('sources'));
     setLoadError(false);
     try {
-      const res = await fetch('/api/sources', { signal, cache: 'no-store' });
-      if (!res.ok) throw new Error('Source list request failed');
-      const data = await res.json() as SourceEntry[];
-      if (!Array.isArray(data)) throw new Error('Invalid source list');
-      if (!signal.aborted) {
-        setSources(data);
-        setLlamaAvailable(res.headers.get('X-Uni-Desk-Spreadsheet-Parser') === 'available');
-        setWebsiteAvailable(res.headers.get('X-Uni-Desk-Website-Importer') === 'available');
+      const catalog = await admin.read<Catalog>('sources', force ? 0 : 60_000, async signal => {
+        const response = await admin.request('/api/sources', { signal });
+        if (!response.ok) throw new Error('Source list request failed');
+        const sources = await response.json() as SourceEntry[];
+        if (!Array.isArray(sources)) throw new Error('Invalid source list');
+        return {
+          sources,
+          llama: response.headers.get('X-Uni-Desk-Spreadsheet-Parser') === 'available',
+          websites: response.headers.get('X-Uni-Desk-Website-Importer') === 'available',
+        };
+      });
+      if (active.current) {
+        const latest = admin.get<Catalog>('sources') ?? catalog;
+        setSources(latest.sources);
+        setLlamaAvailable(latest.llama);
+        setWebsiteAvailable(latest.websites);
       }
-      return data;
-    } catch {
-      if (!signal.aborted) setLoadError(true);
+      return catalog.sources;
+    } catch (failure) {
+      if (active.current && !adminReadAborted(failure)) setLoadError(true);
     } finally {
-      if (!signal.aborted) setIsLoadingSources(false);
+      if (active.current) setIsLoadingSources(false);
     }
-  }, []);
+  }, [admin]);
 
   useEffect(() => {
+    active.current = true;
     void loadSources();
-    return () => request.current?.abort();
+    const visible = () => { if (!document.hidden) void loadSources(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      active.current = false;
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, [loadSources]);
+
+  function updateCatalog(update: (current: SourceEntry[]) => SourceEntry[]) {
+    const saved = admin.get<Catalog>('sources');
+    const next = update(saved?.sources ?? sources);
+    admin.set('sources', { sources: next, llama: llamaAvailable, websites: websiteAvailable });
+    if (active.current) setSources(next);
+  }
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -243,10 +266,10 @@ export default function SourcesPage() {
         setUploadStatus('uploading');
       }
       uploading = true;
-      const resp = await fetch('/api/sources', {
+      const resp = await admin.request('/api/sources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, response: 'changes' }),
       });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
       if (!resp.ok) {
@@ -256,13 +279,12 @@ export default function SourcesPage() {
         else setActionError(message);
         return;
       }
-      const updated = await resp.json() as SourceEntry[];
-      if (!Array.isArray(updated)) throw new Error('Invalid source list');
-      setSources(updated);
+      const saved = await resp.json() as SourceEntry;
+      updateCatalog(current => [...current.filter(source => source.id !== saved.id), saved]);
       showToast(`${file.name} uploaded.`);
     } catch {
       if (uploading) {
-        const latest = await loadSources();
+        const latest = await loadSources(true);
         if (latest?.some((source) => source.filename === file.name)) {
           showToast(`${file.name} uploaded.`);
         } else {
@@ -282,16 +304,17 @@ export default function SourcesPage() {
     setUpdatingId(source.id);
     setActionError('');
     try {
-      const response = await fetch(`/api/sources/${source.id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+      const response = await admin.request(`/api/sources/${source.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, response: 'changes' }),
       });
       if (response.status === 401) { router.replace('/admin/login'); return; }
       if (!response.ok) throw new Error('Could not update source');
-      setSources(await response.json());
+      const changed = await response.json() as { id: string; enabled: boolean };
+      updateCatalog(current => current.map(entry => entry.id === changed.id ? { ...entry, enabled: changed.enabled } : entry));
       showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
     } catch {
       setActionError('Could not confirm the source setting. Try again.');
-      await loadSources();
+      await loadSources(true);
     } finally {
       setUpdatingId(undefined);
     }
@@ -314,17 +337,16 @@ export default function SourcesPage() {
     setRemovingId(id);
     setActionError('');
     try {
-      const resp = await fetch(`/api/sources/${id}`, { method: 'DELETE' });
+      const resp = await admin.request(`/api/sources/${id}?response=changes`, { method: 'DELETE' });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
       if (!resp.ok) throw new Error('Could not confirm removal');
-      const updated = await resp.json() as SourceEntry[];
-      if (!Array.isArray(updated)) throw new Error('Invalid source list');
-      setSources(updated);
+      admin.invalidate(`sources-preview:${id}`, true);
+      updateCatalog(current => current.filter(entry => entry.id !== id));
       showToast(`Removed ${filename}.`);
       headingRef.current?.focus();
     } catch {
       setActionError(`Could not confirm removal of ${filename}. Check the source list before trying again.`);
-      const latest = await loadSources();
+      const latest = await loadSources(true);
       if (latest && !latest.some((entry) => entry.id === id)) {
         setActionError(`${filename} is no longer listed. Could not confirm that its indexed rows were removed.`);
       }
@@ -379,7 +401,7 @@ export default function SourcesPage() {
             {loadError && (
               <div className="staff-inbox-state" role="alert">
                 <p>Could not load the source list.</p>
-                <button type="button" className="staff-button" onClick={loadSources}>Retry</button>
+                <button type="button" className="staff-button" onClick={() => void loadSources(true)}>Retry</button>
               </div>
             )}
             {isLoadingSources ? (
@@ -449,7 +471,7 @@ export default function SourcesPage() {
       </main>
       {websiteImport && <WebsiteImporter endpoint="/api/sources/website" refresh={websiteImport === 'new' ? undefined : websiteImport}
         onClose={() => setWebsiteImport(undefined)} onSaved={async count => {
-          await loadSources();
+          await loadSources(true);
           showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
         }} />}
     </>

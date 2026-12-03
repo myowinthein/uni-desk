@@ -6,6 +6,15 @@ const staffConversation = `(c.mode IN ('requested', 'human') OR EXISTS (
   WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id AND m.role = 'guest'
 ))`;
 
+export async function activeWorkspaceDirectory() {
+  const { rows } = await workspacePool().query<{ id: string; name: string; expiresAt: Date }>(
+    `SELECT p.owner_id AS id, p.display_name AS name, s.expires_at AS "expiresAt"
+     FROM workspace_temporary_session s JOIN workspace_profile p ON p.owner_id = s.owner_id
+     WHERE s.expires_at > now() ORDER BY s.created_at DESC`,
+  );
+  return rows;
+}
+
 export function workspaceDirectory() {
   return workspacePool().query<{ id: string; name: string; expiresAt: Date; openChats: number; waiting: number }>(
     `SELECT p.owner_id AS id, p.display_name AS name, s.expires_at AS "expiresAt",

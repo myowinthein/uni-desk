@@ -26,7 +26,7 @@ export async function setTimedGuestMode(id: string, meta: SessionMeta, mode: Ses
     redis.get<SessionMessage[]>(sessionMessagesKey(id)),
     redis.get<SessionMode>(sessionModeKey(id)),
   ]);
-  if (latestMode) await Promise.all([publishSession(id, { messages: messages ?? [], mode: latestMode }), publishSessions()]);
+  if (latestMode) await Promise.all([publishSession(id, { messages: messages ?? [], mode: latestMode }), publishSessions({ kind: 'session', id: id, queueChanged: true })]);
   return result;
 }
 

@@ -49,6 +49,10 @@ export const AdminWorkspaceContext = createContext<{
   repeatedGuestNames: ReadonlySet<string>;
   inboxState: 'loading' | 'ready' | 'error';
   inboxRefreshing: boolean;
+  waiting: number | undefined;
+  queueError: boolean;
+  leadsVersion: number;
+  threadReset: number;
   inboxView: InboxView;
   setInboxView: Dispatch<SetStateAction<InboxView>>;
   connection: 'connecting' | 'live' | 'reconnecting';

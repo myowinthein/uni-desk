@@ -14,10 +14,13 @@ import { AccountSecurity } from './account-security';
 
 type Gemini = { model: ModelId; keySource: 'admin' | 'environment' | 'none'; canSaveKey: boolean };
 
+import { adminReadAborted, useAdminData } from '../admin-data';
+
 export default function AdminSettingsPage() {
   const showToast = useToast();
-  const [state, setState] = useState<Gemini>();
-  const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
+  const admin = useAdminData();
+  const [state, setState] = useState(() => admin.get<Gemini>('gemini'));
+  const [model, setModel] = useState<ModelId>(state?.model ?? DEFAULT_MODEL);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<'test' | 'save' | 'remove' | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -26,31 +29,33 @@ export default function AdminSettingsPage() {
   const validation = useFieldValidation({ key: geminiKeyError(key) });
 
   useEffect(() => {
-    const controller = new AbortController();
+    let disposed = false;
     setError('');
-    fetch('/api/admin/gemini', { signal: controller.signal, cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const data = await response.json() as Gemini;
-        setState(data);
-        setModel(data.model);
-      })
-      .catch(() => { if (!controller.signal.aborted) setError('Could not load Gemini settings.'); });
-    return () => controller.abort();
-  }, [attempt]);
+    void admin.read<Gemini>('gemini', attempt ? 0 : 30_000, async signal => {
+      const response = await admin.request('/api/admin/gemini', { signal });
+      if (!response.ok) throw new Error();
+      return response.json();
+    }).then(data => {
+      if (disposed) return;
+      setState(data);
+      setModel(data.model);
+    }).catch(failure => { if (!disposed && !adminReadAborted(failure)) setError('Could not load Gemini settings.'); });
+    return () => { disposed = true; };
+  }, [admin, attempt]);
 
   async function update(action: 'save' | 'test' | 'remove', form: HTMLFormElement | null = null) {
     setError('');
     if (busy || (form && !validation.validateForm(form))) return;
     setBusy(action);
     try {
-      const response = await fetch('/api/admin/gemini', {
+      const response = await admin.request('/api/admin/gemini', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, key: action === 'remove' ? undefined : key, test: action === 'test', remove: action === 'remove' }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       if (action !== 'test') {
+        admin.set('gemini', result);
         setState(result);
         setKey('');
         validation.reset();

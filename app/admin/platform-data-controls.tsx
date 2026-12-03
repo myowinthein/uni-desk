@@ -10,7 +10,7 @@ const resources = [
 ] as const;
 
 function ClearPlatformData({ resource, label, onUpdate }: {
-  resource: typeof resources[number][0]; label: string; onUpdate: () => void;
+  resource: typeof resources[number][0]; label: string; onUpdate: (resource: typeof resources[number][0]) => void;
 }) {
   const showToast = useToast();
   const [confirm, setConfirm] = useState(false);
@@ -25,7 +25,7 @@ function ClearPlatformData({ resource, label, onUpdate }: {
       if (!response.ok || !Number.isInteger(result.cleared)) throw new Error();
       showToast(`Removed ${result.cleared} ${result.cleared === 1 ? label.slice(0, -1) : label}.`);
       setConfirm(false);
-      onUpdate();
+      onUpdate(resource);
     } catch { setError('Could not confirm deletion. Refresh the dashboard before retrying.'); }
     finally { setBusy(false); }
   }
@@ -42,7 +42,7 @@ function ClearPlatformData({ resource, label, onUpdate }: {
   </div>;
 }
 
-export function PlatformDataControls({ onUpdate }: { onUpdate: () => void }) {
+export function PlatformDataControls({ onUpdate }: { onUpdate: (resource: typeof resources[number][0]) => void }) {
   return <details className="workspace-card platform-data-controls">
     <summary>Public demo data controls</summary>
     <p>These actions remove records across the public demo, including older records outside the active dashboard counts.</p>

@@ -1,3 +1,4 @@
+import { publishSessions } from '@/lib/pubsub';
 import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { workspaceBody, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
@@ -42,5 +43,6 @@ export async function PUT(req: NextRequest, { params }: { params: { guestId: str
     redis.set(leadKey(guest.id), lead, ...(expiry ? [expiry] : [])),
     redis.zadd(LEADS_ALL_KEY, { score: Date.now(), member: guest.id }),
   ]);
+  await publishSessions({ kind: 'leads' }).catch(() => {});
   return workspaceJson(lead);
 }

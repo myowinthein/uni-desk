@@ -34,7 +34,7 @@ export async function POST(
 
   if (!current || current === 'ai') {
     await redis.set(sessionModeKey(params.id), 'requested');
-    await Promise.all([publishSession(params.id, { messages: messages ?? [], mode: 'requested' }), publishSessions()]);
+    await Promise.all([publishSession(params.id, { messages: messages ?? [], mode: 'requested' }), publishSessions({ kind: 'session', id: params.id, queueChanged: true })]);
   }
   return NextResponse.json({ ok: true });
 }

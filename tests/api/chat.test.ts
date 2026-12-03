@@ -311,7 +311,7 @@ describe('POST /api/chat — stored conversation contract', () => {
       { messages: [guest, answer], mode: 'ai' },
     ])
     expect(phases).toEqual(['guest stored', 'guest event', 'generation', 'answer stored', 'answer event'])
-    expect(publishSessions).toHaveBeenCalledTimes(2)
+    expect(publishSessions).toHaveBeenCalledOnce()
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith('Question about university courses')
     expect(redisMocks.zadd.mock.calls).toEqual([
       ['sessions:active', { score: Date.now(), member: VALID_SESSION }],

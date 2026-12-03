@@ -1,3 +1,4 @@
+import { publishSessions } from '@/lib/pubsub';
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, leadKey, LEADS_ALL_KEY } from '@/lib/redis';
 import { verifyAdminToken } from '@/lib/admin-auth';
@@ -25,5 +26,6 @@ export async function POST(req: NextRequest) {
   pipeline.del(LEADS_ALL_KEY);
   await pipeline.exec();
 
+  await publishSessions({ kind: 'leads' }).catch(() => {});
   return NextResponse.json({ cleared: guestIds.length });
 }

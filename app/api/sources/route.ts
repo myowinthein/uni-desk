@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
       }
       const input = readLlamaSpreadsheet(filename, body.file);
       await reserveSpreadsheetCredits(input.credits);
-      return workspaceJson(await savePlatformSource(filename, await parseLlamaSpreadsheet(key, input)));
+      const source = await savePlatformSource(filename, await parseLlamaSpreadsheet(key, input));
+      return workspaceJson(body.response === 'changes' ? source : await listPlatformSources());
     }
 
     if (typeof body?.csv !== 'string' || !body.csv.trim() || body.csv.includes('\0')) {
@@ -47,7 +48,8 @@ export async function POST(req: NextRequest) {
     } catch (error) {
       return workspaceJson({ error: error instanceof Error ? error.message : 'Could not read this spreadsheet.' }, 400);
     }
-    return workspaceJson(await savePlatformSource(filename, sheets));
+    const source = await savePlatformSource(filename, sheets);
+    return workspaceJson(body?.response === 'changes' ? source : await listPlatformSources());
   } catch (error) {
     return workspaceFailure(error);
   }

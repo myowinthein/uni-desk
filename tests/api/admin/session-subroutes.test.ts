@@ -162,6 +162,17 @@ describe('POST /api/admin/sessions/[id]/message', () => {
     expect(mockPublish.publishSessions).toHaveBeenCalledOnce()
   })
 
+  it('returns only the confirmed reply for a retried Staff send', async () => {
+    const clientMessageId = '62018ee8-0076-4146-ab0b-0c6dc9497ebe';
+    const reply = { role: 'admin', text: 'Reply here', timestamp: now, clientMessageId };
+    redisMocks.get.mockResolvedValueOnce(null).mockResolvedValueOnce([reply]).mockResolvedValueOnce('human');
+
+    const response = await messagePOST(makeReq('message', { text: reply.text, clientMessageId, response: 'message' }), makeParams());
+    expect(await response.json()).toEqual({ message: reply, mode: 'human' });
+    expect(redisMocks.set).not.toHaveBeenCalled();
+    expect(mockPublish.publishSession).not.toHaveBeenCalled();
+  });
+
   it.each(['ai', 'requested', 'ended'] as const)(
     'preserves an existing %s mode when sending an admin reply',
     async (mode) => {

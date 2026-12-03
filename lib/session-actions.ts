@@ -9,7 +9,7 @@ export async function setSessionMode(id: string, mode: SessionMode) {
   ]);
   await Promise.all([
     publishSession(id, { messages: messages ?? [], mode }),
-    publishSessions(),
+    publishSessions({ kind: 'session', id: id, queueChanged: true }),
   ]);
 }
 

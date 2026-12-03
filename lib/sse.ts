@@ -8,7 +8,7 @@ const SSE_HEADERS = {
   'X-Accel-Buffering': 'no',
 };
 
-export function createChannelSSE(channel: string, req: NextRequest, authorize?: () => Promise<boolean>): Response {
+export function createChannelSSE(channel: string, req: NextRequest, authorize?: () => Promise<boolean>, include?: (message: string) => boolean): Response {
   const encoder = new TextEncoder();
   let closeStream = (_closeController = true) => {};
   const stream = new ReadableStream({
@@ -44,7 +44,7 @@ export function createChannelSSE(channel: string, req: NextRequest, authorize?: 
         send(': connected\n\n');
       }).catch(console.error);
       sub.on('message', (_ch: string, message: string) => {
-        send(`data: ${message}\n\n`);
+        if (!include || include(message)) send(`data: ${message}\n\n`);
       });
     },
     cancel() { closeStream(false); },

@@ -15,13 +15,18 @@ export async function GET(
   }
 
   const { id } = params;
-  if ((await getManagedGuestSession(id)).expired) return NextResponse.json({ error: 'Conversation expired.' }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 });
+  const session = await getManagedGuestSession(id);
+  if (session.expired) return NextResponse.json({ error: 'Conversation expired.' }, { status: 404 });
   const [messages, mode] = await Promise.all([
     redis.get<SessionMessage[]>(sessionMessagesKey(id)),
     redis.get<SessionMode>(sessionModeKey(id)),
   ]);
 
-  return NextResponse.json({ messages: messages ?? [], mode: mode ?? 'ai' });
+  if (req.nextUrl.searchParams.get('view') === 'thread' && !session.meta && messages === null && mode === null) {
+    return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 });
+  }
+  return NextResponse.json({ messages: messages ?? [], mode: mode ?? 'ai' }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {

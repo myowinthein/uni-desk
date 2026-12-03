@@ -11,6 +11,9 @@ import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import { WorkspaceSwitcher } from './workspace-switcher';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
+import { UUID_RE } from '@/lib/uuid';
+import type { AdminInboxEvent, AdminQueue } from '@/lib/admin-inbox-events';
+import { adminReadAborted, useAdminData } from './admin-data';
 import type { SessionMode } from '@/lib/types';
 import { groupSessionsByGuest, type AdminSession, type GuestGroup } from '@/lib/group-sessions';
 import { AdminWorkspaceContext, initialInboxView, repeatedStaffGuestNames, staffGuestLabel, staffGuestReference, staffModeLabel } from './workspace';
@@ -63,6 +66,7 @@ function GuestInfoDialog({ group, onClose }: { group: GuestGroup; onClose: () =>
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const admin = useAdminData();
   const showsGuestInbox = pathname !== '/admin/workspaces';
   const isChats = pathname === '/admin/chats' || pathname.startsWith('/admin/sessions');
   const isSources = pathname === '/admin/sources';
@@ -71,6 +75,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const activeSessionId = pathname.match(/^\/admin\/sessions\/([^/]+)/)?.[1] ?? null;
 
   const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const sessionsRef = useRef(sessions);
+  const [waiting, setWaiting] = useState<number>();
+  const [queueError, setQueueError] = useState(false);
+  const [leadsVersion, setLeadsVersion] = useState(0);
+  const [threadReset, setThreadReset] = useState(0);
   const [inboxState, setInboxState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [inboxView, setInboxView] = useState(initialInboxView);
   const [inboxRefreshing, setInboxRefreshing] = useState(false);
@@ -82,64 +91,120 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  const prevModesRef = useRef<Record<string, SessionMode> | null>(null);
-  const sessionsRequest = useRef<AbortController | null>(null);
-  const sessionsRefreshQueued = useRef(false);
+  const previousWaiting = useRef<Set<string>>();
+  const queueTimer = useRef<ReturnType<typeof setTimeout>>();
+  const inboxViewActive = useRef(isChats);
+  inboxViewActive.current = isChats;
 
-  const fetchSessions = useCallback(async function fetchLatestSessions() {
-    if (sessionsRequest.current) {
-      sessionsRefreshQueued.current = true;
+  const acceptQueue = useCallback((ids: string[]) => {
+    const previous = previousWaiting.current;
+    const added = previous ? ids.filter(id => !previous.has(id)).length : 0;
+    if (added && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('Uni Desk', {
+          body: added === 1 ? 'A guest is waiting for staff.' : `${added} guests are waiting for staff.`,
+        });
+      } catch { /* Some browsers cannot display desktop notifications. */ }
+    }
+    previousWaiting.current = new Set(ids);
+    setWaiting(ids.length);
+    setQueueError(false);
+  }, []);
+
+  const fetchQueue = useCallback(async (force = false) => {
+    try {
+      const result = await admin.read<AdminQueue>('queue', force ? 0 : 30_000, async signal => {
+        const response = await admin.request('/api/admin/sessions?view=queue', { signal });
+        if (!response.ok) throw new Error();
+        return response.json();
+      });
+      acceptQueue(result.ids);
+    } catch (failure) { if (!adminReadAborted(failure)) setQueueError(true); }
+  }, [acceptQueue, admin]);
+
+  const fetchSessions = useCallback(async (force = true) => {
+    if (!inboxViewActive.current) { await fetchQueue(force); return; }
+    if (force) setInboxRefreshing(true);
+    try {
+      const result = await admin.read<AdminSession[]>('inbox', force ? 0 : 30_000, async signal => {
+        const response = await admin.request('/api/admin/sessions?active=1', { signal });
+        if (!response.ok) throw new Error();
+        return response.json();
+      });
+      if (!inboxViewActive.current) return;
+      const latest = admin.get<AdminSession[]>('inbox') ?? result;
+      sessionsRef.current = latest;
+      setSessions(latest);
+      setInboxState('ready');
+      acceptQueue(latest.filter(item => item.mode === 'requested').map(item => item.id));
+    } catch (failure) {
+      if (!adminReadAborted(failure)) setInboxState('error');
+    } finally { setInboxRefreshing(false); }
+  }, [acceptQueue, admin, fetchQueue]);
+
+  function scheduleQueue() {
+    if (queueTimer.current) return;
+    queueTimer.current = setTimeout(() => {
+      queueTimer.current = undefined;
+      admin.invalidate('queue');
+      void fetchQueue(true);
+    }, 250);
+  }
+
+  function handleInboxChange(event: MessageEvent) {
+    let change: AdminInboxEvent;
+    try { change = JSON.parse(event.data); }
+    catch {
+      admin.invalidate('thread:', true);
+      setThreadReset(version => version + 1);
+      admin.invalidate('inbox');
+      void fetchSessions();
       return;
     }
-    const controller = new AbortController();
-    const { signal } = controller;
-    sessionsRequest.current = controller;
-    setInboxRefreshing(true);
-    try {
-      const res = await fetch('/api/admin/sessions?active=1', { signal, cache: 'no-store' });
-      if (signal.aborted) return;
-      if (res.status === 401) {
-        sessionsRefreshQueued.current = false;
-        router.replace('/admin/login');
-        return;
-      }
-      if (!res.ok) throw new Error('Could not load conversations');
-      const data = (await res.json()) as AdminSession[];
-      if (signal.aborted) return;
-
-      const previousModes = prevModesRef.current;
-      if (previousModes && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        const newRequests = data.filter((s) => s.mode === 'requested' && previousModes[s.id] !== 'requested');
-        if (newRequests.length) {
-          try {
-            new Notification('Uni Desk', {
-              body: newRequests.length === 1 ? 'A guest is waiting for staff.' : `${newRequests.length} guests are waiting for staff.`,
-            });
-          } catch {
-            // The inbox remains available when the browser cannot display a notification.
-          }
-        }
-      }
-      prevModesRef.current = Object.fromEntries(data.map((s) => [s.id, s.mode]));
-      setSessions(data);
-      setInboxState('ready');
-    } catch (err) {
-      if (!signal.aborted) {
-        setInboxState('error');
-        console.error('Failed to fetch sessions', err);
-      }
-    } finally {
-      if (sessionsRequest.current === controller) {
-        sessionsRequest.current = null;
-        if (sessionsRefreshQueued.current) {
-          sessionsRefreshQueued.current = false;
-          void fetchLatestSessions();
-        } else {
-          setInboxRefreshing(false);
-        }
-      }
+    if (change?.kind === 'leads') {
+      admin.invalidate('leads:');
+      setLeadsVersion(version => version + 1);
+      if (isChats) void fetchSessions();
+      else admin.invalidate('inbox');
+      return;
     }
-  }, [router]);
+    if (change?.kind !== 'session' || !UUID_RE.test(change.id)) return;
+    if (change.firstMessage) {
+      admin.invalidate('leads:');
+      if (isLeads) setLeadsVersion(version => version + 1);
+    }
+    if (change.id !== activeSessionId) admin.invalidate(`thread:${change.id}`);
+    if (!isChats) {
+      admin.invalidate('inbox');
+      if (change.queueChanged) scheduleQueue();
+      return;
+    }
+    // If a full inbox read is already running, replace it once so it sees the event.
+    if (!admin.get<AdminSession[]>('inbox')) {
+      admin.invalidate('inbox');
+      void fetchSessions();
+      return;
+    }
+    const key = `row:${change.id}`;
+    admin.invalidate(key, true);
+    void admin.read<AdminSession | null>(key, 0, async signal => {
+      const response = await admin.request(`/api/admin/sessions?id=${change.id}`, { signal });
+      if (!response.ok) throw new Error();
+      return response.json();
+    }).then(row => {
+      if (!inboxViewActive.current) { admin.invalidate('inbox'); return; }
+      const current = admin.get<AdminSession[]>('inbox') ?? sessionsRef.current;
+      const existing = current.find(item => item.id === change.id);
+      const items = current.filter(item => item.id !== change.id);
+      if (row) items.push(row);
+      items.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt) || a.id.localeCompare(b.id));
+      sessionsRef.current = items;
+      setSessions(items);
+      admin.set('inbox', items);
+      setInboxState('ready');
+      if (change.queueChanged || (existing?.mode === 'requested') !== (row?.mode === 'requested')) scheduleQueue();
+    }).catch(failure => { if (!adminReadAborted(failure)) void fetchSessions(); });
+  }
 
   useEffect(() => {
     if (showsGuestInbox && typeof Notification !== 'undefined') {
@@ -164,27 +229,23 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, [activeSessionId]);
 
   useEffect(() => {
-    if (!showsGuestInbox) {
-      prevModesRef.current = null;
-      setSessions([]);
-      setReadAt({});
-      setViewGuest(null);
-      setAcceptError(null);
-      setInboxRefreshing(false);
-      setInboxView(initialInboxView);
-      setConnection('connecting');
-      return;
-    }
-    setInboxState('loading');
-    void fetchSessions();
+    if (!showsGuestInbox) { admin.invalidate('inbox'); admin.invalidate('queue'); return; }
+    if (isChats) void fetchSessions(false);
+    else { admin.invalidate('inbox'); void fetchQueue(); }
+    const onVisible = () => { if (!document.hidden) void fetchSessions(false); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(() => { if (!document.hidden) void fetchSessions(true); }, isChats ? 60_000 : 30_000);
     return () => {
-      sessionsRefreshQueued.current = false;
-      sessionsRequest.current?.abort();
-      sessionsRequest.current = null;
+      clearInterval(timer);
+      clearTimeout(queueTimer.current);
+      queueTimer.current = undefined;
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [showsGuestInbox, fetchSessions]);
+  }, [admin, showsGuestInbox, isChats, fetchSessions, fetchQueue]);
 
-  useEventSource(showsGuestInbox ? '/api/admin/sessions/stream' : null, fetchSessions, fetchSessions, true, setConnection);
+  const inboxStream = isChats ? '/api/admin/sessions/stream' : '/api/admin/sessions/stream?view=queue';
+  useEventSource(showsGuestInbox ? inboxStream : null, handleInboxChange,
+    () => { admin.invalidate('thread:'); admin.invalidate('inbox'); void fetchSessions(); }, false, setConnection, true);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -193,7 +254,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     try {
       const response = await fetch('/api/admin/logout', { method: 'POST' });
       if (!response.ok && response.status !== 401) throw new Error('Logout failed');
-      router.replace('/admin/login');
+      admin.leave();
     } catch {
       setLogoutError('Could not confirm that you signed out. Try again.');
     } finally {
@@ -207,7 +268,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     setAcceptError(null);
     try {
       const res = await fetch(`/api/admin/sessions/${sessionId}/join`, { method: 'POST' });
-      if (res.status === 401) { router.replace('/admin/login'); return; }
+      if (res.status === 401) { admin.leave(); return; }
       if (!res.ok) throw new Error('Could not accept request');
       closeCompact();
       router.push(`/admin/sessions/${sessionId}`);
@@ -215,7 +276,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       setAcceptError('Could not confirm the handoff. Open the conversation to check who is replying.');
     } finally {
       setAcceptingId(null);
-      void fetchSessions();
+      scheduleQueue();
     }
   };
 
@@ -226,18 +287,18 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <AdminWorkspaceContext.Provider value={{
-      sessions, repeatedGuestNames, inboxState, inboxRefreshing, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
+      sessions, repeatedGuestNames, inboxState, inboxRefreshing, waiting, queueError, leadsVersion, threadReset, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
       <DeskShell staff menu={
-        <DeskSectionMenu title="Admin navigation" home="/admin" waiting={sessions.filter(session => session.mode === 'requested').length} links={[
+        <DeskSectionMenu title="Admin navigation" home="/admin" waiting={waiting} links={[
           { href: '/admin', label: 'Dashboard', current: pathname === '/admin' },
           { href: '/admin/chats', label: 'Chats', current: isChats },
           { href: '/admin/leads', label: 'Leads', current: isLeads },
           { href: '/admin/sources', label: 'Sources', current: isSources },
           { href: '/admin/settings', label: 'Settings', current: isSettings },
         ]} actions={<>
-          <WorkspaceSwitcher />
+          <WorkspaceSwitcher fromDashboard={pathname === '/admin'} />
           <ThemeToggle />
           <PendingButton onClick={handleLogout} pending={loggingOut} pendingLabel="Signing out…" className="staff-button">
             Log out
