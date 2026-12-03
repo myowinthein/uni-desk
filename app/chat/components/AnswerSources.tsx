@@ -3,6 +3,7 @@
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import type { AnswerSource } from '@/lib/types';
+import { publicHttpsUrl } from '@/lib/website-source';
 
 export function AnswerSources({ sources }: { sources?: AnswerSource[] }) {
   if (!sources?.length) return null;
@@ -15,6 +16,8 @@ export function AnswerSources({ sources }: { sources?: AnswerSource[] }) {
           <li key={source.id}>
             <strong>[{source.id}] {source.title}</strong>
             <p>{source.excerpt}</p>
+            {source.sourceUrl && publicHttpsUrl(source.sourceUrl) &&
+              <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer">View original page <ExternalReferenceIcon /></a>}
             {source.courseUrl && isDiscoverUniCourseUrl(source.courseUrl) &&
               <a href={source.courseUrl} target="_blank" rel="noopener noreferrer">View course on Discover Uni <ExternalReferenceIcon /></a>}
           </li>

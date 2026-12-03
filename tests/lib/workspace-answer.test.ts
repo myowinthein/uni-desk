@@ -69,3 +69,17 @@ it('attaches the PDF page used to answer a deadline question', async () => {
   expect(answer.text).toContain('30 April 2027. [S2]');
   expect(answer.sources).toMatchObject([{ kind: 'page', title: 'Prospectus.pdf · Page 2' }]);
 });
+
+it('cites the saved website URL for the excerpt used in a student answer', async () => {
+  const sourceUrl = 'https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding';
+  searchRows.mockResolvedValue({
+    institutions: ['University of Oxford'], omittedInstitutions: [],
+    rows: [{ title: 'Oxford funding', excerpt: 'Apply for the bursary by 30 April.', sourceUrl }],
+  });
+  generate.mockResolvedValue({ response: { text: () => JSON.stringify({
+    status: 'answered', claims: [{ text: 'The bursary deadline is 30 April.', sourceIds: ['S1'] }],
+  }) } });
+  const result = await generateWorkspaceAnswer(owner, 'When is the Oxford bursary deadline?', []);
+  expect(result.text).toContain('30 April. [S1]');
+  expect(result.sources).toMatchObject([{ id: 'S1', kind: 'website', title: 'Oxford funding', sourceUrl }]);
+});

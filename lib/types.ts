@@ -1,3 +1,5 @@
+import type { WebsiteSource } from './website-source';
+
 export interface SourceEntry {
   id: string;
   filename: string;
@@ -7,6 +9,7 @@ export interface SourceEntry {
   enabled?: boolean;
   parsed?: boolean;
   removing?: boolean;
+  website?: WebsiteSource;
 }
 
 
@@ -33,7 +36,7 @@ export interface SessionMessage {
   sources?: AnswerSource[];
 }
 
-export type AnswerEvidence = { kind: 'sample' | 'row' | 'excerpt' | 'page'; id: string; title: string; excerpt: string; courseUrl?: string };
+export type AnswerEvidence = { kind: 'sample' | 'row' | 'excerpt' | 'page' | 'website'; id: string; title: string; excerpt: string; courseUrl?: string; sourceUrl?: string };
 
 export type AnswerSource =
   | AnswerEvidence

@@ -23,6 +23,7 @@ import { guestExpiryOption } from '@/lib/guest-lifetime';
 import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
 import { demoAdmissionsPrompt, demoAnswerEvidence, demoEvidenceNotice, mentionsDemoCampus } from '@/lib/demo-admissions';
 import { webAnswerSources } from '@/lib/answer-sources';
+import { publicHttpsUrl } from '@/lib/website-source';
 import { GUEST_CHAT_TITLE_LIMIT, UNTITLED_CHAT, educationChatTitle, isUntitledChat, suggestedChatTitle } from '@/lib/chat-title';
 import { educationRetrievalContext } from '@/lib/education-query';
 import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
@@ -66,17 +67,19 @@ const googleSearchTool = { googleSearch: {} } as Tool;
 
 async function guestSpreadsheetEvidence(question: string): Promise<AnswerEvidence[]> {
   const uploads = await redis.get<SourceEntry[]>(SOURCES_KEY);
-  const filenames = new Map((uploads ?? []).filter(source => source.enabled !== false).map(({ id, filename }) => [id, filename]));
-  if (!filenames.size) return [];
-  const chunks = await queryRelevantChunks(question, undefined, [...filenames.keys()]);
-  return chunks.flatMap(({ sourceId, chunkIndex, text }, index) => {
-    const filename = sourceId && filenames.get(sourceId);
-    if (!filename) return [];
+  const enabled = new Map((uploads ?? []).filter(source => source.enabled !== false).map(source => [source.id, source]));
+  if (!enabled.size) return [];
+  const chunks = await queryRelevantChunks(question, undefined, [...enabled.keys()]);
+  return chunks.flatMap<AnswerEvidence>(({ sourceId, chunkIndex, text }, index) => {
+    const source = sourceId ? enabled.get(sourceId) : undefined;
+    if (!source) return [];
+    const website = publicHttpsUrl(source.website?.url);
+    if (website) return [{ kind: 'website' as const, id: `S${index + 1}`, title: source.filename, excerpt: text.slice(0, 2_000), sourceUrl: website.href }];
     const sheet = text.match(/^Sheet: ([^\r\n]+)/)?.[1];
     const number = typeof chunkIndex === 'number' ? `Excerpt ${chunkIndex + 1}` : null;
     return [{
       kind: 'excerpt' as const, id: `S${index + 1}`,
-      title: [filename, sheet, number].filter(Boolean).join(' · '),
+      title: [source.filename, sheet, number].filter(Boolean).join(' · '),
       excerpt: text.slice(0, 2_000),
     }];
   });

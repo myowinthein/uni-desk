@@ -1,5 +1,6 @@
 import type { SessionMode, SessionMessage } from '@/lib/types';
 import type { ModelId } from '@/app/chat/constants';
+import type { WebsiteSource } from '@/lib/website-source';
 
 export const WORKSPACE_MAX_UPLOAD_BYTES = 262_144;
 export const WORKSPACE_MAX_PDF_BYTES = 2 * 1024 * 1024;
@@ -18,8 +19,8 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
 
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary' };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt'>;
-export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[] };
-export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][] };
+export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
+export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };
 
 export function isWorkspacePdf(filename: string) {
   return /\.pdf$/i.test(filename);
@@ -38,6 +39,7 @@ export type WorkspaceData = {
   conversations: WorkspaceConversation[];
   sources: WorkspaceSource[];
   pdfUploadsEnabled?: boolean;
+  websiteImportsEnabled?: boolean;
 };
 
 export type WorkspaceThread = { conversation: WorkspaceConversation; messages: WorkspaceMessage[] };

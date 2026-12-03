@@ -669,6 +669,29 @@ it('stores only HTTPS web references attributed to a grounded reply', async () =
   ])
 })
 
+it('uses the saved official URL for a guest website citation and excludes a paused page', async () => {
+  const official = 'https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding'
+  const get = redisMocks.get.getMockImplementation()!
+  redisMocks.get.mockImplementation(key => key === 'sources:list' ? Promise.resolve([
+    { id: 'funding', filename: 'Oxford funding', website: { url: official } },
+    { id: 'paused', filename: 'Old funding', website: { url: 'https://www.ox.ac.uk/old' }, enabled: false },
+  ]) : get(key))
+  mockQueryRelevantChunks.mockResolvedValue([
+    { sourceId: 'funding', chunkIndex: 0, text: 'Bursary applications close on 30 April.' },
+    { sourceId: 'paused', chunkIndex: 0, text: 'Bursary applications close on 1 April.' },
+  ])
+  const sendMessage = vi.fn().mockResolvedValue({ response: { text: () => JSON.stringify({
+    status: 'answered', claims: [{ text: 'The bursary deadline is 30 April.', sourceIds: ['S1'] }],
+  }) } })
+  mockGetGenerativeModel.mockReturnValue({ startChat: vi.fn().mockReturnValue({ sendMessage }) })
+  const response = await POST(makeReq({ message: 'When is the Oxford university bursary deadline?', sessionId: VALID_SESSION }))
+  expect(response.status).toBe(200)
+  expect(mockQueryRelevantChunks.mock.lastCall?.[2]).toEqual(['funding'])
+  expect(vi.mocked(publishSession).mock.lastCall?.[1].messages.at(-1)?.sources).toMatchObject([
+    { id: 'S1', kind: 'website', title: 'Oxford funding', sourceUrl: official },
+  ])
+})
+
 it('retrieves a follow-up using its university context and publishes only claims with valid spreadsheet references', async () => {
   const topic = 'Tell me about the Computer Science program at Bristol'
   const question = 'How much is it?'

@@ -7,6 +7,7 @@ import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
 import { clearWorkspaceSpreadsheetBudget } from './spreadsheet-budget';
 import { clearWorkspacePdfBudget } from './pdf-budget';
+import { clearWorkspaceWebsiteImport } from '@/lib/website-import-state';
 
 export const TEMPORARY_COOKIE = 'uni_desk_temporary';
 export const TEMPORARY_MAX_SECONDS = 4 * 60 * 60;
@@ -81,7 +82,7 @@ export async function extendTemporaryWorkspace(headers: Headers) {
 
 async function clearWorkspaceImportBudgets(email: string) {
   const ownerId = email.split('@')[0];
-  await Promise.allSettled([clearWorkspacePdfBudget(email), clearWorkspaceSpreadsheetBudget(ownerId)]);
+  await Promise.allSettled([clearWorkspacePdfBudget(email), clearWorkspaceSpreadsheetBudget(ownerId), clearWorkspaceWebsiteImport(ownerId)]);
 }
 
 export async function deleteTemporaryWorkspace(email: string) {

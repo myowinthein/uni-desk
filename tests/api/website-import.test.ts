@@ -1,0 +1,142 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebsiteDraft } from '@/lib/website-import-state';
+import type { SourceEntry } from '@/lib/types';
+import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
+
+const { drafts, catalog, reservation, store, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
+  drafts: new Map<string, WebsiteDraft>(),
+  catalog: [] as SourceEntry[],
+  reservation: vi.fn(),
+  store: vi.fn(),
+  fetchProvider: vi.fn<typeof fetch>(),
+  activeWorkspace: vi.fn(),
+}));
+
+vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
+vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: activeWorkspace }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({}) }));
+vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ maxExpiresAt: new Date(Date.now() + 60_000) }) }));
+vi.mock('@/lib/workspace/sources', () => ({ listWorkspaceSources: () => [], saveWorkspaceWebsite: vi.fn() }));
+vi.mock('@/lib/source-catalog', () => ({ listPlatformSources: async () => catalog.slice() }));
+vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store }));
+vi.mock('@/lib/website-import-state', () => ({
+  readWebsiteDraft: async (scope: { ownerId: string } | null) => drafts.get(scope?.ownerId ?? 'admin') ?? null,
+  saveWebsiteDraft: async (scope: { ownerId: string } | null, draft: WebsiteDraft) => {
+    drafts.set(scope?.ownerId ?? 'admin', structuredClone(draft));
+  },
+  withWebsiteImportLock: async (_scope: unknown, _token: string, run: () => unknown) => run(),
+  reserveWebsiteImport: reservation,
+  websiteAllowance: async () => ({ site: 800 }),
+}));
+
+import { verifyAdminToken } from '@/lib/admin-auth';
+import { POST, GET } from '@/app/api/sources/website/route';
+import { POST as workspacePost, GET as workspaceGet } from '@/app/api/workspace/sources/website/route';
+import { WorkspaceError } from '@/lib/workspace/error';
+
+const url = 'https://www.ox.ac.uk/admissions/undergraduate';
+const funding = `${url}/fees-and-funding`;
+const outside = 'https://www.ox.ac.uk/news';
+const workspaceUrl = '/api/workspace/sources/website';
+function request(body?: object, path = '/api/sources/website') {
+  return new NextRequest(`https://uni.test${path}`, body ? {
+    method: 'POST', headers: { host: 'uni.test', origin: 'https://uni.test' }, body: JSON.stringify(body),
+  } : {});
+}
+
+function page(address = url, statusCode = 200, text = '# Undergraduate admissions\nApply by 15 October.') {
+  return { markdown: text, metadata: { url: address, sourceURL: address, statusCode, contentType: 'text/html', title: 'Oxford admissions' } };
+}
+function provider(data: object) { fetchProvider.mockResolvedValueOnce(Response.json({ success: true, ...data })); }
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  drafts.clear();
+  catalog.length = 0;
+  vi.stubGlobal('fetch', fetchProvider);
+  vi.stubEnv('FIRECRAWL_API_KEY', 'test-only');
+  vi.stubEnv('FIRECRAWL_ALLOWED_HOSTS', 'ox.ac.uk');
+  vi.mocked(verifyAdminToken).mockResolvedValue(true);
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+describe('website sources', () => {
+  it('rejects unauthenticated imports and off-domain URLs before reserving credits', async () => {
+    vi.mocked(verifyAdminToken).mockResolvedValueOnce(false);
+    expect((await POST(request({ action: 'start', mode: 'scrape', url }))).status).toBe(401);
+    expect((await POST(request({ action: 'start', mode: 'scrape', url: 'https://ox.ac.uk.example.com/' }))).status).toBe(400);
+    expect(reservation).not.toHaveBeenCalled();
+    expect(fetchProvider).not.toHaveBeenCalled();
+  });
+
+  it('saves reviewed text and binds the citation to the submitted source URL, not an output link', async () => {
+    provider({ data: page(url, 200, '# Admissions\n[Apply](https://other.example) by 15 October.') });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'scrape', url }))).json();
+    expect(draft.pages[0].url).toBe(url);
+    expect(store).not.toHaveBeenCalled();
+    expect((await POST(request({ action: 'save', id: draft.id, urls: [outside] }))).status).toBe(400);
+    expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
+    expect(store).toHaveBeenCalledWith('Oxford admissions',
+      [expect.objectContaining({ name: 'Admissions', website: expect.objectContaining({ url }) })],
+      expect.objectContaining({ url }), undefined);
+  });
+
+  it('discovers approved pages and opens a resumable batch that keeps valid results when a URL fails', async () => {
+    provider({ links: [{ url }, { url: funding }, { url: 'https://other.example/' }] });
+    const mapped = await (await POST(request({ action: 'start', mode: 'map', url, institution: 'University of Oxford' }))).json();
+    expect(mapped.draft.links.map((link: { url: string }) => link.url)).toEqual([url, funding]);
+    provider({ id: 'batch-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
+    expect((await (await GET(request())).json()).draft).toMatchObject({ id: draft.id, status: 'running' });
+    provider({ status: 'completed', completed: 1, total: 2, data: [page(), page(funding, 404)] });
+    const reviewed = await (await POST(request({ action: 'poll', id: draft.id }))).json();
+    expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, pages: [expect.objectContaining({ url })] });
+    expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
+    expect(store.mock.calls[0][2].institution).toBe('University of Oxford');
+  });
+
+  it('caps crawl requests and filters pages outside the chosen section', async () => {
+    expect((await POST(request({ action: 'start', mode: 'crawl', url, limit: 21 }))).status).toBe(400);
+    expect(reservation).not.toHaveBeenCalled();
+    provider({ id: 'crawl-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'crawl', url, limit: 2 }))).json();
+    expect(reservation).toHaveBeenCalledWith(null, 2, 2, 0);
+    const body = JSON.parse(String(fetchProvider.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ limit: 2, includePaths: ['^/admissions/undergraduate(?:/|$)'], allowExternalLinks: false });
+    provider({ status: 'completed', completed: 2, total: 2, data: [page(), page(outside)] });
+    provider({ errors: [] });
+    const reviewed = await (await POST(request({ action: 'poll', id: draft.id }))).json();
+    expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, pages: [expect.objectContaining({ url })] });
+  });
+
+  it('keeps a saved source on failed refresh and rejects a stale replacement', async () => {
+    const entry = { id: 'source', filename: 'Old admissions', website: { url, fetchedAt: '2026-12-01', digest: 'old' } } as SourceEntry;
+    catalog.push(entry);
+    provider({ data: page(url, 404) });
+    expect((await POST(request({ action: 'start', sourceId: entry.id }))).status).toBe(422);
+    expect(store).not.toHaveBeenCalled();
+    expect(catalog[0]).toBe(entry);
+
+    provider({ data: page() });
+    const { draft } = await (await POST(request({ action: 'start', sourceId: entry.id }))).json();
+    expect(draft.pages[0].changed).toBe(true);
+    entry.website = { ...entry.website!, fetchedAt: '2026-12-02' };
+    expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(409);
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('applies the workspace cap before calling Firecrawl and keeps a draft private to its workspace', async () => {
+    const session = (id: string) => ({ id, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    activeWorkspace.mockResolvedValue(session('workspace-a'));
+    expect((await workspacePost(request({ action: 'start', mode: 'crawl', url, limit: 6 }, workspaceUrl))).status).toBe(400);
+    reservation.mockRejectedValueOnce(new WorkspaceError('Demo workspaces have reached the monthly website import limit.', 429));
+    expect((await workspacePost(request({ action: 'start', mode: 'scrape', url }, workspaceUrl))).status).toBe(429);
+    expect(fetchProvider).not.toHaveBeenCalled();
+    provider({ data: page() });
+    await workspacePost(request({ action: 'start', mode: 'scrape', url }, workspaceUrl));
+    expect((await (await workspaceGet(request(undefined, workspaceUrl))).json()).draft.pages).toHaveLength(1);
+    activeWorkspace.mockResolvedValue(session('workspace-b'));
+    expect((await (await workspaceGet(request(undefined, workspaceUrl))).json()).draft).toBe(null);
+  });
+});

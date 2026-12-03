@@ -10,6 +10,7 @@ import type { WorkspaceMessage } from './contracts';
 import { DISCOVER_UNI_COURSE_COLUMN, isDiscoverUniCourseUrl } from './discover-uni';
 import { workspaceModel } from './model';
 import { searchWorkspaceRows } from './sources';
+import { publicHttpsUrl } from '@/lib/website-source';
 
 export async function generateWorkspaceAnswer(ownerId: string, question: string, messages: WorkspaceMessage[], preference?: unknown, needsTitle = false) {
   const latest = messages.at(-1);
@@ -19,7 +20,9 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
     searchWorkspaceRows(ownerId, question, prior, discovery), platformGemini(), workspaceModel(ownerId),
   ]);
   if (needsClarification) return { text: CLARIFY_PROGRAM, sources: [] };
-  const sources = matches.map(({ title, excerpt, institution, page }, index) => {
+  const sources = matches.map(({ title, excerpt, institution, page, sourceUrl }, index) => {
+    const website = publicHttpsUrl(sourceUrl);
+    if (website) return { kind: 'website' as const, id: `S${index + 1}`, title, excerpt, institution, sourceUrl: website.href };
     const courseField = excerpt.split(' · ').find((field) => field.startsWith(`${DISCOVER_UNI_COURSE_COLUMN}: `));
     const url = courseField?.slice(DISCOVER_UNI_COURSE_COLUMN.length + 2);
     const courseUrl = url && isDiscoverUniCourseUrl(url) ? url : undefined;

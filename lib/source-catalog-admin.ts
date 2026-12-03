@@ -2,15 +2,34 @@ import { randomUUID } from 'node:crypto';
 import { redis, SOURCES_KEY } from '@/lib/redis';
 import { listPlatformSources, sourceSheetsKey } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
-import { chunkCsv, deleteSourceVectors, indexSource } from '@/lib/vector';
+import { chunkCsv, deleteSourceVectors, indexSource, indexSourceChunks } from '@/lib/vector';
+import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
 
-async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove', id: string, value: string) {
+async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
     `local saved = redis.call('GET', KEYS[1])
      local entries = saved and cjson.decode(saved) or {}
      local action = ARGV[1]
+     if action == 'website' then
+       local next = cjson.decode(ARGV[3])
+       local replace = ARGV[2] ~= ''
+       local slot
+       for i, entry in ipairs(entries) do
+         if entry.id == ARGV[2] then
+           if entry.removing or not entry.website or entry.website.fetchedAt ~= ARGV[4]
+             or entry.website.url ~= next.website.url then return 4 end
+           next.enabled = entry.enabled
+           next.uploadedAt = entry.uploadedAt
+           slot = i
+         elseif entry.website and entry.website.url == next.website.url then return 5 end
+       end
+       if replace and not slot then return 4 end
+       if slot then entries[slot] = next else table.insert(entries, next) end
+       redis.call('SET', KEYS[1], cjson.encode(entries))
+       return 1
+     end
      for i, entry in ipairs(entries) do
        if action == 'add' and entry.filename == ARGV[2] then return 2 end
        if entry.id == ARGV[2] then
@@ -31,11 +50,41 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove', id:
      table.insert(entries, cjson.decode(ARGV[3]))
      redis.call('SET', KEYS[1], cjson.encode(entries))
      return 1`,
-    [SOURCES_KEY], [action, id, value],
+    [SOURCES_KEY], expected ? [action, id, value, expected] : [action, id, value],
   );
   if (outcome === 2) throw new WorkspaceError('A source with this filename already exists.', 409);
   if (outcome === 3) throw new WorkspaceError('Finish removing this source before changing its status.', 409);
+  if (outcome === 4) throw new WorkspaceError('This source changed. Fetch a fresh preview before replacing it.', 409);
+  if (outcome === 5) throw new WorkspaceError('This website page is already saved.', 409);
   if (outcome !== 1) throw new WorkspaceError('Source not found.', 404);
+}
+
+export async function savePlatformWebsite(filename: string, sheets: WorkspaceSheet[], website: WebsiteSource, previous?: SourceEntry) {
+  const catalog = await listPlatformSources();
+  if (!previous && catalog.some(entry => entry.website?.url === website.url)) {
+    throw new WorkspaceError('This website page is already saved.', 409);
+  }
+  const id = randomUUID();
+  const chunks = sheets.flatMap(sheet => sheet.rows.map(row => row.join(' · ')));
+  const entry: SourceEntry = {
+    id, filename, website, rowCount: chunks.length, chunkCount: chunks.length,
+    uploadedAt: new Date().toISOString(), parsed: true, enabled: true,
+  };
+  try {
+    await redis.set(sourceSheetsKey(id), sheets);
+    await indexSourceChunks(id, chunks);
+    await changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt);
+  } catch (error) {
+    const saved = await listPlatformSources().catch(() => null);
+    if (!saved?.some(source => source.id === id)) {
+      if (saved) await Promise.allSettled([redis.del(sourceSheetsKey(id)), deleteSourceVectors(id, chunks.length)]);
+      throw error;
+    }
+  }
+  if (previous) {
+    const results = await Promise.allSettled([redis.del(sourceSheetsKey(previous.id)), deleteSourceVectors(previous.id, previous.chunkCount)]);
+    if (results.some(result => result.status === 'rejected')) console.warn('Could not remove superseded website index data.');
+  }
 }
 
 export async function savePlatformSource(filename: string, sheets: WorkspaceSheet[]) {

@@ -50,7 +50,10 @@ export function chunkVectorId(sourceId: string, chunkIndex: number) {
 }
 
 export async function indexSource(sourceId: string, filename: string, csv: string): Promise<number> {
-  const chunks = chunkCsv(csv, filename);
+  return indexSourceChunks(sourceId, chunkCsv(csv, filename));
+}
+
+export async function indexSourceChunks(sourceId: string, chunks: string[]): Promise<number> {
   if (chunks.length === 0) return 0;
 
   const BATCH = 10;

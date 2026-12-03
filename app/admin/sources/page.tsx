@@ -11,6 +11,8 @@ import { readFileBase64 } from '@/lib/file-base64';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
+import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
+import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 
 function formatRows(n: number) {
   return n.toLocaleString();
@@ -108,28 +110,31 @@ function SourcePreview({ src }: { src: SourceEntry }) {
       <header className="source-preview-heading" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
         <div className="source-preview-title">
           <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
-          {!loading && !error && (
+          {src.website ? <div className="website-import-muted">
+            <a className="website-import-url" href={src.website.url}>View official page <ExternalReferenceIcon /></a>
+            Last fetched {formatDate(src.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
+          </div> : !loading && !error && (
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
               {formatRows(totalRows)} rows total · {sheets.length} sheet{sheets.length !== 1 ? 's' : ''}
             </div>
           )}
         </div>
         <div className="source-preview-actions">
-          <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />
+          {!src.website && <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />}
         </div>
       </header>
 
       {loading ? (
         <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 24, color: 'var(--text-3)', fontSize: 14 }}>
           <SpinnerIcon />
-          Loading rows…
+          Loading preview…
         </div>
       ) : error ? (
         <div className="admin-action-error" role="alert">
           {error}{' '}
           <button type="button" className="staff-button" onClick={() => setAttempt((count) => count + 1)}>Retry</button>
         </div>
-      ) : sheets.length > 1 ? (
+      ) : src.website ? <WebsiteSourceText sheets={sheets} /> : sheets.length > 1 ? (
         <>
           <TabList
             id={tabId}
@@ -153,6 +158,8 @@ export default function SourcesPage() {
   const showToast = useToast();
   const router = useRouter();
   const [llamaAvailable, setLlamaAvailable] = useState(false);
+  const [websiteAvailable, setWebsiteAvailable] = useState(false);
+  const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
   const [useLlamaParse, setUseLlamaParse] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
   const [search, setSearch] = useState('');
@@ -188,6 +195,7 @@ export default function SourcesPage() {
       if (!signal.aborted) {
         setSources(data);
         setLlamaAvailable(res.headers.get('X-Uni-Desk-Spreadsheet-Parser') === 'available');
+        setWebsiteAvailable(res.headers.get('X-Uni-Desk-Website-Importer') === 'available');
       }
       return data;
     } catch {
@@ -330,15 +338,18 @@ export default function SourcesPage() {
             <h1 ref={headingRef} tabIndex={-1}>Sources</h1>
             <p>Enabled sources feed guest chat and are copied into new demo workspaces.</p>
           </div>
-          <PendingButton
-            disabled={isBusy || loadError}
-            pending={uploadStatus !== 'idle'}
-            pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
-            onClick={() => fileInputRef.current?.click()}
-            className="desk-primary"
-          >
-            Add source
-          </PendingButton>
+          <div className="source-preview-actions">
+            <PendingButton
+              disabled={isBusy || loadError}
+              pending={uploadStatus !== 'idle'}
+              pendingLabel={uploadStatus === 'converting' ? 'Converting…' : uploadStatus === 'parsing' ? 'Processing…' : 'Uploading…'}
+              onClick={() => fileInputRef.current?.click()}
+              className="desk-primary"
+            >
+              Add source
+            </PendingButton>
+            {websiteAvailable && <button type="button" className="staff-button" onClick={() => setWebsiteImport('new')} disabled={isBusy || loadError}>Import website</button>}
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -376,7 +387,7 @@ export default function SourcesPage() {
                 {!filteredSources.length && <p>No sources match your search.</p>}
                 {filteredSources.length > 0 && <div className="sources-list">
                   <div className="source-list-row source-list-header">
-                    <div>Filename</div><div>Upload date</div><div>Rows</div><div />
+                    <div>Source</div><div>Added</div><div>Entries</div><div />
                   </div>
                   {filteredSources.map((src) => (
                     <div
@@ -387,10 +398,12 @@ export default function SourcesPage() {
                       <button type="button" className="source-list-filename source-file-select"
                         aria-pressed={selectedSource?.id === src.id} onClick={() => setViewSource(src)}>{src.filename}</button>
                       <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                      <div className="source-list-meta"><span>Rows</span>{formatRows(src.rowCount)}</div>
+                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Website' : formatRows(src.rowCount)}</div>
                       <div className="source-list-actions">
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>
+                        {websiteAvailable && src.website && !src.removing && <button type="button" className="staff-button" disabled={isBusy}
+                          onClick={() => src.website && setWebsiteImport({ id: src.id, url: src.website.url })}>Check for updates</button>}
                         {pendingRemoveId !== src.id && <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
                           aria-label={`Use ${src.filename} in AI answers`} aria-pressed={src.enabled !== false}
                           pending={updatingId === src.id} pendingLabel="Saving…" onClick={() => toggleSource(src)}>
@@ -418,13 +431,18 @@ export default function SourcesPage() {
                 </div>}
               </>
             ) : !loadError && (
-              <p className="staff-inbox-state">No sources uploaded yet. Add a CSV or Excel file to give the AI admissions information to reference.</p>
+              <p className="staff-inbox-state">No sources yet. Add admissions information for the AI to reference.</p>
             )}
           </section>
         {selectedSource ? <SourcePreview key={selectedSource.id} src={selectedSource} />
           : <section className="source-detail source-detail-empty"><p>Select a source to preview its sheets and rows.</p></section>}
         </div>
       </main>
+      {websiteImport && <WebsiteImporter endpoint="/api/sources/website" refresh={websiteImport === 'new' ? undefined : websiteImport}
+        onClose={() => setWebsiteImport(undefined)} onSaved={async count => {
+          await loadSources();
+          showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
+        }} />}
     </>
   );
 }

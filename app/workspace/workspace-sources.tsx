@@ -7,6 +7,8 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { TabList, TabPanel } from '@/app/components/Tabs';
+import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
+import { formatDate } from '@/lib/format';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
   WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceSheet, type WorkspaceSource,
@@ -15,11 +17,11 @@ import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
-import { workspaceApi } from './client-api';
+import { workspaceApi, workspaceUrl } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
 function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSource; workspaceId?: string; onClose: () => void }) {
-  const pdf = isWorkspacePdf(source.filename);
+  const pdf = !source.website && isWorkspacePdf(source.filename);
   const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -45,7 +47,7 @@ function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSour
         <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
         <div className="source-preview-actions">
           <button type="button" onClick={() => dialog.current?.close()} className="workspace-button">Close preview</button>
-          {!pdf && <SourceExportButton
+          {!pdf && !source.website && <SourceExportButton
             filename={source.filename}
             sheet={error ? undefined : sheets?.[tab]}
             includeSheetName={Boolean(sheets && sheets.length > 1)}
@@ -56,7 +58,13 @@ function SourcePreview({ source, workspaceId, onClose }: { source: WorkspaceSour
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
       </p>}
       {!error && !sheets && <p role="status">Loading preview…</p>}
-      {pdf && sheets?.[tab] ? (
+      {source.website ? <>
+        <p className="website-import-muted">
+          <a className="website-import-url" href={source.website.url}>View official page <ExternalReferenceIcon /></a>
+          Last fetched {formatDate(source.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
+        </p>
+        {!error && sheets && <WebsiteSourceText sheets={sheets} />}
+      </> : pdf && sheets?.[tab] ? (
         <>
           <div className="workspace-actions workspace-pagination" role="group" aria-label="PDF pages">
             <button type="button" className="workspace-button" disabled={tab === 0} onClick={() => setTab(tab - 1)}>Previous</button>
@@ -121,9 +129,9 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   );
 }
 
-export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, readOnly = false, pdfUploadsEnabled = false }: {
+export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, readOnly = false, pdfUploadsEnabled = false, websiteImportsEnabled = false }: {
   sources: WorkspaceSource[]; onUpdate: () => Promise<void>; workspaceId?: string; assistToken?: string;
-  readOnly?: boolean; pdfUploadsEnabled?: boolean;
+  readOnly?: boolean; pdfUploadsEnabled?: boolean; websiteImportsEnabled?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [institution, setInstitution] = useState('');
@@ -135,6 +143,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   const discoverUniAdded = sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
   const scorecardAdded = sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
+  const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
@@ -258,6 +267,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
               pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
               pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}
               onClick={() => fileInput.current?.click()}>Choose file to upload</PendingButton>
+            {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
+              onClick={() => setWebsiteImport('new')}>Import website</button>}
           </div>
         </section>
       </>}
@@ -277,7 +288,7 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
               <div>
                 <strong>{source.filename}</strong>
                 <p>
-                  {source.pageCount
+                  {source.website ? 'Website' : source.pageCount
                     ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
                     : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
@@ -288,6 +299,8 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
               </div>
               <div className="workspace-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
+                {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
+                  disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && remove?.id !== source.id && (
                   <PendingButton className="workspace-button" disabled={Boolean(pending || updatingId)}
                     aria-label={`Use ${source.filename} in AI answers`} aria-pressed={source.enabled !== false}
@@ -317,6 +330,9 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
         </p>}
       </section>
       {preview && <SourcePreview workspaceId={workspaceId} source={preview} onClose={() => setPreview(null)} />}
+      {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} assistToken={assistToken}
+        refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}
+        onSaved={async count => { await onUpdate(); showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`); }} />}
     </WorkspacePage>
   );
 }

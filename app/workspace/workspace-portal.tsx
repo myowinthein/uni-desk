@@ -609,7 +609,8 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
         metrics={metrics} metricsError={metricsError} refreshing={refreshAction === 'dashboard'}
         onRefresh={() => void refreshFromButton('dashboard')} chatHref={(id) => href('chats', id)} />}
       {data && section === 'sources' && <WorkspaceSources sources={data.sources} onUpdate={loadData}
-        workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} pdfUploadsEnabled={data.pdfUploadsEnabled} />}
+        workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} pdfUploadsEnabled={data.pdfUploadsEnabled}
+        websiteImportsEnabled={data.websiteImportsEnabled} />}
       {data && section === 'students' && <WorkspaceLeads students={students} studentLimit={data.studentLimit}
         workspaceId={workspaceId} assistToken={assistToken} readOnly={readOnly} onSave={setData} />}
       {data && section === 'settings' && <WorkspacePage title="Settings">

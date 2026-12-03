@@ -52,6 +52,7 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
     lifetime: { expiresAt: lifetime.expiresAt.toISOString(), maxExpiresAt: lifetime.maxExpiresAt.toISOString() },
     conversations: conversations.rows, sources,
     pdfUploadsEnabled: Boolean(process.env.LLAMA_CLOUD_API_KEY),
+    websiteImportsEnabled: Boolean(process.env.FIRECRAWL_API_KEY),
   };
 }
 

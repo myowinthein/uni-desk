@@ -1576,3 +1576,37 @@ a:where(:hover) {
   display: block;
   color: var(--text-3);
 }
+
+.website-import-dialog {
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--border-md);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+  color: var(--text);
+  overflow: auto;
+}
+.website-import-dialog::backdrop { background: rgb(0 0 0 / 52%); }
+.website-import-dialog h2, .website-import-dialog h3 { margin-block: 0 0.5rem; }
+.website-import-dialog p { margin-block: 0.5rem; }
+.website-import-fields { display: grid; gap: 0.75rem; }
+.website-import-fields label { display: grid; gap: 0.3rem; }
+.website-import-fields :is(input, select, textarea) {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-md);
+  border-radius: 0.45rem;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.website-import-fields > button { justify-self: start; }
+.website-import-muted { color: var(--text-3); }
+.website-import-progress { display: flex; align-items: center; gap: 0.5rem; }
+.website-import-results { display: grid; gap: 0.65rem; padding: 0; list-style: none; }
+.website-import-results > li { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+.website-import-results details { margin-top: 0.5rem; }
+.website-import-results .md-body { max-height: 19rem; overflow: auto; }
+.website-import-url { display: block; overflow-wrap: anywhere; }
+.website-source-text { padding: 0.75rem 1.25rem; overflow: auto; }

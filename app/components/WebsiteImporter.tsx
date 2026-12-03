@@ -1,0 +1,289 @@
+'use client';
+
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ExternalReferenceIcon } from './ExternalReferenceIcon';
+import { PendingButton } from './PendingButton';
+import { ReferenceMarkdown } from './ReferenceMarkdown';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
+import type { WorkspaceSheet } from '@/lib/workspace/contracts';
+
+type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; hosts: string[]; savedUrls: string[]; slots: number | null };
+
+type Props = {
+  endpoint: string;
+  assistToken?: string;
+  refresh?: { id: string; url: string };
+  onClose: () => void;
+  onSaved: (count: number) => Promise<unknown>;
+};
+
+const options: { mode: WebsiteMode; label: string }[] = [
+  { mode: 'scrape', label: 'Import one page' },
+  { mode: 'batch', label: 'Import a list of pages' },
+  { mode: 'map', label: 'Find pages on a website' },
+  { mode: 'crawl', label: 'Import a website section' },
+];
+
+export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
+  const text = sheets.flatMap(sheet => sheet.rows.map(row => row[sheet.headers.indexOf('Content')] ?? '')).join('\n\n');
+  return <div className="website-source-text md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
+    <ReferenceMarkdown sourcePreview>{text}</ReferenceMarkdown>
+  </div>;
+}
+
+export function WebsiteImporter({ endpoint, assistToken, refresh, onClose, onSaved }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [state, setState] = useState<ImportState>();
+  const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
+  const [mode, setMode] = useState<WebsiteMode>('scrape');
+  const [url, setUrl] = useState('');
+  const [urls, setUrls] = useState('');
+  const [topic, setTopic] = useState('');
+  const [institution, setInstitution] = useState('');
+  const [crawlLimit, setCrawlLimit] = useState('5');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [pollAgain, setPollAgain] = useState(0);
+  const [savedThisVisit, setSavedThisVisit] = useState(0);
+  const draft = state?.draft;
+  const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
+  const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+  const available = state ? Math.min(state.allowance.site, state.allowance.demo ?? Infinity) : 0;
+  const pageAllowance = Math.min(available, state?.allowance.pages ?? Infinity);
+
+  const send = useCallback(async (body?: unknown, signal?: AbortSignal): Promise<ImportState> => {
+    const response = await fetch(endpoint, {
+      method: body ? 'POST' : 'GET', cache: 'no-store', signal,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(assistToken ? { 'x-uni-desk-assist': assistToken } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error(data?.error ?? 'Could not complete the website import. Try again.');
+    return data;
+  }, [endpoint, assistToken]);
+
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  const load = useCallback(() => {
+    const controller = new AbortController();
+    setBusy('load');
+    setError('');
+    void send(undefined, controller.signal).then(result => {
+      if (!controller.signal.aborted) setState(result);
+    }).catch(error => {
+      if (!controller.signal.aborted) setError(error.message);
+    }).finally(() => {
+      if (!controller.signal.aborted) setBusy(null);
+    });
+    return controller;
+  }, [send]);
+  useEffect(() => {
+    const controller = load();
+    return () => controller.abort();
+  }, [load]);
+
+  const jobId = draft?.status === 'running' ? draft.id : undefined;
+  useEffect(() => {
+    if (!jobId) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const result = await send({ action: 'poll', id: jobId }, controller.signal);
+        if (controller.signal.aborted) return;
+        setState(result);
+        if (result.draft?.status === 'running') timer = setTimeout(poll, 3500);
+      } catch (error) {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not check import progress.');
+      }
+    }
+    timer = setTimeout(poll, 2200);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [jobId, send, pollAgain]);
+
+  async function run(kind: 'start' | 'discard', body: unknown) {
+    if (busy) return;
+    setBusy(kind);
+    setError('');
+    try {
+      setState(await send(body));
+      setSelected([]);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'The import could not be updated.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function start(event: FormEvent) {
+    event.preventDefault();
+    if (refresh) {
+      void run('start', { action: 'start', sourceId: refresh.id });
+    } else {
+      void run('start', { action: 'start', mode, institution, url, urls: listedUrls, topic, limit: crawlLimit });
+    }
+  }
+
+  function select(value: string) {
+    setSelected(current => current.includes(value) ? current.filter(url => url !== value) : [...current, value]);
+  }
+
+  async function save() {
+    if (!draft || busy) return;
+    const chosen = draft.refresh ? draft.pages.map(page => page.url) : selected;
+    if (!chosen.length) return;
+    setBusy('save');
+    setError('');
+    let applied = 0;
+    try {
+      // Persist each confirmed page before sending the next. A partial result
+      // remains visible and the remaining pages can be retried.
+      for (const [index, url] of chosen.entries()) {
+        const result = await send({ action: 'save', id: draft.id, urls: [url], finish: index === chosen.length - 1 });
+        applied++;
+        setState(result);
+        setSelected(value => value.filter(item => item !== url));
+      }
+      setSavedThisVisit(applied);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Some pages could not be saved.');
+      // Redis or the database may have confirmed the last page before the
+      // connection dropped. Reload the review so the user can see the result.
+      try {
+        const result = await send();
+        setState(result);
+        setSelected(items => items.filter(item => !result.savedUrls.includes(item)));
+      } catch { /* Keep the last confirmed review. */ }
+    } finally {
+      if (applied) await onSaved(applied).catch(() => {});
+      setBusy(null);
+    }
+  }
+
+  const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
+  const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
+  const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : Math.min(limit, pageAllowance);
+  const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? Number(crawlLimit) : listedUrls.length;
+  const enough = mode === 'map' && !refresh ? available > 0 && (state?.allowance.maps ?? 1) > 0 : estimate > 0 && estimate <= pageAllowance;
+  const sameRefresh = draft?.pages[0]?.changed === false;
+
+  return (
+    <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
+      onCancel={event => { if (busy === 'start' || busy === 'save' || busy === 'discard') event.preventDefault(); }}>
+      <header className="source-preview-heading">
+        <h2 id={titleId}>{refresh ? 'Check for website updates' : 'Import website'}</h2>
+        <button type="button" className="staff-button" disabled={Boolean(busy && busy !== 'load')} onClick={() => dialog.current?.close()}>Close</button>
+      </header>
+      {state && <p className="website-import-muted">
+        {available} credits available this month in this view
+        {state.allowance.pages !== undefined && ` · ${state.allowance.pages} page fetches · ${state.allowance.maps} discovery runs left`}
+      </p>}
+      {busy === 'load' && <p role="status" className="website-import-progress"><SpinnerIcon /> Loading import…</p>}
+      {error && <p className="workspace-error" role="alert">{error}</p>}
+      {!state && error && <button type="button" className="staff-button" onClick={load}>Retry</button>}
+
+      {state && !showDraft && savedThisVisit > 0 && <p role="status">{savedThisVisit === 1 ? 'Website source saved.' : `${savedThisVisit} website sources saved.`}</p>}
+      {state && !showDraft && <form onSubmit={start} className="website-import-fields">
+        {!refresh && <>
+          <label>Import method
+            <select value={mode} onChange={event => setMode(event.target.value as WebsiteMode)} disabled={Boolean(busy)}>
+              {options.map(option => <option key={option.mode} value={option.mode}>{option.label}</option>)}
+            </select>
+          </label>
+          {mode === 'batch' ? <label>University URLs, one per line
+            <textarea required rows={4} value={urls} onChange={event => setUrls(event.target.value)} disabled={Boolean(busy)} />
+          </label> : <label>{mode === 'crawl' ? 'University section URL' : 'University URL'}
+            <input required type="url" value={url} onChange={event => setUrl(event.target.value)} disabled={Boolean(busy)} />
+          </label>}
+          {mode === 'map' && <label>Topic (optional)
+            <input value={topic} maxLength={100} onChange={event => setTopic(event.target.value)} disabled={Boolean(busy)} placeholder="e.g. scholarships" />
+          </label>}
+          {mode === 'crawl' && <label>Maximum pages to fetch
+            <input type="number" required min={1} max={limit} value={crawlLimit} onChange={event => setCrawlLimit(event.target.value)} disabled={Boolean(busy)} />
+          </label>}
+          <label>Institution name (optional)
+            <input maxLength={WORKSPACE_MAX_INSTITUTION_LENGTH} value={institution} onChange={event => setInstitution(event.target.value)} disabled={Boolean(busy)} />
+          </label>
+        </>}
+        {refresh && <p className="website-import-url">{refresh.url}</p>}
+        {!refresh && <details>
+          <summary>Approved university websites</summary>
+          <p className="website-import-muted website-import-url">{state.hosts.join(', ')}</p>
+        </details>}
+        <p className="website-import-muted">Firecrawl receives the public URL to extract its content.</p>
+        <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
+          {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
+          {!enough && estimate > 0 && ' This request exceeds the remaining allowance.'}
+        </p>
+        <PendingButton type="submit" className="desk-primary" pending={busy === 'start'} pendingLabel="Starting…"
+          disabled={Boolean(busy) || !enough || estimate > limit || state.slots === 0 && !refresh}>
+          {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
+        </PendingButton>
+      </form>}
+
+      {showDraft && draft.status === 'running' && <>
+        <p role="status" className="website-import-progress"><SpinnerIcon /> Fetching pages{draft.total ? ` · ${draft.completed ?? 0} of ${draft.total}` : '…'}</p>
+        <p className="website-import-muted">You can close this window and return to review the results.</p>
+        {error && <div className="source-preview-actions">
+          <button type="button" className="staff-button" onClick={() => { setError(''); setPollAgain(value => value + 1); }}>Retry progress check</button>
+          <PendingButton className="staff-button" pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard import</PendingButton>
+        </div>}
+      </>}
+
+      {showDraft && draft.status === 'choose' && <>
+        <h3>Choose pages to fetch</h3>
+        <p className="website-import-muted">{draft.links.length ? `Choose up to ${Math.max(0, cap)} pages. Fetching them uses up to ${selected.length} credits.` : 'No matching pages found. Try a different topic or URL.'}</p>
+        <ul className="website-import-results">
+          {draft.links.map(link => <li key={link.url}>
+            <label><input type="checkbox" checked={selected.includes(link.url)}
+              disabled={Boolean(busy) || !selected.includes(link.url) && (selected.length >= cap || state.savedUrls.includes(link.url))}
+              onChange={() => select(link.url)} /> {link.title || link.url}</label>
+            <a className="website-import-url" href={link.url} rel="noopener noreferrer">{link.url} <ExternalReferenceIcon /></a>
+            {state.savedUrls.includes(link.url) && <p className="website-import-muted">Already saved</p>}
+          </li>)}
+        </ul>
+        <div className="source-preview-actions">
+          <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting…"
+            disabled={Boolean(busy) || !selected.length} onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
+          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
+        </div>
+      </>}
+
+      {showDraft && draft.status === 'review' && <>
+        <h3>{draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>
+        {!draft.pages.length && <p>No readable pages were returned.</p>}
+        {draft.failed > 0 && <p role="status">{draft.failed} {draft.failed === 1 ? 'page could not' : 'pages could not'} be imported.{draft.pages.length > 0 && ' You can still save the pages below.'}</p>}
+        {!!draft.failedUrls?.length && <details><summary>Pages that could not be imported</summary>
+          <ul>{draft.failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>
+        </details>}
+        <ul className="website-import-results">
+          {draft.pages.map(page => {
+            const duplicate = !draft.refresh && state.savedUrls.includes(page.url);
+            return <li key={page.url}>
+              {draft.refresh ? <strong>{page.title}</strong> : <label>
+                <input type="checkbox" checked={selected.includes(page.url)} disabled={Boolean(busy) || duplicate || !selected.includes(page.url) && selected.length >= cap}
+                  onChange={() => select(page.url)} /> {page.title}
+              </label>}
+              <a className="website-import-url" href={page.url} rel="noopener noreferrer">{page.url} <ExternalReferenceIcon /></a>
+              {duplicate && <p className="website-import-muted">Already saved</p>}
+              <details><summary>Preview extracted content</summary><div className="md-body"><ReferenceMarkdown sourcePreview>{page.markdown}</ReferenceMarkdown></div></details>
+            </li>;
+          })}
+        </ul>
+        <div className="source-preview-actions">
+          <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
+            disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !selected.length)} onClick={save}>
+            {draft.refresh ? sameRefresh ? 'Confirm last checked date' : 'Replace saved page' : 'Save selected pages'}
+          </PendingButton>
+          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard preview</PendingButton>
+        </div>
+      </>}
+    </dialog>
+  );
+}

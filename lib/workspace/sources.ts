@@ -4,11 +4,14 @@ import { workspacePool, workspaceTransaction } from './db';
 import { workspaceInstitutionQuery, workspaceSearchQuery } from './institutions';
 import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow } from './spreadsheet';
-import type { WorkspaceSheet, WorkspaceSource } from './contracts';
+import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet, type WorkspaceSource } from './contracts';
+import { WorkspaceError } from './error';
 import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
 
-type Evidence = { id: string; title: string; excerpt: string; institution: string | null; page: boolean };
-const pdfSource = "lower(right(s.filename, 4)) = '.pdf'";
+type Evidence = { id: string; title: string; excerpt: string; institution: string | null; page: boolean; sourceUrl?: string };
+const website = "s.sheets->0->'website'";
+const pdfSource = `(${website} IS NULL AND lower(right(s.filename, 4)) = '.pdf')`;
+const sourceTitle = `COALESCE(${website}->>'title', s.filename)`;
 
 function institutionKey(name: string) {
   return createHash('sha256').update(name.toLowerCase()).digest('hex');
@@ -29,8 +32,8 @@ const institutionRows = `
 
 export async function listWorkspaceSources(workspaceId: string) {
   const { rows } = await workspacePool().query<WorkspaceSource>(
-    `SELECT id, filename, row_count AS "rowCount", created_at AS "createdAt",
-       s.enabled, s.inherited,
+    `SELECT id, ${sourceTitle} AS filename, row_count AS "rowCount", created_at AS "createdAt",
+       s.enabled, s.inherited, ${website} AS website,
        CASE WHEN ${pdfSource} THEN jsonb_array_length(s.sheets) END AS "pageCount",
        ARRAY(SELECT min(institution) AS name FROM (${institutionRows}) labels
          WHERE institution <> '' GROUP BY lower(institution) ORDER BY name) AS institutions
@@ -44,9 +47,8 @@ function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }
 
-export async function storeWorkspaceSource(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], inherited = false) {
-  const sourceId = randomUUID();
-  const rows = sheets.flatMap((sheet) => {
+function sourceRows(sheets: WorkspaceSheet[]) {
+  return sheets.flatMap((sheet) => {
     const column = sheet.headers.indexOf('Institution');
     return sheet.rows.map((cells, index) => ({
       id: randomUUID(), sheet: sheet.name, row_number: index + 2,
@@ -54,23 +56,71 @@ export async function storeWorkspaceSource(client: PoolClient, workspaceId: stri
       institution: column >= 0 ? cells[column] : '',
     }));
   });
-  const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
-    `INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count, inherited)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt", enabled, inherited`,
-    [sourceId, workspaceId, filename, JSON.stringify(sheets), rows.length, inherited],
-  );
+}
+
+async function insertSourceRows(client: PoolClient, workspaceId: string, sourceId: string, rows: ReturnType<typeof sourceRows>) {
   await client.query(
     `INSERT INTO workspace_source_row (id, workspace_id, source_id, sheet, row_number, excerpt)
      SELECT line.id::uuid, $1, $2, line.sheet, line.row_number, line.excerpt
      FROM jsonb_to_recordset($3) AS line(id text, sheet text, row_number integer, excerpt text)`,
     [workspaceId, sourceId, JSON.stringify(rows)],
   );
+}
+
+export async function storeWorkspaceSource(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], inherited = false) {
+  const sourceId = randomUUID();
+  const rows = sourceRows(sheets);
+  const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
+    `INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count, inherited)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt", enabled, inherited`,
+    [sourceId, workspaceId, sheets[0]?.website?.url ?? filename, JSON.stringify(sheets), rows.length, inherited],
+  );
+  await insertSourceRows(client, workspaceId, sourceId, rows);
   const institutions = new Map<string, string>();
   for (const { institution } of rows) {
     if (institution) institutions.set(institution.toLowerCase(), institution);
   }
-  return { source: { ...source, institutions: [...institutions.values()].sort() }, rows };
+  return { source: { ...source, filename, institutions: [...institutions.values()].sort() }, rows };
+}
+
+export async function saveWorkspaceWebsite(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], refresh?: { id: string; fetchedAt: string }) {
+  const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [workspaceId]);
+  if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
+  const { rows: existing } = await client.query<Pick<WorkspaceSource, 'id' | 'inherited' | 'website'>>(
+    `SELECT id, inherited, ${website} AS website FROM workspace_source s WHERE workspace_id = $1 FOR UPDATE`, [workspaceId],
+  );
+  const url = sheets[0].website?.url;
+  if (existing.some(source => source.id !== refresh?.id && source.website?.url === url)) {
+    throw new WorkspaceError('This website page is already saved.', 409);
+  }
+  if (!refresh) {
+    if (existing.filter(source => !source.inherited).length >= WORKSPACE_MAX_SOURCES) {
+      throw new WorkspaceError('This workspace already has five custom sources.', 409);
+    }
+    const saved = await storeWorkspaceSource(client, workspaceId, filename, sheets);
+    return { id: saved.source.id, rows: saved.rows, retired: [] as string[] };
+  }
+  const source = existing.find(entry => entry.id === refresh.id);
+  if (!source || source.inherited || source.website?.fetchedAt !== refresh.fetchedAt || source.website?.url !== url) {
+    throw new WorkspaceError('This source changed. Fetch a fresh preview before replacing it.', 409);
+  }
+  const rows = sourceRows(sheets);
+  const { rows: retired } = await client.query<{ id: string }>(
+    'DELETE FROM workspace_source_row WHERE workspace_id = $1 AND source_id = $2 RETURNING id', [workspaceId, source.id],
+  );
+  await client.query(
+    'UPDATE workspace_source SET sheets = $3, row_count = $4 WHERE workspace_id = $1 AND id = $2',
+    [workspaceId, source.id, JSON.stringify(sheets), rows.length],
+  );
+  await insertSourceRows(client, workspaceId, source.id, rows);
+  return { id: source.id, rows, retired: retired.map(row => row.id) };
+}
+
+export async function retireWorkspaceWebsiteVectors(workspaceId: string, ids: string[]) {
+  if (!ids.length) return;
+  try { await workspaceVector(workspaceId)?.delete(ids); }
+  catch { console.warn('Could not remove superseded workspace website vectors.'); }
 }
 
 export async function indexWorkspaceSource(workspaceId: string, sourceId: string, rows: { id: string; excerpt: string; institution: string }[]) {
@@ -161,9 +211,10 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
       GROUP BY s.id, label.sheet, label.row_number
       HAVING count(*) = 1
     ), candidates AS (
-      SELECT r.id, concat_ws(' · ', labels.institution, s.filename, nullif(r.sheet, ''),
-        CASE WHEN NOT (${pdfSource}) THEN 'Row ' || r.row_number END) AS title,
+      SELECT r.id, concat_ws(' · ', labels.institution, ${sourceTitle}, nullif(r.sheet, ''),
+        CASE WHEN ${website} IS NULL AND NOT (${pdfSource}) THEN 'Row ' || r.row_number END) AS title,
         left(r.excerpt, 1200) AS excerpt, labels.institution, (${pdfSource}) AS page,
+        ${website}->>'url' AS "sourceUrl",
         rank.matches, array_position($3::text[], r.id::text) AS vector_rank, r.row_number
       FROM workspace_source_row r
       JOIN workspace_source s ON (s.workspace_id, s.id) = (r.workspace_id, r.source_id)
@@ -181,7 +232,7 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
         ORDER BY matches DESC, vector_rank, row_number, id) AS position
       FROM candidates
     )
-    SELECT id, title, excerpt, institution, page FROM ranked
+    SELECT id, title, excerpt, institution, page, "sourceUrl" FROM ranked
     ORDER BY position, matches DESC, vector_rank, row_number, id
     LIMIT $5`,
     [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase()), discovery ? 12 : 6],
