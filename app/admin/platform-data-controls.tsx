@@ -1,6 +1,6 @@
 'use client';
 
-import { PendingButton } from '@/app/components/PendingButton';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { useToast } from '@/app/components/ToastProvider';
 
 import { useState } from 'react';
@@ -18,6 +18,7 @@ function ClearPlatformData({ resource, label, onUpdate }: {
   const [error, setError] = useState('');
 
   async function clear() {
+    if (busy) return;
     setBusy(true); setError('');
     try {
       const response = await fetch(`/api/admin/${resource}/clear`, { method: 'POST' });
@@ -31,14 +32,12 @@ function ClearPlatformData({ resource, label, onUpdate }: {
   }
 
   return <div className="workspace-actions">
-    {confirm ? <>
-      <p role="status">Permanently remove all {label}?</p>
-      <button type="button" className="staff-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
-      <PendingButton className="staff-button staff-danger" pending={busy} pendingLabel="Removing…" onClick={clear}>
-        Confirm removal
-      </PendingButton>
-    </> : <button type="button" className="staff-button staff-danger" onClick={() => setConfirm(true)}>Clear all {label}</button>}
-    {error && <p role="alert" className="admin-action-error">{error}</p>}
+    <button type="button" className="staff-button staff-danger" aria-haspopup="dialog"
+      onClick={() => { setError(''); setConfirm(true); }}>Clear all {label}</button>
+    {confirm && <ConfirmationDialog title={`Clear all ${label}?`}
+      description="This permanently deletes older records as well as active ones."
+      confirmLabel={`Clear all ${label}`} pendingLabel="Clearing…" pending={busy} error={error}
+      confirmDisabled={Boolean(error)} onCancel={() => setConfirm(false)} onConfirm={clear} />}
   </div>;
 }
 

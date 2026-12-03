@@ -3,7 +3,7 @@
 import { memo, useState, useEffect, useRef, useCallback, useContext } from 'react';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
-import { ConfirmEndChat } from '@/app/components/ConfirmEndChat';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ChatInput } from '@/app/chat/components/ChatInput';
@@ -36,12 +36,14 @@ function AdminThread({ id }: { id: string }) {
   const [retrying, setRetrying] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [endError, setEndError] = useState('');
   const [summary, setSummary] = useState<string | null>(null);
   const [actionStatus, setActionStatus] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const updatingChat = sending || Boolean(changingMode);
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const threadHeading = useRef<HTMLHeadingElement>(null);
   const pendingReply = useRef<{ id: string; text: string } | null>(null);
   const actionsInFlight = useRef(false);
   const lastTypingSentRef = useRef(0);
@@ -226,7 +228,7 @@ function AdminThread({ id }: { id: string }) {
     if (actionsInFlight.current) return;
     actionsInFlight.current = true;
     setChangingMode('end');
-    setConfirmEnd(false);
+    setEndError('');
     setActionError('');
     try {
       const revision = historyRevision.current;
@@ -235,8 +237,9 @@ function AdminThread({ id }: { id: string }) {
       const current = liveSnapshot.current;
       if (response?.ok && current && revision === historyRevision.current) acceptSnapshot({ ...current, mode: 'ended' });
       if (!response?.ok && (await fetchSession())?.mode !== 'ended') throw new Error();
+      setConfirmEnd(false);
     } catch {
-      setActionError('Could not end this conversation. Try again.');
+      setEndError('Could not end this conversation. Try again.');
     } finally {
       actionsInFlight.current = false;
       setChangingMode(undefined);
@@ -252,7 +255,7 @@ function AdminThread({ id }: { id: string }) {
     <main className="staff-thread">
       <header className="staff-thread-header" data-mode={snapshotState === 'ready' ? mode : undefined}>
         <div>
-          <h1>{session?.title || 'Conversation'}</h1>
+          <h1 ref={threadHeading} tabIndex={-1}>{session?.title || 'Conversation'}</h1>
           <p>{session ? staffGuestLabel(session, workspace?.repeatedGuestNames) : `Conversation #${id.slice(0, 8)}`}</p>
         </div>
         {snapshotState === 'ready' && (
@@ -271,8 +274,8 @@ function AdminThread({ id }: { id: string }) {
                   : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
               </PendingButton>
             )}
-            {mode !== 'ended' && <PendingButton className="staff-button" disabled={updatingChat} pending={changingMode === 'end'}
-              pendingLabel="Ending…" onClick={() => setConfirmEnd(true)}>End chat</PendingButton>}
+            {mode !== 'ended' && <button type="button" className="staff-button" aria-haspopup="dialog" disabled={updatingChat}
+              onClick={() => { setEndError(''); setConfirmEnd(true); }}>End chat</button>}
             {mode === 'requested' && <PendingButton className="staff-button" disabled={updatingChat} pending={changingMode === 'ai'}
               pendingLabel="Returning to AI…" onClick={() => changeMode('ai')}>Return to AI</PendingButton>}
           </div>
@@ -294,7 +297,11 @@ function AdminThread({ id }: { id: string }) {
         </div>
       </div>
 
-      {confirmEnd && <ConfirmEndChat onCancel={() => setConfirmEnd(false)} onConfirm={endChat} />}
+      {confirmEnd && <ConfirmationDialog title="Finish this conversation?"
+        description={mode === 'ended' ? 'This conversation has already ended.' : 'You can still read the conversation until the session expires.'}
+        cancelLabel="Keep chatting" confirmLabel="End chat" pendingLabel="Ending…" pending={changingMode === 'end'}
+        confirmDisabled={mode === 'ended'} error={endError} fallbackFocus={threadHeading}
+        onCancel={() => setConfirmEnd(false)} onConfirm={endChat} />}
       {summary !== null && <ConversationSummary summary={summary} onClose={() => setSummary(null)} />}
 
       {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}

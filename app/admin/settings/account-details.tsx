@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
@@ -109,18 +110,30 @@ export function AccountDetails() {
   </p>;
   if (username === undefined) return <p role="status">Loading account details…</p>;
 
+  const passwordField = <div className="form-field">
+    <label>Current password
+      <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
+        {...validation.fieldProps('currentPassword', setCurrentPassword)} />
+    </label>
+    <FieldError {...validation.fieldError('currentPassword')} />
+  </div>;
+  const errorMessage = error && <>{error.message}{error.expired && <> <Link href="/admin/login">Sign in again</Link></>}</>;
+
   return <div className="admin-account-details">
     {actions.map(({ action, title, button, pending }) => <section className="admin-account-section" key={action} aria-labelledby={`account-${action}-title`}>
       <div className="admin-account-heading">
         <div><h3 id={`account-${action}-title`}>{title}</h3>
           <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>
         </div>
-        <button type="button" className="staff-button" disabled={busy} aria-expanded={editor === action}
-          aria-controls={editor === action ? `account-${action}-form` : undefined} onClick={event => open(action, event.currentTarget)}>
-          {editor === action ? 'Cancel' : button}
+        <button type="button" className="staff-button" disabled={busy}
+          aria-haspopup={action === 'sessions' ? 'dialog' : undefined}
+          aria-expanded={action === 'sessions' ? undefined : editor === action}
+          aria-controls={action !== 'sessions' && editor === action ? `account-${action}-form` : undefined}
+          onClick={event => open(action, event.currentTarget)}>
+          {editor === action && action !== 'sessions' ? 'Cancel' : button}
         </button>
       </div>
-      {editor === action && <form id={`account-${action}-form`} className="workspace-form admin-account-form" onSubmit={save} noValidate>
+      {editor === action && action !== 'sessions' && <form id={`account-${action}-form`} className="workspace-form admin-account-form" onSubmit={save} noValidate>
         {action === 'username' && <div className="form-field">
           <label>New username
             <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
@@ -129,13 +142,7 @@ export function AccountDetails() {
           <FieldError {...validation.fieldError('username')} />
           <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
         </div>}
-        <div className="form-field">
-          <label>Current password
-            <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
-              {...validation.fieldProps('currentPassword', setCurrentPassword)} />
-          </label>
-          <FieldError {...validation.fieldError('currentPassword')} />
-        </div>
+        {passwordField}
         {action === 'password' && <>
           <div className="form-field">
             <label>New password
@@ -153,14 +160,18 @@ export function AccountDetails() {
             <FieldError {...validation.fieldError('confirmPassword')} />
           </div>
         </>}
-        <p className="admin-account-hint">{action === 'sessions' ? 'Other browsers and devices will need to sign in again.' : 'Saving will also sign out your other sessions.'}</p>
-        {error && <p role="alert" className="workspace-error">{error.message}
-          {error.expired && <> <Link href="/admin/login">Sign in again</Link></>}
-        </p>}
+        <p className="admin-account-hint">Saving will also sign out your other sessions.</p>
+        {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
-          {action === 'username' ? 'Save username' : action === 'password' ? 'Save password' : 'Confirm sign out'}
+          {action === 'username' ? 'Save username' : 'Save password'}
         </PendingButton>
       </form>}
+      {editor === action && action === 'sessions' && <ConfirmationDialog title="Sign out other sessions?"
+        description="Other browsers and devices will need to sign in again."
+        confirmLabel={button} pendingLabel={pending} pending={busy} error={errorMessage}
+        onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save}>
+        {passwordField}
+      </ConfirmationDialog>}
     </section>)}
   </div>;
 }

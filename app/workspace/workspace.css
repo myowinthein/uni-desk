@@ -171,7 +171,8 @@
   font-size: inherit;
 }
 
-.workspace-page-section .workspace-form :is(input, select) {
+.workspace-page-section .workspace-form :is(input, select),
+.workspace-confirm-form .desk-key-field {
   min-height: 2.875rem;
 }
 
@@ -529,6 +530,33 @@
   width: min(calc(100% - 1.5rem), 28rem);
 }
 
+.workspace-confirm-dialog {
+  font: 400 1rem / 1.5 var(--font-sans), system-ui, sans-serif;
+}
+
+.workspace-dialog.workspace-confirm-dialog > h2 {
+  margin: 0;
+  font-size: clamp(1.125rem, 0.9rem + 0.5vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.workspace-confirm-dialog > p {
+  margin: 0.625rem 0 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.workspace-confirm-form {
+  display: grid;
+  gap: 0.875rem;
+  margin-block-start: 1rem;
+}
+
+.workspace-confirm-form > .workspace-error { margin: 0; }
+.workspace-confirm-form > .workspace-actions button { min-height: var(--desk-button-height); }
+
 .workspace-student-dialog > header {
   display: block;
   margin-block-end: 1rem;
@@ -542,7 +570,6 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  margin-block: 1rem;
   cursor: pointer;
 }
 
@@ -662,7 +689,7 @@
 .desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
 .workspace-form .desk-model-picker select { font-weight: 650; }
 .workspace-form > label > input,
-.workspace-form > .form-field > label > input { display: block; width: 100%; margin-top: .25rem; }
+:is(.workspace-form, .workspace-confirm-form) > .form-field > label > input { display: block; width: 100%; margin-top: .25rem; }
 .desk-dashboard-attention p { margin: 0; }
 .desk-dashboard-links {
   display: flex;

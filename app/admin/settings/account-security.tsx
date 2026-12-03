@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
@@ -18,6 +19,7 @@ export function AccountSecurity() {
   const [error, setError] = useState('');
   const [remove, setRemove] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const passkeyHeading = useRef<HTMLHeadingElement>(null);
   const validation = useFieldValidation({ password: password ? undefined : 'Enter your current admin password.' });
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function AccountSecurity() {
     try {
       if (remove) {
         await passkeyRequest({ action: 'remove', id: remove, password });
+        setAccount(current => current && { ...current, keys: current.keys.filter(key => key.id !== remove) });
         showToast('Passkey removed.');
       } else {
         const { startRegistration, browserSupportsWebAuthn } = await import('@simplewebauthn/browser');
@@ -52,43 +55,53 @@ export function AccountSecurity() {
     } catch (failure) {
       if (failure instanceof PasskeyRequestError && failure.field === 'password') {
         validation.showFieldError('password', failure.message);
-      } else setError(failure instanceof Error && failure.name !== 'NotAllowedError' ? failure.message : 'Passkey setup did not complete. Try again.');
+      } else setError(failure instanceof Error && failure.name !== 'NotAllowedError' ? failure.message
+        : remove ? 'Could not remove the passkey. Try again.' : 'Passkey setup did not complete. Try again.');
     } finally { setBusy(false); }
   }
+
+  const passwordField = <div className="form-field">
+    <label>Current admin password
+      <input type="password" className="desk-key-field" autoComplete="current-password" value={password} required disabled={busy}
+        {...validation.fieldProps('password', setPassword)} />
+    </label>
+    <FieldError {...validation.fieldError('password')} />
+  </div>;
 
   return <section className="workspace-page-section workspace-card">
     <h2>Account &amp; security</h2>
     <AccountDetails />
     <section className="admin-account-section" aria-labelledby="account-passkeys-title">
-    <h3 id="account-passkeys-title">Passkeys</h3>
+    <h3 id="account-passkeys-title" ref={passkeyHeading} tabIndex={-1}>Passkeys</h3>
     <p>Use a passkey for routine sign-in. Keep your admin password for recovery.</p>
     {account?.configured === false && <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>}
     {!account && !error && <p role="status">Loading sign-in settings…</p>}
-    {account?.configured && <form className="workspace-form" onSubmit={changePasskey} noValidate>
-      <div className="form-field">
-        <label>Current admin password
-          <input type="password" className="desk-key-field" autoComplete="current-password" value={password} required disabled={busy}
-            {...validation.fieldProps('password', setPassword)} />
-        </label>
-        <FieldError {...validation.fieldError('password')} />
-      </div>
-      {error && <p role="alert" className="workspace-error">{error}</p>}
-      {remove ? <div className="workspace-actions">
-        <button type="button" className="staff-button" onClick={() => setRemove('')} disabled={busy}>Keep passkey</button>
-        <PendingButton type="submit" className="staff-button staff-danger" pending={busy} pendingLabel="Removing…">
-          Confirm removal
+    {account?.configured && <>
+      {!remove && <form className="workspace-form" onSubmit={changePasskey} noValidate>
+        {passwordField}
+        {error && <p role="alert" className="workspace-error">{error}</p>}
+        <PendingButton type="submit" className="staff-button" pending={busy} pendingLabel="Setting up passkey…">
+          Add a passkey
         </PendingButton>
-      </div> : <PendingButton type="submit" className="staff-button" pending={busy} pendingLabel="Setting up passkey…">
-        Add a passkey
-      </PendingButton>}
+      </form>}
       {account.keys.length > 0 && <ul className="workspace-source-list" aria-label="Saved passkeys">
         {account.keys.map(({ id, createdAt }) => <li key={id}>
           <span>Added {new Date(createdAt).toLocaleDateString()} · {id.slice(0, 8)}</span>
-          <button type="button" className="staff-button" disabled={busy || remove === id}
-            aria-label={`Remove passkey ${id.slice(0, 8)}`} onClick={() => setRemove(id)}>Remove</button>
+          <button type="button" className="staff-button" disabled={busy} aria-haspopup="dialog"
+            aria-label={`Remove passkey ${id.slice(0, 8)}`} onClick={() => {
+              setError('');
+              validation.reset();
+              setRemove(id);
+            }}>Remove</button>
         </li>)}
       </ul>}
-    </form>}
+      {remove && <ConfirmationDialog title={`Remove passkey ${remove.slice(0, 8)}?`}
+        description="You’ll need your password or another passkey to sign in."
+        confirmLabel="Remove passkey" pendingLabel="Removing…" pending={busy} error={error} fallbackFocus={passkeyHeading}
+        onCancel={() => { setRemove(''); setPassword(''); setError(''); validation.reset(); }} onConfirm={changePasskey}>
+        {passwordField}
+      </ConfirmationDialog>}
+    </>}
     {error && !account?.configured && <p role="alert" className="workspace-error">{error}{!account && <> <button type="button" className="staff-button" onClick={() => { setError(''); setAttempt((n) => n + 1); }}>Retry</button></>}</p>}
     </section>
   </section>;

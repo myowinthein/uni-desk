@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -177,10 +178,10 @@ export default function SourcesPage() {
   const [fileError, setFileError] = useState('');
   const fileErrorId = useId();
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<SourceEntry | null>(null);
+  const [removeError, setRemoveError] = useState('');
   const [viewSource, setViewSource] = useState<SourceEntry | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const focusRemoveId = useRef<string | null>(null);
 
   const active = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -320,22 +321,11 @@ export default function SourcesPage() {
     }
   }
 
-  const setRemoveActionRef = (id: string, button: HTMLButtonElement | null) => {
-    if (!button || focusRemoveId.current !== id) return;
-    focusRemoveId.current = null;
-    button.focus();
-  };
-
   const handleRemove = async (source: SourceEntry) => {
-    if (isBusy) return;
+    if (isBusy || loadError) return;
     const { id, filename } = source;
-    if (pendingRemoveId !== id) {
-      focusRemoveId.current = id;
-      setPendingRemoveId(id);
-      return;
-    }
     setRemovingId(id);
-    setActionError('');
+    setRemoveError('');
     try {
       const resp = await admin.request(`/api/sources/${id}?response=changes`, { method: 'DELETE' });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
@@ -343,16 +333,13 @@ export default function SourcesPage() {
       admin.invalidate(`sources-preview:${id}`, true);
       updateCatalog(current => current.filter(entry => entry.id !== id));
       showToast(`Removed ${filename}.`);
-      headingRef.current?.focus();
+      setRemovalTarget(null);
     } catch {
-      setActionError(`Could not confirm removal of ${filename}. Check the source list before trying again.`);
       const latest = await loadSources(true);
-      if (latest && !latest.some((entry) => entry.id === id)) {
-        setActionError(`${filename} is no longer listed. Could not confirm that its indexed rows were removed.`);
-      }
-      headingRef.current?.focus();
+      setRemoveError(latest && !latest.some(entry => entry.id === id)
+        ? 'The source is no longer listed. Uni Desk couldn’t confirm removal of its indexed rows.'
+        : 'Could not confirm removal. Cancel to check the source list before trying again.');
     } finally {
-      setPendingRemoveId(null);
       setRemovingId(null);
     }
   };
@@ -435,27 +422,14 @@ export default function SourcesPage() {
                           aria-label={`Preview ${src.filename}`}>Preview</button>
                         {websiteAvailable && src.website && !src.removing && <button type="button" className="staff-button" disabled={isBusy}
                           onClick={() => src.website && setWebsiteImport({ id: src.id, url: src.website.url })}>Check for updates</button>}
-                        {pendingRemoveId !== src.id && <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
+                        <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
                           aria-label={`Use ${src.filename} in AI answers`} aria-pressed={src.enabled !== false}
                           pending={updatingId === src.id} pendingLabel="Saving…" onClick={() => toggleSource(src)}>
                           {src.enabled === false ? 'AI off' : 'AI on'}
-                        </PendingButton>}
-                        {pendingRemoveId === src.id ? (
-                          <>
-                            <span style={{ fontSize: 12, color: 'var(--text-3)', alignSelf: 'center' }}>Remove this source?</span>
-                            <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => {
-                              focusRemoveId.current = src.id;
-                              setPendingRemoveId(null);
-                            }} disabled={isBusy} className="staff-button">Cancel</button>
-                            <PendingButton onClick={() => handleRemove(src)} disabled={isBusy || loadError}
-                              pending={removingId === src.id} pendingLabel="Removing…" className="staff-button staff-danger">
-                              Remove source
-                            </PendingButton>
-                          </>
-                        ) : (
-                          <button ref={(button) => setRemoveActionRef(src.id, button)} onClick={() => handleRemove(src)} disabled={isBusy || loadError} className="staff-button staff-danger"
-                            aria-label={`Remove ${src.filename}`}>Remove</button>
-                        )}
+                        </PendingButton>
+                        <button type="button" onClick={() => { setRemoveError(''); setRemovalTarget(src); }}
+                          disabled={isBusy || loadError} className="staff-button staff-danger" aria-haspopup="dialog"
+                          aria-label={`Remove ${src.filename}`}>Remove</button>
                       </div>
                     </div>
                   ))}
@@ -469,6 +443,11 @@ export default function SourcesPage() {
           : <section className="source-detail source-detail-empty"><p>Select a source to preview its sheets and rows.</p></section>}
         </div>
       </main>
+      {removalTarget && <ConfirmationDialog title={`Remove ${removalTarget.filename}?`}
+        description="This deletes the source from the public catalog. Existing workspaces keep their copies."
+        confirmLabel="Remove source" pendingLabel="Removing…" pending={removingId !== null}
+        confirmDisabled={isBusy || loadError || Boolean(removeError) || !sources.some(source => source.id === removalTarget.id)}
+        error={removeError} fallbackFocus={headingRef} onCancel={() => setRemovalTarget(null)} onConfirm={() => handleRemove(removalTarget)} />}
       {websiteImport && <WebsiteImporter endpoint="/api/sources/website" refresh={websiteImport === 'new' ? undefined : websiteImport}
         onClose={() => setWebsiteImport(undefined)} onSaved={async count => {
           await loadSources(true);

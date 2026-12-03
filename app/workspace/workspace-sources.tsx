@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -162,6 +163,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
+  const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
   const canUpload = !pending && !updatingId && uploadCount < WORKSPACE_MAX_SOURCES;
@@ -171,7 +173,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const fileErrorId = useId();
   const validation = useFieldValidation({ institution: workspaceInstitutionError(institution) });
   const fileInput = useRef<HTMLInputElement>(null);
-  const actions = useRef<HTMLButtonElement>(null);
+  const sourceListHeading = useRef<HTMLHeadingElement>(null);
 
   const scope = { workspaceKey, workspaceId, assistToken };
   const previewSource = sources.find(source => source.id === preview?.id);
@@ -269,19 +271,19 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   }
 
   async function removeSource(source: WorkspaceSource) {
+    if (readOnly || pending || updatingId) return;
     setPending('remove');
-    setError('');
+    setRemoveError('');
     try {
       await workspaceApi(`/sources/${source.id}`, { ...scope, method: 'DELETE' });
       onChange({ kind: 'sources', sourceId: source.id, removed: true });
       showToast(`Removed ${source.filename}.`);
+      setRemove(null);
     } catch {
       await onUpdate().catch(() => {});
-      setError('Could not confirm removal. Check the source list before trying again.');
+      setRemoveError('Could not confirm removal. Cancel to check the source list before trying again.');
     } finally {
-      setRemove(null);
       setPending(undefined);
-      actions.current?.focus();
     }
   }
 
@@ -311,7 +313,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
             <div className="form-field">
               <div className="workspace-actions">
-                <PendingButton ref={actions} className="desk-primary source-upload-action" type="submit" disabled={!canUpload}
+                <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canUpload}
                   aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
                   pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
                   pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
@@ -327,7 +329,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
-          <h2 id="workspace-sources-heading">Source library</h2>
+          <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
           <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
         </div>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
@@ -354,23 +356,18 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
                   disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
-                {!readOnly && remove?.id !== source.id && (
+                {!readOnly && (
                   <PendingButton className="workspace-button" disabled={Boolean(pending || updatingId)}
                     aria-label={`Use ${source.filename} in AI answers`} aria-pressed={source.enabled !== false}
                     pending={updatingId === source.id} pendingLabel="Saving…" onClick={() => toggleSource(source)}>
                     {source.enabled === false ? 'AI off' : 'AI on'}
                   </PendingButton>
                 )}
-                {!readOnly && (remove?.id === source.id ? (
-                  <>
-                    <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)} onClick={() => setRemove(null)}>Cancel</button>
-                    <PendingButton className="workspace-button workspace-danger" disabled={Boolean(pending)}
-                      pending={pending === 'remove'} pendingLabel="Removing…" onClick={() => removeSource(source)}>Remove source</PendingButton>
-                  </>
-                ) : (
+                {!readOnly && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
-                    aria-label={`Remove ${source.filename}`} onClick={() => setRemove(source)}>Remove</button>
-                ))}
+                    aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
+                    onClick={() => { setRemoveError(''); setRemove(source); }}>Remove</button>
+                )}
               </div>
             </li>
           ))}
@@ -382,6 +379,11 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release</a>. Figures represent different reporting periods and populations.
         </p>}
       </section>
+      {!readOnly && remove && <ConfirmationDialog title={`Remove ${remove.filename}?`}
+        description="This deletes the workspace copy and removes it from AI answers."
+        confirmLabel="Remove source" pendingLabel="Removing…" pending={pending === 'remove'}
+        confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id)}
+        error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemove(null)} onConfirm={() => removeSource(remove)} />}
       {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
       {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
         refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}

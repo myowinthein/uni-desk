@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { WorkspaceData } from '@/lib/workspace/contracts';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
-import { PendingButton } from '@/app/components/PendingButton';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { showToastOnNextPage, useToast } from '@/app/components/ToastProvider';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { announceWorkspaceLifecycle } from './workspace-lifecycle';
@@ -20,8 +20,8 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
 }) {
   const router = useRouter();
   const showToast = useToast();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const keepWorkspace = useRef<HTMLButtonElement>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const countdown = useRef<HTMLElement>(null);
   const [now, setNow] = useState<number | null>(null);
   const [busy, setBusy] = useState<'extend' | 'end' | null>(null);
   const [startAnother, setStartAnother] = useState(false);
@@ -83,8 +83,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   function openEndDialog() {
     setStartAnother(false);
     setEndError('');
-    dialog.current?.showModal();
-    keepWorkspace.current?.focus();
+    setConfirmEnd(true);
   }
 
   async function endWorkspace() {
@@ -121,7 +120,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   </svg>;
 
   return (
-    <section className="workspace-session" aria-label="Temporary workspace" data-countdown-tone={extending ? undefined : countdownTone}>
+    <section ref={countdown} tabIndex={-1} className="workspace-session" aria-label="Temporary workspace" data-countdown-tone={extending ? undefined : countdownTone}>
       <DeskNavDisclosure className="workspace-countdown" contentKey={error} disabled={extending}
         accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${error ? ', extension failed' : ''}`}
         label={<>
@@ -162,26 +161,17 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
       <span className="sr-only" role="status">
         {countdownTone && (canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your workspace expires soon.')}
       </span>
-      <dialog ref={dialog} className="workspace-dialog workspace-confirm-dialog"
-        aria-labelledby="workspace-end-title" aria-describedby="workspace-end-description"
-        onCancel={(event) => { if (lock.current) event.preventDefault(); }}>
-        <h2 id="workspace-end-title">End this workspace?</h2>
-        <p id="workspace-end-description">This permanently deletes the sources, conversations, and profiles saved in this workspace.</p>
+      {confirmEnd && <ConfirmationDialog title="End this workspace?"
+        description="This permanently deletes all workspace sources, chats, and profiles."
+        confirmLabel={startAnother ? 'End and start a new workspace' : 'End workspace'} pendingLabel="Ending workspace…"
+        pending={busy === 'end'} confirmDisabled={busy === 'extend'} error={endError} fallbackFocus={countdown}
+        onCancel={() => setConfirmEnd(false)} onConfirm={endWorkspace}>
         <label className="workspace-end-option">
           <input type="checkbox" checked={startAnother} disabled={busy !== null}
             onChange={(event) => setStartAnother(event.target.checked)} />
           Start a new workspace afterward
         </label>
-        {endError && <p className="workspace-error" role="alert">{endError}</p>}
-        <div className="workspace-actions">
-          <button ref={keepWorkspace} type="button" className="workspace-button" disabled={busy !== null}
-            onClick={() => dialog.current?.close()}>Keep workspace</button>
-          <PendingButton className="workspace-button workspace-danger" disabled={busy === 'extend'} pending={busy === 'end'}
-            pendingLabel="Ending workspace…" onClick={() => void endWorkspace()}>
-            {startAnother ? 'End and start a new workspace' : 'End workspace'}
-          </PendingButton>
-        </div>
-      </dialog>
+      </ConfirmationDialog>}
     </section>
   );
 }
