@@ -783,9 +783,17 @@
 .workspace-dashboard-details dd,
 .workspace-dashboard-reply-models dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .workspace-dashboard-details dd { text-align: end; }
-.workspace-dashboard-reply-time { white-space: nowrap; }
-.workspace-dashboard-reply-time small { color: var(--text-3); font-weight: 400; }
 .workspace-dashboard-reply-models { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+
+.workspace-dashboard-reply-times { inline-size: 100%; border-collapse: collapse; border-block-start: 1px solid var(--border); }
+.workspace-dashboard-reply-times :is(th, td) { padding: 0.375rem 0.25rem; text-align: end; font-size: 0.875rem; }
+.workspace-dashboard-reply-times th:first-child { padding-inline-start: 0; text-align: start; }
+.workspace-dashboard-reply-times :is(th, td):last-child { padding-inline-end: 0; }
+.workspace-dashboard-reply-times thead th { padding-block-start: 0.625rem; vertical-align: top; }
+.workspace-dashboard-reply-times thead small { display: block; color: var(--text-3); font-weight: 400; }
+.workspace-dashboard-reply-times tbody th { color: var(--text-2); font-weight: 400; }
+.workspace-dashboard-reply-times td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.workspace-dashboard-reply-times tr[data-metric='averageSeconds'] :is(th, td) { font-weight: 650; }
 
 .workspace-dashboard-chat-mix {
   display: flex;

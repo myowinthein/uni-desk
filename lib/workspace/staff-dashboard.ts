@@ -50,11 +50,13 @@ function readMessages(ownerId: string, trackModels: boolean) {
        FROM messages
      ), replies AS (
        SELECT CASE max(role) FILTER (WHERE role <> 'guest') WHEN 'ai' THEN 'ai' ELSE 'staff' END AS role,
-         EXTRACT(epoch FROM min(created_at) FILTER (WHERE role <> 'guest') - min(created_at) FILTER (WHERE role = 'guest')) AS seconds
+         greatest(0, EXTRACT(epoch FROM min(created_at) FILTER (WHERE role <> 'guest') - min(created_at) FILTER (WHERE role = 'guest'))) AS seconds
        FROM turns GROUP BY conversation_id, turn
        HAVING bool_or(role = 'guest') AND bool_or(role <> 'guest')
      ), reply_times AS (
-       SELECT role, avg(greatest(seconds, 0)) AS "averageSeconds", count(*)::int AS samples FROM replies GROUP BY role
+       SELECT role, min(seconds) AS "fastestSeconds", avg(seconds) AS "averageSeconds",
+         max(seconds) AS "slowestSeconds", count(*)::int AS samples
+       FROM replies GROUP BY role
      ), models AS (
        SELECT reply_model AS model, count(*)::int AS count
        FROM messages WHERE role = 'ai' AND reply_model IS NOT NULL GROUP BY reply_model

@@ -14,6 +14,7 @@ const modelLabels: Record<string, string> = {
   local: 'Without Gemini',
 };
 const purposeLabels = { reply: 'Replies', title: 'Titles', summary: 'Summaries' };
+const replyTimeMetrics = [['fastestSeconds', 'Fastest'], ['averageSeconds', 'Average'], ['slowestSeconds', 'Slowest']] as const;
 const countFormat = new Intl.NumberFormat();
 const rateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const lifetimeTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -128,6 +129,29 @@ function DashboardChatMix({ conversations: { active, ai, staff, waiting } }: Pic
   </div>;
 }
 
+function DashboardReplyTimes({ replyTimes }: Pick<StaffDashboardData, 'replyTimes'>) {
+  const columns = ([['ai', 'AI'], ['staff', 'Staff']] as const).map(([role, label]) => ({
+    role, label, timing: replyTimes.find(item => item.role === role),
+  }));
+
+  return <table className="workspace-dashboard-reply-times" aria-label="Reply times">
+    <thead><tr>
+      <th scope="col">Reply time</th>
+      {columns.map(({ role, label, timing }) => <th key={role} scope="col">
+        {label}
+        {timing && <small>{count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'}</small>}
+      </th>)}
+    </tr></thead>
+    <tbody>{replyTimeMetrics.map(([metric, label]) => <tr key={metric} data-metric={metric}>
+      <th scope="row">{label}</th>
+      {columns.map(({ role, timing }) => {
+        const seconds = timing?.[metric];
+        return <td key={role}>{seconds === undefined ? '—' : replyTime(seconds)}</td>;
+      })}
+    </tr>)}</tbody>
+  </table>;
+}
+
 function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
   const requests = gemini?.reduce((total, item) => total + item.requests, 0) ?? 0;
   const measured = gemini?.reduce((total, item) => total + item.measured, 0) ?? 0;
@@ -185,16 +209,7 @@ export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh
       <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-handling">
         <h2 id="dashboard-handling">Chat handling</h2>
         <DashboardChatMix conversations={conversations} />
-        <dl className="workspace-dashboard-details">
-          {(['ai', 'staff'] as const).map(role => {
-            const timing = data.replyTimes.find(item => item.role === role);
-            return <div key={role}><dt>Average {role === 'ai' ? 'AI' : 'staff'} reply time</dt>
-              <dd className="workspace-dashboard-reply-time">{timing ? <>
-                {replyTime(timing.averageSeconds)} <small>({count(timing.samples)} {timing.samples === 1 ? 'reply' : 'replies'})</small>
-              </> : '—'}</dd>
-            </div>;
-          })}
-        </dl>
+        <DashboardReplyTimes replyTimes={data.replyTimes} />
         {waiting.length > 0 && <ul className="workspace-dashboard-queue" aria-label="Chats waiting for staff">
           {waiting.map(row => <li key={row.id}>
             <Link href={chatHref(row.id)} onClick={onChatClick}>{row.studentName} · {row.title || 'Untitled chat'}</Link>

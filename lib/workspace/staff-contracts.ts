@@ -25,7 +25,7 @@ export type StaffDashboardData = {
   students: { total: number; participating: number; conversationsPerStudent: number | null; messagesPerStudent: number | null };
   conversations: { total: number; active: number; ended: number; empty: number; ai: number; staff: number; waiting: number };
   messages: StaffMessageCounts;
-  replyTimes: { role: 'ai' | 'staff'; averageSeconds: number; samples: number }[];
+  replyTimes: { role: 'ai' | 'staff'; fastestSeconds: number; averageSeconds: number; slowestSeconds: number; samples: number }[];
   activity: (StaffMessageCounts & { start: string; end: string })[];
   activityWindow: { startedAt: string; intervalMinutes: number } | null;
   observedAt: string;
