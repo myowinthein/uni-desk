@@ -2,6 +2,8 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
+import { ChatActionGlyph } from '@/app/chat/components/ChatActionGlyph';
+import { ChatActionIcon } from '@/app/chat/components/ChatActionIcon';
 import { ChatHeader } from '@/app/chat/components/ChatHeader';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
@@ -11,7 +13,6 @@ import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { useMessageScroll, type MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
-import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
@@ -274,19 +275,26 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
         {!readOnly && <div className="chat-toolbar" role="group" aria-label="Conversation actions">
-          {mode !== 'ended' && <>
-            <PendingButton className="workspace-button" disabled={busy !== undefined}
-              pending={busy === 'join' || (busy === 'leave' && mode !== 'requested')}
-              pendingLabel={busy === 'leave' ? 'Returning to AI…' : 'Joining…'} onClick={() => changeMode(mode === 'human' ? 'leave' : 'join')}>
-              {mode === 'human' ? 'Return to AI' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
-            </PendingButton>
-            {mode === 'requested' && <PendingButton className="workspace-button" disabled={busy !== undefined}
-              pending={busy === 'leave'} pendingLabel="Returning to AI…" onClick={() => changeMode('leave')}>Return to AI</PendingButton>}
-          </>}
-          {mode === 'ended' && <PendingButton className="workspace-button" disabled={busy !== undefined}
-            pending={busy === 'resume'} pendingLabel="Resuming…" onClick={() => void changeMode('resume')}>Resume chat</PendingButton>}
-          <ChatMoreActions disabled={busy !== undefined} summarizing={summarizing} ending={busy === 'end'}
-            onSummarize={hasMessages ? summarize : undefined} onEnd={mode !== 'ended' ? () => void changeMode('end') : undefined} />
+          {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={busy !== undefined}
+            pending={busy === 'join'} label={busy === 'join' ? 'Joining…' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
+            onClick={() => void changeMode('join')}>
+            <ChatActionGlyph action="staff" />
+          </ChatActionIcon>}
+          {(mode === 'requested' || mode === 'human') && <ChatActionIcon disabled={busy !== undefined}
+            pending={busy === 'leave'} label={busy === 'leave' ? 'Returning to AI…' : 'Return to AI'}
+            onClick={() => void changeMode('leave')}>
+            <ChatActionGlyph action="return" />
+          </ChatActionIcon>}
+          {mode === 'ended' && <ChatActionIcon disabled={busy !== undefined} pending={busy === 'resume'}
+            label={busy === 'resume' ? 'Resuming…' : 'Resume chat'} onClick={() => void changeMode('resume')}>
+            <ChatActionGlyph action="resume" />
+          </ChatActionIcon>}
+          {hasMessages && <ChatActionIcon disabled={busy !== undefined} pending={summarizing} onClick={summarize}
+            label={summarizing ? 'Summarizing…' : 'Summarize conversation'}>
+            <ChatActionGlyph action="summary" />
+          </ChatActionIcon>}
+          {mode !== 'ended' && <ChatMoreActions directEnd disabled={busy !== undefined} ending={busy === 'end'}
+            onEnd={() => void changeMode('end')} />}
         </div>}
       </header>
         <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
