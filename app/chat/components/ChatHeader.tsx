@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { SessionMode } from '@/lib/types';
 import { PendingButton } from '@/app/components/PendingButton';
 import { ChatMoreActions } from './ChatMoreActions';
+import { ChatTitle } from './ChatTitle';
 
 const labels: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
@@ -26,7 +27,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, ending
   return <header className="desk-chat-header">
     <div className="desk-chat-identity">
       <div className="desk-chat-heading">
-        <h1 title={title}>{title}</h1>
+        <ChatTitle title={title} />
         <span className="staff-status" data-mode={mode} role="status">{labels[mode]}</span>
       </div>
       {mode !== 'ended' && modelSelector}

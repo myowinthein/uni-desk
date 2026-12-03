@@ -10,6 +10,7 @@ import { ChatModelSelector } from '@/app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ChatMoreActions } from '@/app/chat/components/ChatMoreActions';
+import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
@@ -263,7 +264,7 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
     <section className="workspace-thread" aria-labelledby="workspace-thread-title">
       <header className="desk-chat-header">
         <div className="desk-chat-heading">
-          <h2 id="workspace-thread-title" title={conversation.title}>{conversation.title}</h2>
+          <ChatTitle id="workspace-thread-title" heading="h2" title={conversation.title} />
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
         {!readOnly && <div className="chat-toolbar" role="group" aria-label="Conversation actions">
