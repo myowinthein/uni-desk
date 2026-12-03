@@ -245,12 +245,14 @@ export function WorkspaceSources({ sources, onUpdate, workspaceId, assistToken, 
   }
 
   return (
-    <WorkspacePage title="Sources" description="Manage the course information Uni Desk uses to answer student questions.">
+    <WorkspacePage title="Sources" description="Enabled sources inform AI answers in this workspace’s student chats.">
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {!readOnly && <>
         <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
-          <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
-          <p>Use a CSV or Excel file under 256 KB with a header row and up to {WORKSPACE_MAX_SOURCE_ROWS} data rows. For several institutions, include an <strong>Institution</strong> column in each sheet and fill it in on every row.</p>
+          <header>
+            <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
+            <p>Use a CSV or Excel file under 256 KB with a header row and up to {WORKSPACE_MAX_SOURCE_ROWS} data rows. For several institutions, include an <strong>Institution</strong> column in each sheet and fill it in on every row.</p>
+          </header>
           {pdfUploadsEnabled && <p>PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages, with a {WORKSPACE_PDF_PAGE_BUDGET}-page limit per workspace. PDF files are sent to LlamaParse for text extraction.</p>}
           <p>Use sample data without personal details. Uni Desk can send matching excerpts to Gemini.</p>
           <label className="desk-model-picker">Institution for the entire file (optional)

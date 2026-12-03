@@ -6,6 +6,7 @@ import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { DEFAULT_MODEL, type ModelId } from '@/app/chat/constants';
+import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { AccountSecurity } from './account-security';
 
 type Gemini = { model: ModelId; keySource: 'admin' | 'environment' | 'none'; canSaveKey: boolean };
@@ -54,12 +55,13 @@ export default function AdminSettingsPage() {
     } finally { setBusy(null); }
   }
 
-  return <main className="staff-page">
-    <header className="staff-page-heading"><div><h1>Settings</h1><p>Manage Gemini and the platform admin account.</p></div></header>
+  return <WorkspacePage title="Settings">
     <div className="desk-settings-grid">
-      <section className="workspace-card">
-        <h2>Gemini</h2>
-        <p>Uni Desk uses this connection for public and workspace chats. The platform model is also the fallback for other preferences.</p>
+      <section className="workspace-page-section workspace-card">
+        <header>
+          <h2>Gemini</h2>
+          <p>Uni Desk uses this connection for public and workspace chats. The platform model is also the fallback for other preferences.</p>
+        </header>
         {state && <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); void update('save'); }}>
           <p><strong>{state.keySource === 'admin' ? 'Saved key active' : state.keySource === 'environment' ? 'Environment key active' : 'No key configured'}</strong></p>
           {state.canSaveKey ? <label className="desk-model-picker">{state.keySource === 'admin' ? 'Replacement API key' : 'Gemini API key'}
@@ -87,5 +89,5 @@ export default function AdminSettingsPage() {
       </section>
       <AccountSecurity />
     </div>
-  </main>;
+  </WorkspacePage>;
 }

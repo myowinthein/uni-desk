@@ -47,9 +47,8 @@ export function AccountSecurity() {
     } finally { setBusy(false); setPassword(''); }
   }
 
-  return <section className="workspace-card">
+  return <section className="workspace-page-section workspace-card">
     <h2>Account &amp; security</h2>
-    <p>Manage your sign-in details, passkeys, and sessions.</p>
     <AccountDetails />
     <section className="admin-account-section" aria-labelledby="account-passkeys-title">
     <h3 id="account-passkeys-title">Passkeys</h3>

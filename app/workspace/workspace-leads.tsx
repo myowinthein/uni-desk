@@ -69,7 +69,7 @@ export function WorkspaceLeads({ students, studentLimit, workspaceId, assistToke
   }
 
   return (
-    <WorkspacePage title="Students" description="Manage the fictional students in this workspace." action={
+    <WorkspacePage title="Students" action={
       <div className="workspace-actions">
         <button type="button" className="workspace-button" disabled={!visible.length}
           onClick={() => downloadCsv('uni-desk-students.csv', [['Name', 'Program'], ...visible.map(({ name, program }) => [name, program])])}>
@@ -80,7 +80,10 @@ export function WorkspaceLeads({ students, studentLimit, workspaceId, assistToke
       </div>
     }>
       {editing && !readOnly && <section className="workspace-page-section workspace-card" aria-labelledby="workspace-student-editor">
-        <h2 id="workspace-student-editor">{editing === 'new' ? 'New student' : 'Edit student'}</h2>
+        <header>
+          <h2 id="workspace-student-editor">{editing === 'new' ? 'New student' : 'Edit student'}</h2>
+          <p>Use fictional details.</p>
+        </header>
         <WorkspaceStudentForm key={editing === 'new' ? editing : editing.id} student={editing === 'new' ? undefined : editing}
           submitLabel={editing === 'new' ? 'Create student' : 'Save changes'} onCancel={closeEditor} onSave={async (details) => {
             const creating = editing === 'new';

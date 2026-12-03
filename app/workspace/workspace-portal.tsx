@@ -666,8 +666,7 @@ export function WorkspacePortal({ staff = false, workspaceId }: { staff?: boolea
             <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
               pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
           : <RouteLoading>Loading conversation…</RouteLoading>)}
-      {data && student && section === 'profile' && <WorkspacePage title="Student profile"
-        description="Use fictional details. Staff can review this profile in the workspace." narrow>
+      {data && student && section === 'profile' && <WorkspacePage title="Student profile" narrow>
         <WorkspaceStudentProfile student={student} onSave={setData} />
       </WorkspacePage>}
       {data && section === 'dashboard' && <WorkspaceDashboard name={data.profile.displayName ?? undefined}

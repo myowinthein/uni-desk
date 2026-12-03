@@ -52,7 +52,10 @@ export function WorkspaceStudentProfile({ student, onSave }: {
   const showToast = useToast();
 
   return <section className="workspace-page-section workspace-card">
-    <h2>Profile details</h2>
+    <header>
+      <h2>Profile details</h2>
+      <p>Use fictional details. Workspace staff can see this profile.</p>
+    </header>
     <WorkspaceStudentForm key={student.id} student={student} submitLabel="Save profile" onSave={async (details) => {
       const data = await workspaceApi<WorkspaceData>('/profile', { method: 'PUT', body: { ...details, studentId: student.id } });
       onSave(data);
