@@ -79,7 +79,7 @@ export function WorkspaceStudentProfile({ student, onSave, studentWorkspaceKey }
   return <section className="workspace-page-section workspace-card">
     <header>
       <h2>Profile details</h2>
-      <p>Use fictional details for the profile staff will see.</p>
+      <p>Use fictional details because staff can see your profile.</p>
     </header>
     <WorkspaceStudentForm key={student.id} student={student} submitLabel="Save profile" onSave={async (details) => {
       const result = await workspaceApi<{ student: WorkspaceStudent; students?: WorkspaceStudent[] }>('/profile', {
