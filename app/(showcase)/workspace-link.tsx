@@ -1,12 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useTransition, type MouseEvent } from 'react';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import styles from './showcase.module.css';
 
 const minuteMs = 60_000;
 
 export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number }) {
+  const router = useRouter();
+  const [isOpening, startOpening] = useTransition();
   const [minutesLeft, setMinutesLeft] = useState(() => Math.ceil(initialLifetimeMs / minuteMs));
 
   useEffect(() => {
@@ -65,10 +69,21 @@ export function WorkspaceLink({ initialLifetimeMs }: { initialLifetimeMs: number
     };
   }, [initialLifetimeMs]);
 
+  function openWorkspace(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (isOpening) return;
+    startOpening(() => router.push('/workspace'));
+  }
+
   return (
     <div className={styles.workspaceAction} data-resuming={minutesLeft > 0}>
-      <Link href="/workspace" className={styles.workspaceLink} aria-describedby="guide-workspace-note">
-        {minutesLeft ? 'Resume education workspace' : 'Open an education workspace'}
+      <Link href="/workspace" onClick={openWorkspace} className={styles.workspaceLink}
+        aria-describedby="guide-workspace-note" aria-disabled={isOpening || undefined} aria-busy={isOpening || undefined}>
+        <span className={styles.workspaceLinkLabel}>
+          {minutesLeft ? 'Resume education workspace' : 'Open an education workspace'}
+        </span>
+        {isOpening && <span className={`button-progress ${styles.workspaceProgress}`}><SpinnerIcon />Opening workspace…</span>}
       </Link>
       <p className={styles.formNote} id="guide-workspace-note">
         {minutesLeft ? (
