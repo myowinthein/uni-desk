@@ -75,16 +75,18 @@ export function ChatInput({
           disabled={isLoading}
           rows={1}
         />
-        {modelSelector}
-        <PendingButton
-          onClick={send}
-          disabled={isLoading || !inputText.trim() || overLimit}
-          pending={sending}
-          pendingLabel="Sending…"
-          className="desk-primary"
-        >
-          Send
-        </PendingButton>
+        <div className="desk-composer-actions">
+          {modelSelector}
+          <PendingButton
+            onClick={send}
+            disabled={isLoading || !inputText.trim() || overLimit}
+            pending={sending}
+            pendingLabel="Sending…"
+            className="desk-primary"
+          >
+            Send
+          </PendingButton>
+        </div>
       </div>
 
       <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>

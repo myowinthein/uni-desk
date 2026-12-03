@@ -1548,6 +1548,7 @@ a:where(:hover) {
   border-radius: 0.875rem;
   background: var(--bg-card);
 }
+.desk-composer-actions { display: flex; flex: none; align-items: center; gap: 4px; }
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
 .desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
 .desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-offset: 2px; }
