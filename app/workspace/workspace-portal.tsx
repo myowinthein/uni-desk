@@ -90,9 +90,10 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
   const summarizing = busy === 'summary';
   const hasMessages = thread.messages.some(message => message.kind !== 'summary');
   const lastTurn = thread.messages.findLast(message => message.kind !== 'summary');
-  const sending = busy === 'message' && !outgoingSaved;
-  const thinking = mode === 'ai' && lastTurn?.role === 'guest' && (busy === 'retry-reply'
-    || (busy === 'message' && outgoingSaved && lastTurn.clientMessageId === outgoing?.clientMessageId));
+  const lastVisibleTurn = outgoing && !outgoingSaved ? outgoing : lastTurn;
+  const sending = busy === 'message' && !outgoing;
+  const thinking = mode === 'ai' && lastVisibleTurn?.role === 'guest' && (busy === 'retry-reply'
+    || (busy === 'message' && outgoing && lastVisibleTurn.clientMessageId === outgoing.clientMessageId));
   const canRetryReply = !staff && !readOnly && mode === 'ai' && lastTurn?.role === 'guest'
     && conversation.revision !== undefined && busy !== 'message';
   const draftRef = useRef<HTMLTextAreaElement>(null);
@@ -257,8 +258,8 @@ function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspace
       onPrompt={draft ? undefined : (prompt) => { update({ draft: prompt }); draftRef.current?.focus(); }} />
     {error && <p className="workspace-error" role="alert">{error}</p>}
     {canRetryReply && <div className="workspace-retry-actions">
-      <PendingButton className="workspace-button" disabled={busy !== undefined} pending={busy === 'retry-reply'}
-        pendingLabel="Retrying answer…" onClick={() => void retryReply()}>Retry AI answer</PendingButton>
+      <button type="button" className="workspace-button" disabled={busy !== undefined}
+        onClick={() => void retryReply()}>Retry AI answer</button>
     </div>}
     {openingChat?.error && <p className="workspace-error" role="alert">{openingChat.error} <button type="button"
       className="workspace-button" onClick={openingChat.retry}>Retry</button></p>}

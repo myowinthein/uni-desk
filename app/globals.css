@@ -1198,6 +1198,7 @@ a:where(:hover) {
 }
 
 .desk-message-thinking { color: var(--text-3); }
+.desk-thinking-status { display: inline-flex; align-items: center; gap: 0.5rem; }
 
 .desk-message-row[data-role='guest'] .desk-message {
   border-color: var(--bubble);

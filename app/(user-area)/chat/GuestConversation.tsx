@@ -24,7 +24,16 @@ const modeActionErrors = {
   end: 'Could not end the chat. Try again.',
 };
 type ModeAction = keyof typeof modeActionErrors;
-type PendingSend = { clientMessageId: string; saved: boolean };
+
+function mergeGuestSnapshot(current: SessionMessage[], previous: SessionMessage[], saved: SessionMessage[]) {
+  const previousIds = new Set(previous.map(message => message.clientMessageId));
+  const savedIds = new Set(saved.map(message => message.clientMessageId));
+  return [
+    ...saved,
+    ...current.filter(({ role, clientMessageId }) =>
+      role === 'guest' && clientMessageId && !previousIds.has(clientMessageId) && !savedIds.has(clientMessageId)),
+  ];
+}
 
 export default function GuestConversation({ guestId }: { guestId: string }) {
   const showToast = useToast();
@@ -43,7 +52,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [messages, setMessages] = useState<SessionMessage[]>([]);
   const [mode, setMode] = useState<SessionMode>('ai');
   const [inputText, setInputText] = useState('');
-  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+  const [pendingMessageId, setPendingMessageId] = useState<string>();
   const [selectedModel, setSelectedModel] = useState<ModelId>();
   const [deviceInfo, setDeviceInfo] = useState<Partial<DeviceInfo>>({});
   const [typingSessionId, setTypingSessionId] = useState<string | null>(null);
@@ -51,8 +60,9 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
   const [modeAction, setModeAction] = useState<ModeAction>();
   const [summary, setSummary] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const isLoading = pendingSend !== null;
-  const thinking = mode === 'ai' && pendingSend?.saved && messages.at(-1)?.clientMessageId === pendingSend.clientMessageId;
+  const isLoading = pendingMessageId !== undefined;
+  const messageVisible = isLoading && messages.some(message => message.clientMessageId === pendingMessageId);
+  const thinking = mode === 'ai' && messageVisible && messages.at(-1)?.clientMessageId === pendingMessageId;
   const pendingStatus = mode === 'human' && sessionId !== null && typingSessionId === sessionId
     ? 'typing'
     : thinking ? 'thinking' : null;
@@ -136,14 +146,6 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     setActiveSessionId(sessionId);
   }, [sessionId, setActiveSessionId]);
 
-  const confirmSentMessage = useCallback((savedMessages: SessionMessage[]) => {
-    setPendingSend(current => {
-      if (!current || current.saved) return current;
-      return savedMessages.some(message => message.clientMessageId === current.clientMessageId)
-        ? { ...current, saved: true } : current;
-    });
-  }, []);
-
   const fetchSession = useCallback(async (id: string, signal?: AbortSignal, preserveOptimistic = false) => {
     const previous = confirmedMessages.current;
     const res = await fetch(`/api/session/${id}`, { signal, cache: 'no-store' });
@@ -154,22 +156,15 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     // Keep any live update received while the snapshot request was in flight.
     if (!signal?.aborted && confirmedMessages.current === previous) {
       confirmedMessages.current = data.messages;
-      confirmSentMessage(data.messages);
       if (preserveOptimistic) {
-        const previousIds = new Set(previous.map((message) => message.clientMessageId));
-        const savedIds = new Set(data.messages.map((message) => message.clientMessageId));
-        setMessages((current) => [
-          ...data.messages,
-          ...current.filter(({ role, clientMessageId }) =>
-            role === 'guest' && clientMessageId && !previousIds.has(clientMessageId) && !savedIds.has(clientMessageId)),
-        ]);
+        setMessages(current => mergeGuestSnapshot(current, previous, data.messages));
       } else {
         setMessages(data.messages);
       }
       setMode(data.mode);
     }
     return data.messages;
-  }, [confirmSentMessage]);
+  }, []);
 
   const refreshSession = useCallback((id: string, preserveOptimistic = false) => {
     snapshotRequest.current?.abort();
@@ -185,7 +180,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     confirmedMessages.current = [];
     setMessages([]);
     setMode('ai');
-    setPendingSend(null);
+    setPendingMessageId(undefined);
     setTypingSessionId(null);
     setSummarizing(false);
     setModeAction(undefined);
@@ -235,9 +230,9 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       } else if (data.titleChanged) {
         fetchSessions().catch(console.error);
       } else if (Array.isArray(data.messages)) {
+        const previous = confirmedMessages.current;
         confirmedMessages.current = data.messages;
-        confirmSentMessage(data.messages);
-        setMessages(data.messages);
+        setMessages(current => mergeGuestSnapshot(current, previous, data.messages));
         setMode(data.mode);
         setTypingSessionId(null);
         clearTimeout(typingTimeoutRef.current ?? undefined);
@@ -266,7 +261,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     const unknownDelivery = 'Could not check whether your message was saved. Try sending again to check its status.';
     sendRequest.current = controller;
     setActionError(null);
-    setPendingSend({ clientMessageId, saved: false });
+    setPendingMessageId(clientMessageId);
 
     try {
       if (retry) {
@@ -344,7 +339,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
     } finally {
       if (sendRequest.current === controller) {
         sendRequest.current = null;
-        setPendingSend(null);
+        setPendingMessageId(undefined);
       }
     }
   };
@@ -434,7 +429,7 @@ export default function GuestConversation({ guestId }: { guestId: string }) {
       <ChatInput
         inputText={inputText}
         isLoading={isLoading || Boolean(modeAction)}
-        sending={pendingSend !== null && !pendingSend.saved}
+        sending={isLoading && !messageVisible}
         mode={mode}
         modelSelector={<ChatModelSelector key={sessionId} selectedModel={selectedModel}
           disabled={isLoading} onSelect={selectModel} />}

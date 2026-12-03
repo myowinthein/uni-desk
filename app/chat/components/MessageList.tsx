@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { ChatMessageIdentity } from './ChatMessageIdentity';
 import { AnswerSources } from './AnswerSources';
+import { SpinnerIcon } from './SpinnerIcon';
 import { DISCOVER_UNI_QUESTIONS } from '@/lib/workspace/discover-uni';
 import { COLLEGE_SCORECARD_QUESTION } from '@/lib/workspace/college-scorecard';
 
@@ -99,7 +100,7 @@ export const MessageList = memo(function MessageList({
           <div className="desk-message-row" data-role="ai" aria-hidden="true">
             <div className="chat-message desk-message desk-message-thinking">
               <ChatMessageIdentity role="ai" />
-              Thinking…
+              <span className="desk-thinking-status"><SpinnerIcon />Thinking…</span>
             </div>
           </div>
         )}
