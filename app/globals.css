@@ -449,6 +449,44 @@ a:where(:hover) {
   gap: 8px;
 }
 
+.chat-icon-action {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 1px solid var(--field-border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text);
+}
+.chat-icon-action.chat-end-icon { border-color: var(--danger-br); color: var(--danger); }
+.chat-icon-action:not(:disabled):is(:hover, :focus-visible, [aria-expanded='true']) { background: var(--bg-hover); }
+.chat-icon-action:disabled { opacity: 0.55; }
+.chat-icon-label {
+  display: none;
+  position: absolute;
+  z-index: 24;
+  inset-block-start: calc(100% + 0.375rem);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: min(11rem, calc(100vw - 1.5rem));
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-md);
+  border-radius: 0.375rem;
+  background: var(--bg-card);
+  color: var(--text);
+  font: 600 0.75rem / 1.4 var(--font-sans), system-ui, sans-serif;
+  text-align: start;
+}
+.chat-icon-action:not(:disabled, [aria-expanded='true']):is(:hover, :focus-visible) .chat-icon-label { display: block; }
+.chat-icon-label::before { content: ''; position: absolute; inset: -0.375rem 0 100%; }
+@media (pointer: coarse) {
+  .chat-icon-action { inline-size: 44px; block-size: 44px; }
+}
+
 .chat-model-trigger, .chat-more-actions-toggle {
   display: inline-flex;
   align-items: center;

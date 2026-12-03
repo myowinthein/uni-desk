@@ -30,9 +30,9 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
     createElement(ChatInput, composer),
   ));
   const toolbar = html.slice(0, html.indexOf('</header>'));
-  expect(toolbar).toContain('>Summary</button>');
+  expect(toolbar).toContain('aria-label="Summarize conversation"');
   expect(toolbar).toContain('>Resume chat</button>');
-  expect(html.match(/>Summary<\/button>/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Summarize conversation"/g)).toHaveLength(1);
   expect(html.match(/>Resume chat<\/button>/g)).toHaveLength(1);
   expect(html).toContain('The student asked about entry requirements.');
   expect(html).not.toContain('<textarea');
@@ -46,7 +46,7 @@ it('keeps a guest summary readable after ending without offering an unsupported 
     createElement(ConversationSummary, { summary: 'Review the program prerequisites.', onClose: noop }),
     createElement(ChatInput, composer),
   ));
-  expect(html.match(/>Summary<\/button>/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Summarize conversation"/g)).toHaveLength(1);
   expect(html).toContain('Review the program prerequisites.');
   expect(html).toContain('aria-label="Close summary"');
   expect(html).not.toContain('Resume chat');
@@ -61,15 +61,11 @@ it('keeps conversation actions in the header and the model selector beside Send'
   const model = html.indexOf('aria-label="Gemini model, Default model"');
   const send = html.indexOf('>Send</button>');
   const headerEnd = html.indexOf('</header>');
-  const handoff = html.indexOf('>Ask for staff</button>');
-  const disclosure = html.indexOf('aria-label="More chat actions"');
-  const panel = html.match(/<div [^>]+class="chat-more-actions-panel"[^>]*>(.*?)<\/div>/);
-  expect(html.slice(0, headerEnd)).toContain('>Ask for staff</button>');
-  expect(disclosure).toBeGreaterThan(handoff);
-  expect(disclosure).toBeLessThan(headerEnd);
-  expect(panel?.[0]).toMatch(/hidden=""/);
-  expect(panel?.[1]).toContain('>Summary</button>');
-  expect(panel?.[1]).toContain('>End chat</button>');
+  const toolbar = html.slice(0, headerEnd);
+  expect(toolbar.match(/aria-label="(Ask for staff|Summarize conversation|End chat)"/g)).toEqual([
+    'aria-label="Ask for staff"', 'aria-label="Summarize conversation"', 'aria-label="End chat"',
+  ]);
+  expect(toolbar).toMatch(/class="chat-more-actions-panel" hidden=""/);
   expect(model).toBeGreaterThan(html.indexOf('</textarea>'));
   expect(send).toBeGreaterThan(model);
 });
