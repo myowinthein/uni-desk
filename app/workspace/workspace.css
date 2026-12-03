@@ -868,13 +868,46 @@
 
 .workspace-dashboard-recent .workspace-dashboard-preview { min-width: 12rem; overflow-wrap: anywhere; }
 .workspace-dashboard-recent time { white-space: nowrap; }
-.workspace-dashboard-queue,
-.workspace-dashboard-timeline { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.workspace-dashboard-queue li,
-.workspace-dashboard-timeline li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; font-size: 0.875rem; }
-.workspace-dashboard-timeline li { border-inline-start: 2px solid var(--accent-br); padding-inline-start: 0.75rem; }
+.workspace-dashboard-queue { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.workspace-dashboard-queue li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; font-size: 0.875rem; }
 .workspace-dashboard-queue time,
 .workspace-dashboard-timeline time { color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+.workspace-dashboard-timeline { margin: 0; padding: 0; list-style: none; }
+.workspace-dashboard-timeline li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 1rem;
+  padding-inline-start: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.workspace-dashboard-timeline li:not(:last-child) { padding-block-end: 0.625rem; }
+.workspace-dashboard-timeline li:not(:last-child)::before {
+  position: absolute;
+  inset-inline-start: calc(0.3125rem - 0.5px);
+  inset-block: 0.75em -0.75em;
+  border-inline-start: 1px solid var(--field-border);
+  content: '';
+}
+.workspace-dashboard-timeline li::after {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0.75em;
+  box-sizing: border-box;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background-color: var(--accent);
+  transform: translateY(-50%);
+  content: '';
+}
+.workspace-dashboard-timeline li:last-child::after { background-color: var(--bg-card); }
+.workspace-dashboard-timeline time { margin-inline-start: auto; text-align: end; }
+.workspace-dashboard-lifetime-limit { display: inline-block; max-inline-size: 100%; }
 
 @media (width <= 55rem) {
   .workspace-dashboard-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }

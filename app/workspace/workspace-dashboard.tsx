@@ -72,12 +72,15 @@ function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
   ];
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-lifetime">
     <h2 id="dashboard-lifetime">Workspace lifetime</h2>
-    <ol className="workspace-dashboard-timeline">
+    <ol className="workspace-dashboard-timeline" role="list">
       {events.map(({ at, label }, index) => <li key={`${at}-${index}`}>
         <strong>{label}</strong><time dateTime={at} title={new Date(at).toLocaleString()}>{absoluteTime.format(new Date(at))}</time>
       </li>)}
     </ol>
-    <p className="workspace-muted">{left ? `${left} ${left === 1 ? 'extension' : 'extensions'} left` : 'Extension limit reached'} · Maximum {absoluteTime.format(maximum)}</p>
+    <p className="workspace-muted">
+      {left ? `${left} ${left === 1 ? 'extension' : 'extensions'} left` : 'Extension limit reached'} ·{' '}
+      <span className="workspace-dashboard-lifetime-limit">Maximum <time dateTime={lifetime.maxExpiresAt}>{absoluteTime.format(maximum)}</time></span>
+    </p>
     {granted > extensions.length && <p className="workspace-muted">{count(granted - extensions.length)} earlier {granted - extensions.length === 1 ? 'extension has' : 'extensions have'} no recorded time.</p>}
   </section>;
 }
