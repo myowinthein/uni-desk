@@ -50,14 +50,16 @@ The Redis REST client also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_R
 
 Keep credential values in the local environment file. The Redis REST connection publishes events; the TCP connection subscribes to them, so both must target the same database.
 
-For a new database, apply workspace migrations `001` through `006` in `db/` in order. To bootstrap or migrate the admin account, temporarily supply `ADMIN_USERNAME` and the SHA-256 `ADMIN_PASSWORD_HASH` in the private environment file, then run:
+Uni Desk's Neon setup uses one database with separate pooled runtime credentials in `.env.local` and Vercel Production. Local actions can affect live data while the database is shared.
+
+For a new database, apply workspace migrations `001` through `006` in `db/` in order. Use the direct database owner connection for migrations. To bootstrap or migrate the admin account, temporarily supply `ADMIN_USERNAME` and the SHA-256 `ADMIN_PASSWORD_HASH` in the private environment file. For the migration commands, put the owner `WORKSPACE_DATABASE_URL` in a private environment file outside the checkout and load it after `.env.local`:
 
 ```sh
-node --env-file=.env.local scripts/migrate-super-admin.mjs
-node --env-file=.env.local scripts/migrate-super-admin.mjs --apply
+node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs
+node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs --apply
 ```
 
-The first command previews the operation. The second applies admin migrations `007` and `008`, copies the credentials into PostgreSQL, and preserves existing Redis sessions. Existing passkeys are copied with their original user handles. Supply their original `ADMIN_PASSKEY_ORIGIN`, or repeat `--passkey-origin <origin>` for multiple addresses. The migration refuses to overwrite a different existing account. Databases with an existing admin account need only unapplied schema migrations, including `008-super-admin-sessions.sql`.
+The first command previews the operation. The second applies admin migrations `007` and `008`, copies the credentials into PostgreSQL, and preserves existing Redis sessions. Existing passkeys are copied with their original user handles. Supply their original `ADMIN_PASSKEY_ORIGIN`, or repeat `--passkey-origin <origin>` for multiple addresses. The migration refuses to overwrite a different existing account. Databases with an existing admin account need only unapplied schema migrations, including `008-super-admin-sessions.sql`. When migrations add tables or sequences, grant the runtime roles the privileges the app needs on those objects.
 
 After verifying sign-in, remove the bootstrap username and password hash from the environment. Remove production copies only after deploying the migrated code. Runtime authentication reads PostgreSQL, and the next successful password login upgrades the migrated SHA-256 hash to salted Argon2id. Local and production share the admin account when they connect to the same database.
 
