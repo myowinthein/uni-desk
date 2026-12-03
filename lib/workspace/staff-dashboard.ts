@@ -20,9 +20,9 @@ const messageCounts = `count(*)::int AS total,
 function readMessages(ownerId: string, trackModels: boolean) {
   return workspacePool().query<DashboardMessages>(
     `WITH activity_bounds AS (
-       -- Five extra minutes per elapsed-hour band keeps the range within 12 buckets.
+       -- Start with ten-minute buckets and add five minutes as each hour band begins.
        SELECT created_at AS started_at, now() AS observed_at,
-         5 * GREATEST(1, ceil(EXTRACT(epoch FROM now() - created_at) / 3600)::int) AS interval_minutes
+         5 + 5 * GREATEST(1, ceil(EXTRACT(epoch FROM now() - created_at) / 3600)::int) AS interval_minutes
        FROM workspace_temporary_session WHERE owner_id = $1
      ), activity_window AS (
        SELECT started_at, observed_at, interval_minutes, make_interval(mins => interval_minutes) AS bucket_width
