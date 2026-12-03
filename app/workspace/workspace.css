@@ -529,6 +529,10 @@
   width: min(calc(100% - 1.5rem), 28rem);
 }
 
+.workspace-confirm-description {
+  text-wrap: balance;
+}
+
 .workspace-student-dialog > header {
   display: block;
   margin-block-end: 1rem;
