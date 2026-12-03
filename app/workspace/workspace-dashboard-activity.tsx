@@ -20,7 +20,7 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-activity">
     <header>
       <h2 id="dashboard-activity">Message activity</h2>
-      {activityWindow && <p>The workspace has averaged {rate} {rateUnit} per minute since it started, with activity grouped into {activityWindow.intervalMinutes}-minute intervals.</p>}
+      {activityWindow && <p>Activity averages {rate} {rateUnit} per minute across {activityWindow.intervalMinutes}-minute intervals.</p>}
     </header>
     {activityWindow && total ? <>
       <div className="workspace-dashboard-chart" aria-hidden="true" style={{ '--activity-bucket-count': buckets.length } as CSSProperties}>
