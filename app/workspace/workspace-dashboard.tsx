@@ -92,7 +92,7 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
       </div>
     </div>
     <div className="workspace-dashboard-source-summary">
-      <span><strong>{count(sources.inherited)}</strong> shared catalog {sources.inherited === 1 ? 'copy' : 'copies'}</span>
+      <span><strong>{count(sources.inherited)}</strong> {sources.inherited === 1 ? 'source' : 'sources'} from the shared catalog</span>
       {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
     </div>
   </section>;
