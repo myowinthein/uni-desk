@@ -61,23 +61,36 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
     { label: 'CSV', value: sources.csv, description: `${countWithUnit(sources.csv, 'file')} · ${countWithUnit(sources.csvRows, 'row')}` },
     { label: 'Excel', value: sources.excel, description: `${countWithUnit(sources.excel, 'file')} · ${countWithUnit(sources.excelRows, 'row')}` },
     { label: 'PDF', value: sources.pdf, description: `${countWithUnit(sources.pdf, 'file')} · ${countWithUnit(sources.pdfPages, 'page')}` },
-    { label: 'Imported web pages', value: sources.websites, description: count(sources.websites) },
+    { label: 'Imported web pages', value: sources.websites, description: countWithUnit(sources.websites, 'page') },
   ];
-  if (sources.other > 0) formats.push({ label: 'Other sources', value: sources.other, description: count(sources.other) });
+  if (sources.other > 0) formats.push({ label: 'Other sources', value: sources.other, description: countWithUnit(sources.other, 'source') });
+  const largestCount = Math.max(...formats.map(format => format.value));
+  const tickSize = Math.max(1, Math.ceil(largestCount / 5));
+  const axisMaximum = tickSize * 5;
+  const ticks = Array.from({ length: 6 }, (_, index) => index * tickSize);
   const storage = sources.bytes === null ? null : sources.bytes >= 1_048_576
     ? `${rate(sources.bytes / 1_048_576)} MiB` : sources.bytes >= 1024
       ? `${rate(sources.bytes / 1024)} KiB` : `${count(sources.bytes)} B`;
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
-    <ul className="workspace-dashboard-source-chart" role="list">
-      {formats.map(({ label, value, description }) => <li key={label}>
-        <div className="workspace-dashboard-source-row"><span>{label}</span><strong>{description}</strong></div>
-        <div className="workspace-dashboard-source-track" aria-hidden="true">
-          {value > 0 && sources.total > 0 && <span style={{ inlineSize: `${value / sources.total * 100}%` }} />}
+    <div className="workspace-dashboard-source-plot">
+      <ul className="workspace-dashboard-source-chart" role="list">
+        {formats.map(({ label, value, description }) => <li key={label}>
+          <div className="workspace-dashboard-source-row"><strong>{label}</strong><small>{description}</small></div>
+          <div className="workspace-dashboard-source-track" aria-hidden="true">
+            <span className="workspace-dashboard-source-dot" data-zero={value === 0 || undefined}
+              style={{ insetInlineStart: `${value / axisMaximum * 100}%` }} />
+          </div>
+        </li>)}
+      </ul>
+      <div className="workspace-dashboard-source-axis" aria-hidden="true">
+        <span>Source count</span>
+        <div className="workspace-dashboard-source-ticks">
+          {ticks.map(value => <span key={value} style={{ insetInlineStart: `${value / axisMaximum * 100}%` }}>{count(value)}</span>)}
         </div>
-      </li>)}
-    </ul>
+      </div>
+    </div>
     <div className="workspace-dashboard-source-summary">
       <span><strong>{count(sources.inherited)}</strong> shared catalog {sources.inherited === 1 ? 'copy' : 'copies'}</span>
       {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
