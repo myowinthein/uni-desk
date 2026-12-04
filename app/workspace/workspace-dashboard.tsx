@@ -62,26 +62,26 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
     { label: 'Excel', value: sources.excel, description: `${countWithUnit(sources.excel, 'file')} · ${countWithUnit(sources.excelRows, 'row')}` },
     { label: 'PDF', value: sources.pdf, description: `${countWithUnit(sources.pdf, 'file')} · ${countWithUnit(sources.pdfPages, 'page')}` },
     { label: 'Imported web pages', value: sources.websites, description: count(sources.websites) },
-    { label: 'Other sources', value: sources.other, description: count(sources.other) },
-  ].filter(format => format.value > 0);
+  ];
+  if (sources.other > 0) formats.push({ label: 'Other sources', value: sources.other, description: count(sources.other) });
   const storage = sources.bytes === null ? null : sources.bytes >= 1_048_576
     ? `${rate(sources.bytes / 1_048_576)} MiB` : sources.bytes >= 1024
       ? `${rate(sources.bytes / 1024)} KiB` : `${count(sources.bytes)} B`;
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
-    {formats.length > 0 ? <ul className="workspace-dashboard-source-chart" role="list">
+    <ul className="workspace-dashboard-source-chart" role="list">
       {formats.map(({ label, value, description }) => <li key={label}>
         <div className="workspace-dashboard-source-row"><span>{label}</span><strong>{description}</strong></div>
         <div className="workspace-dashboard-source-track" aria-hidden="true">
-          <span style={{ inlineSize: `${value / sources.total * 100}%` }} />
+          {value > 0 && sources.total > 0 && <span style={{ inlineSize: `${value / sources.total * 100}%` }} />}
         </div>
       </li>)}
-    </ul> : <p className="workspace-muted">No sources yet.</p>}
-    {(sources.inherited > 0 || storage !== null) && <div className="workspace-dashboard-source-summary">
-      {sources.inherited > 0 && <span><strong>{count(sources.inherited)}</strong> shared catalog {sources.inherited === 1 ? 'copy' : 'copies'}</span>}
+    </ul>
+    <div className="workspace-dashboard-source-summary">
+      <span><strong>{count(sources.inherited)}</strong> shared catalog {sources.inherited === 1 ? 'copy' : 'copies'}</span>
       {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
-    </div>}
+    </div>
   </section>;
 }
 
