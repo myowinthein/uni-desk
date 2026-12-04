@@ -773,33 +773,19 @@
 .workspace-dashboard-reply-models dt { color: var(--text-2); font-size: 0.875rem; }
 .workspace-dashboard-reply-models dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 
-.workspace-dashboard-source-plot { container: source-plot / inline-size; }
 .workspace-dashboard-source-chart { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-.workspace-dashboard-source-chart li,
-.workspace-dashboard-source-axis { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 1rem; }
+.workspace-dashboard-source-chart li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem; }
 .workspace-dashboard-source-row { display: grid; gap: 0.125rem; font-size: 0.875rem; }
 .workspace-dashboard-source-row small { color: var(--text-3); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.workspace-dashboard-source-track,
-.workspace-dashboard-source-ticks { position: relative; margin-inline: 0.5rem; }
-.workspace-dashboard-source-track { block-size: 1px; background: var(--border-md); }
-.workspace-dashboard-source-dot {
-  position: absolute;
-  inset-block-start: 50%;
+.workspace-dashboard-source-units { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3125rem; }
+.workspace-dashboard-source-unit {
+  flex: none;
   inline-size: 0.625rem;
   block-size: 0.625rem;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
+  border-radius: 0.125rem;
   background: var(--accent);
-  transform: translate(-50%, -50%);
 }
-.workspace-dashboard-source-dot[data-zero] { border-color: var(--field-border); background: var(--bg-card); }
-.workspace-dashboard-source-axis { margin-block-start: 0.75rem; color: var(--text-3); font-size: 0.75rem; }
-.workspace-dashboard-source-ticks { min-block-size: 1rem; font-variant-numeric: tabular-nums; }
-.workspace-dashboard-source-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.workspace-dashboard-source-ticks span:not(:first-child, :last-child) { display: none; }
-@container source-plot (min-width: 22rem) {
-  .workspace-dashboard-source-ticks span:not(:first-child, :last-child) { display: block; }
-}
+.workspace-dashboard-source-units small { color: var(--text-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
 .workspace-dashboard-reply-times { inline-size: 100%; border-collapse: collapse; border-block-start: 1px solid var(--border); }
 .workspace-dashboard-reply-times :is(th, td) { padding: 0.375rem 0.25rem; text-align: end; font-size: 0.875rem; }

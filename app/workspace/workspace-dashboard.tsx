@@ -64,33 +64,23 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
     { label: 'Imported web pages', value: sources.websites, description: countWithUnit(sources.websites, 'page') },
   ];
   if (sources.other > 0) formats.push({ label: 'Other sources', value: sources.other, description: countWithUnit(sources.other, 'source') });
-  const largestCount = Math.max(...formats.map(format => format.value));
-  const tickSize = Math.max(1, Math.ceil(largestCount / 5));
-  const axisMaximum = tickSize * 5;
-  const ticks = Array.from({ length: 6 }, (_, index) => index * tickSize);
+  const visibleSquares = 10;
   const storage = sources.bytes === null ? null : sources.bytes >= 1_048_576
     ? `${rate(sources.bytes / 1_048_576)} MiB` : sources.bytes >= 1024
       ? `${rate(sources.bytes / 1024)} KiB` : `${count(sources.bytes)} B`;
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
-    <div className="workspace-dashboard-source-plot">
-      <ul className="workspace-dashboard-source-chart" role="list">
-        {formats.map(({ label, value, description }) => <li key={label}>
-          <div className="workspace-dashboard-source-row"><strong>{label}</strong><small>{description}</small></div>
-          <div className="workspace-dashboard-source-track" aria-hidden="true">
-            <span className="workspace-dashboard-source-dot" data-zero={value === 0 || undefined}
-              style={{ insetInlineStart: `${value / axisMaximum * 100}%` }} />
-          </div>
-        </li>)}
-      </ul>
-      <div className="workspace-dashboard-source-axis" aria-hidden="true">
-        <span>Source count</span>
-        <div className="workspace-dashboard-source-ticks">
-          {ticks.map(value => <span key={value} style={{ insetInlineStart: `${value / axisMaximum * 100}%` }}>{count(value)}</span>)}
+    <ul className="workspace-dashboard-source-chart" role="list">
+      {formats.map(({ label, value, description }) => <li key={label}>
+        <div className="workspace-dashboard-source-row"><strong>{label}</strong><small>{description}</small></div>
+        <div className="workspace-dashboard-source-units" aria-hidden="true">
+          {Array.from({ length: Math.min(value, visibleSquares) }, (_, index) =>
+            <span className="workspace-dashboard-source-unit" key={index} />)}
+          {value > visibleSquares && <small>+{count(value - visibleSquares)}</small>}
         </div>
-      </div>
-    </div>
+      </li>)}
+    </ul>
     <div className="workspace-dashboard-source-summary">
       <span><strong>{count(sources.inherited)}</strong> {sources.inherited === 1 ? 'source' : 'sources'} from the shared catalog</span>
       {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
