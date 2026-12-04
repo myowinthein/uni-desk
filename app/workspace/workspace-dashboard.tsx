@@ -78,11 +78,6 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
     <div className="workspace-dashboard-file-mix">
-      <div className="workspace-dashboard-donut" style={{ backgroundImage }}>
-        <div className="workspace-dashboard-donut-total">
-          <strong>{count(files)}</strong><span>{files === 1 ? 'File' : 'Files'}</span>
-        </div>
-      </div>
       <dl className="workspace-dashboard-file-legend" aria-label="File formats">
         {formats.map(({ label, color, value, details }) => <div key={label}>
           <dt>
@@ -92,6 +87,11 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
           <dd>{percentFormat.format(files ? value / files : 0)}</dd>
         </div>)}
       </dl>
+      <div className="workspace-dashboard-donut" style={{ backgroundImage }}>
+        <div className="workspace-dashboard-donut-total">
+          <strong>{count(files)}</strong><span>{files === 1 ? 'File' : 'Files'}</span>
+        </div>
+      </div>
     </div>
     <div className="workspace-dashboard-source-summary">
       <span><strong>{count(sources.websites)}</strong> imported web {sources.websites === 1 ? 'page' : 'pages'}</span>
