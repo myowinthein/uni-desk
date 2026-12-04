@@ -87,11 +87,10 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
           <dd>{percentFormat.format(files ? value / files : 0)}</dd>
         </div>)}
       </dl>
-      <div className="workspace-dashboard-donut" style={{ backgroundImage }}>
-        <div className="workspace-dashboard-donut-total">
-          <strong>{count(files)}</strong><span>{files === 1 ? 'File' : 'Files'}</span>
-        </div>
-      </div>
+      <figure className="workspace-dashboard-file-figure">
+        <div className="workspace-dashboard-file-pie" style={{ backgroundImage }} data-empty={files === 0 || undefined} aria-hidden="true" />
+        <figcaption>{countWithUnit(files, 'file')}</figcaption>
+      </figure>
     </div>
     <div className="workspace-dashboard-source-summary">
       <span><strong>{count(sources.websites)}</strong> imported web {sources.websites === 1 ? 'page' : 'pages'}</span>
