@@ -1,4 +1,4 @@
-import { downloadCsv } from '@/lib/csv-export';
+import { downloadSheetCsv } from '@/lib/csv-export';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
 export function SourceExportButton({ filename, sheet, includeSheetName = true }: {
@@ -8,8 +8,7 @@ export function SourceExportButton({ filename, sheet, includeSheetName = true }:
 }) {
   function exportSheet() {
     if (!sheet?.rows.length) return;
-    const suffix = includeSheetName && sheet.name ? ` - ${sheet.name}` : '';
-    downloadCsv(`${filename.replace(/\.[^.]+$/, '')}${suffix}.csv`, [sheet.headers, ...sheet.rows]);
+    downloadSheetCsv(filename, sheet, includeSheetName);
   }
 
   return (

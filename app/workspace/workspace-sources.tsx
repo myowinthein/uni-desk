@@ -9,12 +9,12 @@ import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { RouteLoading } from '@/app/components/RouteLoading';
-import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
 import { formatDate } from '@/lib/format';
+import { downloadSheetCsv } from '@/lib/csv-export';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
   WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
@@ -54,6 +54,92 @@ function previewKey(source: WorkspaceSource) {
   return `${source.id}:${source.website?.fetchedAt ?? ''}`;
 }
 
+async function loadSourceSheets(sourceId: string, key: string, previews: Map<string, WorkspaceSheet[]>, scope: WorkspaceRequestScope, signal: AbortSignal) {
+  const cached = previews.get(key);
+  if (cached) return cached;
+
+  const { sheets } = await workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${sourceId}`, { ...scope, signal });
+  if (!signal.aborted) {
+    if (!previews.has(key) && previews.size >= 2) previews.delete(previews.keys().next().value!);
+    previews.set(key, sheets);
+  }
+  return sheets;
+}
+
+function SourceRowExport({ source, scope, previews }: {
+  source: WorkspaceSource;
+  scope: WorkspaceRequestScope;
+  previews: Map<string, WorkspaceSheet[]>;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [choices, setChoices] = useState<WorkspaceSheet[]>();
+  const request = useRef<AbortController>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const showToast = useToast();
+
+  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (choices && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [choices]);
+
+  function exportSheets(sheets: WorkspaceSheet[]) {
+    const available = sheets.filter(sheet => sheet.rows.length > 0);
+    if (available.length > 1) setChoices(available);
+    else if (available.length) downloadSheetCsv(source.filename, available[0], sheets.length > 1);
+    else showToast('This source has no rows to export.', 'error');
+  }
+
+  async function exportSource() {
+    if (request.current) return;
+    const key = previewKey(source);
+    try {
+      const cached = previews.get(key);
+      if (cached) return exportSheets(cached);
+
+      const controller = new AbortController();
+      request.current = controller;
+      setLoading(true);
+      const sheets = await loadSourceSheets(source.id, key, previews, scope, controller.signal);
+      if (!controller.signal.aborted) exportSheets(sheets);
+    } catch {
+      if (!request.current?.signal.aborted) showToast('Could not export this source. Try again.', 'error');
+    } finally {
+      if (request.current && !request.current.signal.aborted) setLoading(false);
+      request.current = undefined;
+    }
+  }
+
+  return <>
+    <PendingButton ref={trigger} className="workspace-button" aria-label={`Export CSV for ${source.filename}`}
+      disabled={!source.rowCount} pending={loading} pendingLabel="Preparing CSV…" onClick={exportSource}>
+      Export CSV
+    </PendingButton>
+    {choices && <dialog ref={dialog} className="workspace-dialog workspace-source-export-dialog" aria-labelledby={titleId}
+      onClose={() => { setChoices(undefined); trigger.current?.focus(); }}>
+      <h2 id={titleId}>Export {source.filename}</h2>
+      <form className="workspace-form" onSubmit={event => {
+        event.preventDefault();
+        const sheet = choices[Number(new FormData(event.currentTarget).get('sheet'))];
+        if (!sheet) return;
+        downloadSheetCsv(source.filename, sheet, true);
+        dialog.current?.close();
+      }}>
+        <label className="desk-model-picker">Sheet
+          <select name="sheet" autoFocus>
+            {choices.map((sheet, index) => <option key={index} value={index}>{sheet.name || `Sheet ${index + 1}`}</option>)}
+          </select>
+        </label>
+        <div className="workspace-actions">
+          <button type="button" className="workspace-button" onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="submit" className="desk-primary">Export CSV</button>
+        </div>
+      </form>
+    </dialog>}
+  </>;
+}
+
 function SourcePreview({ source, scope, previews, onClose }: {
   source: WorkspaceSource; scope: WorkspaceRequestScope; previews: Map<string, WorkspaceSheet[]>; onClose: () => void;
 }) {
@@ -71,16 +157,10 @@ function SourcePreview({ source, scope, previews, onClose }: {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
   useEffect(() => {
-    if (previews.has(key)) return;
     const controller = new AbortController();
     setError('');
-    workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${source.id}`, { workspaceKey, workspaceId, signal: controller.signal })
-      .then(({ sheets }) => {
-        if (controller.signal.aborted) return;
-        if (previews.size >= 2) previews.delete(previews.keys().next().value!);
-        previews.set(key, sheets);
-        setSheets(sheets);
-      })
+    loadSourceSheets(source.id, key, previews, { workspaceKey, workspaceId }, controller.signal)
+      .then(sheets => { if (!controller.signal.aborted) setSheets(sheets); })
       .catch(() => { if (!controller.signal.aborted) setError('Could not load the source preview.'); });
     return () => controller.abort();
   }, [source.id, key, attempt, previews, workspaceId, workspaceKey]);
@@ -89,13 +169,6 @@ function SourcePreview({ source, scope, previews, onClose }: {
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading workspace-source-preview-heading">
         <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
-        {!pdf && !source.website && <div className="source-preview-actions">
-          <SourceExportButton
-            filename={source.filename}
-            sheet={error ? undefined : sheets?.[tab]}
-            includeSheetName={Boolean(sheets && sheets.length > 1)}
-          />
-        </div>}
         <button type="button" className="workspace-source-preview-close" aria-label="Close preview" title="Close preview"
           autoFocus onClick={() => dialog.current?.close()}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -413,6 +486,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
               </div>
               <div className="workspace-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
+                {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
                   disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && (

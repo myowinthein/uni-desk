@@ -580,9 +580,12 @@
 }
 
 .workspace-confirm-dialog,
-.workspace-student-dialog {
+.workspace-student-dialog,
+.workspace-source-export-dialog {
   width: min(calc(100% - 1.5rem), 28rem);
 }
+
+.workspace-source-export-dialog h2 { margin: 0 0 1rem; overflow-wrap: anywhere; }
 
 .workspace-confirm-dialog {
   font: 400 0.875rem / 1.5 var(--font-sans), system-ui, sans-serif;

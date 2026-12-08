@@ -1,3 +1,5 @@
+import type { WorkspaceSheet } from '@/lib/workspace/contracts';
+
 export function csvCell(value: unknown) {
   const text = String(value ?? '');
   // Keep spreadsheet apps from interpreting exported user content as a formula.
@@ -13,4 +15,9 @@ export function downloadCsv(filename: string, rows: unknown[][]) {
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadSheetCsv(filename: string, sheet: WorkspaceSheet, includeSheetName: boolean) {
+  const suffix = includeSheetName && sheet.name ? ` - ${sheet.name}` : '';
+  downloadCsv(`${filename.replace(/\.[^.]+$/, '')}${suffix}.csv`, [sheet.headers, ...sheet.rows]);
 }
