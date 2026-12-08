@@ -673,6 +673,13 @@
 }
 
 .desk-nav [aria-current="page"] { color: var(--text); background: var(--bg-surface); }
+.desk-workspace-nav .desk-nav-sections .nav-link:hover { color: var(--text); background: var(--bg-hover); }
+.desk-workspace-nav .desk-nav-sections .nav-link[aria-current="page"] { color: var(--accent); background: var(--accent-bg); }
+
+@media (forced-colors: active) {
+  .desk-workspace-nav .desk-nav-sections .nav-link[aria-current="page"] { text-decoration: underline; }
+}
+
 .desk-scope, .desk-model-picker { display: grid; gap: .3rem; font-size: .875rem; min-width: 0; }
 .desk-scope select, .desk-model-picker :is(input, select), .desk-key-field {
   min-height: 38px;
