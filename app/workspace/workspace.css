@@ -899,7 +899,6 @@
 .workspace-dashboard-chart-data { min-inline-size: 0; }
 .workspace-dashboard-chart-data summary { cursor: pointer; color: var(--text-2); font-size: 0.875rem; }
 .workspace-dashboard-chart-data tbody th { white-space: nowrap; }
-.workspace-dashboard-chart-empty { display: grid; place-items: center; min-height: 7rem; padding: 0.5rem; color: var(--text-3); border: 1px dashed var(--border); border-radius: 0.5rem; }
 
 .workspace-dashboard-recent .workspace-dashboard-preview { min-width: 12rem; overflow-wrap: anywhere; }
 .workspace-dashboard-recent time { white-space: nowrap; }

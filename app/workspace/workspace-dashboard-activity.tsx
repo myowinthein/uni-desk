@@ -20,9 +20,10 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-activity">
     <header>
       <h2 id="dashboard-activity">Message activity</h2>
-      {activityWindow && <p>Activity averages {rate} {rateUnit} per minute across {activityWindow.intervalMinutes}-minute intervals.</p>}
+      <p>{!activityWindow ? 'Message activity is unavailable.' : total === 0 ? 'No messages yet.'
+        : `Activity averages ${rate} ${rateUnit} per minute across ${activityWindow.intervalMinutes}-minute intervals.`}</p>
     </header>
-    {activityWindow && total ? <>
+    {activityWindow && total > 0 && <>
       <div className="workspace-dashboard-chart" aria-hidden="true" style={{ '--activity-bucket-count': buckets.length } as CSSProperties}>
         <div className="workspace-dashboard-chart-scale"><span>{highest}</span><span>{highest / 2}</span><span>0</span></div>
         <div className="workspace-dashboard-chart-plot">
@@ -60,6 +61,6 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
           </table>
         </div>
       </details>
-    </> : <p className="workspace-dashboard-chart-empty">{activityWindow ? 'No messages yet.' : 'Message activity is unavailable.'}</p>}
+    </>}
   </section>;
 }
