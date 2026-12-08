@@ -902,7 +902,6 @@
 
 .workspace-dashboard-recent .workspace-dashboard-preview { min-width: 12rem; overflow-wrap: anywhere; }
 .workspace-dashboard-recent time { white-space: nowrap; }
-.workspace-dashboard-timeline :is(time, li > span) { color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 .workspace-dashboard-lifetime-heading,
 .workspace-dashboard-lifetime-limits,
@@ -950,8 +949,15 @@
 }
 .workspace-dashboard-timeline li:last-child::after { background-color: var(--bg-card); }
 .workspace-dashboard-timeline li[data-time-unavailable]::after { border-color: var(--text-3); background-color: var(--text-3); }
-.workspace-dashboard-timeline li[data-time-unavailable] strong { color: var(--text-3); font-weight: 500; }
-.workspace-dashboard-timeline li > :is(time, span) { margin-inline-start: auto; text-align: end; }
+.workspace-dashboard-timeline li[data-time-unavailable] { color: var(--text-3); }
+.workspace-dashboard-timeline li > :last-child {
+  margin-inline-start: auto;
+  color: var(--text-3);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-dashboard-timeline li:last-child { font-weight: 600; }
+.workspace-dashboard-timeline li:last-child time { color: var(--text); }
 .workspace-dashboard-lifetime-limits,
 .workspace-dashboard-source-summary { padding-block-start: 0.625rem; border-block-start: 1px solid var(--border); }
 .workspace-dashboard-lifetime-limits :is(strong, time),

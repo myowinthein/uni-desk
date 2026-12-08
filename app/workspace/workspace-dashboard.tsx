@@ -121,7 +121,7 @@ function DashboardLifetime({ lifetime }: { lifetime: WorkspaceLifetimeData }) {
     </header>
     <ol className="workspace-dashboard-timeline" role="list">
       {events.map(({ at, label }, index) => <li key={`${at}-${index}`} data-time-unavailable={at === null || undefined}>
-        <strong>{label}</strong>
+        <span>{label}</span>
         {at ? <time dateTime={at} title={lifetimeTimestamp.format(Date.parse(at))}>{lifetimeTime.format(Date.parse(at))}</time>
           : <span>Time unavailable</span>}
       </li>)}
