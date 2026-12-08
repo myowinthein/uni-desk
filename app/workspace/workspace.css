@@ -705,7 +705,8 @@
   font: inherit;
 }
 .workspace-sheet-heading-details .desk-nav-disclosure-panel {
-  width: min(24rem, calc(100vw - 1rem));
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 1rem));
   padding: 0.625rem 0.75rem;
   color: var(--text);
   font-size: 0.875rem;
