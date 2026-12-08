@@ -1,15 +1,16 @@
 import { expect, it, vi } from 'vitest';
-import { indexWorkspaceSource } from '@/lib/workspace/sources';
+import { indexWorkspaceSource, searchWorkspaceRows } from '@/lib/workspace/sources';
 
 const storage = vi.hoisted(() => ({
-  query: vi.fn(), upsert: vi.fn(), remove: vi.fn(),
+  query: vi.fn(), read: vi.fn(), match: vi.fn(), upsert: vi.fn(), remove: vi.fn(),
 }));
 
 vi.mock('@/lib/workspace/db', () => ({
+  workspacePool: () => ({ query: storage.read }),
   workspaceTransaction: async (work: (client: { query: typeof storage.query }) => unknown) => work({ query: storage.query }),
 }));
 vi.mock('@/lib/workspace/vector-index.mjs', () => ({
-  workspaceVectorIndex: () => ({ namespace: () => ({ upsert: storage.upsert, delete: storage.remove }) }),
+  workspaceVectorIndex: () => ({ namespace: () => ({ query: storage.match, upsert: storage.upsert, delete: storage.remove }) }),
   workspaceVectorNamespace: (id: string) => id,
 }));
 
@@ -32,4 +33,21 @@ it('removes only vectors from the old website import if its rows are replaced wh
   expect(storage.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: retired })]);
   expect(storage.remove).toHaveBeenCalledWith([retired]);
   expect([...indexed]).toEqual([replacement]);
+});
+
+it('includes legacy paused sources in institution-scoped chat searches', async () => {
+  const institution = 'Northstar College';
+  const evidence = { id: 'row', institution, title: 'Admissions.csv', excerpt: 'Computing', page: false };
+  storage.read.mockReset()
+    .mockImplementationOnce(async (sql: string) => ({ rows: /\benabled\b/i.test(sql) ? [] : [{ institution }] }))
+    .mockImplementationOnce(async (sql: string) => ({ rows: /\benabled\b/i.test(sql) ? [] : [evidence] }));
+  storage.match.mockResolvedValueOnce([{ id: evidence.id, score: 0.85 }]);
+
+  const result = await searchWorkspaceRows('workspace', 'Does Northstar College offer Computing?');
+
+  expect(result.rows).toEqual([evidence]);
+  expect(result.institutions).toEqual([institution]);
+  expect(storage.match).toHaveBeenCalledWith(expect.objectContaining({ filter: expect.stringMatching(/^institution = '[a-f\d]+'$/) }));
+  expect(storage.read).toHaveBeenCalledTimes(2);
+  expect(storage.read.mock.calls[1][1]).toEqual(['workspace', expect.any(String), ['row'], ['northstar college'], 6]);
 });

@@ -78,7 +78,7 @@ export default function Home() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li><strong>Open a temporary workspace.</strong> Start with a fictional education organization and the shared source catalog, including Discover Uni and U.S. College Scorecard. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
-            <li><strong>Add something to ask about.</strong> In Staff View, pause a source for AI answers or upload a CSV or Excel file. Assign a file to one institution or use the Institution column to cover several.</li>
+            <li><strong>Add something to ask about.</strong> Upload a source in Staff View to make it available in student chat. Assign a file to one institution or use the Institution column in a spreadsheet to cover several.</li>
             <li><strong>Try the student side.</strong> Ask about a course or compare institutions and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
             <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
           </ol>

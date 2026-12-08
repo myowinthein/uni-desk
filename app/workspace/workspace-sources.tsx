@@ -274,7 +274,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 }) {
   const [search, setSearch] = useState('');
   const [institution, setInstitution] = useState('');
-  const [updatingId, setUpdatingId] = useState<string>();
   const query = search.trim().toLowerCase();
   const visible = sources.filter(({ filename, institutions }) =>
     [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
@@ -284,7 +283,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
-  const canUpload = !pending && !updatingId && uploadCount < WORKSPACE_MAX_SOURCES;
+  const canUpload = !pending && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
@@ -369,25 +368,8 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     }
   }
 
-  async function toggleSource(source: WorkspaceSource) {
-    if (readOnly || pending || updatingId) return;
-    const enabled = source.enabled === false;
-    setUpdatingId(source.id);
-    setError('');
-    try {
-      await workspaceApi(`/sources/${source.id}`, { ...scope, method: 'PATCH', body: { enabled } });
-      onChange({ kind: 'sources', sourceId: source.id, enabled });
-      showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
-    } catch {
-      setError('Could not confirm the source setting. Try again.');
-      await onUpdate().catch(() => {});
-    } finally {
-      setUpdatingId(undefined);
-    }
-  }
-
   async function removeSource(source: WorkspaceSource) {
-    if (readOnly || source.inherited || pending || updatingId) return;
+    if (readOnly || source.inherited || pending) return;
     setPending('remove');
     setRemoveError('');
     try {
@@ -442,7 +424,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
                   Upload file
                 </PendingButton>
-                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
+                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending)}
                   onClick={() => setWebsiteImport('new')}>Import website</button>}
               </div>
               {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
@@ -456,7 +438,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
             <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
           </div>
-          <p>The chatbot can use enabled sources to answer student questions.</p>
+          <p>The chatbot can use all sources in this library to answer student questions.</p>
         </header>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
@@ -467,22 +449,9 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           {visible.map((source) => (
             <li key={source.id}>
               <div className="workspace-source-details">
-                <div className="workspace-source-identity">
-                  <div className="workspace-source-title">
-                    <strong>{source.filename}</strong>
-                    <SampleSourceInfo filename={source.filename} />
-                  </div>
-                  {!readOnly && (
-                    <button className="workspace-source-switch" type="button" role="switch"
-                      aria-label={`Use in chat (${source.filename})`} aria-checked={source.enabled !== false}
-                      aria-disabled={Boolean(pending || updatingId) || undefined} aria-busy={updatingId === source.id || undefined}
-                      onClick={() => toggleSource(source)}>
-                      <span className="workspace-source-switch-track" aria-hidden="true">
-                        <span className="workspace-source-switch-thumb">{updatingId === source.id && <SpinnerIcon />}</span>
-                      </span>
-                      Use in chat
-                    </button>
-                  )}
+                <div className="workspace-source-title">
+                  <strong>{source.filename}</strong>
+                  <SampleSourceInfo filename={source.filename} />
                 </div>
                 <p>
                   {source.website ? 'Website' : source.pageCount
@@ -491,16 +460,15 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
                   {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
                   {source.inherited && ' · Shared catalog'}
-                  {readOnly && source.enabled === false && ' · Paused for AI'}
                 </p>
               </div>
               <div className="workspace-actions workspace-source-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
-                  disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
+                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && !source.inherited && (
-                  <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
+                  <button type="button" className="workspace-button" disabled={Boolean(pending)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
                     onClick={() => { setRemoveError(''); setRemove(source); }}>Remove</button>
                 )}

@@ -33,7 +33,7 @@ const institutionRows = `
 export async function listWorkspaceSources(workspaceId: string) {
   const { rows } = await workspacePool().query<WorkspaceSource>(
     `SELECT id, ${sourceTitle} AS filename, row_count AS "rowCount", created_at AS "createdAt",
-       s.enabled, s.inherited, ${website} AS website,
+       s.inherited, ${website} AS website,
        CASE WHEN ${pdfSource} THEN jsonb_array_length(s.sheets) END AS "pageCount",
        ARRAY(SELECT min(institution) AS name FROM (${institutionRows}) labels
          WHERE institution <> '' GROUP BY lower(institution) ORDER BY name) AS institutions
@@ -80,7 +80,7 @@ export async function storeWorkspaceSource(client: PoolClient, workspaceId: stri
   const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
     `INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count, inherited)
      VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt", enabled, inherited`,
+     RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt", inherited`,
     [sourceId, workspaceId, sheets[0]?.website?.url ?? filename, JSON.stringify(sheets), rows.length, inherited],
   );
   await insertSourceRows(client, workspaceId, sourceId, rows);
@@ -177,15 +177,11 @@ export async function removeWorkspaceVectors(workspaceId: string, sourceId: stri
   }
 }
 
-async function vectorMatches(workspaceId: string, question: string, excludedSourceIds: string[], institution?: string) {
-  const filters = [
-    institution && `institution = '${institutionKey(institution)}'`,
-    excludedSourceIds.length > 0 && `sourceId NOT IN (${excludedSourceIds.map(id => `'${id}'`).join(',')})`,
-  ].filter(Boolean);
+async function vectorMatches(workspaceId: string, question: string, institution?: string) {
   try {
     const result = await workspaceVector(workspaceId)?.query({
       data: question, topK: 6,
-      ...(filters.length ? { filter: filters.join(' AND ') } : {}),
+      ...(institution ? { filter: `institution = '${institutionKey(institution)}'` } : {}),
     });
     return result?.filter(({ score }) => score >= 0.4).map(({ id }) => String(id)) ?? [];
   } catch {
@@ -195,17 +191,13 @@ async function vectorMatches(workspaceId: string, question: string, excludedSour
 
 export async function searchWorkspaceRows(workspaceId: string, question: string, prior: readonly PriorQuestion[] = [], discovery = false) {
   const pool = workspacePool();
-  const [{ rows: catalog }, { rows: paused }] = await Promise.all([
-    pool.query<{ institution: string }>(
-      `SELECT DISTINCT ON (lower(institution)) institution
+  const { rows: catalog } = await pool.query<{ institution: string }>(
+    `SELECT DISTINCT ON (lower(institution)) institution
        FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) labels
-       WHERE s.workspace_id = $1 AND s.enabled AND institution <> ''
+       WHERE s.workspace_id = $1 AND institution <> ''
        ORDER BY lower(institution), institution`,
-      [workspaceId],
-    ),
-    pool.query<{ id: string }>('SELECT id FROM workspace_source WHERE workspace_id = $1 AND NOT enabled', [workspaceId]),
-  ]);
-  const excludedSourceIds = paused.map(({ id }) => id);
+    [workspaceId],
+  );
   const names = catalog.map(({ institution }) => institution);
   const conversationQuery = discovery ? [question, ...prior.filter(turn => turn.role === 'guest').slice(-2).map(turn => turn.text)].join('\n') : question;
   const researchTerms = discovery ? discoveryResearchTerms(conversationQuery) : '';
@@ -218,14 +210,14 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
   const omittedInstitutions = selected.slice(scoped.length);
   if (needsClarification) return { rows: [], institutions: scoped, omittedInstitutions, needsClarification };
   const vectorIds = scoped.length && keywords
-    ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, excludedSourceIds, name)))).flat()
-    : scoped.length ? [] : await vectorMatches(workspaceId, query, excludedSourceIds);
+    ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, name)))).flat()
+    : scoped.length ? [] : await vectorMatches(workspaceId, query);
 
   const { rows } = await pool.query<Evidence>(
     `WITH row_labels AS (
       SELECT s.id AS source_id, label.sheet, label.row_number, min(label.institution) AS institution
       FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) label
-      WHERE s.workspace_id = $1 AND s.enabled AND label.institution <> ''
+      WHERE s.workspace_id = $1 AND label.institution <> ''
       GROUP BY s.id, label.sheet, label.row_number
       HAVING count(*) = 1
     ), candidates AS (
@@ -242,7 +234,7 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
         FROM unnest(tsvector_to_array(to_tsvector('simple', $2::text))) AS q(word)
         WHERE length(q.word) >= 3 AND q.word = ANY (tsvector_to_array(r.search))
       ) AS rank
-      WHERE r.workspace_id = $1 AND s.enabled
+      WHERE r.workspace_id = $1
         AND (cardinality($4::text[]) = 0 OR lower(labels.institution) = ANY($4))
         AND (r.id::text = ANY($3::text[]) OR rank.matches > 0 OR (cardinality($4::text[]) > 0 AND $2 = ''))
     ), ranked AS (

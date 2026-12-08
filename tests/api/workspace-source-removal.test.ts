@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { DELETE, PATCH } from '@/app/api/workspace/sources/[id]/route';
+import { DELETE, GET } from '@/app/api/workspace/sources/[id]/route';
 
 const backend = vi.hoisted(() => ({ session: vi.fn(), query: vi.fn(), publish: vi.fn(), removeVectors: vi.fn() }));
 const ownerId = '550e8400-e29b-41d4-a716-446655440000';
@@ -13,9 +13,9 @@ vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: backend.qu
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: backend.publish, workspaceEventOrigin: vi.fn() }));
 vi.mock('@/lib/workspace/sources', () => ({ removeWorkspaceVectors: backend.removeVectors }));
 
-function sourceRequest(method: 'DELETE' | 'PATCH', body?: { enabled: boolean }) {
+function sourceRequest(method: 'DELETE' | 'GET') {
   return new NextRequest(`http://localhost/api/workspace/sources/${id}`, {
-    method, headers: { 'x-uni-desk-workspace': ownerId }, body: body && JSON.stringify(body),
+    method, headers: { 'x-uni-desk-workspace': ownerId },
   });
 }
 
@@ -46,13 +46,13 @@ it('removes a workspace upload and updates its index and listeners', async () =>
   expect(backend.publish).toHaveBeenCalledWith(ownerId, expect.objectContaining({ kind: 'sources', sourceId: id, removed: true }));
 });
 
-it('keeps shared catalog sources eligible for pausing', async () => {
-  backend.query.mockResolvedValue({ rowCount: 1 });
+it('allows the workspace to preview a shared catalog source', async () => {
+  const preview = { sheets: [{ name: 'Courses', headers: ['Program'], rows: [['Computing']] }] };
+  backend.query.mockResolvedValue({ rowCount: 1, rows: [preview] });
 
-  const response = await PATCH(sourceRequest('PATCH', { enabled: false }), params);
+  const response = await GET(sourceRequest('GET'), params);
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ enabled: false });
-  expect(backend.query).toHaveBeenCalledWith('UPDATE workspace_source SET enabled = $3 WHERE workspace_id = $1 AND id = $2',
-    [ownerId, id, false]);
+  expect(await response.json()).toEqual(preview);
+  expect(backend.query).toHaveBeenCalledWith('SELECT sheets FROM workspace_source WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
 });

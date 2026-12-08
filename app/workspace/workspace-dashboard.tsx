@@ -211,7 +211,7 @@ export function WorkspaceDashboard({ name, data, lifetime, chatHref, onChatClick
         {count(messages.student)} student · {count(messages.ai)} AI · {count(messages.staff)} staff
       </DashboardTotal>
       <DashboardTotal label="Sources" value={sources.total}>
-        {count(sources.enabled)} enabled · {count(sources.total - sources.enabled)} disabled
+        {count(sources.total - sources.inherited)} added in this workspace
       </DashboardTotal>
     </dl>
     <div className="workspace-dashboard-grid workspace-dashboard-insights">

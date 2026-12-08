@@ -70,11 +70,11 @@ function readMessages(ownerId: string, trackModels: boolean) {
   ).then(({ rows: [result] }) => result);
 }
 
-// Keep the combined count in the response for dashboard tabs opened before the split.
+// Keep the legacy enabled and combined row counts for older dashboard tabs.
 function readSources(ownerId: string, trackSizes: boolean) {
   return workspacePool().query<StaffSourceMetrics>(
     `WITH sources AS (
-       SELECT enabled, inherited, row_count, ${trackSizes ? 'original_size_bytes' : 'NULL::integer AS original_size_bytes'},
+       SELECT inherited, row_count, ${trackSizes ? 'original_size_bytes' : 'NULL::integer AS original_size_bytes'},
          jsonb_array_length(sheets) AS sheets,
          CASE WHEN sheets->0->'website' IS NOT NULL THEN 'website'
            WHEN lower(filename) LIKE '%.csv' THEN 'csv'
@@ -82,7 +82,7 @@ function readSources(ownerId: string, trackSizes: boolean) {
            WHEN lower(filename) LIKE '%.pdf' THEN 'pdf' ELSE 'other' END AS format
        FROM workspace_source WHERE workspace_id = $1
      )
-     SELECT count(*)::int AS total, count(*) FILTER (WHERE enabled)::int AS enabled,
+     SELECT count(*)::int AS total, count(*)::int AS enabled,
        count(*) FILTER (WHERE inherited)::int AS inherited,
        count(*) FILTER (WHERE format = 'csv')::int AS csv, count(*) FILTER (WHERE format = 'excel')::int AS excel,
        count(*) FILTER (WHERE format = 'pdf')::int AS pdf, count(*) FILTER (WHERE format = 'website')::int AS websites,

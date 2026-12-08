@@ -267,12 +267,11 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         break;
       case 'model': patchPanel('settings', () => ({ model: change.state })); break;
       case 'sources':
-        if (change.source || change.removed || change.enabled !== undefined) {
+        if (change.source || change.removed) {
           patchPanel('sources', panel => ({
             ...panel,
             sources: change.source ? [...panel.sources.filter(item => item.id !== change.source?.id), change.source]
-              : change.removed ? panel.sources.filter(item => item.id !== change.sourceId)
-              : panel.sources.map(item => item.id === change.sourceId ? { ...item, enabled: change.enabled! } : item),
+              : panel.sources.filter(item => item.id !== change.sourceId),
           }));
         } else {
           cache.invalidate('sources');

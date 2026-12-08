@@ -14,7 +14,7 @@ type PageParams = { view?: string | string[]; student?: string | string[]; chat?
 export async function studentWorkspacePrompts(ownerId: string) {
   const { rows } = await workspacePool().query<{ filename: string }>(
     `SELECT COALESCE(sheets #>> '{0,website,title}', filename) AS filename
-     FROM workspace_source WHERE workspace_id = $1 AND enabled ORDER BY created_at, id`,
+     FROM workspace_source WHERE workspace_id = $1 ORDER BY created_at, id`,
     [ownerId],
   );
   return workspaceStarterQuestions(rows.map(({ filename }) => filename));

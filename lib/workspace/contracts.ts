@@ -19,7 +19,7 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
 
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary'; replyPendingUntil?: string; replyRevision?: number; replyError?: string };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt' | 'requestedAt'>;
-export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; enabled: boolean; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
+export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };
 
 export function isWorkspacePdf(filename: string) {
@@ -68,6 +68,6 @@ export type WorkspaceEvent =
   | { kind: 'roster'; removedStudentId?: string; student?: WorkspaceStudent; origin?: string }
   | { kind: 'organization'; displayName: string; origin?: string }
   | { kind: 'model'; state: WorkspaceModelState; origin?: string }
-  | { kind: 'sources'; sourceId?: string; source?: WorkspaceSource; enabled?: boolean; removed?: boolean; origin?: string }
+  | { kind: 'sources'; sourceId?: string; source?: WorkspaceSource; removed?: boolean; origin?: string }
   | { kind: 'ended'; origin?: string }
   | { kind: 'lifetime'; lifetime: WorkspaceLifetimeData; origin?: string };
