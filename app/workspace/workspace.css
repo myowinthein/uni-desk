@@ -688,19 +688,13 @@
 .workspace-sheet-rows tr > :first-child { min-inline-size: 5rem; white-space: nowrap; }
 .workspace-sheet-rows thead th:has([aria-expanded="true"]) { z-index: 1; }
 .workspace-sheet-heading-label {
-  display: block;
-  max-block-size: 2lh;
+  display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.workspace-sheet-heading-details .workspace-sheet-heading-label {
-  mask-image: linear-gradient(#000, #000), linear-gradient(var(--heading-fade-direction, to right), #000 calc(100% - 1.75em), transparent);
-  mask-size: 100% 1lh;
-  mask-position: top, bottom;
-  mask-repeat: no-repeat;
-}
-.workspace-sheet-heading-label:dir(rtl) { --heading-fade-direction: to left; }
 .workspace-sheet-heading-details .desk-nav-disclosure-toggle {
   justify-content: flex-start;
   inline-size: 100%;
