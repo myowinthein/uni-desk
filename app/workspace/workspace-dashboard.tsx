@@ -63,9 +63,6 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
     return `${color} ${start}% ${filesPlotted / files * 100}%`;
   }) : [];
   const backgroundImage = files ? `conic-gradient(${segments.join(', ')})` : undefined;
-  const storage = sources.bytes === null ? null : sources.bytes >= 1_048_576
-    ? `${rate(sources.bytes / 1_048_576)} MiB` : sources.bytes >= 1024
-      ? `${rate(sources.bytes / 1024)} KiB` : `${count(sources.bytes)} B`;
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
@@ -88,7 +85,6 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
       <span><strong>{count(sources.websites)}</strong> imported web {sources.websites === 1 ? 'page' : 'pages'}</span>
       {sources.other > 0 && <span><strong>{count(sources.other)}</strong> other {sources.other === 1 ? 'source' : 'sources'}</span>}
       <span><strong>{count(sources.inherited)}</strong> {sources.inherited === 1 ? 'source' : 'sources'} from the shared catalog</span>
-      {storage !== null && <span>Known original file size <strong>{storage}</strong></span>}
     </div>
   </section>;
 }
