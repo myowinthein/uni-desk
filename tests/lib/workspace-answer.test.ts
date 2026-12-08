@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL, MODELS } from '@/app/chat/constants';
+import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
 import { recordWorkspaceGeneration } from '@/lib/workspace/gemini-usage';
 import type { WorkspaceMessage } from '@/lib/workspace/contracts';
@@ -55,7 +56,14 @@ it('keeps sourced figures and identifies the missing institution in a partial co
   const response = await generateWorkspaceAnswer(owner, topic, [messages[0]]);
 
   expect(response.text).toBe('Bristol lists tuition at £9,000. [S1]\n\nI couldn’t verify York University tuition from these sources.');
-  expect(response.sources).toMatchObject([{ id: 'S1', title: 'Bristol University · fees.csv · Row 2' }]);
+  expect(response.sources).toMatchObject([{ id: 'S1', title: 'Bristol University · fees.csv · Data row 1' }]);
+});
+
+it('displays the same data row for saved and newly generated spreadsheet citations', () => {
+  const result = 'Courses.xlsx · Admissions · Data row 26';
+  expect(formatAnswerSourceTitle({ kind: 'row', title: 'Courses.xlsx · Admissions · Row 27' })).toBe(result);
+  expect(formatAnswerSourceTitle({ kind: 'row', title: result })).toBe(result);
+  expect(formatAnswerSourceTitle({ kind: 'website', title: 'Campus map · Row 27' })).toBe('Campus map · Row 27');
 });
 
 it('attributes a reply using the workspace default to its configured Gemini model', async () => {

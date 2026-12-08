@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import type { AnswerSource } from '@/lib/types';
 import { publicHttpsUrl } from '@/lib/website-source';
@@ -14,7 +15,7 @@ export function AnswerSources({ sources }: { sources?: AnswerSource[] }) {
       <ul>
         {sources.map((source) => source.kind !== 'web' ? (
           <li key={source.id}>
-            <strong>[{source.id}] {source.title}</strong>
+            <strong>[{source.id}] {formatAnswerSourceTitle(source)}</strong>
             <p>{source.excerpt}</p>
             {source.sourceUrl && publicHttpsUrl(source.sourceUrl) &&
               <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer">View original page <ExternalReferenceIcon /></a>}

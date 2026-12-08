@@ -1,6 +1,7 @@
 import { platformGemini } from '@/lib/gemini-settings';
 import type { EnhancedGenerateContentResponse } from '@google/generative-ai';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
+import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { summarizeConversationHistory } from '@/lib/conversation-summary';
 import { isModel, getModelsToTry } from '@/app/chat/constants';
 import { suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
@@ -30,7 +31,8 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
     const url = courseField?.slice(DISCOVER_UNI_COURSE_COLUMN.length + 2);
     const courseUrl = url && isDiscoverUniCourseUrl(url) ? url : undefined;
     const displayExcerpt = courseUrl ? excerpt.split(' · ').filter((field) => field !== courseField).join(' · ') : excerpt;
-    return { kind: page ? 'page' as const : 'row' as const, id: `S${index + 1}`, title, excerpt: displayExcerpt, institution, courseUrl };
+    const kind: 'page' | 'row' = page ? 'page' : 'row';
+    return { kind, id: `S${index + 1}`, title: formatAnswerSourceTitle({ kind, title }), excerpt: displayExcerpt, institution, courseUrl };
   });
   if (!sources.length && !discovery) {
     const text = institutions.length

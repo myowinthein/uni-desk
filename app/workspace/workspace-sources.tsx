@@ -37,12 +37,6 @@ const sampleSourceNotes = new Map([
   </p>],
 ]);
 
-const scorecardPreviewHeadings = new Map([
-  ['Graduation rate (% within 150% of expected time for first-time full-time undergraduates)', 'Graduation rate'],
-  ['Median federal student loan debt among borrowers who completed (USD)', 'Median federal loan debt'],
-  ['Median earnings 10 years after entry (USD for working former students who received federal aid and are no longer enrolled)', 'Median earnings after 10 years'],
-]);
-
 function SampleSourceInfo({ filename }: { filename: string }) {
   const note = sampleSourceNotes.get(filename);
   if (!note) return null;
@@ -133,13 +127,13 @@ function SourcePreview({ source, scope, previews, onClose }: {
           </div>
         </>
       ) : sheets && (sheets.length === 1
-        ? <SheetRows sheet={sheets[0]} scorecard={source.filename === COLLEGE_SCORECARD_SAMPLE_NAME} />
+        ? <SheetRows sheet={sheets[0]} />
         : <>
           <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
             selected={tab} onSelect={setTab} />
           {sheets.map((sheet, index) => (
             <TabPanel key={index} id={headingId} index={index} selected={tab} focusable={false}>
-              {index === tab && <SheetRows sheet={sheet} scorecard={source.filename === COLLEGE_SCORECARD_SAMPLE_NAME} />}
+              {index === tab && <SheetRows sheet={sheet} />}
             </TabPanel>
           ))}
         </>)}
@@ -148,32 +142,30 @@ function SourcePreview({ source, scope, previews, onClose }: {
   );
 }
 
-function SheetColumnHeading({ column, label }: { column: string; label: string }) {
+function SheetColumnHeading({ column }: { column: string }) {
   const labelRef = useRef<HTMLSpanElement>(null);
   const [clipped, setClipped] = useState(false);
-  const shortened = column !== label;
-  const hasDetails = shortened || clipped;
 
   useEffect(() => {
     const element = labelRef.current;
-    if (!element || shortened) return;
+    if (!element) return;
     const measure = () => setClipped(element.scrollHeight > element.clientHeight + 1);
     const resize = new ResizeObserver(measure);
     measure();
     resize.observe(element);
     return () => resize.disconnect();
-  }, [label, shortened, hasDetails]);
+  }, [column, clipped]);
 
-  const text = <span ref={labelRef} className="workspace-sheet-heading-label">{label}</span>;
+  const text = <span ref={labelRef} className="workspace-sheet-heading-label">{column}</span>;
   return <th scope="col" aria-label={column}>
-    {hasDetails ? <DeskNavDisclosure className="workspace-sheet-heading-details" label={text}
-      accessibleName={`Show full header for ${label}`} showChevron={false} align="start" contentKey={column}>
+    {clipped ? <DeskNavDisclosure className="workspace-sheet-heading-details" label={text}
+      accessibleName={column} showChevron={false} align="start" showOnHover contentKey={column}>
       {() => column}
     </DeskNavDisclosure> : text}
   </th>;
 }
 
-function SheetRows({ sheet, scorecard }: { sheet: WorkspaceSheet; scorecard: boolean }) {
+function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   const [page, setPage] = useState(0);
   const limit = 25;
   const start = page * limit;
@@ -183,16 +175,16 @@ function SheetRows({ sheet, scorecard }: { sheet: WorkspaceSheet; scorecard: boo
     <>
       <div className="workspace-table workspace-sheet-rows" role="region" aria-label="Source rows" tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Sheet row</th>{headings.map((column, index) => (
-            <SheetColumnHeading key={index} column={column} label={(scorecard && scorecardPreviewHeadings.get(column)) || column} />
+          <thead><tr><th scope="col">Data row</th>{headings.map((column, index) => (
+            <SheetColumnHeading key={index} column={column} />
           ))}</tr></thead>
           <tbody>{sheet.rows.slice(start, start + limit).map((row, index) => (
-            <tr key={index}><th scope="row">{start + index + 2}</th>
+            <tr key={index}><th scope="row">{start + index + 1}</th>
               {headings.map((heading, col) => (
                 <td key={col}>
                   {heading === DISCOVER_UNI_COURSE_COLUMN && isDiscoverUniCourseUrl(row[col] ?? '')
                     ? <a href={row[col]} target="_blank" rel="noopener noreferrer"
-                        aria-label={`View course in row ${start + index + 2} on Discover Uni`}>View course <ExternalReferenceIcon /></a>
+                        aria-label={`View course in data row ${start + index + 1} on Discover Uni`}>View course <ExternalReferenceIcon /></a>
                     : row[col]}
                 </td>
               ))}
@@ -203,7 +195,7 @@ function SheetRows({ sheet, scorecard }: { sheet: WorkspaceSheet; scorecard: boo
       {sheet.rows.length > limit && (
         <div className="workspace-actions workspace-pagination">
           <button type="button" className="workspace-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Rows {start + 2}–{Math.min(start + limit, sheet.rows.length) + 1}</span>
+          <span>Data rows {start + 1}–{Math.min(start + limit, sheet.rows.length)}</span>
           <button type="button" className="workspace-button" disabled={start + limit >= sheet.rows.length} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
