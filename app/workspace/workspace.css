@@ -638,6 +638,27 @@
   gap: 0.5rem;
 }
 
+.workspace-dialog .workspace-source-preview-heading {
+  position: relative;
+  min-block-size: var(--desk-button-height);
+  padding-inline-end: calc(var(--desk-button-height) + 0.625rem);
+}
+.workspace-source-preview-close {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--desk-button-height);
+  block-size: var(--desk-button-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-2);
+}
+.workspace-source-preview-close:is(:hover, :active) { background: var(--bg-hover); color: var(--text); }
+
 .workspace-table {
   min-width: 0;
   max-height: 50vh;
@@ -661,6 +682,37 @@
   position: sticky;
   top: 0;
   background: var(--bg-surface);
+}
+
+.workspace-sheet-rows :is(th, td) { min-inline-size: 9rem; vertical-align: top; overflow-wrap: anywhere; }
+.workspace-sheet-rows tr > :first-child { min-inline-size: 5rem; white-space: nowrap; }
+.workspace-sheet-rows thead th:has([aria-expanded="true"]) { z-index: 1; }
+.workspace-sheet-heading-label {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.workspace-sheet-heading-details .desk-nav-disclosure-toggle {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: 1.5rem;
+  padding: 0;
+  border-radius: 0.25rem;
+  color: inherit;
+  font: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.17em;
+}
+.workspace-sheet-heading-details .desk-nav-disclosure-panel {
+  width: min(24rem, calc(100vw - 1rem));
+  padding: 0.625rem 0.75rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .workspace-pagination {

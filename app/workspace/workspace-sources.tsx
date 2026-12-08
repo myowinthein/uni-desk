@@ -37,6 +37,12 @@ const sampleSourceNotes = new Map([
   </p>],
 ]);
 
+const scorecardPreviewHeadings = new Map([
+  ['Graduation rate (% within 150% of expected time for first-time full-time undergraduates)', 'Graduation rate'],
+  ['Median federal student loan debt among borrowers who completed (USD)', 'Median federal loan debt'],
+  ['Median earnings 10 years after entry (USD for working former students who received federal aid and are no longer enrolled)', 'Median earnings after 10 years'],
+]);
+
 function SampleSourceInfo({ filename }: { filename: string }) {
   const note = sampleSourceNotes.get(filename);
   if (!note) return null;
@@ -87,16 +93,21 @@ function SourcePreview({ source, scope, previews, onClose }: {
 
   return (
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
-      <header className="source-preview-heading">
+      <header className="source-preview-heading workspace-source-preview-heading">
         <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
-        <div className="source-preview-actions">
-          <button type="button" onClick={() => dialog.current?.close()} className="workspace-button">Close preview</button>
-          {!pdf && !source.website && <SourceExportButton
+        {!pdf && !source.website && <div className="source-preview-actions">
+          <SourceExportButton
             filename={source.filename}
             sheet={error ? undefined : sheets?.[tab]}
             includeSheetName={Boolean(sheets && sheets.length > 1)}
-          />}
-        </div>
+          />
+        </div>}
+        <button type="button" className="workspace-source-preview-close" aria-label="Close preview" title="Close preview"
+          autoFocus onClick={() => dialog.current?.close()}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
       </header>
       {error && <p className="workspace-error" role="alert">{error}{' '}
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
@@ -122,13 +133,13 @@ function SourcePreview({ source, scope, previews, onClose }: {
           </div>
         </>
       ) : sheets && (sheets.length === 1
-        ? <SheetRows sheet={sheets[0]} />
+        ? <SheetRows sheet={sheets[0]} scorecard={source.filename === COLLEGE_SCORECARD_SAMPLE_NAME} />
         : <>
           <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
             selected={tab} onSelect={setTab} />
           {sheets.map((sheet, index) => (
             <TabPanel key={index} id={headingId} index={index} selected={tab} focusable={false}>
-              {index === tab && <SheetRows sheet={sheet} />}
+              {index === tab && <SheetRows sheet={sheet} scorecard={source.filename === COLLEGE_SCORECARD_SAMPLE_NAME} />}
             </TabPanel>
           ))}
         </>)}
@@ -137,7 +148,32 @@ function SourcePreview({ source, scope, previews, onClose }: {
   );
 }
 
-function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
+function SheetColumnHeading({ column, label }: { column: string; label: string }) {
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const shortened = column !== label;
+  const hasDetails = shortened || clipped;
+
+  useEffect(() => {
+    const element = labelRef.current;
+    if (!element || shortened) return;
+    const measure = () => setClipped(element.scrollHeight > element.clientHeight + 1);
+    const resize = new ResizeObserver(measure);
+    measure();
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [label, shortened, hasDetails]);
+
+  const text = <span ref={labelRef} className="workspace-sheet-heading-label">{label}</span>;
+  return <th scope="col" aria-label={column}>
+    {hasDetails ? <DeskNavDisclosure className="workspace-sheet-heading-details" label={text}
+      accessibleName={`Show full header for ${label}`} showChevron={false} align="start" contentKey={column}>
+      {() => column}
+    </DeskNavDisclosure> : text}
+  </th>;
+}
+
+function SheetRows({ sheet, scorecard }: { sheet: WorkspaceSheet; scorecard: boolean }) {
   const [page, setPage] = useState(0);
   const limit = 25;
   const start = page * limit;
@@ -145,9 +181,11 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   const headings = Array.from({ length: columns }, (_, index) => sheet.headers[index] || `Column ${index + 1}`);
   return (
     <>
-      <div className="workspace-table" role="region" aria-label="Source rows" tabIndex={0}>
+      <div className="workspace-table workspace-sheet-rows" role="region" aria-label="Source rows" tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Row</th>{headings.map((column, index) => <th key={index} scope="col">{column}</th>)}</tr></thead>
+          <thead><tr><th scope="col">Sheet row</th>{headings.map((column, index) => (
+            <SheetColumnHeading key={index} column={column} label={(scorecard && scorecardPreviewHeadings.get(column)) || column} />
+          ))}</tr></thead>
           <tbody>{sheet.rows.slice(start, start + limit).map((row, index) => (
             <tr key={index}><th scope="row">{start + index + 2}</th>
               {headings.map((heading, col) => (
