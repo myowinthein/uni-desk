@@ -466,10 +466,23 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         {visible.length > 0 && <ul className="workspace-source-list">
           {visible.map((source) => (
             <li key={source.id}>
-              <div>
-                <div className="workspace-source-title">
-                  <strong>{source.filename}</strong>
-                  <SampleSourceInfo filename={source.filename} />
+              <div className="workspace-source-details">
+                <div className="workspace-source-identity">
+                  <div className="workspace-source-title">
+                    <strong>{source.filename}</strong>
+                    <SampleSourceInfo filename={source.filename} />
+                  </div>
+                  {!readOnly && (
+                    <button className="workspace-source-switch" type="button" role="switch"
+                      aria-label={`Use in chat (${source.filename})`} aria-checked={source.enabled !== false}
+                      aria-disabled={Boolean(pending || updatingId) || undefined} aria-busy={updatingId === source.id || undefined}
+                      onClick={() => toggleSource(source)}>
+                      <span className="workspace-source-switch-track" aria-hidden="true">
+                        <span className="workspace-source-switch-thumb">{updatingId === source.id && <SpinnerIcon />}</span>
+                      </span>
+                      Use in chat
+                    </button>
+                  )}
                 </div>
                 <p>
                   {source.website ? 'Website' : source.pageCount
@@ -481,22 +494,11 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {readOnly && source.enabled === false && ' · Paused for AI'}
                 </p>
               </div>
-              <div className="workspace-actions">
+              <div className="workspace-actions workspace-source-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
                   disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
-                {!readOnly && (
-                  <button className="workspace-source-switch" type="button" role="switch"
-                    aria-label={`Use in chat (${source.filename})`} aria-checked={source.enabled !== false}
-                    aria-disabled={Boolean(pending || updatingId) || undefined} aria-busy={updatingId === source.id || undefined}
-                    onClick={() => toggleSource(source)}>
-                    <span className="workspace-source-switch-track" aria-hidden="true">
-                      <span className="workspace-source-switch-thumb">{updatingId === source.id && <SpinnerIcon />}</span>
-                    </span>
-                    Use in chat
-                  </button>
-                )}
                 {!readOnly && !source.inherited && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"

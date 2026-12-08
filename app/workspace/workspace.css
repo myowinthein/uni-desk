@@ -140,6 +140,10 @@
 
 .workspace-source-title { display: flex; align-items: center; gap: 0.25rem; }
 .workspace-source-title strong { min-inline-size: 0; overflow-wrap: anywhere; }
+.workspace-source-details { flex: 1 1 16rem; min-inline-size: 0; }
+.workspace-source-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.625rem; }
+.workspace-source-identity .workspace-source-title { min-inline-size: 0; }
+.workspace-source-actions { margin-inline-start: auto; justify-content: flex-end; }
 .workspace-source-info { flex: none; }
 .workspace-source-info .desk-nav-disclosure-toggle { justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0.25rem; }
 .workspace-source-info .desk-nav-disclosure-panel {
@@ -154,6 +158,7 @@
 
 .workspace-source-switch {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
   min-height: var(--desk-button-height);
