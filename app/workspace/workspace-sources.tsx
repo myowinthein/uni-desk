@@ -29,7 +29,9 @@ const sampleSourceNotes = new Map([
     Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset <ExternalReferenceIcon /></a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 <ExternalReferenceIcon /></a>. Follow the course links for current fees and entry requirements.
   </p>],
   [COLLEGE_SCORECARD_SAMPLE_NAME, <p>
-    The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release <ExternalReferenceIcon /></a>. Figures represent different reporting periods and populations.
+    This sample comes from the{' '}
+    <a href="https://collegescorecard.ed.gov/data/">2 November 2026 U.S. College Scorecard release <ExternalReferenceIcon /></a>.
+    The year and group of students covered can vary by measure.
   </p>],
 ]);
 
