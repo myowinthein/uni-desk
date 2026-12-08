@@ -1,19 +1,12 @@
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import type { MouseEventHandler, ReactNode } from 'react';
-import { MODELS } from '@/app/chat/constants';
 import { formatRelativeTime } from '@/lib/format';
 import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
 import type { StaffDashboardData, StaffSourceMetrics } from '@/lib/workspace/staff-contracts';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceDashboardActivity } from './workspace-dashboard-activity';
 
-const modelLabels: Record<string, string> = {
-  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
-  'gemini-3.8-flash': 'Gemini 3.8 Flash',
-  local: 'Without Gemini',
-};
-const purposeLabels = { reply: 'Replies', title: 'Titles', summary: 'Summaries' };
 const replyTimeMetrics = [['fastestSeconds', 'Fastest'], ['averageSeconds', 'Average'], ['slowestSeconds', 'Slowest']] as const;
 const countFormat = new Intl.NumberFormat();
 const rateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -200,34 +193,6 @@ function ReplyCountHint({ label, samples }: { label: string; samples: number }) 
   </span>;
 }
 
-function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemini' | 'replyModels'>) {
-  const requests = gemini?.reduce((total, item) => total + item.requests, 0) ?? 0;
-  const measured = gemini?.reduce((total, item) => total + item.measured, 0) ?? 0;
-  const usedModels = [...new Set([...MODELS, ...Object.keys(replyModels).filter(model => model !== 'unknown')])];
-  return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-gemini">
-    <header><h2 id="dashboard-gemini">AI usage</h2><p>Model totals cover replies with a recorded model. Request counts include retries.</p></header>
-    <dl className="workspace-dashboard-reply-models" aria-label="AI replies by model">
-      {usedModels.map(model => <div key={model}>
-        <dt>{modelLabels[model] ?? model}</dt><dd>{count(replyModels[model] ?? 0)} {replyModels[model] === 1 ? 'reply' : 'replies'}</dd>
-      </div>)}
-    </dl>
-    {gemini?.length ? <>
-      <div className="workspace-table desk-dashboard-table" role="region" aria-label="Gemini usage by task and model" tabIndex={0}>
-        <table>
-          <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Failed</th>
-            <th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Total tokens</th></tr></thead>
-          <tbody>{gemini.map(row => <tr key={`${row.purpose}-${row.model}`}>
-            <th scope="row">{purposeLabels[row.purpose]}</th><td>{modelLabels[row.model] ?? row.model}</td>
-            <td>{count(row.requests)}</td><td>{count(row.failures)}</td><td>{count(row.inputTokens)}</td>
-            <td>{count(row.outputTokens)}</td><td>{count(row.totalTokens)}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      {measured < requests && <p className="workspace-muted">Token totals cover {count(measured)} of {count(requests)} requests.</p>}
-    </> : <p className="workspace-muted">{gemini === null ? 'Gemini request tracking is unavailable for this workspace.' : 'Model requests will appear here as they’re recorded.'}</p>}
-  </section>;
-}
-
 export function WorkspaceDashboard({ name, data, lifetime, chatHref, onChatClick }: {
   name?: string;
   data: StaffDashboardData;
@@ -279,6 +244,5 @@ export function WorkspaceDashboard({ name, data, lifetime, chatHref, onChatClick
       <DashboardSources sources={sources} />
       {lifetime && <DashboardLifetime lifetime={lifetime} />}
     </div>
-    <DashboardGemini gemini={data.gemini} replyModels={data.replyModels} />
   </WorkspacePage>;
 }
