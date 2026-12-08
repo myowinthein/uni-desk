@@ -243,9 +243,11 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       {state && !showDraft && <form onSubmit={start} className="website-import-fields" noValidate>
         {!refresh && <>
           <label>Import method
-            <select value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
-              {options.map(option => <option key={option.mode} value={option.mode}>{option.label}</option>)}
-            </select>
+            <span className="website-import-select">
+              <select value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
+                {options.map(option => <option key={option.mode} value={option.mode}>{option.label}</option>)}
+              </select>
+            </span>
           </label>
           {mode === 'batch' ? <div className="form-field">
             <label>University URLs, one per line
