@@ -417,7 +417,9 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
                   <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
                   <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
-                  <li><strong>Data handling.</strong> Use fictional data. {pdfUploadsEnabled && 'LlamaParse can process uploaded files. '}Gemini can receive matching excerpts.</li>
+                  <li><strong>Data handling.</strong> Use fictional data. {pdfUploadsEnabled
+                    ? 'Files may go to LlamaParse and excerpts to Gemini.'
+                    : 'Gemini may receive excerpts.'}</li>
                 </ul>
               </SourceInfo>
             </div>
