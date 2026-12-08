@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import type { MouseEventHandler, ReactNode } from 'react';
-import { PendingButton } from '@/app/components/PendingButton';
 import { MODELS } from '@/app/chat/constants';
 import { formatRelativeTime } from '@/lib/format';
 import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
@@ -229,18 +228,15 @@ function DashboardGemini({ gemini, replyModels }: Pick<StaffDashboardData, 'gemi
   </section>;
 }
 
-export function WorkspaceDashboard({ name, data, lifetime, refreshing, onRefresh, chatHref, onChatClick }: {
+export function WorkspaceDashboard({ name, data, lifetime, chatHref, onChatClick }: {
   name?: string;
   data: StaffDashboardData;
   lifetime?: WorkspaceLifetimeData;
-  refreshing: boolean;
-  onRefresh: () => void;
   chatHref: (conversationId: string) => string;
   onChatClick: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const { students, conversations, messages, sources, recent } = data;
-  return <WorkspacePage title="Workspace dashboard" description={name}
-    action={<PendingButton className="workspace-button" pending={refreshing} pendingLabel="Refreshing…" onClick={onRefresh}>Refresh</PendingButton>}>
+  return <WorkspacePage title="Workspace dashboard" description={name}>
     <dl className="workspace-dashboard-totals" aria-label="Workspace totals">
       <DashboardTotal label="Students" value={students.total}>{count(students.participating)} have sent a message</DashboardTotal>
       <DashboardTotal label="Conversations" value={conversations.total}>

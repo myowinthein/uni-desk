@@ -163,7 +163,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
         : !staff.threadError && <RouteLoading>Loading conversation…</RouteLoading>}
     </>}
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard name={name} data={panels.dashboard}
-      lifetime={header?.lifetime} refreshing={staff.refreshing} onRefresh={staff.refresh}
+      lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
     {section === 'students' && panels.students && <WorkspaceLeads students={panels.students.students}
       studentLimit={panels.students.studentLimit} scope={scope} readOnly={readOnly}
