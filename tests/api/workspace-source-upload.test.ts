@@ -1,0 +1,87 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { utils, write } from 'xlsx';
+import { POST } from '@/app/api/workspace/sources/route';
+import { WorkspaceError } from '@/lib/workspace/error';
+
+const { checkSlot, save, index, reserve, provider } = vi.hoisted(() => ({
+  checkSlot: vi.fn(), save: vi.fn(), index: vi.fn(), reserve: vi.fn(), provider: vi.fn(),
+}));
+const ownerId = '550e8400-e29b-41d4-a716-446655440000';
+const expiresAt = new Date('2029-01-01');
+
+vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
+vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: () => ({ id: ownerId, expiresAt, email: '' }) }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({}) }));
+vi.mock('@/lib/workspace/source-upload', () => ({
+  checkWorkspaceSourceSlot: checkSlot, lockActiveWorkspace: () => ({ maxExpiresAt: expiresAt }), saveWorkspaceUpload: save,
+}));
+vi.mock('@/lib/workspace/sources', () => ({ indexWorkspaceSource: index }));
+vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: vi.fn(), workspaceEventOrigin: vi.fn() }));
+vi.mock('@/lib/workspace/spreadsheet-budget', () => ({ reserveSpreadsheetCredits: reserve }));
+
+function upload(body: object) {
+  return POST(new NextRequest('http://localhost/api/workspace/sources', {
+    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId }, body: JSON.stringify(body),
+  }));
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv('LLAMA_CLOUD_API_KEY', 'test-only');
+  vi.stubGlobal('fetch', provider);
+  save.mockResolvedValue({ source: { id: 'source' }, rows: [] });
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+it('uses LlamaParse for Excel before saving and labels the extracted rows', async () => {
+  const rows = [['Program', 'Length'], ['Design', '3 years']];
+  const book = utils.book_new();
+  utils.book_append_sheet(book, utils.aoa_to_sheet(rows), 'Courses');
+  const file = write(book, { type: 'base64', bookType: 'xlsx' });
+  provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, items: { pages: [
+      { page_number: 1, success: true, items: [{ type: 'table', rows }] },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+
+  expect((await upload({ filename: 'courses.xlsx', file, institution: 'Northstar College' })).status).toBe(201);
+  expect(reserve).toHaveBeenCalledWith(1, { ownerId, expiresAt });
+  expect(save).toHaveBeenCalledWith({}, ownerId, 'courses.xlsx', [
+    { name: 'Courses', headers: ['Institution', 'Program', 'Length'], rows: [['Northstar College', 'Design', '3 years']] },
+  ], Buffer.from(file, 'base64').length);
+  expect(index).toHaveBeenCalledOnce();
+});
+
+it('signals fallback without saving when the provider returns unusable tables', async () => {
+  const csv = 'Program,Length\nDesign,3 years';
+  const file = Buffer.from(csv).toString('base64');
+  provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, items: { pages: [
+      { page_number: 1, success: true, items: [] },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+
+  const response = await upload({ filename: 'courses.csv', file });
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({ spreadsheetFallback: true });
+  expect(save).not.toHaveBeenCalled();
+  expect(index).not.toHaveBeenCalled();
+
+  expect((await upload({ filename: 'courses.csv', csv, originalBytes: csv.length })).status).toBe(201);
+  expect(save).toHaveBeenCalledOnce();
+  expect(index).toHaveBeenCalledOnce();
+});
+
+it('rejects duplicate workspace uploads before spending credits or offering fallback', async () => {
+  checkSlot.mockRejectedValueOnce(new WorkspaceError('A source with this filename already exists.', 409));
+  const response = await upload({ filename: 'courses.csv', file: Buffer.from('Program,Length\nDesign,3 years').toString('base64') });
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).not.toHaveProperty('spreadsheetFallback');
+  expect(reserve).not.toHaveBeenCalled();
+  expect(provider).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+});

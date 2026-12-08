@@ -3,9 +3,9 @@ import { verifyAdminToken } from '@/lib/admin-auth';
 import { listPlatformSources } from '@/lib/source-catalog';
 import { savePlatformSource } from '@/lib/source-catalog-admin';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
-import { isSpreadsheetFilename, parseLlamaSpreadsheet, readLlamaSpreadsheet } from '@/lib/workspace/llama-spreadsheet';
+import { isSpreadsheetFilename, LlamaSpreadsheetLimitError, parseLlamaSpreadsheet, readLlamaSpreadsheet } from '@/lib/workspace/llama-spreadsheet';
 import { reserveSpreadsheetCredits } from '@/lib/workspace/spreadsheet-budget';
-import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { spreadsheetFallback, WorkspaceError, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -27,15 +27,24 @@ export async function POST(req: NextRequest) {
       return workspaceJson({ error: 'Choose a CSV or Excel file.' }, 400);
     }
 
-    if (body?.parser === 'llamaparse') {
+    if (body?.file !== undefined || body?.parser === 'llamaparse') {
       const key = process.env.LLAMA_CLOUD_API_KEY;
-      if (!key) return workspaceJson({ error: 'LlamaParse is unavailable. Use the standard importer.' }, 503);
+      if (!key) return spreadsheetFallback();
       if ((await listPlatformSources()).some(source => source.filename === filename)) {
         return workspaceJson({ error: 'A source with this filename already exists.' }, 409);
       }
-      const input = readLlamaSpreadsheet(filename, body.file);
-      await reserveSpreadsheetCredits(input.credits);
-      const source = await savePlatformSource(filename, await parseLlamaSpreadsheet(key, input));
+      let sheets;
+      try {
+        const input = readLlamaSpreadsheet(filename, body.file);
+        await reserveSpreadsheetCredits(input.credits);
+        sheets = await parseLlamaSpreadsheet(key, input);
+      } catch (error) {
+        if (error instanceof LlamaSpreadsheetLimitError || (error instanceof WorkspaceError && error.status >= 422)) {
+          return spreadsheetFallback(error);
+        }
+        throw error;
+      }
+      const source = await savePlatformSource(filename, sheets);
       return workspaceJson(body.response === 'changes' ? source : await listPlatformSources());
     }
 

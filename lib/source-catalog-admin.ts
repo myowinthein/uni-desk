@@ -87,23 +87,25 @@ export async function savePlatformWebsite(filename: string, sheets: WorkspaceShe
   }
 }
 
-export async function savePlatformSource(filename: string, sheets: WorkspaceSheet[]) {
+export async function savePlatformSource(filename: string, sheets: WorkspaceSheet[], pageCount?: number) {
   if ((await listPlatformSources()).some(source => source.filename === filename)) {
     throw new WorkspaceError('A source with this filename already exists.', 409);
   }
   const id = randomUUID();
-  const csv = sheets.map(({ name, headers, rows }) => [
+  const pdfChunks = pageCount === undefined ? undefined : sheets.flatMap(({ name, rows }) => rows.map(([text]) => `${name}\n${text}`));
+  const csv = pdfChunks ? '' : sheets.map(({ name, headers, rows }) => [
     ...(name || sheets.length > 1 ? [`# Sheet: ${(name || 'CSV').replace(/[\r\n]/g, ' ')}`] : []),
     ...[headers, ...rows].map(row => row.map(cell => `"${cell.replace(/[\r\n]+/g, ' ').replace(/"/g, '""')}"`).join(',')),
   ].join('\n')).join('\n');
-  const chunkCount = chunkCsv(csv, filename).length;
+  const chunkCount = pdfChunks?.length ?? chunkCsv(csv, filename).length;
   const entry: SourceEntry = {
     id, filename, rowCount: sheets.reduce((total, { rows }) => total + rows.length, 0),
-    uploadedAt: new Date().toISOString(), chunkCount, parsed: true, enabled: true,
+    uploadedAt: new Date().toISOString(), chunkCount, pageCount, parsed: true, enabled: true,
   };
   try {
     await redis.set(sourceSheetsKey(id), sheets);
-    await indexSource(id, filename, csv);
+    if (pdfChunks) await indexSourceChunks(id, pdfChunks);
+    else await indexSource(id, filename, csv);
     await changeCatalog('add', filename, JSON.stringify(entry));
   } catch (error) {
     // Reconcile an uncertain catalog write before cleaning up the indexed rows.

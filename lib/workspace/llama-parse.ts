@@ -10,9 +10,9 @@ async function llamaRequest<T>(apiKey: string, path: string, init: RequestInit) 
   headers.set('Authorization', `Bearer ${apiKey}`);
   const response = await fetch(`${llamaOrigin}${path}`, { ...init, headers, cache: 'no-store', redirect: 'error' });
   if (response.status === 402 || response.status === 429) {
-    throw new WorkspaceError('LlamaParse has reached its usage limit. Try the standard spreadsheet importer or try again later.', 429);
+    throw new WorkspaceError('LlamaParse has reached its usage limit. Try again later.', 429);
   }
-  if (!response.ok) throw new WorkspaceError('LlamaParse is temporarily unavailable. Try the standard spreadsheet importer or try again later.', 503);
+  if (!response.ok) throw new WorkspaceError('LlamaParse is temporarily unavailable. Try again later.', 503);
   return await response.json() as T;
 }
 
@@ -68,7 +68,7 @@ export async function parseWithLlama<T extends { job?: { status?: string } }, R>
   } catch (error) {
     if (error instanceof WorkspaceError) throw error;
     if (signal.aborted) throw new WorkspaceError(`Processing this ${format} took too long. Try a smaller file.`, 504);
-    throw new WorkspaceError('LlamaParse is temporarily unavailable. Try the standard spreadsheet importer or try again later.', 503);
+    throw new WorkspaceError('LlamaParse is temporarily unavailable. Try again later.', 503);
   } finally {
     if (file) await disposeParse(apiKey, file, job, finished);
   }

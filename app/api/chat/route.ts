@@ -65,7 +65,7 @@ const deviceFields = ['browser', 'browserVersion', 'os', 'osVersion', 'device', 
 // The installed SDK passes tools through, but its declarations predate Google Search for newer models.
 const googleSearchTool = { googleSearch: {} } as Tool;
 
-async function guestSpreadsheetEvidence(question: string): Promise<AnswerEvidence[]> {
+async function guestSourceEvidence(question: string): Promise<AnswerEvidence[]> {
   const uploads = await redis.get<SourceEntry[]>(SOURCES_KEY);
   const enabled = new Map((uploads ?? []).filter(source => source.enabled !== false).map(source => [source.id, source]));
   if (!enabled.size) return [];
@@ -75,11 +75,11 @@ async function guestSpreadsheetEvidence(question: string): Promise<AnswerEvidenc
     if (!source) return [];
     const website = publicHttpsUrl(source.website?.url);
     if (website) return [{ kind: 'website' as const, id: `S${index + 1}`, title: source.filename, excerpt: text.slice(0, 2_000), sourceUrl: website.href }];
-    const sheet = text.match(/^Sheet: ([^\r\n]+)/)?.[1];
+    const location = source.pageCount ? text.match(/^(Page \d+)\n/)?.[1] : text.match(/^Sheet: ([^\r\n]+)/)?.[1];
     const number = typeof chunkIndex === 'number' ? `Excerpt ${chunkIndex + 1}` : null;
     return [{
       kind: 'excerpt' as const, id: `S${index + 1}`,
-      title: [source.filename, sheet, number].filter(Boolean).join(' · '),
+      title: [source.filename, location, number].filter(Boolean).join(' · '),
       excerpt: text.slice(0, 2_000),
     }];
   });
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
   const sample = messages.some((turn) => turn.role === 'guest' && mentionsDemoCampus(turn.text));
   // Isolate sample conversations from live search and uploaded material.
   const evidencePromise = mode === 'ai' && !sample
-    ? guestSpreadsheetEvidence(retrieval).catch(() => [])
+    ? guestSourceEvidence(retrieval).catch(() => [])
     : Promise.resolve([]);
 
   if (guest.maxExpiresAt) {

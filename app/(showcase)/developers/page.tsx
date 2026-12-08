@@ -42,8 +42,8 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Retrieve evidence.</strong> When an admin uploads a CSV or Excel file, Uni Desk indexes it in Upstash Vector so public chat can retrieve relevant excerpts.
-              Education workspaces can also use LlamaParse to extract PDF pages. Each workspace searches its own source excerpts using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
+              <strong>Retrieve evidence.</strong> Uni Desk uses LlamaParse by default for CSV, Excel and PDF uploads. If LlamaParse cannot parse a spreadsheet, the built-in importer takes over. PDF imports require LlamaParse. The shared catalog is indexed in Upstash Vector for public chat.
+              Each workspace searches its own source excerpts using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
             </li>
             <li>
               <strong>Generate and cite.</strong> Related follow-up questions can use an earlier university or program to find relevant evidence.
@@ -71,7 +71,7 @@ export default function DeveloperGuide() {
         <h2 id="stack-title">Tech stack</h2>
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
-          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, SheetJS for Excel, and optional LlamaParse for PDFs and complex spreadsheets.</dd></div>
+          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, LlamaParse, and SheetJS for fallback Excel imports.</dd></div>
           <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
           <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini conversation titles until they are saved or the workspace expires.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
@@ -126,7 +126,7 @@ export default function DeveloperGuide() {
               <p>Super Admin Settings lets you change your username or password and sign out other sessions. Changes require your current password and refresh the current login. Session versions reject older tokens and stop private live updates after revocation.</p>
               <dl className={styles.reference}>
                 <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
-                <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Optional server-side key for spreadsheet parsing in Sources and PDF parsing in workspace Staff View.</dd></div>
+                <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Server-side key for LlamaParse in both Sources views. CSV and Excel can be imported without it.</dd></div>
                 <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
               </dl>
             </div>

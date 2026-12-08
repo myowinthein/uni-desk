@@ -6,6 +6,7 @@ export interface SourceEntry {
   rowCount: number;
   uploadedAt: string;
   chunkCount: number;
+  pageCount?: number;
   enabled?: boolean;
   parsed?: boolean;
   removing?: boolean;

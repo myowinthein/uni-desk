@@ -721,12 +721,6 @@
   margin-top: 0.75rem;
 }
 
-.workspace-pdf-preview {
-  max-height: 50vh;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-
 .workspace-lead {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));

@@ -6,12 +6,14 @@ import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
+import { PdfSourcePreview } from '@/app/components/PdfSourcePreview';
 import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { readFileBase64 } from '@/lib/file-base64';
 import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
+import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
 import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { adminReadAborted, useAdminData } from '../admin-data';
@@ -118,13 +120,14 @@ function SourcePreview({ src }: { src: SourceEntry }) {
             Last fetched {formatDate(src.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
           </div> : !loading && !error && (
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-              {formatRows(totalRows)} rows total · {sheets.length} sheet{sheets.length !== 1 ? 's' : ''}
+              {src.pageCount ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}`
+                : `${formatRows(totalRows)} rows total · ${sheets.length} ${sheets.length === 1 ? 'sheet' : 'sheets'}`}
             </div>
           )}
         </div>
-        <div className="source-preview-actions">
-          {!src.website && <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />}
-        </div>
+        {!src.website && !src.pageCount && <div className="source-preview-actions">
+          <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />
+        </div>}
       </header>
 
       {loading ? (
@@ -137,7 +140,9 @@ function SourcePreview({ src }: { src: SourceEntry }) {
           {error}{' '}
           <button type="button" className="staff-button" onClick={() => setAttempt((count) => count + 1)}>Retry</button>
         </div>
-      ) : src.website ? <WebsiteSourceText sheets={sheets} /> : sheets.length > 1 ? (
+      ) : src.website ? <WebsiteSourceText sheets={sheets} /> : src.pageCount
+        ? <PdfSourcePreview sheets={sheets} buttonClassName="staff-button" />
+        : sheets.length > 1 ? (
         <>
           <TabList
             id={tabId}
@@ -167,12 +172,11 @@ export default function SourcesPage() {
   const [llamaAvailable, setLlamaAvailable] = useState(cachedCatalog?.llama ?? false);
   const [websiteAvailable, setWebsiteAvailable] = useState(cachedCatalog?.websites ?? false);
   const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
-  const [useLlamaParse, setUseLlamaParse] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
   const [search, setSearch] = useState('');
   const [sources, setSources] = useState<SourceEntry[]>(cachedCatalog?.sources ?? []);
   const [isLoadingSources, setIsLoadingSources] = useState(!cachedCatalog);
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading' | 'parsing'>('idle');
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'converting' | 'uploading' | 'parsing' | 'pdf'>('idle');
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
   const [fileError, setFileError] = useState('');
@@ -242,19 +246,40 @@ export default function SourcesPage() {
     setActionError('');
     setFileError('');
 
-    if (sources.some((s) => s.filename === file.name)) {
-      setFileError(`"${file.name}" is already in your sources. Remove it first or rename the file.`);
+    const pdf = isWorkspacePdf(file.name);
+    const invalidFile = sources.some((source) => source.filename === file.name)
+      ? `"${file.name}" is already in your sources. Remove it first or rename the file.`
+      : pdf && !llamaAvailable ? 'PDF uploads are unavailable. Choose a spreadsheet.'
+        : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.' : undefined;
+    if (invalidFile) {
+      setFileError(invalidFile);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
     let uploading = false;
+    const submit = (path: string, body: { file: string } | { csv: string }) => {
+      uploading = true;
+      return admin.request(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, filename: file.name, response: 'changes' }),
+      });
+    };
+
     try {
-      setUploadStatus(useLlamaParse ? 'parsing' : 'converting');
-      let body;
-      if (useLlamaParse) {
-        body = { filename: file.name, parser: 'llamaparse', file: await readFileBase64(file) };
-      } else {
+      let response: Response | undefined;
+      if (pdf || (llamaAvailable && file.size <= WORKSPACE_MAX_UPLOAD_BYTES)) {
+        setUploadStatus(pdf ? 'pdf' : 'parsing');
+        const encoded = await readFileBase64(file);
+        response = await submit(pdf ? '/api/sources/pdf' : '/api/sources', { file: encoded });
+        if (!pdf && !response.ok && (await response.clone().json().catch(() => null))?.spreadsheetFallback === true) {
+          response = undefined;
+          uploading = false;
+        }
+      }
+      if (!response) {
+        setUploadStatus('converting');
         let csv: string;
         if (file.name.toLowerCase().endsWith('.csv')) {
           csv = await file.text();
@@ -263,24 +288,18 @@ export default function SourcesPage() {
           const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
           csv = xlsxToCSV(XLSX, workbook);
         }
-        body = { filename: file.name, csv };
         setUploadStatus('uploading');
+        response = await submit('/api/sources', { csv });
       }
-      uploading = true;
-      const resp = await admin.request('/api/sources', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, response: 'changes' }),
-      });
-      if (resp.status === 401) { router.replace('/admin/login'); return; }
-      if (!resp.ok) {
-        const error = await resp.json().catch(() => null);
+      if (response.status === 401) { router.replace('/admin/login'); return; }
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
         const message = error?.error ?? 'Could not upload the source. Try again.';
-        if (resp.status === 400 || resp.status === 413) setFileError(message);
+        if (response.status === 400 || response.status === 413) setFileError(message);
         else setActionError(message);
         return;
       }
-      const saved = await resp.json() as SourceEntry;
+      const saved = await response.json() as SourceEntry;
       updateCatalog(current => [...current.filter(source => source.id !== saved.id), saved]);
       showToast(`${file.name} uploaded.`);
     } catch {
@@ -357,7 +376,8 @@ export default function SourcesPage() {
               <PendingButton
                 disabled={isBusy || loadError}
                 pending={uploadStatus !== 'idle'}
-                pendingLabel={uploadStatus === 'converting' ? 'Reading spreadsheet…' : uploadStatus === 'parsing' ? 'Processing spreadsheet…' : 'Uploading…'}
+                pendingLabel={uploadStatus === 'pdf' ? 'Processing PDF…' : uploadStatus === 'converting' ? 'Reading spreadsheet…'
+                  : uploadStatus === 'parsing' ? 'Processing spreadsheet…' : 'Uploading…'}
                 aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
                 onClick={() => { setFileError(''); fileInputRef.current?.click(); }}
                 className="desk-primary source-upload-action"
@@ -371,7 +391,7 @@ export default function SourcesPage() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.xlsx,.xls"
+            accept={llamaAvailable ? '.csv,.xlsx,.xls,.pdf' : '.csv,.xlsx,.xls'}
             onChange={handleFileSelected}
             disabled={isBusy || loadError}
             hidden
@@ -379,10 +399,7 @@ export default function SourcesPage() {
         </header>
         <div className="sources-workbench">
           <section className="sources-browser" aria-label="Source files">
-            {llamaAvailable && <label className="source-import-option">
-              <input type="checkbox" checked={useLlamaParse} disabled={isBusy} onChange={event => setUseLlamaParse(event.target.checked)} />
-              <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
-            </label>}
+            {llamaAvailable && <p className="staff-inline-status">Uni Desk sends files to LlamaParse for extraction when available. PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages.</p>}
             {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
 
             {loadError && (
@@ -416,7 +433,8 @@ export default function SourcesPage() {
                       <button type="button" className="source-list-filename source-file-select"
                         aria-pressed={selectedSource?.id === src.id} onClick={() => setViewSource(src)}>{src.filename}</button>
                       <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Website' : formatRows(src.rowCount)}</div>
+                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Website' : src.pageCount
+                        ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}` : formatRows(src.rowCount)}</div>
                       <div className="source-list-actions">
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>
@@ -440,7 +458,7 @@ export default function SourcesPage() {
             )}
           </section>
         {selectedSource ? <SourcePreview key={selectedSource.id} src={selectedSource} />
-          : <section className="source-detail source-detail-empty"><p>Select a source to preview its sheets and rows.</p></section>}
+          : <section className="source-detail source-detail-empty"><p>Select a source to preview its contents.</p></section>}
         </div>
       </main>
       {removalTarget && <ConfirmationDialog title={`Remove ${removalTarget.filename}?`}

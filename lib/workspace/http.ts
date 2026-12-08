@@ -94,3 +94,7 @@ export function workspaceFailure(error: unknown) {
   console.error('Workspace request failed');
   return workspaceJson({ error: 'The workspace is temporarily unavailable. Try again.' }, 503);
 }
+
+export function spreadsheetFallback(error = new WorkspaceError('LlamaParse is unavailable. Use the standard importer.', 503)) {
+  return workspaceJson({ error: error.message, spreadsheetFallback: true }, error.status);
+}

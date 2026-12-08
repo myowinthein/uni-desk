@@ -1,5 +1,5 @@
 export class WorkspaceRequestError extends Error {
-  constructor(message: string, readonly status: number, readonly messageSaved = false) {
+  constructor(message: string, readonly status: number, readonly messageSaved = false, readonly spreadsheetFallback = false) {
     super(message);
   }
 }
@@ -43,7 +43,8 @@ export async function workspaceApi<T>(route = '', { body, method = 'GET', signal
     if (response.status === 401 && expectedWorkspace && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(workspaceInvalidatedEvent, { detail: expectedWorkspace }));
     }
-    throw new WorkspaceRequestError(payload?.error || 'The request failed. Try again.', response.status, payload?.messageSaved === true);
+    throw new WorkspaceRequestError(payload?.error || 'The request failed. Try again.', response.status,
+      payload?.messageSaved === true, payload?.spreadsheetFallback === true);
   }
   return payload as T;
 }

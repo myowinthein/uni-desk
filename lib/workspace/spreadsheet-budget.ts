@@ -23,7 +23,7 @@ export async function reserveSpreadsheetCredits(
      redis.call('EXPIRE', KEYS[1], 2764800)
      return 0`,
     keys, [credits, monthlyCredits, SPREADSHEET_WORKSPACE_CREDITS, workspace ? Math.ceil(workspace.expiresAt.getTime() / 1000) : 0],
-  );
+  ).catch(() => null);
   if (result === 2) throw new WorkspaceError('This workspace has reached its 5-credit spreadsheet limit. Use the standard importer.', 429);
   if (result === 1) throw new WorkspaceError('LlamaParse spreadsheet imports have reached the monthly limit. Use the standard importer.', 429);
   if (result !== 0) throw new WorkspaceError('Could not check the LlamaParse allowance. Use the standard importer or try again.', 503);

@@ -7,7 +7,7 @@ import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
-import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { PdfSourcePreview } from '@/app/components/PdfSourcePreview';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
@@ -23,7 +23,7 @@ import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard
 import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
-import { workspaceApi, workspaceUrl, type WorkspaceRequestScope } from './client-api';
+import { workspaceApi, workspaceUrl, WorkspaceRequestError, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
 const sampleSourceNotes = new Map([
@@ -186,20 +186,9 @@ function SourcePreview({ source, scope, previews, onClose }: {
           Last fetched {formatDate(source.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
         </p>
         {!error && sheets && <WebsiteSourceText sheets={sheets} />}
-      </> : pdf && sheets?.[tab] ? (
-        <>
-          <div className="workspace-actions workspace-pagination" role="group" aria-label="PDF pages">
-            <button type="button" className="workspace-button" disabled={tab === 0} onClick={() => setTab(tab - 1)}>Previous</button>
-            <span role="status">Page {tab + 1} of {sheets.length}</span>
-            <button type="button" className="workspace-button" disabled={tab + 1 === sheets.length} onClick={() => setTab(tab + 1)}>Next</button>
-          </div>
-          <div className="workspace-pdf-preview md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
-            {sheets[tab].rows.length
-              ? <ReferenceMarkdown sourcePreview>{sheets[tab].rows.map(row => row[sheets[tab].headers.indexOf('Content')]).join('\n\n')}</ReferenceMarkdown>
-              : <p>No text was extracted from this page.</p>}
-          </div>
-        </>
-      ) : sheets && (sheets.length === 1
+      </> : !error && sheets && (pdf
+        ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
+        : sheets.length === 1
         ? <SheetRows sheet={sheets[0]} />
         : <>
           <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
@@ -283,7 +272,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 }) {
   const [search, setSearch] = useState('');
   const [institution, setInstitution] = useState('');
-  const [useLlamaParse, setUseLlamaParse] = useState(false);
   const [updatingId, setUpdatingId] = useState<string>();
   const query = search.trim().toLowerCase();
   const visible = sources.filter(({ filename, institutions }) =>
@@ -312,14 +300,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     if (preview && !previewSource) setPreview(null);
   }, [preview, previewSource, previews, sources]);
 
-  async function saveSource(file: File, csv: string, assignedInstitution?: string) {
-    const source = await workspaceApi<WorkspaceSource>('/sources', {
-      ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution: assignedInstitution },
-    });
-    onChange({ kind: 'sources', source });
-    showToast(`${file.name} is ready to use.`);
-  }
-
   function chooseFile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFileError('');
@@ -330,7 +310,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     const file = event.target.files?.[0];
     if (!file || !canUpload) return;
     const pdf = isWorkspacePdf(file.name);
-    const llamaSpreadsheet = !pdf && pdfUploadsEnabled && useLlamaParse;
+    const llamaSpreadsheet = !pdf && pdfUploadsEnabled;
     const invalidFile = pdf && !pdfUploadsEnabled ? 'PDF uploads are unavailable. Choose a spreadsheet.'
       : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.'
         : !pdf && file.size > WORKSPACE_MAX_UPLOAD_BYTES ? 'Choose a spreadsheet under 256 KB.' : undefined;
@@ -342,34 +322,39 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     setPending(pdf ? 'pdf' : llamaSpreadsheet ? 'spreadsheet' : 'read');
     setError('');
     try {
+      let source: WorkspaceSource | undefined;
       if (pdf) {
-        const encoded = await readFileBase64(file);
-        const source = await workspaceApi<WorkspaceSource>('/sources/pdf', {
-          ...scope, method: 'POST', body: { filename: file.name, file: encoded, institution },
+        source = await workspaceApi<WorkspaceSource>('/sources/pdf', {
+          ...scope, method: 'POST', body: { filename: file.name, file: await readFileBase64(file), institution },
         });
-        onChange({ kind: 'sources', source });
-        showToast(`${file.name} is ready to use.`);
-      } else {
-        if (llamaSpreadsheet) {
-          const source = await workspaceApi<WorkspaceSource>('/sources', {
+      } else if (llamaSpreadsheet) {
+        try {
+          source = await workspaceApi<WorkspaceSource>('/sources', {
             ...scope, method: 'POST',
-            body: { filename: file.name, file: await readFileBase64(file), parser: 'llamaparse', institution },
+            body: { filename: file.name, file: await readFileBase64(file), institution },
           });
-          onChange({ kind: 'sources', source });
-          showToast(`${file.name} is ready to use.`);
-        } else {
-          let csv;
-          if (file.name.toLowerCase().endsWith('.csv')) {
-            csv = await file.text();
-          } else {
-            const XLSX = await import('xlsx');
-            const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-            csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
-          }
-          setPending('upload');
-          await saveSource(file, csv, institution);
+        } catch (failure) {
+          if (!(failure instanceof WorkspaceRequestError && failure.spreadsheetFallback)) throw failure;
         }
       }
+      if (!source && !pdf) {
+        setPending('read');
+        let csv;
+        if (file.name.toLowerCase().endsWith('.csv')) {
+          csv = await file.text();
+        } else {
+          const XLSX = await import('xlsx');
+          const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+          csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
+        }
+        setPending('upload');
+        source = await workspaceApi<WorkspaceSource>('/sources', {
+          ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution },
+        });
+      }
+      if (!source) throw new Error('Could not confirm the upload. Check the source list before trying again.');
+      onChange({ kind: 'sources', source });
+      showToast(`${file.name} is ready to use.`);
       setInstitution('');
       validation.reset();
     } catch (error) {
@@ -425,7 +410,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
             <p>Use a CSV or Excel file under 256 KB with a header row and up to {WORKSPACE_MAX_SOURCE_ROWS} data rows. For several institutions, include an <strong>Institution</strong> column in each sheet and fill it in on every row.</p>
           </header>
-          {pdfUploadsEnabled && <p>PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages, with a {WORKSPACE_PDF_PAGE_BUDGET}-page limit per workspace. PDF files are sent to LlamaParse for text extraction.</p>}
+          {pdfUploadsEnabled && <p>PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages, with a {WORKSPACE_PDF_PAGE_BUDGET}-page limit per workspace. Uni Desk sends files to LlamaParse for extraction.</p>}
           <p>Use sample data without personal details. Uni Desk can send matching excerpts to Gemini.</p>
           <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
             <div className="form-field">
@@ -435,10 +420,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
               </label>
               <FieldError {...validation.fieldError('institution')} />
             </div>
-            {pdfUploadsEnabled && <label className="source-import-option">
-              <input type="checkbox" checked={useLlamaParse} disabled={!canUpload} onChange={event => setUseLlamaParse(event.target.checked)} />
-              <span>Use LlamaParse for this CSV or Excel file <small>Useful for multiple tables on one sheet. Sends the file to LlamaParse.</small></span>
-            </label>}
             <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
             <div className="form-field">
               <div className="workspace-actions">

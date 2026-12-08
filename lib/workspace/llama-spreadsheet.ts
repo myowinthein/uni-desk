@@ -13,12 +13,14 @@ export function isSpreadsheetFilename(filename: string) {
   return /\.(csv|xls|xlsx)$/i.test(filename);
 }
 
+export class LlamaSpreadsheetLimitError extends WorkspaceError {}
+
 export function readLlamaSpreadsheet(filename: string, file: unknown) {
   if (!isSpreadsheetFilename(filename) || typeof file !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(file)) {
     throw new WorkspaceError('Choose a CSV or Excel file.', 400);
   }
   const bytes = Buffer.from(file, 'base64');
-  if (bytes.length > WORKSPACE_MAX_UPLOAD_BYTES) throw new WorkspaceError('Choose a spreadsheet under 256 KB.', 413);
+  if (bytes.length > WORKSPACE_MAX_UPLOAD_BYTES) throw new LlamaSpreadsheetLimitError('Choose a spreadsheet under 256 KB.', 413);
   const extension = filename.split('.').at(-1)!.toLowerCase() as keyof typeof mimeTypes;
   const mime = mimeTypes[extension];
   let workbook;
@@ -32,7 +34,7 @@ export function readLlamaSpreadsheet(filename: string, file: unknown) {
       throw new Error('Invalid legacy Excel workbook');
     }
     workbook = read(content, {
-      type: typeof content === 'string' ? 'string' : 'buffer', sheetRows: WORKSPACE_MAX_SOURCE_ROWS + 1,
+      type: typeof content === 'string' ? 'string' : 'buffer', sheetRows: WORKSPACE_MAX_SOURCE_ROWS + 2,
       ...(extension === 'csv' ? { raw: true, codepage: 65001, FS: ',' } : {}),
     });
   } catch {
@@ -49,7 +51,7 @@ export function readLlamaSpreadsheet(filename: string, file: unknown) {
     const height = bounds.e.r - bounds.s.r + 1;
     rowCount += height - 1;
     if (rowCount > WORKSPACE_MAX_SOURCE_ROWS) {
-      throw new WorkspaceError(`Use at most ${WORKSPACE_MAX_SOURCE_ROWS} data rows per file.`, 400);
+      throw new LlamaSpreadsheetLimitError(`Use at most ${WORKSPACE_MAX_SOURCE_ROWS} data rows per file.`, 400);
     }
     const cells = Object.entries(sheet).filter(([address, value]) =>
       /^[A-Z]+\d+$/.test(address) && ((value as CellObject).v != null || Boolean((value as CellObject).f)));
@@ -77,7 +79,7 @@ export function parseLlamaSpreadsheet(apiKey: string, input: ReturnType<typeof r
     if (!Array.isArray(pages) || pages.length !== input.names.length || pages.some((page, index) => !page.success || page.page_number !== index + 1)) {
       throw new WorkspaceError('Could not match the extracted tables to the sheets. Try the standard importer or split the workbook.', 422);
     }
-    const sheets = pages.flatMap((page, index) => {
+    const pageSheets = pages.map((page, index) => {
       const tables = (page.items ?? []).filter(item => item.type === 'table' && (item.rows?.length ?? 0) > 1);
       return tables.map(({ rows }, table) => {
         const [headers, ...data] = rows!.map(row => row.map(cell => String(cell ?? '').replace(/\0/g, '')));
@@ -86,6 +88,10 @@ export function parseLlamaSpreadsheet(apiKey: string, input: ReturnType<typeof r
         return { name, headers, rows: data.filter(row => row.some(cell => cell.trim())) };
       }).filter(sheet => sheet.rows.length);
     });
+    if (pageSheets.some(sheets => sheets.length === 0)) {
+      throw new WorkspaceError('LlamaParse did not return a usable table for every sheet.', 422);
+    }
+    const sheets = pageSheets.flat();
     const rows = sheets.reduce((total, sheet) => total + sheet.rows.length, 0);
     if (!rows || rows > WORKSPACE_MAX_SOURCE_ROWS || Buffer.byteLength(JSON.stringify(sheets)) > WORKSPACE_MAX_UPLOAD_BYTES) {
       throw new WorkspaceError('LlamaParse did not return usable tables within the upload limits. Try the standard importer or use a smaller file.', 422);
