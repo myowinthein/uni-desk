@@ -26,13 +26,14 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
     const search = new URLSearchParams(query);
     const cached = restoreStudentSnapshot(workspaceKey, verifiedAt);
     const student = search.get('student');
-    const chat = search.get('chat');
-    const knownChat = cached?.seed.chat?.conversations.some(item => item.id === chat);
+    const chat = search.get('chat')?.toLowerCase();
+    const knownChat = cached?.seed.chat?.conversations.find(item => item.id === chat);
     if (cached && (!student || cached.seed.roster.students.some(item => item.id === student)) && (!chat || knownChat)) {
       setSnapshot({ ...cached, seed: { ...cached.seed, lifetime } });
       const age = (key: string) => Date.now() - (cached.readAt[key] ?? 0);
-      const visibleStudent = student ?? cached.seed.studentId;
-      const visibleChat = chat ?? cached.selectedChats[visibleStudent] ?? cached.seed.chat?.conversations[0]?.id;
+      const visibleStudent = student ?? knownChat?.studentId ?? cached.seed.roster.student.id;
+      const visibleChat = chat ?? cached.selectedChats[visibleStudent]
+        ?? (cached.seed.studentId === visibleStudent ? cached.seed.chat?.conversations[0]?.id : undefined);
       const visibleDataFresh = age('roster') < studentRosterFreshMs && (search.get('view') === 'profile' || (
         age(`list:${visibleStudent}`) < studentThreadFreshMs && age('prompts') < studentRosterFreshMs
         && (!visibleChat || age(`thread:${visibleChat}`) < studentThreadFreshMs)
@@ -56,7 +57,7 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
   }, [attempt, lifetime, query, snapshot, verifiedAt, workspaceKey]);
 
   if (snapshot) return <WorkspacePortal studentSeed={snapshot.seed} studentSnapshot={snapshot} checkOnConnect={checkOnConnect} />;
-  return <StudentEntryShell profile={profile}>{error
+  return <StudentEntryShell profile={profile} student={params.get('student') ?? undefined} chat={params.get('chat')}>{error
     ? <section className="workspace-card">
       <p role="alert">{error}</p>
       <button type="button" className="workspace-button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>

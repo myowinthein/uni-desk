@@ -16,6 +16,7 @@ import { WorkspaceChat, emptyChatState, type ChatState } from '../workspace-chat
 import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceLeads } from '../workspace-leads';
 import { WorkspaceLifetime } from '../workspace-lifetime';
+import { staffWorkspaceHref, studentWorkspaceHref } from '../workspace-navigation';
 import { WorkspacePage } from '../workspace-page';
 import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
@@ -26,6 +27,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   const params = useSearchParams();
   const chatParam = params.get('chat');
   const requested = chatParam && UUID_RE.test(chatParam) ? chatParam.toLowerCase() : null;
+  const rememberedChat = useRef(requested);
   const view = params.get('view');
   const section = isStaffSection(view) ? view : requested ? 'chats' : 'dashboard';
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
@@ -33,7 +35,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   const [assistError, setAssistError] = useState('');
   const readOnly = Boolean(workspaceId && !assist);
   const scope = { workspaceKey, workspaceId, assistToken: assist?.token };
-  const staff = useStaffWorkspace(scope, section, requested);
+  const staff = useStaffWorkspace(scope, section, requested ?? rememberedChat.current);
   const { header, panels, row, thread } = staff;
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const drafts = useRef<Record<string, string>>({});
@@ -53,11 +55,8 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
     id, title, mode, preview, studentName: inbox?.studentNames[studentId], createdAt: updatedAt, lastActiveAt: updatedAt,
   }));
 
-  function href(next: StaffSection, id = selected ?? requested) {
-    const search = new URLSearchParams({ view: next });
-    if (workspaceId) search.set('workspace', workspaceId);
-    if (id) search.set('chat', id);
-    return `${workspaceId ? '/admin/workspaces' : '/workspace/staff'}?${search}`;
+  function href(next: StaffSection, id = selected ?? requested ?? rememberedChat.current) {
+    return staffWorkspaceHref(next, { workspace: workspaceId, chat: id });
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
@@ -71,18 +70,12 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   }
 
   useEffect(() => {
-    if (section !== 'chats' || !selected || chatParam === selected) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set('chat', selected);
-    window.history.replaceState(null, '', url.pathname + url.search);
-  }, [chatParam, section, selected]);
+    if (section !== 'chats' || !selected) return;
+    rememberedChat.current = selected;
+    if (chatParam !== selected) window.history.replaceState(null, '', staffWorkspaceHref('chats', { workspace: workspaceId, chat: selected }));
+  }, [chatParam, section, selected, workspaceId]);
 
-  const studentSearch = new URLSearchParams({ view: 'chats' });
-  if (row) {
-    studentSearch.set('student', row.studentId);
-    studentSearch.set('chat', row.id);
-  }
-  const studentHref = `/workspace?${studentSearch}`;
+  const studentHref = studentWorkspaceHref('chats', { student: row?.studentId, chat: row?.id });
 
   useEffect(() => {
     if (!assist) return;

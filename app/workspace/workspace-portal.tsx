@@ -24,6 +24,7 @@ import { WorkspaceStudentProfile } from './workspace-student-profile';
 import { WorkspaceLifetime } from './workspace-lifetime';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceChat, emptyChatState, type ChatState } from './workspace-chat';
+import { staffWorkspaceHref, studentWorkspaceHref } from './workspace-navigation';
 
 type NewChatDraft = {
   conversation: WorkspaceConversation;
@@ -38,6 +39,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
 }) {
   const params = useSearchParams();
   const chatParam = params.get('chat');
+  const chatId = chatParam && UUID_RE.test(chatParam) ? chatParam.toLowerCase() : null;
   const section = params.get('view') === 'profile' ? 'profile' : 'chats';
   const studentWorkspaceKey = studentSeed.workspaceKey;
   const [data, setData] = useState<WorkspaceData | null>(() => ({
@@ -61,15 +63,15 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   const students = data?.students ?? [];
   const studentById = new Map(students.map(student => [student.id, student]));
   const studentParam = params.get('student');
-  const linkedConversation = allConversations.find(({ id }) => id === chatParam);
+  const linkedConversation = allConversations.find(({ id }) => id === chatId);
   const student = (studentParam ? studentById.get(studentParam) : undefined)
     ?? (linkedConversation ? studentById.get(linkedConversation.studentId) : undefined)
-    ?? studentById.get(studentSeed.studentId)
+    ?? (chatId ? studentById.get(studentSeed.studentId) : undefined)
+    ?? data?.student
     ?? students[0];
   const studentId = student?.id;
   const conversations = allConversations.filter(conversation => conversation.studentId === student?.id);
-  const preferredChat = chatParam && UUID_RE.test(chatParam) ? chatParam.toLowerCase()
-    : studentId ? selectedChats[studentId] ?? null : null;
+  const preferredChat = chatId ?? (studentId ? selectedChats[studentId] ?? null : null);
   const selected = conversations.some(({ id }) => id === preferredChat) ? preferredChat : conversations[0]?.id ?? null;
   const selectedStudentId = allConversations.find(({ id }) => id === selected)?.studentId;
   const [threads, setThreads] = useState(studentSnapshot.threads);
@@ -106,6 +108,11 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   }, [lifetime, studentWorkspaceKey]);
 
   useEffect(() => () => { studentCache.abortReads(); syncRequest.current?.abort(); }, [studentCache]);
+
+  useEffect(() => {
+    if (section !== 'chats' || !studentId || !selected || !studentCache.active()) return;
+    setSelectedChats(current => current[studentId] === selected ? current : { ...current, [studentId]: selected });
+  }, [section, selected, studentCache, studentId]);
 
   useEffect(() => {
     if (!studentWorkspaceKey || !studentId || !data || !studentCache.active()) return;
@@ -542,14 +549,6 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     return () => clearInterval(interval);
   }, [connection, loadThread, section, selected, studentCache]);
 
-  const href = useCallback((view: string, id = selected, asStaff = false, studentId = student?.id) => {
-    const path = asStaff ? '/workspace/staff' : '/workspace';
-    const search = new URLSearchParams({ view });
-    if (studentId && !asStaff) search.set('student', studentId);
-    if (id) search.set('chat', id);
-    return `${path}?${search}`;
-  }, [selected, student?.id]);
-
   function navigateStudentSection(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
@@ -561,12 +560,12 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     if (!visibleDraft?.confirmedId || chatParam === visibleDraft.confirmedId
       || newChatSelection.current !== visibleDraft.conversation.id || window.location.href !== visibleDraft.sourceUrl) return;
     // Keep the mounted composer through the transition from the local draft to the saved chat.
-    window.history.replaceState(null, '', href('chats', visibleDraft.confirmedId));
-  }, [visibleDraft, chatParam, href]);
+    window.history.replaceState(null, '', studentWorkspaceHref('chats', { student: studentId, chat: visibleDraft.confirmedId }));
+  }, [visibleDraft, chatParam, studentId]);
 
   function chooseConversation(id: string) {
     if (studentWorkspaceKey && studentId) setSelectedChats(current => ({ ...current, [studentId]: id }));
-    window.history.replaceState(null, '', href('chats', id));
+    window.history.replaceState(null, '', studentWorkspaceHref('chats', { student: studentId, chat: id }));
   }
 
   function switchConversation(id: string) {
@@ -580,7 +579,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     const remembered = selectedChats[id];
     const conversation = allConversations.find(item => item.studentId === id && item.id === remembered)
       ?? allConversations.find(item => item.studentId === id);
-    window.history.pushState(null, '', href(section, conversation?.id ?? remembered ?? null, false, id));
+    window.history.pushState(null, '', studentWorkspaceHref(section, { student: id, chat: conversation?.id ?? remembered }));
   }
 
   async function newConversation() {
@@ -634,10 +633,11 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
 
   const staffChat = displayedThread?.conversation ?? allConversations.find(({ id }) => id === displayedId);
   const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
-  const staffHref = href('chats', staffChatId, true);
+  const staffHref = staffWorkspaceHref('chats', { chat: staffChatId });
   const hasLoadedList = Boolean(!studentWorkspaceKey || studentId && loadedStudentLists.has(studentId));
-  const studentHref = href('chats', selected ?? (studentWorkspaceKey && !hasLoadedList ? preferredChat : null),
-    false, student?.id);
+  const studentHref = studentWorkspaceHref('chats', {
+    student: studentId, chat: selected ?? (studentWorkspaceKey && !hasLoadedList ? preferredChat : null),
+  });
   const displayedConversations = openingChat ? [openingChat.conversation, ...conversations] : conversations;
   const sessions = displayedConversations.map(({ id, title, mode, updatedAt, preview }) => ({
     id, title, mode, preview,
@@ -664,7 +664,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[
           { href: studentHref, label: 'Chat', current: section === 'chats', onClick: navigateStudentSection },
-          { href: href('profile', selected ?? (!hasLoadedList ? preferredChat : null)), label: 'Profile',
+          { href: studentWorkspaceHref('profile', { student: studentId }), label: 'Profile',
             current: section === 'profile', onClick: navigateStudentSection },
         ]}
         viewSwitch={{ href: staffHref, label: 'Staff view', accessibleLabel: 'Switch to staff view' }}
