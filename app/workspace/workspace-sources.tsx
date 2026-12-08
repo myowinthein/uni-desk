@@ -8,6 +8,7 @@ import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { SourceExportButton } from '@/app/components/SourceExportButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
@@ -100,7 +101,7 @@ function SourcePreview({ source, scope, previews, onClose }: {
       {error && <p className="workspace-error" role="alert">{error}{' '}
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
       </p>}
-      {!error && !sheets && <p role="status">Loading preview…</p>}
+      {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
       {source.website ? <>
         <p className="website-import-muted">
           <a className="website-import-url" href={source.website.url}>View official page <ExternalReferenceIcon /></a>
