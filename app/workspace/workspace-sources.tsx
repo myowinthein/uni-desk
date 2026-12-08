@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
@@ -39,14 +39,16 @@ const sampleSourceNotes = new Map([
 
 function SampleSourceInfo({ filename }: { filename: string }) {
   const note = sampleSourceNotes.get(filename);
-  if (!note) return null;
+  return note ? <SourceInfo label={`About ${filename}`}>{note}</SourceInfo> : null;
+}
 
-  return <DeskNavDisclosure className="workspace-source-info" accessibleName={`About ${filename}`} showChevron={false} align="start"
+function SourceInfo({ label, showOnHover, children }: { label: string; showOnHover?: boolean; children: ReactNode }) {
+  return <DeskNavDisclosure className="workspace-source-info" accessibleName={label} showChevron={false} align="start" showOnHover={showOnHover}
     label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5m0-8h.01" />
     </svg>}>
-    {() => note}
+    {() => children}
   </DeskNavDisclosure>;
 }
 
@@ -407,11 +409,20 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       {!readOnly && <>
         <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
           <header>
-            <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
-            <p>Use a CSV or Excel file under 256 KB with a header row and up to {WORKSPACE_MAX_SOURCE_ROWS} data rows. For several institutions, include an <strong>Institution</strong> column in each sheet and fill it in on every row.</p>
+            <div className="workspace-source-title">
+              <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
+              <SourceInfo label="Upload requirements" showOnHover>
+                <ul className="workspace-upload-requirements">
+                  <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
+                  {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
+                  <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
+                  <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
+                  <li><strong>Data handling.</strong> Use fictional data. {pdfUploadsEnabled && 'LlamaParse can process uploaded files. '}Gemini can receive matching excerpts.</li>
+                </ul>
+              </SourceInfo>
+            </div>
+            <p>Add sample files the AI can use to answer student questions.</p>
           </header>
-          {pdfUploadsEnabled && <p>PDFs can be up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages, with a {WORKSPACE_PDF_PAGE_BUDGET}-page limit per workspace. Uni Desk sends files to LlamaParse for extraction.</p>}
-          <p>Use sample data without personal details. Uni Desk can send matching excerpts to Gemini.</p>
           <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
             <div className="form-field">
               <label className="desk-model-picker">Institution for the entire file (optional)

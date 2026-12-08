@@ -149,6 +149,8 @@
   font-size: 0.875rem;
 }
 .workspace-source-info .desk-nav-disclosure-panel p { margin: 0; font-size: inherit; }
+.workspace-upload-requirements { display: grid; gap: 0.5rem; margin: 0; padding-inline-start: 1rem; }
+.workspace-upload-requirements strong { color: var(--text); }
 
 .workspace-source-switch {
   display: inline-flex;
