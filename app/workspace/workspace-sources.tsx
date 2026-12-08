@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
+import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -329,7 +330,24 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
-          <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
+          <div className="workspace-source-library-title">
+            <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
+            {(discoverUniAdded || scorecardAdded) && <DeskNavDisclosure className="workspace-source-info" accessibleName="Sample dataset information"
+              showChevron={false} align="start" contentKey={`${discoverUniAdded}-${scorecardAdded}`}
+              label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5m0-8h.01" />
+              </svg>}>
+              {() => <>
+                {discoverUniAdded && <p>
+                  Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset <ExternalReferenceIcon /></a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 <ExternalReferenceIcon /></a>. Follow the course links for current fees and entry requirements.
+                </p>}
+                {scorecardAdded && <p>
+                  The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release <ExternalReferenceIcon /></a>. Figures represent different reporting periods and populations.
+                </p>}
+              </>}
+            </DeskNavDisclosure>}
+          </div>
           <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
         </div>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
@@ -372,12 +390,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             </li>
           ))}
         </ul>}
-        {discoverUniAdded && <p className="workspace-muted">
-          Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Follow the course links for current fees and entry requirements.
-        </p>}
-        {scorecardAdded && <p className="workspace-muted">
-          The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release</a>. Figures represent different reporting periods and populations.
-        </p>}
       </section>
       {!readOnly && remove && <ConfirmationDialog title={`Remove ${remove.filename}?`}
         description="This deletes the workspace copy and removes it from AI answers."

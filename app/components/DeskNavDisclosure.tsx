@@ -3,19 +3,21 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useAnchoredPopover } from './use-anchored-popover';
 
-export function DeskNavDisclosure({ className, label, accessibleName, contentKey, disabled = false, children }: {
+export function DeskNavDisclosure({ className, label, accessibleName, contentKey, disabled = false, showChevron = true, align = 'end', children }: {
   className?: string;
   label: ReactNode;
   accessibleName?: string;
   contentKey?: string;
   disabled?: boolean;
+  showChevron?: boolean;
+  align?: 'start' | 'end';
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useAnchoredPopover<HTMLDivElement>(trigger, open, 'end', contentKey);
+  const panel = useAnchoredPopover<HTMLDivElement>(trigger, open, align, contentKey);
 
   useEffect(() => {
     if (!open) return;
@@ -46,9 +48,9 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
         aria-controls={id} aria-expanded={open} aria-disabled={disabled || undefined}
         onClick={() => { if (!disabled) setOpen(value => !value); }}>
         {label}
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        {showChevron && <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="m6 9 6 6 6-6" />
-        </svg>
+        </svg>}
       </button>
       <div ref={panel} id={id} className="desk-nav-disclosure-panel" hidden={!open}>
         {children(close)}
