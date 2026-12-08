@@ -38,18 +38,14 @@ const sampleSourceNotes = new Map([
   </p>],
 ]);
 
-function LibrarySourceInfo({ filename, inherited }: Pick<WorkspaceSource, 'filename' | 'inherited'>) {
+function SampleSourceInfo({ filename }: { filename: string }) {
   const note = sampleSourceNotes.get(filename);
-  if (inherited) return <SourceInfo label={`Shared catalog details for ${filename}`} text="Shared catalog">
-    {note ?? <p>This source was copied when the workspace opened. Super Admin manages the original.</p>}
-  </SourceInfo>;
   return note ? <SourceInfo label={`About ${filename}`}>{note}</SourceInfo> : null;
 }
 
-function SourceInfo({ label, text, showOnHover, children }: { label: string; text?: string; showOnHover?: boolean; children: ReactNode }) {
-  return <DeskNavDisclosure className={text ? 'workspace-source-info workspace-source-info-text' : 'workspace-source-info'}
-    accessibleName={label} showChevron={false} align="start" showOnHover={showOnHover}
-    label={text ?? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+function SourceInfo({ label, showOnHover, children }: { label: string; showOnHover?: boolean; children: ReactNode }) {
+  return <DeskNavDisclosure className="workspace-source-info" accessibleName={label} showChevron={false} align="start" showOnHover={showOnHover}
+    label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5m0-8h.01" />
     </svg>}>
@@ -450,8 +446,11 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <li key={source.id}>
               <div className="workspace-source-details">
                 <div className="workspace-source-labels">
-                  <strong>{source.filename}</strong>
-                  <LibrarySourceInfo filename={source.filename} inherited={source.inherited} />
+                  <div className="workspace-source-title">
+                    <strong>{source.filename}</strong>
+                    <SampleSourceInfo filename={source.filename} />
+                  </div>
+                  {source.inherited && <span className="workspace-source-origin">Shared catalog</span>}
                 </div>
                 <p>
                   {source.website ? 'Website' : source.pageCount
