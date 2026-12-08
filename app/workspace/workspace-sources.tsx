@@ -417,7 +417,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   }
 
   return (
-    <WorkspacePage title="Sources" description="Enabled sources inform AI answers in this workspace’s student chats.">
+    <WorkspacePage title="Sources">
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {!readOnly && <>
         <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
@@ -457,10 +457,13 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         </section>
       </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
-        <div className="workspace-heading-row">
-          <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
-          <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
-        </div>
+        <header>
+          <div className="workspace-heading-row">
+            <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
+            <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
+          </div>
+          <p>Enabled sources inform AI answers in this workspace’s student chats.</p>
+        </header>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
