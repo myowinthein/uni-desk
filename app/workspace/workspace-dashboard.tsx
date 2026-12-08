@@ -81,9 +81,9 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
         {formats.map(({ label, color, value, details }) => <div key={label}>
           <dt>
             <span className="workspace-dashboard-file-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
-            <span>{label}<small>{countWithUnit(value, 'file')} · {details}</small></span>
+            {label}
           </dt>
-          <dd>{percentFormat.format(files ? value / files : 0)}</dd>
+          <dd><span>{countWithUnit(value, 'file')} ({percentFormat.format(files ? value / files : 0)})</span> · {details}</dd>
         </div>)}
       </dl>
       <figure className="workspace-dashboard-file-figure">
