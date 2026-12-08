@@ -686,12 +686,12 @@
 
 .workspace-sheet-rows :is(th, td) { min-inline-size: 9rem; vertical-align: top; overflow-wrap: anywhere; }
 .workspace-sheet-rows tr > :first-child { min-inline-size: 5rem; white-space: nowrap; }
+.workspace-sheet-rows thead th { line-height: 1.35; }
 .workspace-sheet-rows thead th:has([aria-expanded="true"]) { z-index: 1; }
 .workspace-sheet-heading-label {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
-  line-height: 1.35;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
