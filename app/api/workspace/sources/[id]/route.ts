@@ -43,7 +43,9 @@ export async function PATCH(request: NextRequest, params: Params) {
 export async function DELETE(request: NextRequest, params: Params) {
   return withWorkspace(request, async (ownerId) => {
     const id = sourceId(params);
-    const removed = await workspacePool().query('DELETE FROM workspace_source WHERE workspace_id = $1 AND id = $2', [ownerId, id]);
+    const removed = await workspacePool().query(
+      'DELETE FROM workspace_source WHERE workspace_id = $1 AND id = $2 AND NOT inherited', [ownerId, id],
+    );
     if (!removed.rowCount) throw new WorkspaceError('Source not found.', 404);
     waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', sourceId: id, removed: true, origin: workspaceEventOrigin(request) }),
       removeWorkspaceVectors(ownerId, id)]));

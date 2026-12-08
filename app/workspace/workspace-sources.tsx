@@ -294,7 +294,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   }
 
   async function removeSource(source: WorkspaceSource) {
-    if (readOnly || pending || updatingId) return;
+    if (readOnly || source.inherited || pending || updatingId) return;
     setPending('remove');
     setRemoveError('');
     try {
@@ -389,7 +389,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                     {source.enabled === false ? 'AI off' : 'AI on'}
                   </PendingButton>
                 )}
-                {!readOnly && (
+                {!readOnly && !source.inherited && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
                     onClick={() => { setRemoveError(''); setRemove(source); }}>Remove</button>
@@ -402,7 +402,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       {!readOnly && remove && <ConfirmationDialog title={`Remove ${remove.filename}?`}
         description="This deletes the workspace copy and removes it from AI answers."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={pending === 'remove'}
-        confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id)}
+        confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id && !source.inherited)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemove(null)} onConfirm={() => removeSource(remove)} />}
       {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
       {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
