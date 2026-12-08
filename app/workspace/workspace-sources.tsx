@@ -462,7 +462,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
             <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
           </div>
-          <p>Enabled sources inform AI answers in this workspace’s student chats.</p>
+          <p>The chatbot can use enabled sources to answer student questions.</p>
         </header>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
