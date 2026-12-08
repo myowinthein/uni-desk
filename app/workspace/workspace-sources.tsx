@@ -24,6 +24,28 @@ import { readFileBase64 } from '@/lib/file-base64';
 import { workspaceApi, workspaceUrl, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
+const sampleSourceNotes = new Map([
+  [DISCOVER_UNI_SAMPLE_NAME, <p>
+    Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset <ExternalReferenceIcon /></a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 <ExternalReferenceIcon /></a>. Follow the course links for current fees and entry requirements.
+  </p>],
+  [COLLEGE_SCORECARD_SAMPLE_NAME, <p>
+    The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release <ExternalReferenceIcon /></a>. Figures represent different reporting periods and populations.
+  </p>],
+]);
+
+function SampleSourceInfo({ filename }: { filename: string }) {
+  const note = sampleSourceNotes.get(filename);
+  if (!note) return null;
+
+  return <DeskNavDisclosure className="workspace-source-info" accessibleName={`About ${filename}`} showChevron={false} align="start"
+    label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5m0-8h.01" />
+    </svg>}>
+    {() => note}
+  </DeskNavDisclosure>;
+}
+
 function previewKey(source: WorkspaceSource) {
   return `${source.id}:${source.website?.fetchedAt ?? ''}`;
 }
@@ -159,8 +181,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const query = search.trim().toLowerCase();
   const visible = sources.filter(({ filename, institutions }) =>
     [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
-  const discoverUniAdded = sources.some(({ filename }) => filename === DISCOVER_UNI_SAMPLE_NAME);
-  const scorecardAdded = sources.some(({ filename }) => filename === COLLEGE_SCORECARD_SAMPLE_NAME);
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
@@ -330,24 +350,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       </>}
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <div className="workspace-heading-row">
-          <div className="workspace-source-library-title">
-            <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
-            {(discoverUniAdded || scorecardAdded) && <DeskNavDisclosure className="workspace-source-info" accessibleName="Sample dataset information"
-              showChevron={false} align="start" contentKey={`${discoverUniAdded}-${scorecardAdded}`}
-              label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5m0-8h.01" />
-              </svg>}>
-              {() => <>
-                {discoverUniAdded && <p>
-                  Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset <ExternalReferenceIcon /></a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 <ExternalReferenceIcon /></a>. Follow the course links for current fees and entry requirements.
-                </p>}
-                {scorecardAdded && <p>
-                  The U.S. College Scorecard sample uses the <a href="https://collegescorecard.ed.gov/data/">2 November 2026 release <ExternalReferenceIcon /></a>. Figures represent different reporting periods and populations.
-                </p>}
-              </>}
-            </DeskNavDisclosure>}
-          </div>
+          <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
           <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
         </div>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
@@ -359,7 +362,10 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           {visible.map((source) => (
             <li key={source.id}>
               <div>
-                <strong>{source.filename}</strong>
+                <div className="workspace-source-title">
+                  <strong>{source.filename}</strong>
+                  <SampleSourceInfo filename={source.filename} />
+                </div>
                 <p>
                   {source.website ? 'Website' : source.pageCount
                     ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`

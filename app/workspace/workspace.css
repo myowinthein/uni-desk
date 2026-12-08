@@ -138,7 +138,9 @@
 
 .workspace-source-upload { display: grid; gap: 0.875rem; }
 
-.workspace-source-library-title { display: flex; align-items: center; gap: 0.25rem; }
+.workspace-source-title { display: flex; align-items: center; gap: 0.25rem; }
+.workspace-source-title strong { min-inline-size: 0; overflow-wrap: anywhere; }
+.workspace-source-info { flex: none; }
 .workspace-source-info .desk-nav-disclosure-toggle { justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0.25rem; }
 .workspace-source-info .desk-nav-disclosure-panel {
   width: min(25rem, calc(100vw - 1rem));
@@ -146,8 +148,7 @@
   color: var(--text-3);
   font-size: 0.875rem;
 }
-.workspace-source-info p { margin: 0; }
-.workspace-source-info p + p { margin-top: 0.625rem; }
+.workspace-source-info .desk-nav-disclosure-panel p { margin: 0; font-size: inherit; }
 
 .workspace-page-section.workspace-card {
   padding: clamp(1rem, 2.5vw, 1.5rem);
