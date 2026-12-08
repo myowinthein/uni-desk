@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
@@ -278,6 +279,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   }
 
   async function toggleSource(source: WorkspaceSource) {
+    if (readOnly || pending || updatingId) return;
     const enabled = source.enabled === false;
     setUpdatingId(source.id);
     setError('');
@@ -375,7 +377,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
                   {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
                   {source.inherited && ' · Shared catalog'}
-                  {source.enabled === false && ' · Paused for AI'}
+                  {readOnly && source.enabled === false && ' · Paused for AI'}
                 </p>
               </div>
               <div className="workspace-actions">
@@ -383,11 +385,15 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
                   disabled={Boolean(pending || updatingId)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && (
-                  <PendingButton className="workspace-button" disabled={Boolean(pending || updatingId)}
-                    aria-label={`Use ${source.filename} in AI answers`} aria-pressed={source.enabled !== false}
-                    pending={updatingId === source.id} pendingLabel="Saving…" onClick={() => toggleSource(source)}>
-                    {source.enabled === false ? 'AI off' : 'AI on'}
-                  </PendingButton>
+                  <button className="workspace-source-switch" type="button" role="switch"
+                    aria-label={`Use in chat (${source.filename})`} aria-checked={source.enabled !== false}
+                    aria-disabled={Boolean(pending || updatingId) || undefined} aria-busy={updatingId === source.id || undefined}
+                    onClick={() => toggleSource(source)}>
+                    <span className="workspace-source-switch-track" aria-hidden="true">
+                      <span className="workspace-source-switch-thumb">{updatingId === source.id && <SpinnerIcon />}</span>
+                    </span>
+                    Use in chat
+                  </button>
                 )}
                 {!readOnly && !source.inherited && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending || updatingId)}
