@@ -9,6 +9,7 @@ import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
 import { PdfSourcePreview } from '@/app/components/PdfSourcePreview';
 import { RouteLoading } from '@/app/components/RouteLoading';
+import { SourceDialogClose } from '@/app/components/SourceDialogClose';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
@@ -169,14 +170,9 @@ function SourcePreview({ source, scope, previews, onClose }: {
 
   return (
     <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
-      <header className="source-preview-heading workspace-source-preview-heading">
+      <header className="source-preview-heading source-dialog-heading">
         <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
-        <button type="button" className="workspace-source-preview-close" aria-label="Close preview" title="Close preview"
-          autoFocus onClick={() => dialog.current?.close()}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </button>
+        <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
       {error && <p className="workspace-error" role="alert">{error}{' '}
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>

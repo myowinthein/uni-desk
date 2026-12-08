@@ -5,8 +5,9 @@ import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { FieldError } from './FieldError';
 import { PendingButton } from './PendingButton';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
+import { RouteLoading } from './RouteLoading';
+import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
@@ -221,19 +222,20 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const hasAllowance = mapMode ? available > 0 && (state?.allowance.maps ?? 1) > 0 : pageAllowance > 0;
   const canStart = hasAllowance && (refresh || state?.slots !== 0);
   const sameRefresh = draft?.pages[0]?.changed === false;
+  const closeLocked = Boolean(busy && busy !== 'load');
 
   return (
     <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
-      onCancel={event => { if (busy === 'start' || busy === 'save' || busy === 'discard') event.preventDefault(); }}>
-      <header className="source-preview-heading">
+      onCancel={event => { if (closeLocked) event.preventDefault(); }}>
+      <header className="source-preview-heading source-dialog-heading">
         <h2 id={titleId}>{refresh ? 'Check for website updates' : 'Import website'}</h2>
-        <button type="button" className="staff-button" disabled={Boolean(busy && busy !== 'load')} onClick={() => dialog.current?.close()}>Close</button>
+        <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
       </header>
       {state && <p className="website-import-muted">
         {available} credits available this month in this view
         {state.allowance.pages !== undefined && ` · ${state.allowance.pages} page fetches · ${state.allowance.maps} discovery runs left`}
       </p>}
-      {busy === 'load' && <p role="status" className="website-import-progress"><SpinnerIcon /> Loading import…</p>}
+      {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">{error}</p>}
       {!state && error && <button type="button" className="staff-button" onClick={load}>Retry</button>}
 
@@ -287,15 +289,16 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           {!hasAllowance && ' There is no remaining allowance for this action.'}
           {hasAllowance && !mapMode && estimate > pageAllowance && ' This request exceeds the remaining allowance.'}
         </p>
-        <PendingButton type="submit" className="desk-primary" pending={busy === 'start'} pendingLabel="Starting…"
+        <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
+          pendingLabel={refresh || mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
           disabled={Boolean(busy) || !canStart}>
           {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
         </PendingButton>
       </form>}
 
       {showDraft && draft.status === 'running' && <>
-        <p role="status" className="website-import-progress"><SpinnerIcon /> Fetching pages{draft.total ? ` · ${draft.completed ?? 0} of ${draft.total}` : '…'}</p>
-        <p className="website-import-muted">You can close this window and return to review the results.</p>
+        {!error && <RouteLoading>{draft.total ? `Fetching pages · ${draft.completed ?? 0} of ${draft.total}` : 'Fetching pages…'}</RouteLoading>}
+        <p className="website-import-muted website-import-running-note">You can close this window and return to review the results.</p>
         {error && <div className="source-preview-actions">
           <button type="button" className="staff-button" onClick={() => { setError(''); setPollAgain(value => value + 1); }}>Retry progress check</button>
           <PendingButton className="staff-button" pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard import</PendingButton>
@@ -315,7 +318,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           </li>)}
         </ul>
         <div className="source-preview-actions">
-          <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting…"
+          <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
             disabled={Boolean(busy) || !selected.length} onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
