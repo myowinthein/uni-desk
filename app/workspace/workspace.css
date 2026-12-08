@@ -141,6 +141,16 @@
 .workspace-source-title { display: flex; align-items: center; gap: 0.25rem; }
 .workspace-source-title strong { min-inline-size: 0; overflow-wrap: anywhere; }
 .workspace-source-details { flex: 1 1 16rem; min-inline-size: 0; }
+.workspace-source-labels { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+.workspace-source-labels .workspace-source-title { min-inline-size: 0; }
+.workspace-source-origin {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border-md);
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
 .workspace-source-actions { margin-inline-start: auto; justify-content: flex-end; }
 .workspace-source-info { flex: none; }
 .workspace-source-info .desk-nav-disclosure-toggle { justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0.25rem; }

@@ -445,9 +445,12 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           {visible.map((source) => (
             <li key={source.id}>
               <div className="workspace-source-details">
-                <div className="workspace-source-title">
-                  <strong>{source.filename}</strong>
-                  <SampleSourceInfo filename={source.filename} />
+                <div className="workspace-source-labels">
+                  <div className="workspace-source-title">
+                    <strong>{source.filename}</strong>
+                    <SampleSourceInfo filename={source.filename} />
+                  </div>
+                  {source.inherited && <span className="workspace-source-origin">Shared catalog</span>}
                 </div>
                 <p>
                   {source.website ? 'Website' : source.pageCount
@@ -455,7 +458,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                     : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
                   {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
-                  {source.inherited && ' · Shared catalog'}
                 </p>
               </div>
               <div className="workspace-actions workspace-source-actions">
