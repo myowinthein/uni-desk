@@ -488,6 +488,11 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   }, [busy, showDraft, urlFieldId]);
   const hasDiscoveredPages = reviewing && draft.links.length > 0;
   const noPagesImported = reviewing && draft.pages.length === 0;
+  const failedUrls = reviewing ? draft.failedUrls ?? [] : [];
+  const showFailedUrls = noPagesImported && Math.max(draft.failed, failedUrls.length) <= 2;
+  const failedUrlList = failedUrls.length > 0 && <ul>
+    {failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}
+  </ul>;
   const showDiscovery = showDraft && (draft.status === 'choose' || hasDiscoveredPages && discoveryDraftId === draft.id);
   const fetchedUrls = new Set([...(draft?.fetchedUrls ?? []), ...(draft?.pages.map(page => page.url) ?? [])]);
   const fetchSelection = showDiscovery ? selected.filter(url => draft.links.some(link => link.url === url)
@@ -676,13 +681,15 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         {!noPagesImported && draft.interrupted && <p role="status">
           {draft.interrupted === 'expired' ? 'The import expired.' : 'The import stopped early.'} You can still save the pages below.
         </p>}
-        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !draft.failedUrls?.length && <p role="status">
+        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !failedUrlList && <p role="status">
           {draft.failed} {draft.failed === 1 ? 'page couldn’t' : 'pages couldn’t'} be imported.
         </p>}
-        {!!draft.failedUrls?.length && <details key={draft.id} className="website-import-failures website-import-muted">
-          <summary>Failed pages ({draft.failedUrls.length})</summary>
-          <ul>{draft.failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>
-        </details>}
+        {failedUrlList && (showFailedUrls
+          ? <div className="website-import-failures website-import-muted">{failedUrlList}</div>
+          : <details key={draft.id} className="website-import-failures website-import-muted">
+            <summary>Failed pages ({failedUrls.length})</summary>
+            {failedUrlList}
+          </details>)}
         {draft.pages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
           {draft.pages.map(page => {
             const alreadySaved = !draft.refresh && state.savedUrls.includes(page.url);
