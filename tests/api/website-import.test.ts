@@ -60,7 +60,6 @@ beforeEach(() => {
   catalog.length = 0;
   vi.stubGlobal('fetch', fetchProvider);
   vi.stubEnv('FIRECRAWL_API_KEY', 'test-only');
-  vi.stubEnv('FIRECRAWL_ALLOWED_HOSTS', 'ox.ac.uk');
   vi.mocked(verifyAdminToken).mockResolvedValue(true);
   release.mockResolvedValue(0);
   reservation.mockResolvedValue(release);
@@ -68,12 +67,35 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('website sources', () => {
-  it('rejects unauthenticated imports and off-domain URLs before reserving credits', async () => {
+  it('rejects unauthenticated imports and unsuitable URLs before reserving credits', async () => {
     vi.mocked(verifyAdminToken).mockResolvedValueOnce(false);
     expect((await POST(request({ action: 'start', mode: 'scrape', url }))).status).toBe(401);
-    expect((await POST(request({ action: 'start', mode: 'scrape', url: 'https://ox.ac.uk.example.com/' }))).status).toBe(400);
+    for (const target of ['https://localhost/', 'https://server.internal/', 'https://127.0.0.1/', 'https://[::1]/', `${url}?query=1`, 'http://www.ox.ac.uk/']) {
+      expect((await POST(request({ action: 'start', mode: 'scrape', url: target }))).status).toBe(400);
+    }
     expect(reservation).not.toHaveBeenCalled();
     expect(fetchProvider).not.toHaveBeenCalled();
+  });
+
+  it('previews user-selected domains in both views, including .com and other country domains', async () => {
+    activeWorkspace.mockResolvedValue({ id: 'workspace-a', email: '', expiresAt: new Date(Date.now() + 60_000) });
+    const school = 'https://www.bradfordgrammar.com/admissions/';
+    const university = 'https://www.u-tokyo.ac.jp/en/';
+    provider({ data: page(school) });
+    provider({ data: page(university) });
+    const admin = await POST(request({ action: 'start', mode: 'scrape', url: school }));
+    const workspace = await workspacePost(request({ action: 'start', mode: 'scrape', url: university }, workspaceUrl));
+    expect(await admin.json()).toMatchObject({ draft: { pages: [expect.objectContaining({ url: school })] } });
+    expect(await workspace.json()).toMatchObject({ draft: { pages: [expect.objectContaining({ url: university })] } });
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('rejects a scrape result that redirects to a different site', async () => {
+    const result = page();
+    result.metadata.url = 'https://www.ed.gov/';
+    provider({ data: result });
+    expect((await POST(request({ action: 'start', mode: 'scrape', url }))).status).toBe(422);
+    expect(drafts.size).toBe(0);
   });
 
   it('saves reviewed text and binds the citation to the submitted source URL, not an output link', async () => {
@@ -88,8 +110,8 @@ describe('website sources', () => {
       expect.objectContaining({ url }), undefined);
   });
 
-  it('discovers approved pages and opens a resumable batch that keeps valid results when a URL fails', async () => {
-    provider({ links: [{ url }, { url: funding }, { url: 'https://other.example/' }] });
+  it('discovers pages on the starting site and opens a resumable batch that keeps valid results when a URL fails', async () => {
+    provider({ links: [{ url }, { url: funding }, { url: 'https://www.ed.gov/' }] });
     const mapped = await (await POST(request({ action: 'start', mode: 'map', url, institution: 'University of Oxford' }))).json();
     expect(mapped.draft.links.map((link: { url: string }) => link.url)).toEqual([url, funding]);
     provider({ id: 'batch-123' });

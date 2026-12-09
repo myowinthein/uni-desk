@@ -116,7 +116,7 @@ function SourcePreview({ src }: { src: SourceEntry }) {
         <div className="source-preview-title">
           <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
           {src.website ? <div className="website-import-muted">
-            <a className="website-import-url" href={src.website.url}>View official page <ExternalReferenceIcon /></a>
+            <a className="website-import-url" href={src.website.url}>View original page <ExternalReferenceIcon /></a>
             Last fetched {formatDate(src.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
           </div> : !loading && !error && (
             <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>

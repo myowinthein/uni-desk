@@ -1,24 +1,14 @@
 import { createHash } from 'node:crypto';
 import { WorkspaceError } from './workspace/error';
 import type { WorkspaceSheet } from './workspace/contracts';
-import { allowedWebsiteUrl, websiteHostKey as hostKey, type WebsiteImportIssue, type WebsitePage } from './website-source';
+import { websiteHostKey as hostKey, websiteImportUrl, type WebsiteImportIssue, type WebsitePage } from './website-source';
 
 const api = 'https://api.firecrawl.dev';
 const maxPageText = 40_000;
-const defaultHosts = 'bath.ac.uk,ox.ac.uk,cam.ac.uk,ed.ac.uk,mit.edu,stanford.edu,harvard.edu';
-
-export function approvedWebsiteHosts() {
-  return [...new Set((process.env.FIRECRAWL_ALLOWED_HOSTS || defaultHosts).split(',').map(host => hostKey(host.trim()))
-    .filter(host => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)))].sort();
-}
-
-export function approvedWebsiteUrl(value: unknown) {
-  return allowedWebsiteUrl(value, approvedWebsiteHosts());
-}
 
 export function requireWebsiteUrl(value: unknown) {
-  const url = approvedWebsiteUrl(value);
-  if (!url) throw new WorkspaceError('Enter a public HTTPS page from an approved university, without URL parameters.', 400);
+  const url = websiteImportUrl(value);
+  if (!url) throw new WorkspaceError('Enter a public HTTPS page URL without query parameters.', 400);
   return url;
 }
 
@@ -56,7 +46,7 @@ export function websitePreviewExpired() {
 }
 
 export function unreadableWebsitePage() {
-  return new WebsiteImportError('This page couldn’t be read. Try a different public page from the institution’s website.', 422, 'page');
+  return new WebsiteImportError('This page couldn’t be read. Try a different public page.', 422, 'page');
 }
 
 export function firecrawlInterrupted(starting: boolean) {
@@ -124,8 +114,8 @@ export const websiteScrapeOptions = { formats: ['markdown'], onlyMainContent: tr
 export function readWebsitePage(document: unknown, starts: URL[], section = false): WebsitePage | null {
   if (!document || typeof document !== 'object') return null;
   const { markdown, metadata } = document as FirecrawlDocument;
-  const final = approvedWebsiteUrl(metadata?.url ?? metadata?.sourceURL);
-  const source = approvedWebsiteUrl(metadata?.sourceURL ?? metadata?.url);
+  const final = websiteImportUrl(metadata?.url ?? metadata?.sourceURL);
+  const source = websiteImportUrl(metadata?.sourceURL ?? metadata?.url);
   const status = metadata?.statusCode;
   if (!final || !source || !starts.some(start => withinWebsiteScope(final, start, section)
     && (section ? withinWebsiteScope(source, start, true) : source.pathname === start.pathname && withinWebsiteScope(source, start)))) return null;

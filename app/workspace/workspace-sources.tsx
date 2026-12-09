@@ -180,7 +180,7 @@ function SourcePreview({ source, scope, previews, onClose }: {
       {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
       {source.website ? <>
         <p className="website-import-muted">
-          <a className="website-import-url" href={source.website.url}>View official page <ExternalReferenceIcon /></a>
+          <a className="website-import-url" href={source.website.url}>View original page <ExternalReferenceIcon /></a>
           Last fetched {formatDate(source.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
         </p>
         {!error && sheets && <WebsiteSourceText sheets={sheets} />}

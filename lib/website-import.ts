@@ -1,10 +1,10 @@
 import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
-import { approvedWebsiteHosts, approvedWebsiteUrl, firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsiteUrl, unreadableWebsitePage, websiteDigest, websiteImportUnavailable, websitePathPattern, websitePreviewExpired, websiteScrapeOptions, websiteSheets, withinWebsiteScope, WebsiteImportError, type FirecrawlDocument } from './firecrawl';
+import { firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsiteUrl, unreadableWebsitePage, websiteDigest, websiteImportUnavailable, websitePathPattern, websitePreviewExpired, websiteScrapeOptions, websiteSheets, withinWebsiteScope, WebsiteImportError, type FirecrawlDocument } from './firecrawl';
 import { listPlatformSources } from './source-catalog';
 import { savePlatformWebsite } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
-import { WEBSITE_LIMIT, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
+import { WEBSITE_LIMIT, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
 import { WORKSPACE_MAX_SOURCES } from './workspace/contracts';
 import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
@@ -42,7 +42,7 @@ function visibleDraft(draft: WebsiteDraft | null): WebsiteReview | null {
 export async function websiteImportStatus(scope: ImportScope) {
   const [draft, allowance, library] = await Promise.all([readWebsiteDraft(scope), websiteAllowance(scope), sources(scope)]);
   return workspaceJson({
-    draft: visibleDraft(draft), allowance, hosts: approvedWebsiteHosts(),
+    draft: visibleDraft(draft), allowance,
     savedUrls: library.flatMap(source => source.website ? [source.website.url] : []),
     slots: scope ? Math.max(0, WORKSPACE_MAX_SOURCES - library.filter(source => 'inherited' in source && !source.inherited).length) : null,
   });
@@ -122,7 +122,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     if (!Array.isArray(result.links)) throw firecrawlInterrupted(true);
     const links = new Map<string, string>();
     for (const item of result.links.slice(0, 30)) {
-      const url = approvedWebsiteUrl(item?.url);
+      const url = websiteImportUrl(item?.url);
       if (url && withinWebsiteScope(url, start)) links.set(url.href, typeof item.title === 'string' ? item.title.slice(0, 140) : url.pathname);
     }
     draft.links = [...links].map(([url, title]) => ({ url, title }));
@@ -172,7 +172,7 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
       pages.set(page.url, page);
       failed.delete(page.url);
     } else if (!page) {
-      const original = approvedWebsiteUrl((document as FirecrawlDocument | null)?.metadata?.sourceURL);
+      const original = websiteImportUrl((document as FirecrawlDocument | null)?.metadata?.sourceURL);
       if (original && starts.some(start => withinWebsiteScope(original, start, job.section)) && !pages.has(original.href)) {
         failed.add(original.href);
       }
@@ -189,7 +189,7 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   const rejected = reports.length;
   if (Array.isArray(errors?.robotsBlocked)) reports.push(...errors.robotsBlocked);
   for (const address of reports.slice(0, job.limit)) {
-    const url = approvedWebsiteUrl(address);
+    const url = websiteImportUrl(address);
     if (url && !pages.has(url.href) && starts.some(start => job.section ? withinWebsiteScope(url, start, true) : url.href === start.href)) {
       failed.add(url.href);
     }

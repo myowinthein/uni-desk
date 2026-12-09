@@ -34,7 +34,15 @@ export function publicHttpsUrl(value: unknown) {
 
 export const websiteHostKey = (host: string) => host.toLowerCase().replace(/^www\./, '');
 
-export function allowedWebsiteUrl(value: unknown, allowedHosts: readonly string[]) {
+const dnsHostname = /^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/i;
+const privateHostname = /(?:^|\.)(?:localhost|local|localdomain|internal|home\.arpa|test|invalid|example|onion)$/i;
+
+export function websiteImportUrl(value: unknown) {
   const url = publicHttpsUrl(value);
-  return url && !url.search && allowedHosts.includes(websiteHostKey(url.hostname)) ? url : null;
+  if (!url || url.search) return null;
+  // Require a DNS hostname. Firecrawl resolves it and performs the network fetch.
+  const hostname = url.hostname.replace(/\.$/, '');
+  if (hostname.length > 253 || !dnsHostname.test(hostname) || privateHostname.test(hostname)) return null;
+  url.hostname = hostname;
+  return url;
 }

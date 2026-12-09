@@ -8,13 +8,13 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
 
-type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; hosts: string[]; savedUrls: string[]; slots: number | null };
+type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null };
 
 class ImportRequestError extends Error {
   constructor(message: string, readonly issue?: WebsiteImportIssue, readonly retryAt?: number, readonly checkStart = false) { super(message); }
@@ -70,17 +70,16 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const workspaceCredits = state?.allowance.workspace;
   const available = Math.min(sharedCredits, workspaceCredits ?? Infinity);
   const requestLimit = Math.min(limit, available);
-  const allowedHosts = state?.hosts ?? [];
-  const startUrl = mode === 'batch' ? null : allowedWebsiteUrl(url, allowedHosts);
-  const invalidUrl = mode === 'batch' ? listedUrls.findIndex(value => !allowedWebsiteUrl(value, allowedHosts)) : -1;
+  const startUrl = mode === 'batch' ? null : websiteImportUrl(url);
+  const invalidUrl = mode === 'batch' ? listedUrls.findIndex(value => !websiteImportUrl(value)) : -1;
   const pages = Number(crawlLimit);
   const validation = useFieldValidation({
-    url: !url.trim() ? 'Enter a university URL.'
-      : !startUrl ? 'Enter a public HTTPS URL from an approved university, without URL parameters.'
+    url: !url.trim() ? 'Enter a website URL.'
+      : !startUrl ? 'Enter a public HTTPS page URL without query parameters.'
         : mode === 'crawl' && startUrl.pathname === '/' ? 'Enter a section URL such as /admissions/.' : undefined,
-    urls: !listedUrls.length ? 'Enter at least one university URL.'
+    urls: !listedUrls.length ? 'Enter at least one page URL.'
       : requestLimit > 0 && listedUrls.length > requestLimit ? `Enter ${requestLimit} URLs or fewer for this import.`
-        : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page from an approved university, without URL parameters.` : undefined,
+        : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page without query parameters.` : undefined,
     topic: topic.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
     crawlLimit: requestLimit > 0 && (!Number.isInteger(pages) || pages < 1 || pages > requestLimit)
       ? `Enter a whole number from 1 to ${requestLimit}.` : undefined,
@@ -307,12 +306,12 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
             </span>
           </label>
           {mode === 'batch' ? <div className="form-field">
-            <label>University URLs, one per line
+            <label>Page URLs, one per line
               <textarea required rows={4} value={urls} disabled={Boolean(busy)} {...validation.fieldProps('urls', setUrls)} />
             </label>
             <FieldError {...validation.fieldError('urls')} />
           </div> : <div className="form-field">
-            <label>{mode === 'crawl' ? 'University section URL' : 'University URL'}
+            <label>{mode === 'crawl' ? 'Website section URL' : 'Website URL'}
               <input required type="url" value={url} disabled={Boolean(busy)} {...validation.fieldProps('url', setUrl)} />
             </label>
             <FieldError {...validation.fieldError('url')} />
@@ -338,11 +337,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           </div>
         </>}
         {refresh && <p className="website-import-url">{refresh.url}</p>}
-        {!refresh && <details>
-          <summary>Approved university websites</summary>
-          <p className="website-import-muted website-import-url">{state.hosts.join(', ')}</p>
-        </details>}
-        <p className="website-import-muted">Firecrawl receives the public URL to extract its content.</p>
+        <p className="website-import-muted">Firecrawl receives the public URL. Review the extracted content before saving.</p>
         <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
           {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
           {!hasAllowance && ' There is no remaining allowance for this action.'}
