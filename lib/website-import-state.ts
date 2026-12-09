@@ -17,18 +17,16 @@ const mapKey = (ownerId: string) => `${prefix}:maps:${ownerId}`;
 
 function budgetKeys(scope: ImportScope) {
   const month = new Date().toISOString().slice(0, 7);
-  return scope
-    ? [`${prefix}:site:${month}`, `${prefix}:demo:${month}`, pageKey(scope.ownerId), mapKey(scope.ownerId)]
-    : [`${prefix}:site:${month}`];
+  const site = `${prefix}:site:${month}`;
+  return scope ? [site, pageKey(scope.ownerId), mapKey(scope.ownerId)] : [site];
 }
 
 export async function websiteAllowance(scope: ImportScope): Promise<WebsiteAllowance> {
-  const [site, demo, pages, maps] = await redis.mget<(number | null)[]>(...budgetKeys(scope));
+  const [site, pages, maps] = await redis.mget<(number | null)[]>(...budgetKeys(scope));
   const remaining = (limit: number, used?: number | null) => Math.max(0, limit - Number(used ?? 0));
   return {
     site: remaining(WEBSITE_LIMIT.site, site),
     ...(scope ? {
-      demo: remaining(WEBSITE_LIMIT.demo, demo),
       pages: remaining(WEBSITE_LIMIT.workspacePages, pages),
       maps: remaining(WEBSITE_LIMIT.workspaceMaps, maps),
     } : {}),
@@ -42,35 +40,31 @@ export async function reserveWebsiteImport(scope: ImportScope, credits: number, 
     `local cost = tonumber(ARGV[1])
      local pages = tonumber(ARGV[2])
      local maps = tonumber(ARGV[3])
-     local expiresAt = tonumber(ARGV[8])
+     local expiresAt = tonumber(ARGV[7])
      local function over(key, amount, limit)
        return tonumber(redis.call('GET', key) or '0') + amount > tonumber(limit)
      end
      if over(KEYS[1], cost, ARGV[4]) then return 1 end
      if KEYS[2] then
-       if over(KEYS[2], cost, ARGV[5]) then return 2 end
-       if over(KEYS[3], pages, ARGV[6]) then return 3 end
-       if over(KEYS[4], maps, ARGV[7]) then return 4 end
-       redis.call('INCRBY', KEYS[2], cost)
-       redis.call('EXPIRE', KEYS[2], 2764800)
+       if over(KEYS[2], pages, ARGV[5]) then return 2 end
+       if over(KEYS[3], maps, ARGV[6]) then return 3 end
        if pages > 0 then
-         redis.call('INCRBY', KEYS[3], pages)
-         redis.call('EXPIREAT', KEYS[3], expiresAt)
+         redis.call('INCRBY', KEYS[2], pages)
+         redis.call('EXPIREAT', KEYS[2], expiresAt)
        end
        if maps > 0 then
-         redis.call('INCRBY', KEYS[4], maps)
-         redis.call('EXPIREAT', KEYS[4], expiresAt)
+         redis.call('INCRBY', KEYS[3], maps)
+         redis.call('EXPIREAT', KEYS[3], expiresAt)
        end
      end
      redis.call('INCRBY', KEYS[1], cost)
      redis.call('EXPIRE', KEYS[1], 2764800)
      return 0`, keys,
-    [credits, pages, maps, WEBSITE_LIMIT.site, WEBSITE_LIMIT.demo, WEBSITE_LIMIT.workspacePages, WEBSITE_LIMIT.workspaceMaps, scope ? Math.ceil(scope.expiresAt.getTime() / 1000) : 0],
+    [credits, pages, maps, WEBSITE_LIMIT.site, WEBSITE_LIMIT.workspacePages, WEBSITE_LIMIT.workspaceMaps, scope ? Math.ceil(scope.expiresAt.getTime() / 1000) : 0],
   );
-  if (result === 1) throw new WorkspaceError('Uni Desk has reached its monthly website import limit.', 429);
-  if (result === 2) throw new WorkspaceError('Demo workspaces have reached the monthly website import limit.', 429);
-  if (result === 3) throw new WorkspaceError('This workspace does not have enough page fetches left.', 429);
-  if (result === 4) throw new WorkspaceError('This workspace has used its three website discovery runs.', 429);
+  if (result === 1) throw new WorkspaceError('Uni Desk has reached its shared monthly website import limit.', 429);
+  if (result === 2) throw new WorkspaceError('This workspace does not have enough page fetches left.', 429);
+  if (result === 3) throw new WorkspaceError('This workspace has used its three website discovery runs.', 429);
   if (result !== 0) throw new WorkspaceError('Could not check the website import allowance.', 503);
 
   return () => redis.eval(
@@ -79,7 +73,7 @@ export async function reserveWebsiteImport(scope: ImportScope, credits: number, 
        local refund = math.min(used, tonumber(ARGV[i]))
        if refund > 0 then redis.call('DECRBY', key, refund) end
      end
-     return 0`, keys, [credits, credits, pages, maps],
+     return 0`, keys, [credits, pages, maps],
   );
 }
 

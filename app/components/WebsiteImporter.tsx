@@ -66,7 +66,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const draft = state?.draft;
   const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
   const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  const available = state ? Math.min(state.allowance.site, state.allowance.demo ?? Infinity) : 0;
+  const available = state?.allowance.site ?? 0;
   const pageAllowance = Math.min(available, state?.allowance.pages ?? Infinity);
   const requestLimit = Math.min(limit, pageAllowance);
   const allowedHosts = state?.hosts ?? [];
@@ -281,8 +281,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
       </header>
       {state && <p className="website-import-muted">
-        {available} credits available this month in this view
-        {state.allowance.pages !== undefined && ` · ${state.allowance.pages} page fetches · ${state.allowance.maps} discovery runs left`}
+        {available} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
+        {state.allowance.pages !== undefined && ` · This workspace has ${state.allowance.pages} page fetches and ${state.allowance.maps} discovery runs left`}
       </p>}
       {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">

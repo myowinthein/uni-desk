@@ -28,7 +28,7 @@ vi.mock('@/lib/website-import-state', () => ({
   },
   withWebsiteImportLock: async (_scope: unknown, _token: string, run: () => unknown) => run(),
   reserveWebsiteImport: reservation,
-  websiteAllowance: async () => ({ site: 800 }),
+  websiteAllowance: async () => ({ site: 1000 }),
 }));
 
 import { verifyAdminToken } from '@/lib/admin-auth';
@@ -137,7 +137,7 @@ describe('website sources', () => {
     const session = (id: string) => ({ id, email: '', expiresAt: new Date(Date.now() + 60_000) });
     activeWorkspace.mockResolvedValue(session('workspace-a'));
     expect((await workspacePost(request({ action: 'start', mode: 'crawl', url, limit: 6 }, workspaceUrl))).status).toBe(400);
-    reservation.mockRejectedValueOnce(new WorkspaceError('Demo workspaces have reached the monthly website import limit.', 429));
+    reservation.mockRejectedValueOnce(new WorkspaceError('This workspace does not have enough page fetches left.', 429));
     expect((await workspacePost(request({ action: 'start', mode: 'scrape', url }, workspaceUrl))).status).toBe(429);
     expect(fetchProvider).not.toHaveBeenCalled();
     provider({ data: page() });

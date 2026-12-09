@@ -2,7 +2,7 @@ export type WebsiteSource = { url: string; title?: string; fetchedAt: string; di
 export type WebsitePage = { url: string; title: string; markdown: string; fetchedAt: string; changed?: boolean };
 export type WebsiteLink = { url: string; title: string };
 export type WebsiteMode = 'scrape' | 'batch' | 'map' | 'crawl';
-export type WebsiteAllowance = { site: number; demo?: number; pages?: number; maps?: number };
+export type WebsiteAllowance = { site: number; pages?: number; maps?: number };
 export type WebsiteImportIssue = 'page' | 'busy' | 'credits' | 'temporary' | 'preview' | 'unavailable';
 export type WebsiteReview = {
   id: string;
@@ -18,7 +18,7 @@ export type WebsiteReview = {
   saved?: number;
 };
 
-export const WEBSITE_LIMIT = { adminJob: 20, demoJob: 5, workspacePages: 10, workspaceMaps: 3, site: 800, demo: 200 };
+export const WEBSITE_LIMIT = { adminJob: 20, demoJob: 5, workspacePages: 10, workspaceMaps: 3, site: 1000 };
 
 export function publicHttpsUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048) return null;
