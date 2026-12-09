@@ -907,9 +907,32 @@
   padding-block: .5rem;
 }
 .admin-passkey-list li + li { border-block-start: 1px solid var(--border); }
-.admin-passkey-list .staff-button { margin-inline-start: auto; }
 .admin-passkey-details { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .5rem; font-size: .875rem; }
 .admin-passkey-details code { color: var(--text-3); }
+.admin-passkey-remove:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  margin-inline-start: auto;
+  padding: .25rem;
+  border: 1px solid transparent;
+  border-radius: .375rem;
+  background: transparent;
+  color: var(--text-3);
+}
+.admin-passkey-remove:not(:disabled):is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--danger); }
+.admin-passkey-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .375rem .5rem;
+  margin-inline-start: auto;
+  color: var(--text-3);
+  font-size: .8125rem;
+}
+.admin-passkey-error { flex-basis: 100%; margin: 0; }
 .admin-account-form { margin-top: .75rem; }
 .admin-account-hint { display: block; margin: .25rem 0 0; font-size: .8125rem; font-weight: 400; color: var(--text-3); }
 @media (min-width: 70rem) {

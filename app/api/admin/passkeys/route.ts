@@ -95,17 +95,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
-    if (action === 'register-options' || action === 'remove') {
-      if (typeof body?.password !== 'string' || !await authenticateSuperAdmin(username, body.password)) {
-        return workspaceJson({ error: 'Enter your current admin password.', field: 'password' }, 403);
-      }
-    }
     if (action === 'remove') {
       if (typeof body?.id !== 'string') return workspaceJson({ error: 'Passkey not found.' }, 404);
       if (!await removeAdminPasskey(adminId, origin.origin, body.id)) return workspaceJson({ error: 'Passkey not found.' }, 404);
       return workspaceJson({ ok: true });
     }
     if (action === 'register-options') {
+      if (typeof body?.password !== 'string' || !await authenticateSuperAdmin(username, body.password)) {
+        return workspaceJson({ error: 'Enter your current admin password.', field: 'password' }, 403);
+      }
       const keys = await adminPasskeys(adminId, origin.origin);
       if (keys.length >= 8) return workspaceJson({ error: 'Remove a passkey before adding another.' }, 409);
       const options = await generateRegistrationOptions({

@@ -18,9 +18,9 @@ const admin = { id: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1', username: 'admin', s
 const legacyHandle = Buffer.from(createHash('sha256').update(JSON.stringify(['https://example.com', 'admin'])).digest('hex'), 'hex').toString('base64url');
 const credential = { id: 'existing-passkey', publicKey: 'AQID', counter: 2, transports: ['internal'], userHandle: legacyHandle };
 
-function request(body: unknown, origin = 'https://example.com', cookie = `uni_desk_passkey=${'a'.repeat(64)}`) {
+function request(body: unknown, origin = 'https://example.com', cookie = `uni_desk_passkey=${'a'.repeat(64)}`, requestOrigin = origin) {
   return new NextRequest(`${origin}/api/admin/passkeys`, {
-    method: 'POST', headers: { host: new URL(origin).host, origin, cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { host: new URL(origin).host, origin: requestOrigin, cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
 }
 function signIn(userHandle = legacyHandle) {
@@ -88,8 +88,26 @@ describe('database-backed admin passkeys', () => {
   });
 
   it('requires an authenticated admin session before removing a passkey', async () => {
-    const response = await POST(request({ action: 'remove', id: credential.id, password: 'password' }));
+    const response = await POST(request({ action: 'remove', id: credential.id }));
     expect(response.status).toBe(401);
     expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith('DELETE'))).toBe(false);
+  });
+
+  it('removes a passkey with the same-origin admin session and keeps password verification for enrollment', async () => {
+    mocks.get.mockResolvedValue({ username: admin.username, adminId: admin.id, version: admin.sessionVersion });
+    const cookie = 'admin_token=fixture';
+    const origin = 'https://example.com';
+    const remove = { action: 'remove', id: credential.id };
+
+    expect((await POST(request(remove, origin, cookie, 'https://outside.example'))).status).toBe(403);
+    expect(mocks.query.mock.calls.some(([sql]) => sql.startsWith('DELETE'))).toBe(false);
+
+    const result = await POST(request(remove, origin, cookie));
+    expect(result.status).toBe(200);
+    expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM super_admin_passkeys'), [admin.id, origin, credential.id]);
+
+    const enrollment = await POST(request({ action: 'register-options' }, origin, cookie));
+    expect(enrollment.status).toBe(403);
+    expect(await enrollment.json()).toMatchObject({ field: 'password' });
   });
 });
