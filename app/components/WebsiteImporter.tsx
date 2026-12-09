@@ -244,10 +244,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     return data;
   }, [endpoint, assistToken, workspaceKey, workspaceId]);
 
-  useEffect(() => {
-    refreshCancel.current?.setAttribute('autofocus', '');
-    dialog.current?.showModal();
-  }, []);
+  useEffect(() => { dialog.current?.showModal(); }, []);
 
   useEffect(() => {
     if (!error?.retryAt) return;
@@ -407,7 +404,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const reviewing = showDraft && draft.status === 'review';
-  const confirmingRefresh = Boolean(refresh && !showDraft);
+  const compactRefresh = Boolean(refresh && !showDraft);
+  const confirmingRefresh = compactRefresh && Boolean(state);
   const showingRefreshReview = Boolean(reviewing && reviewingRefresh);
   useEffect(() => {
     if (confirmingRefresh) refreshCancel.current?.focus();
@@ -440,10 +438,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
   return (
-    <dialog ref={dialog} className={confirmingRefresh ? 'workspace-dialog workspace-confirm-dialog' : 'website-import-dialog'}
+    <dialog ref={dialog} className={compactRefresh ? 'workspace-dialog workspace-confirm-dialog' : 'website-import-dialog'}
       onClose={onClose} aria-labelledby={titleId} aria-describedby={confirmingRefresh ? refreshUrlId : undefined}
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
-      <header className={confirmingRefresh ? 'source-preview-heading website-refresh-heading' : 'source-preview-heading source-dialog-heading'}>
+      <header className={`source-preview-heading${compactRefresh ? ' website-refresh-heading' : ''}${confirmingRefresh ? '' : ' source-dialog-heading'}`}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
         {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
           {formatCredits(workspaceCredits)} left
@@ -453,7 +451,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {state && workspaceCredits === undefined && <p className="website-import-muted">
         {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
       </p>}
-      {busy === 'load' && !confirmingRefresh && <RouteLoading>Loading import…</RouteLoading>}
+      {busy === 'load' && !confirmingRefresh && <RouteLoading>{refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
         {error.message}
         {error.issue === 'busy' && (retrySeconds
@@ -463,7 +461,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {state && error?.checkStart && draft?.status !== 'running' && !busy &&
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
-      {refresh && !showDraft && <>
+      {refresh && confirmingRefresh && <>
         <p id={refreshUrlId} className="website-import-url website-refresh-url">
           {refresh.url.slice(0, refresh.url.length - refreshUrlTail.length)}<span className="website-title-end">
             <span>{refreshUrlTail}</span>
