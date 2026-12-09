@@ -154,6 +154,12 @@
 }
 .workspace-source-actions { margin-inline-start: auto; justify-content: flex-end; }
 .workspace-source-info { flex: none; }
+/* Keep the info button's full hit area while letting the text set the row height. */
+.workspace-source-labels .workspace-source-info {
+  display: flex;
+  align-items: center;
+  block-size: 1em;
+}
 .workspace-source-info .desk-nav-disclosure-toggle { justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0.25rem; }
 .workspace-source-info .desk-nav-disclosure-panel {
   width: min(25rem, calc(100vw - 1rem));
