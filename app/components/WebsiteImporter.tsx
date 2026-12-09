@@ -57,7 +57,7 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
   busy: boolean;
   onSelect: (url: string) => void;
 }) {
-  const [preview, setPreview] = useState<{ href: string; title: string; path?: string } | null>(null);
+  const [preview, setPreview] = useState<{ href: string; title: string } | null>(null);
   const anchor = useRef<HTMLSpanElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>();
   const tooltip = useAnchoredPopover<HTMLDivElement>(anchor, Boolean(preview), 'start', preview?.href);
@@ -75,7 +75,7 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
     return () => document.removeEventListener('keydown', dismiss);
   }, [preview]);
 
-  function showTitle(container: HTMLElement, address: URL, title: string) {
+  function showTitle(container: HTMLElement, href: string, title: string) {
     clearTimeout(closeTimer.current);
     const text = container.querySelector<HTMLSpanElement>('.website-import-choice-title');
     const alreadyShortened = /(?:\.{3}|…)$/.test(title);
@@ -84,7 +84,7 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
       return;
     }
     anchor.current = text;
-    setPreview({ href: address.href, title, path: alreadyShortened ? address.pathname : undefined });
+    setPreview({ href, title });
   }
 
   function closeTitle(href: string) {
@@ -129,10 +129,10 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
         const alreadySaved = savedUrls.includes(href);
         const checked = selected.includes(href);
         return <li key={href}
-          onFocus={event => { if (event.target.matches(':focus-visible')) showTitle(event.currentTarget, address, label); }}
+          onFocus={event => { if (event.target.matches(':focus-visible')) showTitle(event.currentTarget, href, label); }}
           onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeTitle(href); }}>
           <label className="website-import-choice"
-            onPointerEnter={event => { if (event.pointerType === 'mouse') showTitle(event.currentTarget, address, label); }}
+            onPointerEnter={event => { if (event.pointerType === 'mouse') showTitle(event.currentTarget, href, label); }}
             onPointerLeave={event => { if (event.pointerType === 'mouse') scheduleClose(href); }}>
             <span className="website-import-choice-checkbox">
               <input type="checkbox" checked={checked}
@@ -155,7 +155,6 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
     {preview && <div key={preview.href} ref={tooltip} className="desk-nav-disclosure-panel website-import-title-tooltip"
       aria-hidden="true" onPointerEnter={() => clearTimeout(closeTimer.current)} onPointerLeave={() => scheduleClose(preview.href)}>
       {preview.title}
-      {preview.path && <span className="website-import-url website-import-muted">{preview.path}</span>}
     </div>}
   </>;
 }
