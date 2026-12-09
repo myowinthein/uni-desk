@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
@@ -79,17 +78,17 @@ export default function AdminSettingsPage() {
       <section className="workspace-page-section workspace-card">
         <header>
           <h2 ref={geminiHeading} tabIndex={-1}>Gemini</h2>
-          <p>Uni Desk uses this connection for public and workspace chats. The platform model is also the fallback for other preferences.</p>
+          <p>Choose the default chat model for Uni Desk.</p>
         </header>
         {state && <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); void update('save', event.currentTarget); }} noValidate>
-          <p><strong>{state.keySource === 'admin' ? 'Saved key active' : state.keySource === 'environment' ? 'Environment key active' : 'No key configured'}</strong></p>
-          {state.canSaveKey ? <div className="form-field">
+          {state.keySource !== 'environment' && <p><strong>{state.keySource === 'admin' ? 'Saved key active' : 'No key configured'}</strong></p>}
+          {state.canSaveKey && <div className="form-field">
             <label className="desk-model-picker">{state.keySource === 'admin' ? 'Replacement API key' : 'Gemini API key'}
               <input className="desk-key-field" type="password" autoComplete="off" spellCheck={false} value={key}
                 placeholder="Paste Gemini API key" {...validation.fieldProps('key', setKey)} />
             </label>
             <FieldError {...validation.fieldError('key')} />
-          </div> : <p>Configure <code>GEMINI_SETTINGS_SECRET</code> to save a key here.</p>}
+          </div>}
           <ModelPicker label="Default model" value={model} onChange={(value) => { if (value) setModel(value); }} disabled={busy !== null} />
           {error && <p role="alert" className="workspace-error">{error}</p>}
           <div className="workspace-actions">
@@ -107,7 +106,6 @@ export default function AdminSettingsPage() {
           onCancel={() => setConfirmRemove(false)} onConfirm={() => update('remove')} />}
         {!state && !error && <p role="status">Loading Gemini settings…</p>}
         {error && !state && <p role="alert" className="workspace-error">{error}{' '}<button type="button" className="staff-button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></p>}
-        <Link href="/developers#answer-pipeline">How Gemini answers work</Link>
       </section>
       <AccountSecurity />
     </div>
