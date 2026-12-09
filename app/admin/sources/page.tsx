@@ -15,7 +15,7 @@ import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
-import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
+import { WebsiteSourceHeading, WebsiteSourceMetadata, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { adminReadAborted, useAdminData } from '../admin-data';
 
 function formatRows(n: number) {
@@ -113,7 +113,7 @@ function SourcePreview({ src }: { src: SourceEntry }) {
   return (
     <section className={src.website ? 'source-detail website-source-preview' : 'source-detail'} aria-labelledby={`${tabId}-title`}>
       <header className="source-preview-heading">
-        {src.website ? <WebsiteSourceHeading id={`${tabId}-title`} title={src.filename} website={src.website} />
+        {src.website ? <WebsiteSourceHeading id={`${tabId}-title`} title={src.filename} url={src.website.url} />
           : <div className="source-preview-title">
             <h2 id={`${tabId}-title`}>{src.filename}</h2>
             {!loading && !error && (
@@ -430,9 +430,11 @@ export default function SourcesPage() {
                     >
                       <button type="button" className="source-list-filename source-file-select"
                         aria-pressed={selectedSource?.id === src.id} onClick={() => setViewSource(src)}>{src.filename}</button>
-                      <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Web page' : src.pageCount
-                        ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}` : formatRows(src.rowCount)}</div>
+                      {src.website ? <div className="source-list-meta"><WebsiteSourceMetadata fetchedAt={src.website.fetchedAt} /></div> : <>
+                        <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+                        <div className="source-list-meta"><span>Entries</span>{src.pageCount
+                          ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}` : formatRows(src.rowCount)}</div>
+                      </>}
                       <div className="source-list-actions">
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>

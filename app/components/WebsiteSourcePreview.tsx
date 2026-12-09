@@ -1,5 +1,4 @@
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
-import type { WebsiteSource } from '@/lib/website-source';
 import { formatDate } from '@/lib/format';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
@@ -20,15 +19,17 @@ export function WebsiteSourceTitle({ title, url }: { title: string; url: string 
   </span>;
 }
 
-export function WebsiteSourceHeading({ id, title, website }: { id: string; title: string; website: WebsiteSource }) {
+export function WebsiteSourceHeading({ id, title, url }: { id: string; title: string; url: string }) {
   return <div className="source-preview-title website-source-heading">
     <h2 id={id} aria-label={title.trim()}>
-      <WebsiteSourceTitle title={title} url={website.url} />
+      <WebsiteSourceTitle title={title} url={url} />
     </h2>
-    <p className="website-import-muted">
-      Last fetched <time dateTime={website.fetchedAt}>{formatDate(website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</time>
-    </p>
   </div>;
+}
+
+export function WebsiteSourceMetadata({ fetchedAt }: { fetchedAt: string }) {
+  const date = formatDate(fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' });
+  return <>Web page{date && <> · Last fetched <time dateTime={fetchedAt}>{date}</time></>}</>;
 }
 
 export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {

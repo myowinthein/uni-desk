@@ -14,7 +14,7 @@ import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
-import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
+import { WebsiteSourceHeading, WebsiteSourceMetadata, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { downloadSheetCsv } from '@/lib/csv-export';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
@@ -172,7 +172,7 @@ function SourcePreview({ source, scope, previews, onClose }: {
     <dialog ref={dialog} className={source.website ? 'workspace-dialog website-source-preview' : 'workspace-dialog'}
       onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading source-dialog-heading">
-        {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} website={source.website} />
+        {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} url={source.website.url} />
           : <h2 id={headingId} className="source-preview-title">{source.filename}</h2>}
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
@@ -456,7 +456,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {source.inherited && <span className="workspace-source-origin">Shared catalog</span>}
                 </div>
                 <p>
-                  {source.website ? 'Web page' : source.pageCount
+                  {source.website ? <WebsiteSourceMetadata fetchedAt={source.website.fetchedAt} /> : source.pageCount
                     ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
                     : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
