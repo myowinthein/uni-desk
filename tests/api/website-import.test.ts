@@ -28,7 +28,7 @@ vi.mock('@/lib/website-import-state', () => ({
   },
   withWebsiteImportLock: async (_scope: unknown, _token: string, run: () => unknown) => run(),
   reserveWebsiteImport: reservation,
-  websiteAllowance: async () => ({ site: 1000 }),
+  websiteAllowance: async (scope: { ownerId: string } | null) => ({ site: 1000, ...(scope ? { workspace: 13 } : {}) }),
 }));
 
 import { verifyAdminToken } from '@/lib/admin-auth';
@@ -94,6 +94,7 @@ describe('website sources', () => {
     expect(mapped.draft.links.map((link: { url: string }) => link.url)).toEqual([url, funding]);
     provider({ id: 'batch-123' });
     const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
+    expect(reservation.mock.calls).toEqual([[null, 1], [null, 2]]);
     expect((await (await GET(request())).json()).draft).toMatchObject({ id: draft.id, status: 'running' });
     provider({ status: 'completed', completed: 1, total: 2, data: [page(), page(funding, 404)] });
     const reviewed = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
@@ -108,7 +109,7 @@ describe('website sources', () => {
     expect(reservation).not.toHaveBeenCalled();
     provider({ id: 'crawl-123' });
     const { draft } = await (await POST(request({ action: 'start', mode: 'crawl', url, limit: 2 }))).json();
-    expect(reservation).toHaveBeenCalledWith(null, 2, 2, 0);
+    expect(reservation).toHaveBeenCalledWith(null, 2);
     const body = JSON.parse(String(fetchProvider.mock.calls[0][1]?.body));
     expect(body).toMatchObject({ limit: 2, includePaths: ['^/admissions/undergraduate(?:/|$)'], allowExternalLinks: false });
     provider({ status: 'completed', completed: 2, total: 2, data: [page(), page(outside)] });
@@ -136,8 +137,10 @@ describe('website sources', () => {
   it('applies the workspace cap before calling Firecrawl and keeps a draft private to its workspace', async () => {
     const session = (id: string) => ({ id, email: '', expiresAt: new Date(Date.now() + 60_000) });
     activeWorkspace.mockResolvedValue(session('workspace-a'));
+    const initial = await (await workspaceGet(request(undefined, workspaceUrl))).json();
+    expect(initial.allowance).toEqual({ site: 1000, workspace: 13 });
     expect((await workspacePost(request({ action: 'start', mode: 'crawl', url, limit: 6 }, workspaceUrl))).status).toBe(400);
-    reservation.mockRejectedValueOnce(new WorkspaceError('This workspace does not have enough page fetches left.', 429));
+    reservation.mockRejectedValueOnce(new WorkspaceError('This workspace doesn’t have enough website import credits left.', 429));
     expect((await workspacePost(request({ action: 'start', mode: 'scrape', url }, workspaceUrl))).status).toBe(429);
     expect(fetchProvider).not.toHaveBeenCalled();
     provider({ data: page() });

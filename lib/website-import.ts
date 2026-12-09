@@ -59,8 +59,8 @@ function readUrls(value: unknown, limit: number) {
   return [...new Set(value.map(value => requireWebsiteUrl(value).href))].map(value => new URL(value));
 }
 
-async function startFirecrawl(scope: ImportScope, path: string, body: object, credits: number, pages: number, maps = 0) {
-  const release = await reserveWebsiteImport(scope, credits, pages, maps);
+async function startFirecrawl(scope: ImportScope, path: string, body: object, credits: number) {
+  const release = await reserveWebsiteImport(scope, credits);
   try {
     return await requestFirecrawl(path, body);
   } catch (error) {
@@ -81,7 +81,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const source = (await sources(scope)).find(source => source.id === body.sourceId);
     if (!source?.website || 'inherited' in source && source.inherited) throw new WorkspaceError('Website source not found.', 404);
     const start = requireWebsiteUrl(source.website.url);
-    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href, maxAge: 0 }, 1, 1);
+    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href, maxAge: 0 }, 1);
     const page = readWebsitePage(result.data, [start]);
     if (!page || page.url !== start.href) throw new WorkspaceError('The saved URL did not return a readable page. Your existing source is still available.', 422);
     draft.pages = [{ ...page, changed: websiteDigest(page) !== source.website.digest }];
@@ -111,14 +111,14 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     }
     const job = await startFirecrawl(scope, '/v2/batch/scrape', {
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
-    }, starts.length, starts.length);
+    }, starts.length);
     return attachProvider(draft, job.id, 'batch/scrape', starts, starts.length);
   }
 
   const start = requireWebsiteUrl(body.url);
   if (mode === 'map') {
     const query = typeof body.topic === 'string' ? body.topic.trim().slice(0, 100) : '';
-    const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) }, 1, 0, 1);
+    const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) }, 1);
     if (!Array.isArray(result.links)) throw firecrawlInterrupted(true);
     const links = new Map<string, string>();
     for (const item of result.links.slice(0, 30)) {
@@ -130,7 +130,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     return draft;
   }
   if (mode === 'scrape') {
-    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href }, 1, 1);
+    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href }, 1);
     const page = readWebsitePage(result.data, [start]);
     if (!page) throw unreadableWebsitePage();
     draft.pages = [page];
@@ -144,7 +144,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
       url: start.href, limit: pages, includePaths: [websitePathPattern(start)], sitemap: 'skip', maxDiscoveryDepth: 2,
       allowExternalLinks: false, allowSubdomains: false, ignoreQueryParameters: true, maxConcurrency: 2,
       scrapeOptions: websiteScrapeOptions,
-    }, pages, pages);
+    }, pages);
     return attachProvider(draft, job.id, 'crawl', [start], pages);
   }
   throw new WorkspaceError('Choose a website import mode.', 400);

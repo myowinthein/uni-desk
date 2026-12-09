@@ -66,9 +66,10 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const draft = state?.draft;
   const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
   const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  const available = state?.allowance.site ?? 0;
-  const pageAllowance = Math.min(available, state?.allowance.pages ?? Infinity);
-  const requestLimit = Math.min(limit, pageAllowance);
+  const sharedCredits = state?.allowance.site ?? 0;
+  const workspaceCredits = state?.allowance.workspace;
+  const available = Math.min(sharedCredits, workspaceCredits ?? Infinity);
+  const requestLimit = Math.min(limit, available);
   const allowedHosts = state?.hosts ?? [];
   const startUrl = mode === 'batch' ? null : allowedWebsiteUrl(url, allowedHosts);
   const invalidUrl = mode === 'batch' ? listedUrls.findIndex(value => !allowedWebsiteUrl(value, allowedHosts)) : -1;
@@ -264,10 +265,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
 
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
-  const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : Math.min(limit, pageAllowance);
+  const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : requestLimit;
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
-  const mapMode = mode === 'map' && !refresh;
-  const hasAllowance = mapMode ? available > 0 && (state?.allowance.maps ?? 1) > 0 : pageAllowance > 0;
+  const hasAllowance = available > 0;
   const canStart = hasAllowance && (refresh || state?.slots !== 0);
   const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
@@ -281,8 +281,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
       </header>
       {state && <p className="website-import-muted">
-        {available} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
-        {state.allowance.pages !== undefined && ` · This workspace has ${state.allowance.pages} page fetches and ${state.allowance.maps} discovery runs left`}
+        {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
+        {workspaceCredits !== undefined && ` · ${workspaceCredits} of ${WEBSITE_LIMIT.workspaceCredits} workspace credits left`}
       </p>}
       {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
@@ -344,7 +344,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
           {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
           {!hasAllowance && ' There is no remaining allowance for this action.'}
-          {hasAllowance && !mapMode && estimate > pageAllowance && ' This request exceeds the remaining allowance.'}
+          {hasAllowance && estimate > available && ' This request exceeds the remaining allowance.'}
         </p>
         <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
           pendingLabel={refresh || mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
@@ -381,7 +381,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         </ul>
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
-            disabled={Boolean(busy || error?.retryAt) || !selected.length} onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
+            disabled={Boolean(busy || error?.retryAt) || !selected.length || selected.length > cap}
+            onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}

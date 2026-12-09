@@ -12,68 +12,57 @@ export type WebsiteDraft = WebsiteReview & {
 const prefix = 'firecrawl:{website}';
 const draftKey = (scope: ImportScope) => `${prefix}:draft:${scope?.ownerId ?? 'admin'}`;
 const lockKey = (scope: ImportScope) => `${prefix}:lock:${scope?.ownerId ?? 'admin'}`;
-const pageKey = (ownerId: string) => `${prefix}:pages:${ownerId}`;
-const mapKey = (ownerId: string) => `${prefix}:maps:${ownerId}`;
+const workspaceBudgetKeys = (ownerId: string) => [
+  `${prefix}:credits:${ownerId}`, `${prefix}:pages:${ownerId}`, `${prefix}:maps:${ownerId}`,
+];
 
 function budgetKeys(scope: ImportScope) {
   const month = new Date().toISOString().slice(0, 7);
   const site = `${prefix}:site:${month}`;
-  return scope ? [site, pageKey(scope.ownerId), mapKey(scope.ownerId)] : [site];
+  return scope ? [site, ...workspaceBudgetKeys(scope.ownerId)] : [site];
 }
 
 export async function websiteAllowance(scope: ImportScope): Promise<WebsiteAllowance> {
-  const [site, pages, maps] = await redis.mget<(number | null)[]>(...budgetKeys(scope));
-  const remaining = (limit: number, used?: number | null) => Math.max(0, limit - Number(used ?? 0));
+  const [site, workspace, legacyPages, legacyMaps] = await redis.mget<(number | null)[]>(...budgetKeys(scope));
+  const workspaceUsed = Number(workspace ?? 0) + Number(legacyPages ?? 0) + Number(legacyMaps ?? 0);
   return {
-    site: remaining(WEBSITE_LIMIT.site, site),
-    ...(scope ? {
-      pages: remaining(WEBSITE_LIMIT.workspacePages, pages),
-      maps: remaining(WEBSITE_LIMIT.workspaceMaps, maps),
-    } : {}),
+    site: Math.max(0, WEBSITE_LIMIT.site - Number(site ?? 0)),
+    ...(scope ? { workspace: Math.max(0, WEBSITE_LIMIT.workspaceCredits - workspaceUsed) } : {}),
   };
 }
 
-export async function reserveWebsiteImport(scope: ImportScope, credits: number, pages: number, maps: number) {
+export async function reserveWebsiteImport(scope: ImportScope, credits: number) {
   // Keep the reservation if Firecrawl's response is lost or a preview is discarded.
+  // The legacy counters expire with the workspace and count toward its credit allowance.
   const keys = budgetKeys(scope);
   const result = await redis.eval(
     `local cost = tonumber(ARGV[1])
-     local pages = tonumber(ARGV[2])
-     local maps = tonumber(ARGV[3])
-     local expiresAt = tonumber(ARGV[7])
-     local function over(key, amount, limit)
-       return tonumber(redis.call('GET', key) or '0') + amount > tonumber(limit)
+     local function used(key)
+       return tonumber(redis.call('GET', key) or '0')
      end
-     if over(KEYS[1], cost, ARGV[4]) then return 1 end
+     if used(KEYS[1]) + cost > tonumber(ARGV[2]) then return 1 end
      if KEYS[2] then
-       if over(KEYS[2], pages, ARGV[5]) then return 2 end
-       if over(KEYS[3], maps, ARGV[6]) then return 3 end
-       if pages > 0 then
-         redis.call('INCRBY', KEYS[2], pages)
-         redis.call('EXPIREAT', KEYS[2], expiresAt)
-       end
-       if maps > 0 then
-         redis.call('INCRBY', KEYS[3], maps)
-         redis.call('EXPIREAT', KEYS[3], expiresAt)
-       end
+       local usedByWorkspace = used(KEYS[2]) + used(KEYS[3]) + used(KEYS[4])
+       if usedByWorkspace + cost > tonumber(ARGV[3]) then return 2 end
+       redis.call('INCRBY', KEYS[2], cost)
+       redis.call('EXPIREAT', KEYS[2], tonumber(ARGV[4]))
      end
      redis.call('INCRBY', KEYS[1], cost)
      redis.call('EXPIRE', KEYS[1], 2764800)
      return 0`, keys,
-    [credits, pages, maps, WEBSITE_LIMIT.site, WEBSITE_LIMIT.workspacePages, WEBSITE_LIMIT.workspaceMaps, scope ? Math.ceil(scope.expiresAt.getTime() / 1000) : 0],
+    [credits, WEBSITE_LIMIT.site, WEBSITE_LIMIT.workspaceCredits, scope ? Math.ceil(scope.expiresAt.getTime() / 1000) : 0],
   );
   if (result === 1) throw new WorkspaceError('Uni Desk has reached its shared monthly website import limit.', 429);
-  if (result === 2) throw new WorkspaceError('This workspace does not have enough page fetches left.', 429);
-  if (result === 3) throw new WorkspaceError('This workspace has used its three website discovery runs.', 429);
+  if (result === 2) throw new WorkspaceError('This workspace doesn’t have enough website import credits left.', 429);
   if (result !== 0) throw new WorkspaceError('Could not check the website import allowance.', 503);
 
   return () => redis.eval(
-    `for i, key in ipairs(KEYS) do
+    `for _, key in ipairs(KEYS) do
        local used = tonumber(redis.call('GET', key) or '0')
-       local refund = math.min(used, tonumber(ARGV[i]))
+       local refund = math.min(used, tonumber(ARGV[1]))
        if refund > 0 then redis.call('DECRBY', key, refund) end
      end
-     return 0`, keys, [credits, pages, maps],
+     return 0`, keys.slice(0, 2), [credits],
   );
 }
 
@@ -102,5 +91,6 @@ export async function withWebsiteImportLock<T>(scope: ImportScope, token: string
 }
 
 export function clearWorkspaceWebsiteImport(ownerId: string) {
-  return redis.del(draftKey({ ownerId, expiresAt: new Date(0) }), pageKey(ownerId), mapKey(ownerId), lockKey({ ownerId, expiresAt: new Date(0) }));
+  const scope = { ownerId, expiresAt: new Date(0) };
+  return redis.del(draftKey(scope), ...workspaceBudgetKeys(ownerId), lockKey(scope));
 }
