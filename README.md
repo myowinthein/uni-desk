@@ -110,7 +110,7 @@ Project boundaries and implementation contracts are documented in [AGENTS.md](AG
 - Use fictional student details and public or sample sources.
 - Messages are limited to 4,000 UTF-16 code units. Some characters, including many emoji, count as two units.
 - Live updates require a working Redis TCP subscription as well as the REST connection.
-- The Super Admin dashboard can clear the shared source catalog. Existing workspaces keep their copies.
+- Super Admin can remove individual entries under **Sources**. Existing workspaces keep their copies.
 
 ## Contributing
 

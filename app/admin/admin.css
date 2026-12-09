@@ -357,24 +357,6 @@
   overflow-wrap: anywhere;
 }
 
-.staff-danger.staff-button {
-  border-color: var(--danger-br);
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.staff-danger.staff-button:not(:disabled):hover {
-  background: var(--bg);
-  color: var(--danger);
-}
-
-.staff-danger.staff-button:disabled {
-  border-color: var(--border-md);
-  background: var(--bg-surface);
-  color: var(--text-4);
-}
-
-
 @media (max-width: 26rem) {
   .staff-nav .staff-brand > span:last-child { display: none; }
 }

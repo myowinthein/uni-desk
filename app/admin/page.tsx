@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DeskMetrics } from '@/app/components/DeskMetrics';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
-import { PlatformDataControls } from './platform-data-controls';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { ActiveWorkspace } from './workspace-switcher';
@@ -110,7 +109,6 @@ export default function AdminDashboardPage() {
         ) : workspaces && <p className="staff-inbox-state">No active workspaces.</p>}
         {data?.workspaces === null && <p className="staff-inbox-state">Workspace activity is unavailable.</p>}
       </section>
-      <PlatformDataControls onUpdate={() => admin.invalidate('sources', true)} />
     </WorkspacePage>
   );
 }

@@ -1034,7 +1034,6 @@
 .workspace-shell .desk-settings-grid { align-items: stretch; }
 .workspace-shell .desk-settings-grid > .workspace-card { align-content: start; }
 .workspace-form > p:empty { display: none; }
-.platform-data-controls summary { cursor: pointer; font-weight: 600; }
 
 .workspace-session { font-size: .8125rem; }
 .workspace-countdown .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
