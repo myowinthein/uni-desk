@@ -78,9 +78,12 @@ function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
           <dd><span>{countWithUnit(value, unit)} ({percentFormat.format(total ? value / total : 0)})</span>{details && ` · ${details}`}</dd>
         </div>)}
       </dl>
-      <figure className="workspace-dashboard-file-figure">
-        <div className="workspace-dashboard-file-pie" style={{ backgroundImage }} data-empty={total === 0 || undefined} aria-hidden="true" />
-        <figcaption>{countWithUnit(total, 'source')}</figcaption>
+      <figure className="workspace-dashboard-donut workspace-dashboard-source-donut"
+        style={{ backgroundImage }} data-empty={total === 0 || undefined}>
+        <figcaption className="workspace-dashboard-donut-total">
+          <strong>{count(total)}</strong>
+          <span>{total === 1 ? 'Source' : 'Sources'}</span>
+        </figcaption>
       </figure>
     </div>
     <div className="workspace-dashboard-source-summary">
