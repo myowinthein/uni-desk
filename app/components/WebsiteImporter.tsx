@@ -523,8 +523,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       </div>}
 
       {reviewing && !startingSelectedPages && <div className="website-import-step-heading">
-        <h3>{showDiscovery ? 'Choose pages to fetch'
-          : draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>
+        {(showDiscovery || !hasDiscoveredPages) && <h3>{showDiscovery ? 'Choose pages to fetch'
+          : draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>}
         {hasDiscoveredPages && <button type="button" className="website-import-step-button" disabled={Boolean(busy)}
           onClick={() => setDiscoveryDraftId(showDiscovery ? null : draft.id)}>
           {showDiscovery ? <>Review fetched pages <span aria-hidden="true">→</span></>
