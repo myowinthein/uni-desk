@@ -1788,12 +1788,11 @@ dialog::backdrop {
 .website-import-muted { color: var(--text-3); }
 .website-import-fetching {
   display: grid;
-  grid-template-rows: 1fr auto 1fr;
+  align-items: center;
   min-block-size: 10rem;
   text-align: center;
 }
-.website-import-fetching .route-loading { grid-row: 2; min-height: 0; }
-.website-import-dialog .website-import-running-note { grid-row: 3; margin-block: 1.5rem 0; }
+.website-import-fetching .route-loading { min-height: 0; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
 .website-import-discovery-instruction { overflow-wrap: anywhere; }
 .website-import-step-heading {
