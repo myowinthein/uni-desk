@@ -483,7 +483,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         </ul>}
       </section>
       {!readOnly && remove && <ConfirmationDialog title={`Remove ${remove.filename}?`}
-        description="This deletes the workspace copy and removes it from AI answers."
+        description="This permanently deletes the workspace copy. Future AI answers will stop using this source."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={pending === 'remove'}
         confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id && !source.inherited)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemove(null)} onConfirm={() => removeSource(remove)} />}
