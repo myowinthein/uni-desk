@@ -39,8 +39,11 @@ export async function PUT(request: NextRequest) {
     const sessionAdmin = await accountForRequest(request);
     const body = await workspaceBody(request, 16_384);
     const action = body?.action;
-    if (action !== 'username' && action !== 'password' && action !== 'sessions') throw new AccountError('Choose an account action.', 400);
-    if (typeof body?.currentPassword !== 'string' || !body.currentPassword) {
+    if (!body || (action !== 'username' && action !== 'password' && action !== 'sessions')) {
+      throw new AccountError('Choose an account action.', 400);
+    }
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    if (action !== 'sessions' && !currentPassword) {
       throw new AccountError('Enter your current password.', 400, 'currentPassword');
     }
     const username = typeof body.username === 'string' ? body.username.trim() : '';
@@ -53,7 +56,7 @@ export async function PUT(request: NextRequest) {
         throw new AccountError(`Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`, 400, 'newPassword');
       }
       if (body.newPassword !== body.confirmPassword) throw new AccountError('The new passwords do not match.', 400, 'confirmPassword');
-      if (body.newPassword === body.currentPassword) throw new AccountError('Choose a different password.', 400, 'newPassword');
+      if (body.newPassword === currentPassword) throw new AccountError('Choose a different password.', 400, 'newPassword');
     }
 
     return await workspaceTransaction(async client => {
@@ -64,13 +67,13 @@ export async function PUT(request: NextRequest) {
       if (!current || current.sessionVersion !== sessionAdmin.sessionVersion) {
         throw new AccountError('Your account changed. Sign in again to continue.', 401);
       }
-      if (!await verifyAdminPasswordHash(current.password_hash, body.currentPassword as string)) {
+      if (action !== 'sessions' && !await verifyAdminPasswordHash(current.password_hash, currentPassword)) {
         throw new AccountError('Your current password is incorrect.', 403, 'currentPassword');
       }
       if (action === 'username' && username === current.username) throw new AccountError('Enter a different username.', 400, 'username');
-      const passwordHash = action === 'password'
-        ? await hashAdminPassword(body.newPassword as string)
-        : /^[a-f0-9]{64}$/.test(current.password_hash) ? await hashAdminPassword(body.currentPassword as string) : current.password_hash;
+      let passwordHash = current.password_hash;
+      if (action === 'password') passwordHash = await hashAdminPassword(body.newPassword as string);
+      if (action === 'username' && /^[a-f0-9]{64}$/.test(passwordHash)) passwordHash = await hashAdminPassword(currentPassword);
       const { rows: [updated] } = await client.query<SuperAdmin>(
         `UPDATE super_admins SET username = $1, password_hash = $2, session_version = session_version + 1, updated_at = now()
          WHERE id = $3 RETURNING id, username, session_version AS "sessionVersion"`,

@@ -67,10 +67,15 @@ describe('admin account maintenance', () => {
   });
 
   it('rejects a cross-origin change before accessing the account', async () => {
-    const req = request({ action: 'sessions', currentPassword });
+    const req = request({ action: 'sessions' });
     req.headers.set('origin', 'https://attacker.invalid');
     expect((await PUT(req)).status).toBe(403);
     expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it('requires an active admin session to sign out other sessions', async () => {
+    expect((await PUT(request({ action: 'sessions' }, 'missing'))).status).toBe(401);
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
@@ -81,7 +86,7 @@ describe('admin account maintenance', () => {
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it.each(['username', 'password', 'sessions'])('requires the current password for %s changes', async action => {
+  it.each(['username', 'password'])('requires the current password for %s changes', async action => {
     const original = { ...account };
     const response = await PUT(request({ action, currentPassword: 'wrong-password', username: 'new-admin', newPassword: nextPassword, confirmPassword: nextPassword }));
     expect(response.status).toBe(403);
@@ -121,10 +126,10 @@ describe('admin account maintenance', () => {
   });
 
   it('signs out other sessions and keeps the requester signed in with unchanged credentials', async () => {
-    const response = await PUT(request({ action: 'sessions', currentPassword }));
+    const response = await PUT(request({ action: 'sessions' }));
     expect(response.status).toBe(200);
     expect(account.username).toBe('admin');
-    expect(await verify(account.password_hash, currentPassword)).toBe(true);
+    expect(account.password_hash).toBe(legacyHash);
     expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
     expect(await verifyAdminToken(request(undefined, 'current'))).toBe(false);
     expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
@@ -157,7 +162,7 @@ describe('admin account maintenance', () => {
     const transaction = mocks.transaction.getMockImplementation()!;
     mocks.transaction.mockImplementation(async (sql: string, values?: unknown[]) => sql.startsWith('SELECT')
       ? { rows: [{ ...account, sessionVersion: 6 }] } : transaction(sql, values));
-    const response = await PUT(request({ action: 'sessions', currentPassword }));
+    const response = await PUT(request({ action: 'sessions' }));
     expect(response.status).toBe(401);
     expect(mocks.set).not.toHaveBeenCalled();
     expect(account.sessionVersion).toBe(5);

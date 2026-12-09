@@ -63,13 +63,16 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
     if (!editor || busy || unchanged) return;
     const action = editor;
     setError(undefined);
-    if (!validation.validateForm(event.currentTarget)) return;
+    if (action !== 'sessions' && !validation.validateForm(event.currentTarget)) return;
     setBusy(true);
     try {
       const response = await fetch('/api/admin/account', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, currentPassword, ...(action === 'username' ? { username: draftUsername } : {}),
-          ...(action === 'password' ? { newPassword, confirmPassword } : {}) }),
+        body: JSON.stringify({
+          action,
+          ...(action === 'username' ? { currentPassword, username: draftUsername } : {}),
+          ...(action === 'password' ? { currentPassword, newPassword, confirmPassword } : {}),
+        }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
@@ -156,9 +159,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
       {editor === action && action === 'sessions' && <ConfirmationDialog title="Sign out other sessions?"
         description="Other browsers and devices will need to sign in again."
         confirmLabel={button} pendingLabel={pending} pending={busy} error={errorMessage}
-        onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save}>
-        {passwordField}
-      </ConfirmationDialog>}
+        onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save} />}
     </section>;
   }
 
