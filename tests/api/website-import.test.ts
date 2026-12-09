@@ -111,9 +111,10 @@ describe('website sources', () => {
   });
 
   it('discovers pages on the starting site and opens a resumable batch that keeps valid results when a URL fails', async () => {
-    provider({ links: [{ url }, { url: funding }, { url: 'https://www.ed.gov/' }] });
+    const longTitle = 'Undergraduate fees and funding: information for prospective students on tuition, scholarships, living costs, financial support and preparing a budget for your studies';
+    provider({ links: [{ url }, { url: funding, title: longTitle }, { url: 'https://www.ed.gov/' }] });
     const mapped = await (await POST(request({ action: 'start', mode: 'map', url, institution: 'University of Oxford' }))).json();
-    expect(mapped.draft.links.map((link: { url: string }) => link.url)).toEqual([url, funding]);
+    expect(mapped.draft.links).toEqual([{ url, title: new URL(url).pathname }, { url: funding, title: longTitle }]);
     provider({ id: 'batch-123' });
     const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
     expect(reservation.mock.calls).toEqual([[null, 1], [null, 2]]);

@@ -123,7 +123,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const links = new Map<string, string>();
     for (const item of result.links.slice(0, 30)) {
       const url = websiteImportUrl(item?.url);
-      if (url && withinWebsiteScope(url, start)) links.set(url.href, typeof item.title === 'string' ? item.title.slice(0, 140) : url.pathname);
+      if (url && withinWebsiteScope(url, start)) links.set(url.href, typeof item.title === 'string' ? item.title : url.pathname);
     }
     draft.links = [...links].map(([url, title]) => ({ url, title }));
     draft.status = 'choose';
