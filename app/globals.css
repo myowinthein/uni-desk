@@ -1776,10 +1776,7 @@ dialog::backdrop {
 .website-import-results .md-body { max-height: 19rem; overflow: auto; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
 .website-import-discovery-instruction { overflow-wrap: anywhere; }
-.website-import-selection-cost {
-  align-self: center;
-  font-size: 0.875rem;
-}
+.website-import-selection-cost { font-size: 0.875rem; }
 .website-import-checklist {
   margin-block: 0.75rem 1rem;
   padding: 0;

@@ -425,13 +425,13 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       {showDraft && draft.status === 'choose' && <>
         <WebsiteDiscoveryResults links={draft.links} cap={cap}
           selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
+        {validSelection && <p id={selectionCostId} className="website-import-selection-cost website-import-muted">
+          Uses up to {selected.length} {selected.length === 1 ? 'credit' : 'credits'}
+        </p>}
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
             disabled={Boolean(busy || error?.retryAt) || !validSelection} aria-describedby={validSelection ? selectionCostId : undefined}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
-          {validSelection && <span id={selectionCostId} className="website-import-selection-cost website-import-muted">
-            Up to {selected.length} {selected.length === 1 ? 'credit' : 'credits'}
-          </span>}
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}
