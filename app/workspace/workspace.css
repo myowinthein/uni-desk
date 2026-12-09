@@ -708,6 +708,11 @@
   font-size: .875rem;
 }
 .desk-workspace-status > p { margin: 0; }
+.desk-workspace-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
 .workspace-lifetime-compact {
   justify-content: flex-start;
   gap: .4rem .65rem;

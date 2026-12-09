@@ -1,8 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { DeskShell } from '@/app/components/DeskShell';
@@ -23,13 +22,16 @@ import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
 
 export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: string; workspaceId?: string }) {
+  const router = useRouter();
   const params = useSearchParams();
   const { chat: requested, chatParam, section } = staffWorkspaceLocation(params);
   const rememberedChat = useRef(requested);
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
-  const [assisting, setAssisting] = useState(false);
+  const [supportAction, setSupportAction] = useState<'assist' | 'exit'>();
   const [assistError, setAssistError] = useState('');
+  const supportLock = useRef(false);
   const readOnly = Boolean(workspaceId && !assist);
+  const editsDisabled = readOnly || supportAction !== undefined;
   const scope = { workspaceKey, workspaceId, assistToken: assist?.token };
   const staff = useStaffWorkspace(scope, section, requested ?? rememberedChat.current);
   const { header, panels, row, thread } = staff;
@@ -80,20 +82,36 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
     return () => clearTimeout(timeout);
   }, [assist]);
 
-  async function toggleAssist() {
-    if (!workspaceId || assisting) return;
-    setAssisting(true);
+  async function changeSupportAccess(action: 'assist' | 'exit') {
+    if (!workspaceId || supportLock.current) return;
+    supportLock.current = true;
+    setSupportAction(action);
     setAssistError('');
+    const enable = action === 'assist' && !assist;
     try {
       const response = await fetch(`/api/admin/workspace-assist?workspace=${encodeURIComponent(workspaceId)}`, {
-        method: assist ? 'DELETE' : 'POST',
+        method: enable ? 'POST' : 'DELETE',
       });
+      if (response.status === 401) {
+        router.replace('/admin/login');
+        return;
+      }
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      setAssist(result.token ? result : undefined);
+      if (!response.ok) throw new Error(result.error || 'Could not change support access.');
+      setAssist(enable ? result : undefined);
+      if (action === 'exit') router.replace('/admin');
     } catch (failure) {
       setAssistError(failure instanceof Error ? failure.message : 'Could not change support access.');
-    } finally { setAssisting(false); }
+    } finally {
+      supportLock.current = false;
+      setSupportAction(undefined);
+    }
+  }
+
+  function exitFromBrand(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    void changeSupportAccess('exit');
   }
 
   async function retryThread() {
@@ -109,31 +127,33 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
     deadline.current = { expiresAt, serverNow, local: serverNow
       ? Date.now() + Math.max(0, Date.parse(expiresAt) - Date.parse(serverNow)) : Date.parse(expiresAt) };
   }
-  useEffect(() => {
-    if (!workspaceId || !header) return;
-    const timer = setTimeout(() => void staff.loadHeader(true),
-      Math.max(100, (deadline.current?.local ?? Date.now()) - Date.now() + 100));
-    return () => clearTimeout(timer);
-  }, [workspaceId, header, staff.loadHeader]);
-
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
       loading={!inbox && !staff.error} staff onSwitchSession={switchConversation} />}
     navigation={<>
       {workspaceId && <div className="desk-workspace-status">
-        <p role="status">{readOnly ? 'Read-only view' : 'Assisting as staff'}</p>
-        <PendingButton className="staff-button" disabled={!header} pending={assisting}
-          pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
-          {readOnly ? 'Assist as staff' : 'Stop assisting'}
-        </PendingButton>
-        <span className={reconnecting ? 'workspace-muted' : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
+        <p role="status">{readOnly ? 'You’re viewing as super admin with read-only access.'
+          : 'You’re assisting as super admin with staff access.'}</p>
+        <div className="desk-workspace-status-actions">
+          <PendingButton className="staff-button" disabled={!header || supportAction === 'exit'} pending={supportAction === 'assist'}
+            pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={() => void changeSupportAccess('assist')}>
+            {readOnly ? 'Assist as staff' : 'Stop assisting'}
+          </PendingButton>
+          <PendingButton className="staff-button" disabled={supportAction === 'assist'} pending={supportAction === 'exit'}
+            pendingLabel="Returning…" onClick={() => void changeSupportAccess('exit')}>Back to Platform</PendingButton>
+        </div>
+        <span className={reconnecting ? undefined : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
       </div>}
       <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
         workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} onNavigate={navigate}
-        sessionControl={workspaceKey && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
+        onHomeClick={workspaceId ? exitFromBrand : undefined}
+        sessionControl={(workspaceKey || workspaceId) && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
+          workspaceId={workspaceId} assistToken={assist?.token} readOnly={editsDisabled}
           clientDeadline={deadline.current?.local} onUpdate={staff.patchLifetime} onExpire={staff.verifyLifetime}
-          onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}
-        actions={workspaceId ? <WorkspaceSwitcher compact selected={workspaceId} /> : undefined} />
+          onEnded={() => {
+            staff.end(false);
+            if (workspaceId) void changeSupportAccess('exit');
+          }} onUnconfirmed={() => void staff.loadHeader(true)} />} />
     </>}>
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
     {staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
@@ -146,7 +166,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
       </div>}
       {!selected ? <p className="workspace-inbox-empty">Student messages and staff requests will appear here.</p>
         : thread ? <WorkspaceChat key={selected} thread={thread} staff starterQuestions={[]} workspaceId={workspaceId}
-          requestWorkspaceKey={workspaceKey} assistToken={assist?.token} readOnly={readOnly} staffHref=""
+          requestWorkspaceKey={workspaceKey} assistToken={assist?.token} readOnly={editsDisabled} staffHref=""
           studentName={inbox.studentNames[thread.conversation.studentId]}
           state={{ ...(chatStates[selected] ?? emptyChatState), draft: drafts.current[selected] ?? '' }}
           lock={locks.current} scrollPositions={positions.current} onDraft={(id, value) => { drafts.current[id] = value; }}
@@ -163,15 +183,15 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
       lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
     {section === 'students' && panels.students && <WorkspaceLeads students={panels.students.students}
-      studentLimit={panels.students.studentLimit} scope={scope} readOnly={readOnly}
+      studentLimit={panels.students.studentLimit} scope={scope} readOnly={editsDisabled}
       onChange={staff.applyChange} onReload={async () => { await staff.loadPanel('students', true); }} />}
-    {section === 'sources' && panels.sources && <WorkspaceSources {...panels.sources} {...scope} readOnly={readOnly}
+    {section === 'sources' && panels.sources && <WorkspaceSources {...panels.sources} {...scope} readOnly={editsDisabled}
       previews={previews.current} onChange={staff.applyChange} onUpdate={() => staff.loadPanel('sources', true)} />}
     {section === 'settings' && panels.settings && <WorkspacePage title="Settings">
       <div className="desk-settings-grid">
         <WorkspaceSettings key={panels.settings.model.preferred ?? ''} saved={panels.settings.model} scope={scope}
-          readOnly={readOnly} onSave={state => staff.applyChange({ kind: 'model', state })} />
-        {workspaceKey && header && <WorkspaceProfile key={header.displayName} displayName={header.displayName} workspaceKey={workspaceKey}
+          readOnly={editsDisabled} onSave={state => staff.applyChange({ kind: 'model', state })} />
+        {header && <WorkspaceProfile key={header.displayName} displayName={header.displayName} scope={scope} readOnly={editsDisabled}
           onSave={displayName => staff.applyChange({ kind: 'organization', displayName })} />}
       </div>
     </WorkspacePage>}

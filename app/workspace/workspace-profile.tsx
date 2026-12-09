@@ -6,10 +6,10 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { profileNameError } from '@/lib/profile-fields';
-import { workspaceApi } from './client-api';
+import { workspaceApi, type WorkspaceRequestScope } from './client-api';
 
-export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
-  displayName: string | null; workspaceKey: string; onSave: (displayName: string) => void;
+export function WorkspaceProfile({ displayName, scope, readOnly, onSave }: {
+  displayName: string | null; scope: WorkspaceRequestScope; readOnly: boolean; onSave: (displayName: string) => void;
 }) {
   const showToast = useToast();
   const [name, setName] = useState(displayName ?? '');
@@ -21,10 +21,10 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    if (saving || unchanged || !validation.validateForm(event.currentTarget)) return;
+    if (readOnly || saving || unchanged || !validation.validateForm(event.currentTarget)) return;
     setSaving(true);
     try {
-      const data = await workspaceApi<{ displayName: string }>('/profile', { workspaceKey, method: 'PUT', body: { displayName: name, response: 'staff' } });
+      const data = await workspaceApi<{ displayName: string }>('/profile', { ...scope, method: 'PUT', body: { displayName: name, response: 'staff' } });
       onSave(data.displayName);
       showToast('Organization profile saved.');
     } catch (error) {
@@ -43,12 +43,12 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
       <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
         <div className="form-field">
           <label>Organization name
-            <input required autoComplete="organization" value={name} placeholder="e.g. Brackenford Admissions"
+            <input required autoComplete="organization" value={name} disabled={readOnly} placeholder="e.g. Brackenford Admissions"
               {...validation.fieldProps('name', setName)} />
           </label>
           <FieldError {...validation.fieldError('name')} />
         </div>
-        <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
+        <PendingButton type="submit" className="desk-primary" disabled={readOnly || unchanged} pending={saving} pendingLabel="Saving…">
           Save changes
         </PendingButton>
         {error && <p className="workspace-error" role="alert">{error}</p>}

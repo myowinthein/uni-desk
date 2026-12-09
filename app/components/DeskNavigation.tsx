@@ -5,9 +5,10 @@ import { DeskNavDisclosure } from './DeskNavDisclosure';
 
 export type DeskLink = { href: string; label: string; current?: boolean; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void };
 
-export function DeskNavigation({ staff = false, home, links, viewSwitch, label, actions, session, workspaceSections, sessionControl, brandInSidebar = false }: {
+export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSwitch, label, actions, session, workspaceSections, sessionControl, brandInSidebar = false }: {
   staff?: boolean;
   home: string;
+  onHomeClick?: DeskLink['onClick'];
   links: DeskLink[];
   viewSwitch?: Omit<DeskLink, 'current'> & { accessibleLabel: string };
   label?: string;
@@ -31,7 +32,7 @@ export function DeskNavigation({ staff = false, home, links, viewSwitch, label, 
   return (
     <nav className={`${staff ? 'staff-nav' : 'app-nav'} desk-nav${workspaceSections ? ' desk-workspace-nav' : ''}`}
       aria-label={label ?? (staff ? 'Staff navigation' : 'Student navigation')}>
-      {!brandInSidebar && <Link href={home} className={staff ? 'staff-brand' : 'nav-link desk-nav-home'}>
+      {!brandInSidebar && <Link href={home} onClick={onHomeClick} className={staff ? 'staff-brand' : 'nav-link desk-nav-home'}>
         <span className="desk-mark" aria-hidden="true" />
         <span>Uni Desk{staff && <small> Staff</small>}</span>
       </Link>}

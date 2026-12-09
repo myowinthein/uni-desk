@@ -283,7 +283,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
-  const canAddSource = !pending && uploadCount < WORKSPACE_MAX_SOURCES;
+  const canAddSource = !readOnly && !pending && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
@@ -294,6 +294,13 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 
   const scope = { workspaceKey, workspaceId, assistToken };
   const previewSource = sources.find(source => source.id === preview?.id);
+
+  useEffect(() => {
+    if (readOnly) {
+      setRemove(null);
+      setWebsiteImport(undefined);
+    }
+  }, [readOnly]);
 
   useEffect(() => {
     const keys = new Set(sources.map(previewKey));
@@ -388,49 +395,47 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   return (
     <WorkspacePage title="Sources">
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      {!readOnly && <>
-        <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
-          <header>
-            <div className="workspace-source-title">
-              <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
-              <SourceInfo label="Upload requirements" showOnHover>
-                <ul className="workspace-upload-requirements">
-                  <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
-                  {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
-                  <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
-                  <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
-                  <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}
-                    Gemini may receive relevant excerpts.</li>
-                </ul>
-              </SourceInfo>
+      <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
+        <header>
+          <div className="workspace-source-title">
+            <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
+            <SourceInfo label="Upload requirements" showOnHover>
+              <ul className="workspace-upload-requirements">
+                <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
+                {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
+                <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
+                <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
+                <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}
+                  Gemini may receive relevant excerpts.</li>
+              </ul>
+            </SourceInfo>
+          </div>
+          <p>Add sample files the AI can use to answer student questions.</p>
+        </header>
+        <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
+          <div className="form-field">
+            <label className="desk-model-picker">Institution for the entire file (optional)
+              <input value={institution} disabled={readOnly || Boolean(pending)} placeholder={fieldExamples.institution}
+                {...validation.fieldProps('institution', setInstitution)} />
+            </label>
+            <FieldError {...validation.fieldError('institution')} />
+          </div>
+          <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} disabled={readOnly} hidden onChange={upload} />
+          <div className="form-field">
+            <div className="workspace-actions">
+              <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canAddSource}
+                aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
+                pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
+                pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
+                Upload file
+              </PendingButton>
+              {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={!canAddSource}
+                onClick={() => setWebsiteImport('new')}>Import website</button>}
             </div>
-            <p>Add sample files the AI can use to answer student questions.</p>
-          </header>
-          <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
-            <div className="form-field">
-              <label className="desk-model-picker">Institution for the entire file (optional)
-                <input value={institution} disabled={Boolean(pending)} placeholder={fieldExamples.institution}
-                  {...validation.fieldProps('institution', setInstitution)} />
-              </label>
-              <FieldError {...validation.fieldError('institution')} />
-            </div>
-            <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
-            <div className="form-field">
-              <div className="workspace-actions">
-                <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canAddSource}
-                  aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
-                  pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
-                  pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
-                  Upload file
-                </PendingButton>
-                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={!canAddSource}
-                  onClick={() => setWebsiteImport('new')}>Import website</button>}
-              </div>
-              {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
-            </div>
-          </form>
-        </section>
-      </>}
+            {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
+          </div>
+        </form>
+      </section>
       <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
         <header>
           <div className="workspace-heading-row">
@@ -466,10 +471,10 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
               <div className="workspace-actions workspace-source-actions">
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
-                {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
-                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
-                {!readOnly && !source.inherited && (
-                  <button type="button" className="workspace-button" disabled={Boolean(pending)}
+                {websiteImportsEnabled && source.website && !source.inherited && <button type="button" className="workspace-button"
+                  disabled={readOnly || Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
+                {!source.inherited && (
+                  <button type="button" className="workspace-button" disabled={readOnly || Boolean(pending)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
                     onClick={() => { setRemoveError(''); setRemove(source); }}>Remove</button>
                 )}

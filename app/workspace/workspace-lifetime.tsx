@@ -13,9 +13,10 @@ import { clearStudentSnapshot } from './student-snapshot';
 
 const minuteMs = 60_000;
 
-export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWorkspaceKey, clientDeadline, onExpire, onEnded, onUnconfirmed }: {
+export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWorkspaceKey, workspaceId, assistToken, readOnly = false,
+  clientDeadline, onExpire, onEnded, onUnconfirmed }: {
   lifetime: WorkspaceData['lifetime']; onUpdate: (lifetime: WorkspaceData['lifetime']) => void;
-  workspaceKey?: string;
+  workspaceKey?: string; workspaceId?: string; assistToken?: string; readOnly?: boolean;
   studentWorkspaceKey?: string; clientDeadline?: number; onExpire?: () => void; onEnded?: () => void; onUnconfirmed?: () => void;
 }) {
   const router = useRouter();
@@ -35,6 +36,9 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   const lessThanMinute = timeLeftMs !== null && timeLeftMs < minuteMs;
   const countdownTone = minutes === null || minutes > 10 ? undefined : minutes <= 2 ? 'danger' : 'warning';
   const canExtend = Date.parse(lifetime.expiresAt) < Date.parse(lifetime.maxExpiresAt);
+  const scope = { workspaceKey, studentWorkspaceKey, workspaceId, assistToken };
+
+  useEffect(() => { if (readOnly) setConfirmEnd(false); }, [readOnly]);
 
   useEffect(() => {
     const tick = () => {
@@ -57,7 +61,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   }, [expires, router, onExpire]);
 
   async function extend(close: () => void) {
-    if (lock.current) return;
+    if (readOnly || lock.current) return;
     lock.current = true;
     setBusy('extend');
     dismissExtensionError.current?.();
@@ -65,7 +69,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     setError('');
     close();
     try {
-      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { method: 'PATCH', workspaceKey, studentWorkspaceKey });
+      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { ...scope, method: 'PATCH' });
       onUpdate(next);
       if (workspaceKey) announceWorkspaceLifecycle({ kind: 'extended', workspaceKey, lifetime: next });
       showToast('Workspace extended.');
@@ -87,13 +91,17 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   }
 
   async function endWorkspace() {
-    if (lock.current) return;
+    if (readOnly || lock.current) return;
     lock.current = true;
     setBusy('end');
     setEndError('');
     try {
-      await workspaceApi('/temporary', { method: 'DELETE', workspaceKey, studentWorkspaceKey });
+      await workspaceApi('/temporary', { ...scope, method: 'DELETE' });
       onEnded?.();
+      if (workspaceId) {
+        showToast('Workspace ended.');
+        return;
+      }
       if (workspaceKey) {
         clearStudentSnapshot(workspaceKey);
         announceWorkspaceLifecycle({ kind: 'ended', workspaceKey });
@@ -136,7 +144,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
           </span>
         </>}>
         {close => <>
-          {canExtend && <button type="button" className="desk-nav-menu-action" disabled={busy !== null}
+          {canExtend && <button type="button" className="desk-nav-menu-action" disabled={readOnly || busy !== null}
             onClick={() => void extend(close)}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -145,7 +153,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
             Extend 1 hr
           </button>}
           <button type="button" className="desk-nav-menu-action desk-nav-menu-danger" aria-haspopup="dialog"
-            disabled={busy !== null} onClick={() => {
+            disabled={readOnly || busy !== null} onClick={() => {
               close();
               openEndDialog();
             }}>
@@ -161,16 +169,16 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
       <span className="sr-only" role="status">
         {countdownTone && (canExtend ? 'Your workspace expires soon. Extend it to keep testing.' : 'Your workspace expires soon.')}
       </span>
-      {confirmEnd && <ConfirmationDialog title="End this workspace?"
+      {confirmEnd && !readOnly && <ConfirmationDialog title="End this workspace?"
         description="This permanently deletes all workspace sources, chats, and profiles."
         confirmLabel={startAnother ? 'End and start a new workspace' : 'End workspace'} pendingLabel="Ending workspace…"
         pending={busy === 'end'} confirmDisabled={busy === 'extend'} error={endError} fallbackFocus={countdown}
         onCancel={() => setConfirmEnd(false)} onConfirm={endWorkspace}>
-        <label className="workspace-end-option">
+        {!workspaceId && <label className="workspace-end-option">
           <input type="checkbox" checked={startAnother} disabled={busy !== null}
             onChange={(event) => setStartAnother(event.target.checked)} />
           Start a new workspace afterward
-        </label>
+        </label>}
       </ConfirmationDialog>}
     </section>
   );

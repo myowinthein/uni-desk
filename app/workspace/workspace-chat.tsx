@@ -272,6 +272,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
     : readOnly ? 'Assist as staff to reply'
       : mode === 'requested' ? 'Accept the request to reply'
         : mode === 'ai' ? 'Take over to reply' : undefined;
+  const actionsDisabled = readOnly || busy !== undefined;
 
   return (
     <section className="workspace-thread" aria-labelledby="workspace-thread-title">
@@ -280,28 +281,28 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
           <ChatTitle id="workspace-thread-title" heading="h2" title={conversation.title} />
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
-        {!readOnly && <div className="chat-toolbar" role="group" aria-label="Conversation actions">
-          {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={busy !== undefined}
+        <div className="chat-toolbar" role="group" aria-label="Conversation actions">
+          {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={actionsDisabled}
             pending={busy === 'join'} label={busy === 'join' ? 'Joining…' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
             onClick={() => void changeMode('join')}>
             <ChatActionGlyph action="staff" />
           </ChatActionIcon>}
-          {(mode === 'requested' || mode === 'human') && <ChatActionIcon disabled={busy !== undefined}
+          {(mode === 'requested' || mode === 'human') && <ChatActionIcon disabled={actionsDisabled}
             pending={busy === 'leave'} label={busy === 'leave' ? 'Returning to AI…' : 'Return to AI'}
             onClick={() => void changeMode('leave')}>
             <ChatActionGlyph action="return" />
           </ChatActionIcon>}
-          {mode === 'ended' && <ChatActionIcon disabled={busy !== undefined} pending={busy === 'resume'}
+          {mode === 'ended' && <ChatActionIcon disabled={actionsDisabled} pending={busy === 'resume'}
             label={busy === 'resume' ? 'Resuming…' : 'Resume chat'} onClick={() => void changeMode('resume')}>
             <ChatActionGlyph action="resume" />
           </ChatActionIcon>}
-          {hasMessages && <ChatActionIcon disabled={busy !== undefined} pending={summarizing} onClick={summarize}
+          {hasMessages && <ChatActionIcon disabled={actionsDisabled} pending={summarizing} onClick={summarize}
             label={summarizing ? 'Summarizing…' : 'Summarize conversation'}>
             <ChatActionGlyph action="summary" />
           </ChatActionIcon>}
-          {mode !== 'ended' && <ChatMoreActions directEnd disabled={busy !== undefined} ending={busy === 'end'}
+          {mode !== 'ended' && <ChatMoreActions key={String(readOnly)} directEnd disabled={actionsDisabled} ending={busy === 'end'}
             onEnd={() => void changeMode('end')} />}
-        </div>}
+        </div>
       </header>
         <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
         {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}

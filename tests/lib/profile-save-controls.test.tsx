@@ -30,7 +30,7 @@ it('disables Save for a saved guest profile and permits the first save when the 
 
 it('disables Save for existing organization and student profiles while allowing student creation', () => {
   const html = renderToStaticMarkup(<ToastProvider>
-    <WorkspaceProfile displayName="Sample Advising" workspaceKey="workspace" onSave={noop} />
+    <WorkspaceProfile displayName="Sample Advising" scope={{ workspaceKey: 'workspace' }} readOnly={false} onSave={noop} />
     <WorkspaceStudentForm student={{ id: 'student', name: 'Jamie Chen', program: '' }}
       onSave={async () => {}} />
     <WorkspaceStudentForm onSave={async () => {}} />

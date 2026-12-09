@@ -84,9 +84,7 @@ export async function createTemporaryWorkspace() {
   return { token, seed };
 }
 
-export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {
-  const token = temporaryToken(headers);
-  if (!token) return null;
+async function extendWorkspace(tokenHash: string | null, expectedOwner: string | null) {
   const pool = workspacePool();
   const { available } = await workspaceAnalyticsSchema(pool);
   const { rows: [session] } = await pool.query<{
@@ -94,13 +92,23 @@ export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?:
   }>(
     `UPDATE workspace_temporary_session t
      SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)${available ? ', extended_at = array_append(extended_at, clock_timestamp())' : ''}
-     WHERE token_hash = $1 AND expires_at > now() AND expires_at < max_expires_at
+     WHERE (token_hash = $1 OR ($1::text IS NULL AND owner_id = $2))
+       AND expires_at > now() AND expires_at < max_expires_at
        AND ($2::text IS NULL OR owner_id = $2)
      RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
        created_at AS "startedAt", ${available ? 't.extended_at' : 'NULL'} AS "extensionTimes"`,
-    [hash(token), expectedOwner ?? null],
+    [tokenHash, expectedOwner],
   );
   return session ?? null;
+}
+
+export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {
+  const token = temporaryToken(headers);
+  return token ? extendWorkspace(hash(token), expectedOwner ?? null) : null;
+}
+
+export function extendSupportedWorkspace(ownerId: string) {
+  return extendWorkspace(null, ownerId);
 }
 
 async function clearWorkspaceImportBudgets(email: string) {
@@ -117,6 +125,14 @@ export async function deleteTemporaryWorkspace(email: string) {
   });
   if (result.applied) await clearWorkspaceImportBudgets(email);
   return result;
+}
+
+export async function deleteSupportedWorkspace(ownerId: string) {
+  const { rows: [session] } = await workspacePool().query<{ email: string }>(
+    `SELECT u.email FROM workspace_temporary_session s JOIN workspace_auth_user u ON u.id = s.owner_id
+     WHERE s.owner_id = $1`, [ownerId],
+  );
+  if (session) await deleteTemporaryWorkspace(session.email);
 }
 
 export async function cleanupTemporaryWorkspaces(limit = 10) {

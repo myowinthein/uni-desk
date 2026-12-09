@@ -91,7 +91,7 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           onClick={() => downloadCsv('uni-desk-students.csv', [['Name', 'Program'], ...visible.map(({ name, program }) => [name, program])])}>
           Export CSV
         </button>
-        {!readOnly && studentLimit > 1 && <button type="button" className="desk-primary" aria-haspopup="dialog" disabled={atLimit || removing}
+        {studentLimit > 1 && <button type="button" className="desk-primary" aria-haspopup="dialog" disabled={readOnly || atLimit || removing}
           onClick={event => { editTrigger.current = event.currentTarget; setEditing('new'); }}>Add student</button>}
       </div>
     }>
@@ -136,22 +136,22 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
         {visible.length ? <div className="workspace-table" role="region" aria-label="Students" tabIndex={0}>
           <table>
             <thead><tr><th scope="col">Name</th><th scope="col">Program</th>
-              {!readOnly && <th scope="col"><span className="sr-only">Actions</span></th>}
+              <th scope="col"><span className="sr-only">Actions</span></th>
             </tr></thead>
             <tbody>{visible.map(student => <tr key={student.id}>
               <th scope="row">{student.name}</th>
               <td>{student.program.trim() || <span className="workspace-muted">
                 <span aria-hidden="true">—</span><span className="sr-only">No program listed</span>
               </span>}</td>
-              {!readOnly && <td>
+              <td>
                 <div className="workspace-actions">
-                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={removing}
+                  <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={readOnly || removing}
                     onClick={event => { editTrigger.current = event.currentTarget; setEditing(student); }}>Edit</button>
                   {student.id !== PRIMARY_STUDENT_ID && <button className="workspace-button" type="button"
-                    aria-label={`Remove ${student.name}`} aria-haspopup="dialog" disabled={Boolean(editing) || removing}
+                    aria-label={`Remove ${student.name}`} aria-haspopup="dialog" disabled={readOnly || Boolean(editing) || removing}
                     onClick={() => setRemoveId(student.id)}>Remove</button>}
                 </div>
-              </td>}
+              </td>
             </tr>)}</tbody>
           </table>
         </div> : <p>No students match your search.</p>}

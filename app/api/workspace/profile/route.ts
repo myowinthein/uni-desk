@@ -6,9 +6,10 @@ import { readWorkspaceStudentDetails, readWorkspaceStudentId, saveWorkspaceStude
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 
 export async function PUT(request: NextRequest) {
-  return withWorkspace(request, async (ownerId, email) => {
+  return withWorkspace(request, async (ownerId, email, _expiresAt, support) => {
     const body = await workspaceBody(request);
     if (body && 'studentName' in body) {
+      if (support) throw new WorkspaceError('Use Students to edit a student profile.', 403);
       const details = readWorkspaceStudentDetails(body.studentName, body.program);
       const student = await saveWorkspaceStudent(ownerId, details, readWorkspaceStudentId(body.studentId));
       await publishWorkspace(ownerId, { kind: 'roster', student, origin: workspaceEventOrigin(request) });
@@ -18,6 +19,6 @@ export async function PUT(request: NextRequest) {
     if (profileNameError(name)) throw new WorkspaceError('Enter a display name up to 80 characters.', 400);
     await saveWorkspaceProfile(ownerId, name);
     await publishWorkspace(ownerId, { kind: 'organization', displayName: name, origin: workspaceEventOrigin(request) });
-    return workspaceJson(body?.response === 'staff' ? { displayName: name } : await getWorkspaceData(ownerId, email));
+    return workspaceJson(support || body?.response === 'staff' ? { displayName: name } : await getWorkspaceData(ownerId, email));
   });
 }
