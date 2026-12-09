@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
@@ -12,13 +12,13 @@ import { MAX_ADMIN_PASSWORD_LENGTH, MAX_ADMIN_USERNAME_LENGTH, MIN_ADMIN_PASSWOR
 
 type Action = 'username' | 'password' | 'sessions';
 type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';
-const actions: { action: Action; title: string; button: string; pending: string }[] = [
-  { action: 'username', title: 'Username', button: 'Change username', pending: 'Saving username…' },
-  { action: 'password', title: 'Password', button: 'Change password', pending: 'Saving password…' },
-  { action: 'sessions', title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out other sessions…' },
-];
+const actions = {
+  username: { title: 'Username', button: 'Change username', pending: 'Saving username…' },
+  password: { title: 'Password', button: 'Change password', pending: 'Saving password…' },
+  sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out other sessions…' },
+};
 
-export function AccountDetails() {
+export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
   const showToast = useToast();
   const [username, setUsername] = useState<string>();
   const [draftUsername, setDraftUsername] = useState('');
@@ -106,11 +106,6 @@ export function AccountDetails() {
     } finally { setBusy(false); }
   }
 
-  if (loadError) return <p role="alert" className="workspace-error">Could not load account details.{' '}
-    <button type="button" className="staff-button" onClick={() => setAttempt(value => value + 1)}>Retry</button>
-  </p>;
-  if (username === undefined) return <p role="status">Loading account details…</p>;
-
   const passwordField = <div className="form-field">
     <label>Current password
       <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
@@ -121,8 +116,10 @@ export function AccountDetails() {
   </div>;
   const errorMessage = error && <>{error.message}{error.expired && <> <Link href="/admin/login">Sign in again</Link></>}</>;
 
-  return <div className="admin-account-details">
-    {actions.map(({ action, title, button, pending }) => <section className="admin-account-section" key={action} aria-labelledby={`account-${action}-title`}>
+  function renderAction(action: Action) {
+    if (username === undefined || loadError) return null;
+    const { title, button, pending } = actions[action];
+    return <section className="admin-account-section" aria-labelledby={`account-${action}-title`}>
       <div className="admin-account-heading">
         <div><h3 id={`account-${action}-title`}>{title}</h3>
           <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>
@@ -177,6 +174,16 @@ export function AccountDetails() {
         onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save}>
         {passwordField}
       </ConfirmationDialog>}
-    </section>)}
+    </section>;
+  }
+
+  return <div className="admin-account-details">
+    {loadError ? <p role="alert" className="workspace-error">Could not load account details.{' '}
+      <button type="button" className="staff-button" onClick={() => setAttempt(value => value + 1)}>Retry</button>
+    </p> : username === undefined && <p role="status">Loading account details…</p>}
+    {renderAction('username')}
+    {renderAction('password')}
+    {passkeys}
+    {renderAction('sessions')}
   </div>;
 }

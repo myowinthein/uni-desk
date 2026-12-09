@@ -5,7 +5,7 @@ import { PendingButton } from './PendingButton';
 
 // Name the target in the question, explain the consequence briefly, and label the button with the action.
 export function ConfirmationDialog({ title, description, confirmLabel, pendingLabel, pending, error, children,
-  cancelLabel = 'Cancel', confirmDisabled, fallbackFocus, onCancel, onConfirm }: {
+  cancelLabel = 'Cancel', confirmTone = 'danger', confirmDisabled, fallbackFocus, onCancel, onConfirm }: {
   title: string;
   description: ReactNode;
   confirmLabel: string;
@@ -14,6 +14,7 @@ export function ConfirmationDialog({ title, description, confirmLabel, pendingLa
   error?: ReactNode;
   children?: ReactNode;
   cancelLabel?: string;
+  confirmTone?: 'danger' | 'primary';
   confirmDisabled?: boolean;
   fallbackFocus?: RefObject<HTMLElement>;
   onCancel: () => void;
@@ -52,7 +53,7 @@ export function ConfirmationDialog({ title, description, confirmLabel, pendingLa
       {error && <p className="workspace-error" role="alert">{error}</p>}
       <div className="workspace-actions">
         <button ref={cancelButton} type="button" className="workspace-button" disabled={pending} onClick={onCancel}>{cancelLabel}</button>
-        <PendingButton type="submit" className="workspace-button workspace-danger" pending={pending}
+        <PendingButton type="submit" className={confirmTone === 'primary' ? 'desk-primary' : 'workspace-button workspace-danger'} pending={pending}
           disabled={confirmDisabled} pendingLabel={pendingLabel}>{confirmLabel}</PendingButton>
       </div>
     </form>
