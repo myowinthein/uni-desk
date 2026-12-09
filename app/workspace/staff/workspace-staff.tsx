@@ -41,6 +41,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   const [retryingThread, setRetryingThread] = useState(false);
   const inbox = panels.chats;
   const name = header?.displayName ?? undefined;
+  const reconnecting = staff.connection === 'reconnecting';
   const selected = row?.id;
   const sessions = (inbox?.conversations ?? []).slice().sort((a, b) => {
     const byMode = Number(b.mode === 'requested') - Number(a.mode === 'requested');
@@ -125,12 +126,12 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
         onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}
       actions={workspaceId ? <WorkspaceSwitcher compact selected={workspaceId} /> : undefined} />}>
     {workspaceId && <div className="desk-workspace-status">
-      <p><strong>{name ?? 'Education Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
+      <p role="status">{readOnly ? 'Read-only view' : 'Assisting as staff'}</p>
       <PendingButton className="staff-button" disabled={!header} pending={assisting}
         pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
         {readOnly ? 'Assist as staff' : 'Stop assisting'}
       </PendingButton>
-      <span className="workspace-muted" role="status">{staff.connection === 'live' ? 'Live updates' : staff.connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}</span>
+      <span className={reconnecting ? 'workspace-muted' : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
     </div>}
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
     {staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
