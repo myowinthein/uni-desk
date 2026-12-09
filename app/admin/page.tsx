@@ -12,6 +12,8 @@ import { adminReadAborted, useAdminData } from './admin-data';
 type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
 type PlatformActivity = { workspaces: WorkspaceRow[] | null };
 
+const refreshIntervalMs = 30_000;
+
 function timeUntilExpiry(expiresAt: string, now: number) {
   const minutes = Math.ceil((Date.parse(expiresAt) - now) / 60_000);
   const hours = Math.floor(minutes / 60);
@@ -23,18 +25,19 @@ export default function AdminDashboardPage() {
   const [data, setData] = useState(() => admin.get<PlatformActivity>('dashboard'));
   const [now, setNow] = useState(0);
   const [error, setError] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let disposed = false;
     let inFlight = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
 
-    async function load() {
+    async function load(force: boolean) {
       if (inFlight) return;
       inFlight = true;
       try {
-        const activity = await admin.read<PlatformActivity>('dashboard', attempt ? 0 : 30_000, async signal => {
+        const activity = await admin.read<PlatformActivity>('dashboard', force ? 0 : refreshIntervalMs, async signal => {
           const response = await admin.request('/api/admin/workspace-overview', { signal });
           if (!response.ok) throw new Error();
           return response.json();
@@ -48,22 +51,33 @@ export default function AdminDashboardPage() {
         if (!disposed && !adminReadAborted(failure)) setError(true);
       } finally {
         inFlight = false;
-        if (!disposed) setRefreshing(false);
+        if (!disposed) setRetrying(false);
       }
     }
 
-    void load();
-    const timer = setInterval(() => {
-      if (!document.hidden) {
+    function syncVisibility(force: boolean) {
+      clearInterval(timer);
+      if (document.hidden) return;
+      setNow(Date.now());
+      void load(force);
+      timer = setInterval(() => {
         setNow(Date.now());
-        void load();
-      }
-    }, 30_000);
-    return () => { disposed = true; clearInterval(timer); };
+        void load(true);
+      }, refreshIntervalMs);
+    }
+
+    const onVisibilityChange = () => syncVisibility(true);
+    syncVisibility(attempt > 0);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [admin, attempt]);
 
-  function refresh() {
-    setRefreshing(true);
+  function retry() {
+    setRetrying(true);
     setAttempt((n) => n + 1);
   }
 
@@ -73,15 +87,16 @@ export default function AdminDashboardPage() {
   const waiting = workspaces?.reduce((total, workspace) => total + workspace.waiting, 0);
 
   return (
-    <WorkspacePage title="Platform dashboard" description="Activity across active education workspaces."
-      action={<PendingButton className="workspace-button" onClick={refresh} pending={refreshing} pendingLabel="Refreshing…">Refresh</PendingButton>}>
+    <WorkspacePage title="Platform dashboard" description="Activity across active education workspaces.">
       <section className="workspace-page-section workspace-card desk-dashboard-attention" aria-labelledby="platform-waiting">
         <h2 id="platform-waiting">Waiting for staff{waiting !== undefined && ` · ${waiting.toLocaleString()}`}</h2>
         {waiting === 0 && <p className="workspace-muted">No chats waiting for staff.</p>}
         {Boolean(waiting) && <div className="desk-dashboard-links"><Link href="#active-workspaces">View workspace queues</Link></div>}
       </section>
       <div className="workspace-page-section">
-        {error && <p role="alert" className="workspace-error">Could not refresh platform activity. Use Refresh to try again.</p>}
+        {error && <p className="workspace-error" role="alert">Could not update platform activity.{' '}
+          <PendingButton className="workspace-button" onClick={retry} pending={retrying} pendingLabel="Retrying…">Retry</PendingButton>
+        </p>}
         {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}
         {data && <DeskMetrics items={[
           ['Active workspaces', workspaces?.length ?? 'Unavailable'],
