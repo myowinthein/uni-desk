@@ -4,10 +4,11 @@ import type { WebsiteDraft } from '@/lib/website-import-state';
 import type { SourceEntry } from '@/lib/types';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
-const { drafts, catalog, reservation, store, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
+const { drafts, catalog, reservation, release, store, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
   drafts: new Map<string, WebsiteDraft>(),
   catalog: [] as SourceEntry[],
   reservation: vi.fn(),
+  release: vi.fn(),
   store: vi.fn(),
   fetchProvider: vi.fn<typeof fetch>(),
   activeWorkspace: vi.fn(),
@@ -49,6 +50,9 @@ function page(address = url, statusCode = 200, text = '# Undergraduate admission
   return { markdown: text, metadata: { url: address, sourceURL: address, statusCode, contentType: 'text/html', title: 'Oxford admissions' } };
 }
 function provider(data: object) { fetchProvider.mockResolvedValueOnce(Response.json({ success: true, ...data })); }
+function providerError(status: number, data: object = {}, headers?: HeadersInit) {
+  fetchProvider.mockResolvedValueOnce(Response.json({ success: false, error: 'Provider detail containing a private URL', ...data }, { status, headers }));
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -58,6 +62,8 @@ beforeEach(() => {
   vi.stubEnv('FIRECRAWL_API_KEY', 'test-only');
   vi.stubEnv('FIRECRAWL_ALLOWED_HOSTS', 'ox.ac.uk');
   vi.mocked(verifyAdminToken).mockResolvedValue(true);
+  release.mockResolvedValue(0);
+  reservation.mockResolvedValue(release);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -139,5 +145,75 @@ describe('website sources', () => {
     expect((await (await workspaceGet(request(undefined, workspaceUrl))).json()).draft.pages).toHaveLength(1);
     activeWorkspace.mockResolvedValue(session('workspace-b'));
     expect((await (await workspaceGet(request(undefined, workspaceUrl))).json()).draft).toBe(null);
+  });
+
+  it('returns retry timing and restores the allowance on a rejected request in both views', async () => {
+    activeWorkspace.mockResolvedValue({ id: 'workspace-a', email: '', expiresAt: new Date(Date.now() + 60_000) });
+    for (const [post, path] of [[POST, '/api/sources/website'], [workspacePost, workspaceUrl]] as const) {
+      providerError(429, {}, { 'Retry-After': '12' });
+      const response = await post(request({ action: 'start', mode: 'scrape', url }, path));
+      expect(response.status).toBe(429);
+      expect(await response.json()).toEqual({ error: 'Website imports are busy.', issue: 'busy', retryAfter: 12 });
+    }
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(drafts.size).toBe(0);
+  });
+
+  it.each([
+    { providerStatus: 402, details: {}, status: 429, issue: 'credits', refunded: true },
+    { providerStatus: 401, details: {}, status: 503, issue: 'unavailable', refunded: false },
+    { providerStatus: 400, details: {}, status: 503, issue: 'unavailable', refunded: false },
+    { providerStatus: 403, details: { code: 'UNSUPPORTED_SITE' }, status: 422, issue: 'page', refunded: false },
+    { providerStatus: 408, details: { code: 'SCRAPE_TIMEOUT' }, status: 503, issue: 'temporary', refunded: false },
+    { providerStatus: 503, details: {}, status: 503, issue: 'temporary', refunded: false },
+    { providerStatus: 429, details: { jobId: 'already-started' }, status: 429, issue: 'busy', refunded: false },
+  ])('maps provider $providerStatus to $issue without exposing provider text', async ({ providerStatus, details, status, issue, refunded }) => {
+    providerError(providerStatus, details);
+    const response = await POST(request({ action: 'start', mode: 'scrape', url }));
+    expect(response.status).toBe(status);
+    const body = await response.json();
+    expect(body.issue).toBe(issue);
+    expect(body.error).not.toContain('private URL');
+    expect(release).toHaveBeenCalledTimes(refunded ? 1 : 0);
+  });
+
+  it('keeps the reservation and sends a single request when the connection drops during a start', async () => {
+    fetchProvider.mockRejectedValueOnce(new TypeError('Connection lost'));
+    const response = await POST(request({ action: 'start', mode: 'crawl', url, limit: 2 }));
+    expect(await response.json()).toMatchObject({ issue: 'temporary', error: expect.stringContaining('confirm the import started') });
+    expect(fetchProvider).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('preserves partial results through rate limiting and job expiry and still lets staff save them', async () => {
+    provider({ id: 'batch-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', urls: [url, funding] }))).json();
+    const poll = () => POST(request({ action: 'poll', id: draft.id, response: 'progress' }));
+    provider({ status: 'scraping', completed: 1, total: 2, data: [page()] });
+    await poll();
+    providerError(429, {}, { 'Retry-After': '5' });
+    expect(await (await poll()).json()).toMatchObject({ issue: 'busy', retryAfter: 5 });
+    expect(drafts.get('admin')).toMatchObject({ status: 'running', pages: [expect.objectContaining({ url })] });
+    expect(release).not.toHaveBeenCalled();
+
+    providerError(404);
+    expect(await (await poll()).json()).toMatchObject({
+      draft: { status: 'review', interrupted: 'expired', pages: [expect.objectContaining({ url })] },
+    });
+    expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
+  });
+
+  it('reports batch failures alongside usable results and distinguishes unreadable pages from request failures', async () => {
+    provider({ data: page(url, 403) });
+    const unreadable = await POST(request({ action: 'start', mode: 'scrape', url }));
+    expect(await unreadable.json()).toMatchObject({ issue: 'page' });
+    expect(release).not.toHaveBeenCalled();
+
+    provider({ id: 'batch-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', urls: [url, funding] }))).json();
+    provider({ status: 'completed', completed: 1, total: 2, data: [page()] });
+    provider({ robotsBlocked: [funding] });
+    const reviewed = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
+    expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, failedUrls: [funding], pages: [expect.objectContaining({ url })] });
   });
 });

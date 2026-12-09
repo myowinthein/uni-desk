@@ -3,12 +3,14 @@ export type WebsitePage = { url: string; title: string; markdown: string; fetche
 export type WebsiteLink = { url: string; title: string };
 export type WebsiteMode = 'scrape' | 'batch' | 'map' | 'crawl';
 export type WebsiteAllowance = { site: number; demo?: number; pages?: number; maps?: number };
+export type WebsiteImportIssue = 'page' | 'busy' | 'credits' | 'temporary' | 'preview' | 'unavailable';
 export type WebsiteReview = {
   id: string;
   status: 'running' | 'review' | 'choose' | 'saved';
   pages: WebsitePage[];
   links: WebsiteLink[];
   failed: number;
+  interrupted?: 'expired' | 'stopped';
   failedUrls?: string[];
   completed?: number;
   total?: number;

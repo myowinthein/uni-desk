@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
-import { approvedWebsiteHosts, approvedWebsiteUrl, readWebsitePage, requestFirecrawl, requireWebsiteUrl, websiteDigest, websitePathPattern, websiteScrapeOptions, websiteSheets, withinWebsiteScope, type FirecrawlDocument } from './firecrawl';
+import { approvedWebsiteHosts, approvedWebsiteUrl, firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsiteUrl, unreadableWebsitePage, websiteDigest, websiteImportUnavailable, websitePathPattern, websitePreviewExpired, websiteScrapeOptions, websiteSheets, withinWebsiteScope, WebsiteImportError, type FirecrawlDocument } from './firecrawl';
 import { listPlatformSources } from './source-catalog';
 import { savePlatformWebsite } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
@@ -59,6 +59,18 @@ function readUrls(value: unknown, limit: number) {
   return [...new Set(value.map(value => requireWebsiteUrl(value).href))].map(value => new URL(value));
 }
 
+async function startFirecrawl(scope: ImportScope, path: string, body: object, credits: number, pages: number, maps = 0) {
+  const release = await reserveWebsiteImport(scope, credits, pages, maps);
+  try {
+    return await requestFirecrawl(path, body);
+  } catch (error) {
+    if (error instanceof WebsiteImportError && error.rejectedBeforeWork) {
+      await release().catch(() => console.warn('Could not release the website import allowance'));
+    }
+    throw error;
+  }
+}
+
 async function startWebsiteImport(scope: ImportScope, body: Record<string, unknown>, current: WebsiteDraft | null) {
   if (current?.status === 'running') throw new WorkspaceError('Finish the current import before starting another.', 409);
   const limit = pageLimit(scope);
@@ -69,8 +81,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const source = (await sources(scope)).find(source => source.id === body.sourceId);
     if (!source?.website || 'inherited' in source && source.inherited) throw new WorkspaceError('Website source not found.', 404);
     const start = requireWebsiteUrl(source.website.url);
-    await reserveWebsiteImport(scope, 1, 1, 0);
-    const result = await requestFirecrawl('/v2/scrape', { ...websiteScrapeOptions, url: start.href, maxAge: 0 });
+    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href, maxAge: 0 }, 1, 1);
     const page = readWebsitePage(result.data, [start]);
     if (!page || page.url !== start.href) throw new WorkspaceError('The saved URL did not return a readable page. Your existing source is still available.', 422);
     draft.pages = [{ ...page, changed: websiteDigest(page) !== source.website.digest }];
@@ -81,7 +92,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
 
   const mapped = mode === 'batch' && body.id !== undefined;
   if (mapped && (current?.status !== 'choose' || current.id !== body.id)) {
-    throw new WorkspaceError('This list of discovered pages has expired. Find pages again.', 409);
+    throw websitePreviewExpired();
   }
   const institution = mapped ? current?.institution ?? '' : typeof body.institution === 'string' ? body.institution.trim() : '';
   if (institution.length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\x00-\x1f]/.test(institution)) {
@@ -98,18 +109,19 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     if (mapped && starts.some(url => !current?.links.some(link => link.url === url.href))) {
       throw new WorkspaceError('Choose pages from the discovered list.', 400);
     }
-    await reserveWebsiteImport(scope, starts.length, starts.length, 0);
-    const job = await requestFirecrawl('/v2/batch/scrape', { ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2 });
+    const job = await startFirecrawl(scope, '/v2/batch/scrape', {
+      ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
+    }, starts.length, starts.length);
     return attachProvider(draft, job.id, 'batch/scrape', starts, starts.length);
   }
 
   const start = requireWebsiteUrl(body.url);
   if (mode === 'map') {
-    await reserveWebsiteImport(scope, 1, 0, 1);
     const query = typeof body.topic === 'string' ? body.topic.trim().slice(0, 100) : '';
-    const result = await requestFirecrawl('/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) });
+    const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) }, 1, 0, 1);
+    if (!Array.isArray(result.links)) throw firecrawlInterrupted(true);
     const links = new Map<string, string>();
-    for (const item of Array.isArray(result.links) ? result.links.slice(0, 30) : []) {
+    for (const item of result.links.slice(0, 30)) {
       const url = approvedWebsiteUrl(item?.url);
       if (url && withinWebsiteScope(url, start)) links.set(url.href, typeof item.title === 'string' ? item.title.slice(0, 140) : url.pathname);
     }
@@ -118,10 +130,9 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     return draft;
   }
   if (mode === 'scrape') {
-    await reserveWebsiteImport(scope, 1, 1, 0);
-    const result = await requestFirecrawl('/v2/scrape', { ...websiteScrapeOptions, url: start.href });
+    const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href }, 1, 1);
     const page = readWebsitePage(result.data, [start]);
-    if (!page) throw new WorkspaceError('This URL did not return a readable university page.', 422);
+    if (!page) throw unreadableWebsitePage();
     draft.pages = [page];
     return draft;
   }
@@ -129,33 +140,32 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     if (!start.pathname.replace(/\/$/, '')) throw new WorkspaceError('Enter a section URL such as /admissions/.', 400);
     const pages = Number(body.limit);
     if (!Number.isInteger(pages) || pages < 1 || pages > limit) throw new WorkspaceError(`Choose a crawl limit from 1 to ${limit} pages.`, 400);
-    await reserveWebsiteImport(scope, pages, pages, 0);
-    const job = await requestFirecrawl('/v2/crawl', {
+    const job = await startFirecrawl(scope, '/v2/crawl', {
       url: start.href, limit: pages, includePaths: [websitePathPattern(start)], sitemap: 'skip', maxDiscoveryDepth: 2,
       allowExternalLinks: false, allowSubdomains: false, ignoreQueryParameters: true, maxConcurrency: 2,
       scrapeOptions: websiteScrapeOptions,
-    });
+    }, pages, pages);
     return attachProvider(draft, job.id, 'crawl', [start], pages);
   }
   throw new WorkspaceError('Choose a website import mode.', 400);
 }
 
 function attachProvider(draft: WebsiteDraft, id: unknown, path: string, starts: URL[], limit: number): WebsiteDraft {
-  if (typeof id !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(id)) throw new WorkspaceError('Firecrawl did not return a job ID.', 502);
+  if (typeof id !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(id)) throw firecrawlInterrupted(true);
   return { ...draft, status: 'running', provider: { path: `/v2/${path}/${id}`, starts: starts.map(url => url.href), limit, section: path === 'crawl' } };
 }
 
 async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   const job = draft.provider;
   if (!job || draft.status !== 'running') return draft;
-  const result = await requestFirecrawl(job.path);
+  // Fetch at most one result page alongside the job status, leaving time to read any failure report.
+  const [result, nextPage] = await Promise.all([requestFirecrawl(job.path), job.next ? requestFirecrawl(job.next) : undefined]);
+  const terminal = ['completed', 'failed', 'cancelled'].includes(result.status ?? '');
+  if (!terminal && !['scraping', 'queued', 'pending', 'processing'].includes(result.status ?? '')) throw firecrawlInterrupted(false);
   const pages = new Map(draft.pages.map(page => [page.url, page]));
   const failed = new Set(draft.failedUrls);
   const starts = job.starts.map(url => new URL(url));
-  let part = result;
-  // Bound pagination work to one result page per request. A job that is still
-  // running can return the same pages again, so index them by URL.
-  if (job.next) part = await requestFirecrawl(job.next);
+  const part = nextPage ?? result;
   for (const document of Array.isArray(part.data) ? part.data.slice(0, job.limit) : []) {
     const page = readWebsitePage(document, starts, job.section);
     if (page && (pages.has(page.url) || pages.size < job.limit)) {
@@ -170,23 +180,27 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   }
   const completed = Math.min(job.limit, Number(result.completed) || 0);
   const total = Math.min(job.limit, Number(result.total) || completed);
-  const terminal = ['completed', 'failed', 'cancelled'].includes(result.status ?? '');
   const provider = { ...job, next: part.next };
   if (!terminal || part.next) return { ...draft, provider, pages: [...pages.values()], failedUrls: [...failed].slice(0, job.limit), completed, total };
-  let rejected = 0;
-  if (job.section) {
-    const errors = await requestFirecrawl(`${job.path}/errors`).catch(() => null);
-    rejected = Array.isArray(errors?.errors) ? errors.errors.length : 0;
-    const reports = Array.isArray(errors?.errors) ? errors.errors.map(item => item?.url) : [];
-    if (Array.isArray(errors?.robotsBlocked)) reports.push(...errors.robotsBlocked);
-    for (const address of reports.slice(0, job.limit)) {
-      const url = approvedWebsiteUrl(address);
-      if (url && withinWebsiteScope(url, starts[0], true) && !pages.has(url.href)) failed.add(url.href);
+  const errors = job.section || failed.size < job.limit - pages.size
+    ? await requestFirecrawl(`${job.path}/errors`).catch(() => null)
+    : null;
+  const reports = Array.isArray(errors?.errors) ? errors.errors.map(item => item?.url) : [];
+  const rejected = reports.length;
+  if (Array.isArray(errors?.robotsBlocked)) reports.push(...errors.robotsBlocked);
+  for (const address of reports.slice(0, job.limit)) {
+    const url = approvedWebsiteUrl(address);
+    if (url && !pages.has(url.href) && starts.some(start => job.section ? withinWebsiteScope(url, start, true) : url.href === start.href)) {
+      failed.add(url.href);
     }
   }
   const expected = job.section ? Math.max(total + rejected, completed, result.status === 'completed' ? 0 : 1) : job.limit;
   const failedUrls = [...failed].slice(0, job.limit);
-  return { ...draft, provider: undefined, status: 'review', pages: [...pages.values()], failedUrls, failed: Math.max(failedUrls.length, expected - pages.size) };
+  return {
+    ...draft, provider: undefined, status: 'review', pages: [...pages.values()], failedUrls,
+    failed: Math.max(failedUrls.length, expected - pages.size),
+    ...(result.status === 'completed' ? {} : { interrupted: 'stopped' }),
+  };
 }
 
 async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDraft, origin?: string) {
@@ -222,20 +236,27 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   ]));
 }
 
-export async function websiteImportAction(request: NextRequest, scope: ImportScope) {
-  if (!process.env.FIRECRAWL_API_KEY) throw new WorkspaceError('Website imports are unavailable.', 503);
+async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
   const body = await workspaceBody(request, 48_000);
   if (!body) throw new WorkspaceError('Choose a website import action.', 400);
   return withWebsiteImportLock(scope, randomUUID(), async () => {
     await verifyWorkspace(scope);
     const current = await readWebsiteDraft(scope);
     if (body.action === 'start') {
+      if (!process.env.FIRECRAWL_API_KEY) throw websiteImportUnavailable();
       const draft = await startWebsiteImport(scope, body, current);
       await persistDraft(scope, draft);
     } else {
-      if (!current || body.id !== current.id) throw new WorkspaceError('This import preview has expired. Start a new import.', 409);
+      if (!current || body.id !== current.id) throw websitePreviewExpired();
       if (body.action === 'poll') {
-        const next = current.status === 'running' ? await pollWebsiteImport(current) : current;
+        const next = await pollWebsiteImport(current).catch(error => {
+          if (!(error instanceof WebsiteImportError) || error.issue !== 'preview') throw error;
+          // The provider no longer has the job, but the pages already stored in this draft can still be saved.
+          return {
+            ...current, status: 'review', provider: undefined, interrupted: 'expired',
+            failed: Math.max(current.failed, current.failedUrls?.length ?? 0),
+          } satisfies WebsiteDraft;
+        });
         if (next !== current) await persistDraft(scope, next);
         if (body.response === 'progress') return workspaceJson({ draft: visibleDraft(next) });
       } else if (body.action === 'discard') {
@@ -261,4 +282,13 @@ export async function websiteImportAction(request: NextRequest, scope: ImportSco
     }
     return websiteImportStatus(scope);
   });
+}
+
+export async function websiteImportAction(request: NextRequest, scope: ImportScope) {
+  try {
+    return await updateWebsiteImport(request, scope);
+  } catch (error) {
+    if (!(error instanceof WebsiteImportError)) throw error;
+    return workspaceJson({ error: error.message, issue: error.issue, retryAfter: error.retryAfter }, error.status);
+  }
 }

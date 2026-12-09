@@ -37,6 +37,7 @@ export async function websiteAllowance(scope: ImportScope): Promise<WebsiteAllow
 
 export async function reserveWebsiteImport(scope: ImportScope, credits: number, pages: number, maps: number) {
   // Keep the reservation if Firecrawl's response is lost or a preview is discarded.
+  const keys = budgetKeys(scope);
   const result = await redis.eval(
     `local cost = tonumber(ARGV[1])
      local pages = tonumber(ARGV[2])
@@ -63,7 +64,7 @@ export async function reserveWebsiteImport(scope: ImportScope, credits: number, 
      end
      redis.call('INCRBY', KEYS[1], cost)
      redis.call('EXPIRE', KEYS[1], 2764800)
-     return 0`, budgetKeys(scope),
+     return 0`, keys,
     [credits, pages, maps, WEBSITE_LIMIT.site, WEBSITE_LIMIT.demo, WEBSITE_LIMIT.workspacePages, WEBSITE_LIMIT.workspaceMaps, scope ? Math.ceil(scope.expiresAt.getTime() / 1000) : 0],
   );
   if (result === 1) throw new WorkspaceError('Uni Desk has reached its monthly website import limit.', 429);
@@ -71,6 +72,15 @@ export async function reserveWebsiteImport(scope: ImportScope, credits: number, 
   if (result === 3) throw new WorkspaceError('This workspace does not have enough page fetches left.', 429);
   if (result === 4) throw new WorkspaceError('This workspace has used its three website discovery runs.', 429);
   if (result !== 0) throw new WorkspaceError('Could not check the website import allowance.', 503);
+
+  return () => redis.eval(
+    `for i, key in ipairs(KEYS) do
+       local used = tonumber(redis.call('GET', key) or '0')
+       local refund = math.min(used, tonumber(ARGV[i]))
+       if refund > 0 then redis.call('DECRBY', key, refund) end
+     end
+     return 0`, keys, [credits, credits, pages, maps],
+  );
 }
 
 export function readWebsiteDraft(scope: ImportScope) {

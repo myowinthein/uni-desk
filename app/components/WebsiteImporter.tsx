@@ -8,13 +8,21 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { allowedWebsiteUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
 
 type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; hosts: string[]; savedUrls: string[]; slots: number | null };
+
+class ImportRequestError extends Error {
+  constructor(message: string, readonly issue?: WebsiteImportIssue, readonly retryAt?: number, readonly checkStart = false) { super(message); }
+}
+
+function importError(error: unknown, fallback: string) {
+  return error instanceof ImportRequestError ? error : new ImportRequestError(fallback);
+}
 
 type Props = {
   endpoint: string;
@@ -52,7 +60,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const [institution, setInstitution] = useState('');
   const [crawlLimit, setCrawlLimit] = useState('5');
   const [selected, setSelected] = useState<string[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ImportRequestError | null>(null);
   const [pollAgain, setPollAgain] = useState(0);
   const [savedThisVisit, setSavedThisVisit] = useState(0);
   const draft = state?.draft;
@@ -79,7 +87,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       ? `Use up to ${WORKSPACE_MAX_INSTITUTION_LENGTH} characters on one line.` : undefined,
   });
 
-  const send = useCallback(async (body?: unknown, signal?: AbortSignal): Promise<ImportState> => {
+  const send = useCallback(async (body?: Record<string, unknown>, signal?: AbortSignal): Promise<ImportState> => {
     const response = await fetch(endpoint, {
       method: body ? 'POST' : 'GET', cache: 'no-store', signal,
       headers: {
@@ -87,23 +95,45 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         ...workspaceRequestHeaders({ assistToken, workspaceKey, workspaceId }),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-    });
+    }).catch(() => null);
+    if (!response) {
+      const message = body?.action === 'start'
+        ? 'We couldn’t confirm the import started. Check its status before trying again.'
+        : 'Couldn’t reach Uni Desk. Try again shortly.';
+      throw new ImportRequestError(message, 'temporary', undefined, body?.action === 'start');
+    }
     const data = await response.json().catch(() => null);
     if (response.status === 401 && workspaceKey) window.dispatchEvent(new CustomEvent(workspaceInvalidatedEvent, { detail: workspaceKey }));
-    if (!response.ok || !data) throw new Error(data?.error ?? 'Could not complete the website import. Try again.');
+    if (!response.ok || !data) {
+      const retryAt = Number.isSafeInteger(data?.retryAfter) && data.retryAfter > 0 ? Date.now() + data.retryAfter * 1000 : undefined;
+      const issue = data?.issue ?? (response.status >= 500 ? 'temporary' : undefined);
+      throw new ImportRequestError(data?.error ?? 'Could not complete the website import. Try again.', issue, retryAt,
+        issue === 'temporary' && body?.action === 'start');
+    }
     return data;
   }, [endpoint, assistToken, workspaceKey, workspaceId]);
 
   useEffect(() => { dialog.current?.showModal(); }, []);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    if (!error?.retryAt) return;
+    const timer = setTimeout(() => setError(current => current === error
+      ? new ImportRequestError(error.message, error.issue, undefined, error.checkStart) : current), Math.max(0, error.retryAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  const load = useCallback((checkStart?: { previousDraftId?: string }) => {
     const controller = new AbortController();
     setBusy('load');
-    setError('');
+    setError(null);
     void send(undefined, controller.signal).then(result => {
-      if (!controller.signal.aborted) setState(result);
+      if (controller.signal.aborted) return;
+      setState(result);
+      if (checkStart && (!result.draft || result.draft.id === checkStart.previousDraftId)) {
+        setError(new ImportRequestError('There’s no new import to review. You can try again.'));
+      }
     }).catch(error => {
-      if (!controller.signal.aborted) setError(error.message);
+      if (!controller.signal.aborted) setError(importError(error, 'Could not check the website import. Try again.'));
     }).finally(() => {
       if (!controller.signal.aborted) setBusy(null);
     });
@@ -114,37 +144,51 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     return () => controller.abort();
   }, [load]);
 
-  const jobId = draft?.status === 'running' ? draft.id : undefined;
+  const jobId = draft?.status === 'running' && busy !== 'discard' ? draft.id : undefined;
   useEffect(() => {
     if (!jobId) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let polling = false;
-    function schedule(delay: number) {
-      if (controller.signal.aborted || document.hidden || timer || polling) return;
-      timer = setTimeout(() => { timer = undefined; void poll(); }, delay);
+    let failures = 0;
+    let nextPollAt = Date.now() + 2200;
+    function schedule() {
+      if (controller.signal.aborted || document.hidden || timer || polling || !Number.isFinite(nextPollAt)) return;
+      timer = setTimeout(() => { timer = undefined; void poll(); }, Math.max(0, nextPollAt - Date.now()));
     }
     async function poll() {
       if (document.hidden) return;
       polling = true;
-      let running = false;
+      nextPollAt = Infinity;
       try {
         const result = await send({ action: 'poll', id: jobId, response: 'progress' }, controller.signal);
         if (controller.signal.aborted) return;
-        setState(current => current ? { ...current, draft: result.draft } : current);
-        running = result.draft?.status === 'running';
+        setState(current => current && current.draft?.id === jobId ? { ...current, draft: result.draft } : current);
+        setError(null);
+        failures = 0;
+        if (result.draft?.status === 'running') nextPollAt = Date.now() + 3500;
       } catch (error) {
-        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not check import progress.');
+        if (controller.signal.aborted) return;
+        const feedback = importError(error, 'Could not check import progress.');
+        setError(feedback);
+        if (feedback.issue === 'preview') {
+          const result = await send(undefined, controller.signal).catch(() => null);
+          if (result && !controller.signal.aborted) setState(result);
+        }
+        if ((feedback.issue === 'busy' || feedback.issue === 'temporary') && failures < 3) {
+          nextPollAt = Math.max(feedback.retryAt ?? 0, Date.now() + 3500 * 2 ** failures);
+          failures++;
+        }
       } finally {
         polling = false;
-        if (running) schedule(3500);
+        schedule();
       }
     }
     const onVisible = () => {
-      if (!document.hidden) schedule(0);
+      if (!document.hidden) schedule();
       else { clearTimeout(timer); timer = undefined; }
     };
-    schedule(2200);
+    schedule();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
@@ -153,15 +197,20 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     };
   }, [jobId, send, pollAgain]);
 
-  async function run(kind: 'start' | 'discard', body: unknown) {
-    if (busy) return;
+  async function run(kind: 'start' | 'discard', body: Record<string, unknown>) {
+    if (busy || kind === 'start' && error?.retryAt) return;
     setBusy(kind);
-    setError('');
+    setError(null);
     try {
       setState(await send(body));
       setSelected([]);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The import could not be updated.');
+      const feedback = importError(error, 'The import could not be updated.');
+      setError(feedback);
+      if (feedback.issue === 'preview') {
+        const result = await send().catch(() => null);
+        if (result) setState(result);
+      }
     } finally {
       setBusy(null);
     }
@@ -169,8 +218,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError('');
-    if (busy || !canStart || !validation.validateForm(event.currentTarget)) return;
+    if (busy || error?.retryAt || !canStart || !validation.validateForm(event.currentTarget)) return;
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
@@ -187,7 +235,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     const chosen = draft.refresh ? draft.pages.map(page => page.url) : selected;
     if (!chosen.length) return;
     setBusy('save');
-    setError('');
+    setError(null);
     let applied = 0;
     try {
       // Persist each confirmed page before sending the next. A partial result
@@ -200,7 +248,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       }
       setSavedThisVisit(applied);
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Some pages could not be saved.');
+      setError(importError(error, 'Some pages could not be saved.'));
       // Redis or the database may have confirmed the last page before the
       // connection dropped. Reload the review so the user can see the result.
       try {
@@ -223,6 +271,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const canStart = hasAllowance && (refresh || state?.slots !== 0);
   const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
+  const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
   return (
     <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
@@ -236,8 +285,14 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         {state.allowance.pages !== undefined && ` · ${state.allowance.pages} page fetches · ${state.allowance.maps} discovery runs left`}
       </p>}
       {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
-      {error && <p className="workspace-error" role="alert">{error}</p>}
-      {!state && error && <button type="button" className="staff-button" onClick={load}>Retry</button>}
+      {error && <p className="workspace-error" role="alert">
+        {error.message}
+        {error.issue === 'busy' && (retrySeconds
+          ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
+      </p>}
+      {!state && error && <button type="button" className="staff-button" onClick={() => load()}>Retry</button>}
+      {state && error?.checkStart && draft?.status !== 'running' && !busy &&
+        <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
       {state && !showDraft && savedThisVisit > 0 && <p role="status">{savedThisVisit === 1 ? 'Website source saved.' : `${savedThisVisit} website sources saved.`}</p>}
       {state && !showDraft && <form onSubmit={start} className="website-import-fields" noValidate>
@@ -293,7 +348,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         </p>
         <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
           pendingLabel={refresh || mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
-          disabled={Boolean(busy) || !canStart}>
+          disabled={Boolean(busy || error?.retryAt) || !canStart}>
           {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
         </PendingButton>
       </form>}
@@ -302,8 +357,13 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         {!error && <RouteLoading>{draft.total ? `Fetching pages · ${draft.completed ?? 0} of ${draft.total}` : 'Fetching pages…'}</RouteLoading>}
         <p className="website-import-muted website-import-running-note">You can close this window and return to review the results.</p>
         {error && <div className="source-preview-actions">
-          <button type="button" className="staff-button" onClick={() => { setError(''); setPollAgain(value => value + 1); }}>Retry progress check</button>
-          <PendingButton className="staff-button" pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard import</PendingButton>
+          {error.issue === 'preview'
+            ? <button type="button" className="staff-button" disabled={Boolean(busy)} onClick={() => load()}>Reload preview</button>
+            : error.issue !== 'credits' && error.issue !== 'unavailable' &&
+              <button type="button" className="staff-button" disabled={Boolean(busy || error.retryAt)}
+                onClick={() => { setError(null); setPollAgain(value => value + 1); }}>Retry progress check</button>}
+          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
+            onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard import</PendingButton>
         </div>}
       </>}
 
@@ -321,15 +381,22 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         </ul>
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
-            disabled={Boolean(busy) || !selected.length} onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
+            disabled={Boolean(busy || error?.retryAt) || !selected.length} onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}
 
       {showDraft && draft.status === 'review' && <>
         <h3>{draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>
-        {!draft.pages.length && <p>No readable pages were returned.</p>}
-        {draft.failed > 0 && <p role="status">{draft.failed} {draft.failed === 1 ? 'page could not' : 'pages could not'} be imported.{draft.pages.length > 0 && ' You can still save the pages below.'}</p>}
+        {draft.interrupted && <p role="status">
+          {draft.interrupted === 'expired' ? 'The import expired.' : 'The import stopped before it could finish.'}
+          {draft.pages.length > 0 ? ' You can still save the pages below.' : ' Start a new preview to try again.'}
+        </p>}
+        {!draft.pages.length && !draft.interrupted && <p>No readable pages were found. Try a different public page.</p>}
+        {draft.failed > 0 && <p role="status">
+          {draft.pages.length > 0 && `${draft.pages.length} ${draft.pages.length === 1 ? 'page ready' : 'pages ready'} to review. `}
+          {draft.failed} {draft.failed === 1 ? 'page couldn’t' : 'pages couldn’t'} be imported.
+        </p>}
         {!!draft.failedUrls?.length && <details><summary>Pages that could not be imported</summary>
           <ul>{draft.failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>
         </details>}
@@ -352,7 +419,10 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
             disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !selected.length)} onClick={save}>
             {draft.refresh ? sameRefresh ? 'Confirm last checked date' : 'Replace saved page' : 'Save selected pages'}
           </PendingButton>
-          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Discard preview</PendingButton>
+          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
+            onClick={() => run('discard', { action: 'discard', id: draft.id })}>
+            {draft.pages.length ? 'Discard preview' : 'Start new preview'}
+          </PendingButton>
         </div>
       </>}
     </dialog>
