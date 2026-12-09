@@ -9,7 +9,7 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
-import { MAX_ADMIN_PASSWORD_LENGTH, MAX_ADMIN_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH } from '@/lib/admin-account-policy';
+import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy';
 
 type Action = 'username' | 'password' | 'sessions';
 type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';
@@ -36,7 +36,6 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
   const sessionConfirmation = useAnchoredPopover<HTMLFormElement>(opener, sessionConfirmationOpen, 'end', busy ? 'pending' : error?.message);
   const cancelSessionConfirmation = useRef<HTMLButtonElement>(null);
   const trimmedUsername = draftUsername.trim();
-  const passwordLength = Array.from(newPassword).length;
   const unchanged = editor === 'username' ? trimmedUsername === username
     : editor === 'password' && (!newPassword || newPassword === currentPassword);
   const validation = useFieldValidation<Field>({
@@ -44,9 +43,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
       : Array.from(trimmedUsername).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(trimmedUsername)
         ? `Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.` : undefined,
     currentPassword: currentPassword ? undefined : 'Enter your current password.',
-    newPassword: passwordLength < MIN_ADMIN_PASSWORD_LENGTH || passwordLength > MAX_ADMIN_PASSWORD_LENGTH
-      ? `Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`
-      : newPassword === currentPassword ? 'Choose a different password.' : undefined,
+    newPassword: adminPasswordLengthError(newPassword) ?? (newPassword === currentPassword ? 'Choose a different password.' : undefined),
     confirmPassword: !confirmPassword ? 'Confirm your new password.'
       : newPassword !== confirmPassword ? 'The new passwords do not match.' : undefined,
   });
@@ -173,10 +170,9 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           <label>New password
             <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
               placeholder="Enter a new password"
-              {...validation.fieldProps('newPassword', setNewPassword, 'admin-password-hint')} />
+              {...validation.fieldProps('newPassword', setNewPassword)} />
           </label>
           <FieldError {...validation.fieldError('newPassword')} />
-          <span className="admin-account-hint" id="admin-password-hint">Use {MIN_ADMIN_PASSWORD_LENGTH}–{MAX_ADMIN_PASSWORD_LENGTH} characters. Spaces are welcome.</span>
         </div>
         <div className="form-field">
           <label>Confirm new password

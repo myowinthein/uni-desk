@@ -1,3 +1,9 @@
 export const MIN_ADMIN_PASSWORD_LENGTH = 15;
 export const MAX_ADMIN_PASSWORD_LENGTH = 128;
 export const MAX_ADMIN_USERNAME_LENGTH = 200;
+
+export function adminPasswordLengthError(password: string) {
+  const length = Array.from(password).length;
+  if (length < MIN_ADMIN_PASSWORD_LENGTH) return `Use at least ${MIN_ADMIN_PASSWORD_LENGTH} characters.`;
+  if (length > MAX_ADMIN_PASSWORD_LENGTH) return `Use no more than ${MAX_ADMIN_PASSWORD_LENGTH} characters.`;
+}

@@ -3,12 +3,12 @@ import { NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
 import { verify } from 'argon2';
 
-const mocks = vi.hoisted(() => ({ query: vi.fn(), transaction: vi.fn(), release: vi.fn(), get: vi.fn(), set: vi.fn() }));
+const mocks = vi.hoisted(() => ({ query: vi.fn(), transaction: vi.fn(), release: vi.fn(), get: vi.fn(), set: vi.fn(), eval: vi.fn() }));
 vi.mock('pg', () => ({ Pool: class {
   query = mocks.query;
   async connect() { return { query: mocks.transaction, release: mocks.release }; }
 } }));
-vi.mock('@/lib/redis', () => ({ redis: { get: mocks.get, set: mocks.set }, adminSessionKey: (token: string) => `admin:session:${token}` }));
+vi.mock('@/lib/redis', () => ({ redis: { get: mocks.get, set: mocks.set, eval: mocks.eval }, adminSessionKey: (token: string) => `admin:session:${token}` }));
 
 import { GET, PUT } from '@/app/api/admin/account/route';
 import { POST as login } from '@/app/api/admin/login/route';
@@ -39,6 +39,7 @@ beforeEach(() => {
   sessions = new Map(['current', 'other'].map(token => [`admin:session:${token}`, { adminId: account.id, username: account.username, version: 5 }]));
   mocks.get.mockImplementation(async key => sessions.get(key) ?? null);
   mocks.set.mockImplementation(async (key, value) => { sessions.set(key, value); return 'OK'; });
+  mocks.eval.mockResolvedValue(0);
   mocks.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
     if (sql.startsWith('SELECT')) {
       const key = sql.includes('AND id = $1') ? 'id' : 'username';
@@ -134,6 +135,14 @@ describe('admin account maintenance', () => {
     expect((await signIn(nextPassword)).status).toBe(200);
   });
 
+  it.each(['PasswordPassword', 'password'.padEnd(15), ' '.repeat(15)])('rejects known weak new passwords that meet the length requirement', async newPassword => {
+    const response = await PUT(request({ action: 'password', currentPassword, newPassword, confirmPassword: newPassword }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field: 'newPassword', error: expect.stringContaining('unique passphrase') });
+    expect(account.password_hash).toBe(legacyHash);
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
   it('signs out other sessions and keeps the requester signed in with unchanged credentials', async () => {
     const response = await PUT(request({ action: 'sessions' }));
     expect(response.status).toBe(200);
@@ -158,6 +167,7 @@ describe('admin account maintenance', () => {
   it.each([
     { action: 'username', username: '   ', field: 'username' },
     { action: 'password', newPassword: 'short', confirmPassword: 'short', field: 'newPassword' },
+    { action: 'password', newPassword: 'a'.repeat(129), confirmPassword: 'a'.repeat(129), field: 'newPassword' },
     { action: 'password', newPassword: nextPassword, confirmPassword: 'does not match', field: 'confirmPassword' },
   ])('rejects invalid $field before changing the account', async ({ field, ...body }) => {
     const response = await PUT(request({ ...body, currentPassword }));

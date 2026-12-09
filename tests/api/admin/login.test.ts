@@ -4,12 +4,13 @@ import { createHash } from 'node:crypto'
 import { argon2id, hash, verify } from 'argon2'
 
 const mockSet = vi.hoisted(() => vi.fn().mockResolvedValue('OK'))
+const mockEval = vi.hoisted(() => vi.fn())
 const mockQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: mockQuery }) }))
 
 vi.mock('@/lib/redis', () => ({
-  redis: { set: mockSet },
+  redis: { set: mockSet, eval: mockEval },
   adminSessionKey: (token: string) => `admin:session:${token}`,
 }))
 
@@ -28,6 +29,7 @@ const adminId = '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1'
 
 beforeEach(() => {
   mockSet.mockReset()
+  mockEval.mockReset().mockResolvedValue(0)
   mockQuery.mockReset()
   mockQuery.mockImplementation(async (sql: string, values: unknown[]) => sql.startsWith('SELECT')
     ? { rows: values[0] === 'admin' ? [{ id: adminId, username: 'admin', password_hash: legacyHash, sessionVersion: 0 }] : [] }
@@ -41,6 +43,17 @@ describe('POST /api/admin/login', () => {
     expect(res.status).toBe(503)
     expect((await res.json()).error).toContain('temporarily unavailable')
     expect(res.headers.get('set-cookie')).toBeNull()
+    expect(mockSet).not.toHaveBeenCalled()
+    expect(mockEval).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns a retry delay and skips credential verification when the attempt budget is exhausted', async () => {
+    mockEval.mockResolvedValue(1)
+    const res = await POST(makeReq({ username: 'admin', password: 'password' }))
+    expect(res.status).toBe(429)
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(mockQuery).not.toHaveBeenCalled()
     expect(mockSet).not.toHaveBeenCalled()
   })
 
@@ -74,6 +87,7 @@ describe('POST /api/admin/login', () => {
     expect(res.status).toBe(401)
     const body = await res.json()
     expect(body.error).toBe('Invalid credentials')
+    expect(mockEval).toHaveBeenCalledTimes(1)
   })
 
   it('returns 401 for wrong password', async () => {
@@ -95,6 +109,8 @@ describe('POST /api/admin/login', () => {
     expect(setCookie?.toLowerCase()).toContain('samesite=lax')
     expect(setCookie).toContain('Path=/')
     expect(setCookie?.toLowerCase()).toContain('max-age=86400')
+    const [, keys] = mockEval.mock.calls[0]
+    expect(mockEval).toHaveBeenLastCalledWith(expect.stringContaining('DECR'), keys, [])
   })
 
   it('stores the token in Redis with 24h expiry on success', async () => {

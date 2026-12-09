@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { adminSessionAccount, verifyAdminToken } from '@/lib/admin-auth';
 import { issueAdminSession } from '@/lib/admin-login';
-import { hashAdminPassword, verifyAdminPasswordHash } from '@/lib/admin-password';
-import { MAX_ADMIN_PASSWORD_LENGTH, MAX_ADMIN_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH } from '@/lib/admin-account-policy';
+import { hashAdminPassword, isCommonAdminPassword, verifyAdminPasswordHash } from '@/lib/admin-password';
+import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy';
 import type { SuperAdmin } from '@/lib/super-admin';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { workspaceBody, workspaceJson, workspaceSameOrigin, WorkspaceError } from '@/lib/workspace/http';
@@ -43,18 +43,17 @@ export async function PUT(request: NextRequest) {
       throw new AccountError('Choose an account action.', 400);
     }
     const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     if (action === 'username' && (!username || Array.from(username).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(username))) {
       throw new AccountError(`Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.`, 400, 'username');
     }
     if (action === 'password') {
       if (!currentPassword) throw new AccountError('Enter your current password.', 400, 'currentPassword');
-      const length = typeof body.newPassword === 'string' ? Array.from(body.newPassword).length : 0;
-      if (length < MIN_ADMIN_PASSWORD_LENGTH || length > MAX_ADMIN_PASSWORD_LENGTH) {
-        throw new AccountError(`Use ${MIN_ADMIN_PASSWORD_LENGTH}–${MAX_ADMIN_PASSWORD_LENGTH} characters for your new password.`, 400, 'newPassword');
-      }
-      if (body.newPassword !== body.confirmPassword) throw new AccountError('The new passwords do not match.', 400, 'confirmPassword');
-      if (body.newPassword === currentPassword) throw new AccountError('Choose a different password.', 400, 'newPassword');
+      const lengthError = adminPasswordLengthError(newPassword);
+      if (lengthError) throw new AccountError(lengthError, 400, 'newPassword');
+      if (newPassword !== body.confirmPassword) throw new AccountError('The new passwords do not match.', 400, 'confirmPassword');
+      if (newPassword === currentPassword) throw new AccountError('Choose a different password.', 400, 'newPassword');
     }
 
     return await workspaceTransaction(async client => {
@@ -73,7 +72,10 @@ export async function PUT(request: NextRequest) {
       if (action === 'password' && !await verifyAdminPasswordHash(current.password_hash, currentPassword)) {
         throw new AccountError('Your current password is incorrect.', 403, 'currentPassword');
       }
-      const passwordHash = action === 'password' ? await hashAdminPassword(body.newPassword as string) : current.password_hash;
+      if (action === 'password' && isCommonAdminPassword(newPassword, current.username)) {
+        throw new AccountError('Choose a harder-to-guess password, such as a unique passphrase.', 400, 'newPassword');
+      }
+      const passwordHash = action === 'password' ? await hashAdminPassword(newPassword) : current.password_hash;
       const { rows: [updated] } = await client.query<SuperAdmin>(
         `UPDATE super_admins SET password_hash = $1, session_version = session_version + 1, updated_at = now()
          WHERE id = $2 RETURNING id, username, session_version AS "sessionVersion"`,
