@@ -121,8 +121,8 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls,
   </>;
 }
 
-function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
-  page: WebsitePage; disambiguate: boolean; alreadySaved: boolean; selection?: PageSelection;
+function WebsiteReviewRow({ page, disambiguate, saved, selection }: {
+  page: WebsitePage; disambiguate: boolean; saved: boolean; selection?: PageSelection;
 }) {
   const id = useId();
   const checkboxId = `${id}-select`;
@@ -142,7 +142,7 @@ function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
     <div className={selection ? 'website-import-choice' : 'website-import-choice website-import-review-title-only'}>
       {selection && <span className="website-import-choice-checkbox">
         <input id={checkboxId} type="checkbox" aria-label={name}
-          aria-describedby={alreadySaved ? statusId : undefined} {...selection} />
+          aria-describedby={saved ? statusId : undefined} {...selection} />
       </span>}
       <div className="website-import-choice-text">
         <div className="website-import-choice-title">
@@ -153,7 +153,7 @@ function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
           </span>
         </div>
         {location && <span className="website-import-choice-path website-import-muted" title={location}>{location}</span>}
-        {alreadySaved && <span id={statusId} className="website-import-choice-meta website-import-muted">Already saved</span>}
+        {saved && <span id={statusId} className="website-import-choice-meta website-import-muted">Saved</span>}
       </div>
     </div>
     <button type="button" className="website-import-preview-toggle" aria-label={`Preview ${name}`}
@@ -451,29 +451,29 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     setBusy('save');
     setError(null);
     const savedSources = new Map<string, Source>();
+    let checkpoint: ImportState<Source> | undefined;
     let applied = 0;
     let complete = false;
     try {
-      // Persist each confirmed page before sending the next. A partial result
-      // remains visible and the remaining pages can be retried.
+      // Keep the preview steady while saving. Retain the last confirmed state
+      // so an interrupted batch can show which pages still need to be saved.
       for (const [index, url] of chosen.entries()) {
         const finish = index === chosen.length - 1;
-        const result = await send({ action: 'save', id: draft.id, urls: [url], finish });
-        for (const source of result.savedSources ?? []) savedSources.set(source.id, source);
+        checkpoint = await send({ action: 'save', id: draft.id, urls: [url], finish });
+        for (const source of checkpoint.savedSources ?? []) savedSources.set(source.id, source);
         applied++;
-        if (!finish) {
-          setState(result);
-          setReviewSelection(value => value.filter(item => item !== url));
-        }
       }
       complete = true;
     } catch (error) {
       // The save may have completed before the response was lost.
-      const result = await send().catch(() => null);
-      if (result?.draft?.id === draft.id && result.draft.status === 'saved' && chosen.every(url => result.savedUrls.includes(url))) {
+      const result = await send().catch(() => checkpoint);
+      const recoveredDraft = result?.draft?.id === draft.id ? result.draft : undefined;
+      if (result && recoveredDraft?.status === 'saved' && chosen.every(url => result.savedUrls.includes(url))) {
         complete = true;
         applied = chosen.length;
       } else {
+        const recoveredUrls = new Set(recoveredDraft?.savedPageUrls);
+        applied = Math.max(applied, chosen.filter(url => recoveredUrls.has(url)).length);
         setError(importError(error, 'Some pages could not be saved.'));
         if (result) {
           setState(result);
@@ -712,13 +712,13 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         </p>}
         {reviewPages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
           {reviewPages.map(page => {
-            const alreadySaved = appliedReviewUrls.has(page.url);
+            const saved = appliedReviewUrls.has(page.url);
             const checked = selectedReviewUrls.includes(page.url);
-            return <WebsiteReviewRow key={`${draft.id}:${page.url}`} page={page} alreadySaved={alreadySaved}
+            return <WebsiteReviewRow key={`${draft.id}:${page.url}`} page={page} saved={saved}
               disambiguate={(reviewTitles.get(page.title.toLowerCase()) ?? 0) > 1}
               selection={draft.refresh ? undefined : {
                 checked,
-                disabled: Boolean(busy) || alreadySaved || !checked && selectedReviewUrls.length >= reviewCap,
+                disabled: Boolean(busy) || saved || !checked && selectedReviewUrls.length >= reviewCap,
                 onChange: () => setReviewSelection(current => toggleSelection(current, page.url)),
               }} />;
           })}
