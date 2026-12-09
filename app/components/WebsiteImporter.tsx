@@ -168,6 +168,10 @@ function toggleSelection(current: string[], url: string) {
   return current.includes(url) ? current.filter(value => value !== url) : [...current, url];
 }
 
+function formatCredits(count: number) {
+  return `${count} ${count === 1 ? 'credit' : 'credits'}`;
+}
+
 export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const refreshCancel = useRef<HTMLButtonElement>(null);
@@ -194,15 +198,18 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const available = Math.min(sharedCredits, workspaceCredits ?? Infinity);
   const requestLimit = Math.min(limit, available);
   const startUrl = mode === 'batch' ? null : websiteImportUrl(url);
-  const invalidUrl = mode === 'batch' ? listedUrls.findIndex(value => !websiteImportUrl(value)) : -1;
+  const parsedBatchUrls = mode === 'batch' ? listedUrls.map(websiteImportUrl) : [];
+  const invalidUrl = parsedBatchUrls.indexOf(null);
+  const batchSize = new Set(parsedBatchUrls.flatMap(url => url ? [url.href] : [])).size;
   const pages = Number(crawlLimit);
   const validation = useFieldValidation({
     url: !url.trim() ? 'Enter a website URL.'
       : !startUrl ? 'Enter a public HTTPS page URL without query parameters.'
         : mode === 'crawl' && startUrl.pathname === '/' ? 'Enter a section URL such as /admissions/.' : undefined,
     urls: !listedUrls.length ? 'Enter at least one page URL.'
-      : requestLimit > 0 && listedUrls.length > requestLimit ? `Enter ${requestLimit} URLs or fewer for this import.`
-        : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page without query parameters.` : undefined,
+      : listedUrls.length > limit ? `Enter ${limit} URLs or fewer for this import.`
+        : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page without query parameters.`
+          : requestLimit > 0 && batchSize > requestLimit ? `Enter up to ${requestLimit} different ${requestLimit === 1 ? 'URL' : 'URLs'} for this import.` : undefined,
     topic: topic.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
     crawlLimit: requestLimit > 0 && (!Number.isInteger(pages) || pages < 1 || pages > requestLimit)
       ? `Enter a whole number from 1 to ${requestLimit}.` : undefined,
@@ -419,9 +426,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewCap = state?.slots ?? limit;
   const reviewTitles = websiteTitleCounts(reviewing ? draft.pages.map(({ title }) => title) : []);
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
-  const estimate = mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
-  const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
-  const sectionCostId = `${titleId}-section-cost`;
+  const estimate = mode === 'batch' ? batchSize : mode === 'crawl' ? pages : 1;
+  const showEstimate = Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
   const refreshUrlId = `${titleId}-refresh-url`;
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
@@ -438,7 +444,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       <header className={confirmingRefresh ? 'source-preview-heading website-refresh-heading' : 'source-preview-heading source-dialog-heading'}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
         {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
-          {workspaceCredits} {workspaceCredits === 1 ? 'credit' : 'credits'} left
+          {formatCredits(workspaceCredits)} left
         </span>}
         {!confirmingRefresh && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
       </header>
@@ -465,14 +471,13 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             <button ref={refreshCancel} type="button" className="workspace-button" disabled={closeLocked} onClick={() => dialog.current?.close()}>Cancel</button>
             <PendingButton type="submit" className="desk-primary" pending={busy === 'load' || busy === 'start'}
               pendingLabel={busy === 'load' ? 'Loading…' : 'Checking…'} disabled={!state || closeLocked || Boolean(error?.retryAt) || !hasAllowance}>
-              Check now (1 credit)
+              Check now ({formatCredits(1)})
             </PendingButton>
           </div>
         </form>
       </>}
 
-      {state && !showDraft && !refresh && <>
-        <p className="website-import-muted">Fetching a page uses 1 credit. Finding pages on a site uses 1 credit per search.</p>
+      {state && !showDraft && !refresh &&
         <form onSubmit={start} className="website-import-fields" noValidate>
           <label>Import method
             <span className="website-import-select">
@@ -511,19 +516,16 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </label>
             <FieldError {...validation.fieldError('institution')} />
           </div>
-          {showSectionEstimate && <p id={sectionCostId} className="website-import-muted">
-            Uses up to {pages} {pages === 1 ? 'credit' : 'credits'}.
-          </p>}
           {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
           {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
           {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
           <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
             pendingLabel={mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
-            aria-describedby={showSectionEstimate ? sectionCostId : undefined} disabled={Boolean(busy || error?.retryAt) || !canStart}>
+            disabled={Boolean(busy || error?.retryAt) || !canStart}>
             {mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
+            {showEstimate && ` (${formatCredits(estimate)})`}
           </PendingButton>
-        </form>
-      </>}
+        </form>}
 
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">
         <RouteLoading>{fetchingStatus}</RouteLoading>
@@ -559,7 +561,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           onSelect={url => setSelected(current => toggleSelection(current, url))} />
         <div className="source-preview-actions">
           <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt) || !validSelection}
-            onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>Fetch selected pages</button>
+            onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>
+            Fetch selected pages{fetchSelection.length > 0 && ` (${formatCredits(fetchSelection.length)})`}
+          </button>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}
