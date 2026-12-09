@@ -1812,20 +1812,7 @@ dialog::backdrop {
 }
 .website-import-choice-checkbox input { margin: 0; accent-color: var(--accent); }
 .website-import-choice-text { display: grid; gap: 0.125rem; }
-.website-import-choice-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.website-import-title-tooltip {
-  width: max-content;
-  max-width: min(24rem, calc(100vw - 1rem));
-  padding: 0.625rem 0.75rem;
-  overflow-wrap: anywhere;
-  font-size: 0.875rem;
-}
+.website-import-choice-title { overflow-wrap: anywhere; }
 .website-import-choice-path {
   overflow: hidden;
   text-overflow: ellipsis;

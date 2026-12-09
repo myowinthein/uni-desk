@@ -7,7 +7,6 @@ import { PendingButton } from './PendingButton';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
-import { useAnchoredPopover } from './use-anchored-popover';
 import { useFieldValidation } from './use-field-validation';
 import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
@@ -57,46 +56,6 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
   busy: boolean;
   onSelect: (url: string) => void;
 }) {
-  const [preview, setPreview] = useState<{ href: string; title: string } | null>(null);
-  const anchor = useRef<HTMLSpanElement | null>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
-  const tooltip = useAnchoredPopover<HTMLDivElement>(anchor, Boolean(preview), 'start', preview?.href);
-
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
-  useEffect(() => {
-    if (!preview) return;
-    function dismiss(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      clearTimeout(closeTimer.current);
-      setPreview(null);
-    }
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
-  }, [preview]);
-
-  function showTitle(container: HTMLElement, href: string, title: string) {
-    clearTimeout(closeTimer.current);
-    const text = container.querySelector<HTMLSpanElement>('.website-import-choice-title');
-    const alreadyShortened = /(?:\.{3}|…)$/.test(title);
-    if (!text || !alreadyShortened && text.scrollHeight <= text.clientHeight + 1) {
-      setPreview(null);
-      return;
-    }
-    anchor.current = text;
-    setPreview({ href, title });
-  }
-
-  function closeTitle(href: string) {
-    setPreview(current => current?.href === href ? null : current);
-  }
-
-  function scheduleClose(href: string) {
-    if (anchor.current?.closest('li')?.querySelector(':focus-visible')) return;
-    clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => closeTitle(href), 150);
-  }
-
   const pages = links.map(link => {
     const address = new URL(link.url);
     const title = link.title.replace(/\s+/g, ' ').trim();
@@ -128,12 +87,8 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
         const label = title || (pathname === '/' ? 'Home page' : pathname);
         const alreadySaved = savedUrls.includes(href);
         const checked = selected.includes(href);
-        return <li key={href}
-          onFocus={event => { if (event.target.matches(':focus-visible')) showTitle(event.currentTarget, href, label); }}
-          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeTitle(href); }}>
-          <label className="website-import-choice"
-            onPointerEnter={event => { if (event.pointerType === 'mouse') showTitle(event.currentTarget, href, label); }}
-            onPointerLeave={event => { if (event.pointerType === 'mouse') scheduleClose(href); }}>
+        return <li key={href}>
+          <label className="website-import-choice">
             <span className="website-import-choice-checkbox">
               <input type="checkbox" checked={checked}
                 disabled={busy || !checked && (selected.length >= cap || alreadySaved)}
@@ -152,10 +107,6 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
         </li>;
       })}
     </ul>}
-    {preview && <div key={preview.href} ref={tooltip} className="desk-nav-disclosure-panel website-import-title-tooltip"
-      aria-hidden="true" onPointerEnter={() => clearTimeout(closeTimer.current)} onPointerLeave={() => scheduleClose(preview.href)}>
-      {preview.title}
-    </div>}
   </>;
 }
 
@@ -475,7 +426,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       </>}
 
       {showDraft && draft.status === 'choose' && <>
-        <WebsiteDiscoveryResults key={draft.id} links={draft.links} cap={cap}
+        <WebsiteDiscoveryResults links={draft.links} cap={cap}
           selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
