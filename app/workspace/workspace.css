@@ -611,7 +611,6 @@
 .workspace-dialog.website-source-preview > .source-dialog-heading {
   padding-inline-start: var(--website-source-inset);
   padding-block-end: 0.75rem;
-  border-block-end: 1px solid var(--border);
 }
 
 .workspace-table {

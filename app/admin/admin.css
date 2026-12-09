@@ -864,7 +864,8 @@
 .sources-browser .source-list-meta span { display: inline; margin-inline-end: 0.375rem; }
 .sources-browser .sources-list { max-height: 65dvh; overflow-y: auto; }
 .source-detail { display: flex; min-width: 0; min-height: 24rem; max-height: 70dvh; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--bg-card); }
-.source-detail > .source-preview-heading { flex-shrink: 0; padding: 1rem var(--website-source-inset, 1.25rem); border-block-end: 1px solid var(--border); }
+.source-detail > .source-preview-heading { flex-shrink: 0; padding: 1rem var(--website-source-inset, 1.25rem); }
+.source-detail:not(.website-source-preview) > .source-preview-heading { border-block-end: 1px solid var(--border); }
 .source-detail .source-preview-title > h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .source-detail .tab-panel:not([hidden]) { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .source-detail :is(.source-pdf-pages, .source-pdf-text) { padding: 0.75rem 1.25rem; }

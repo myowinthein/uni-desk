@@ -1902,6 +1902,15 @@ label.website-import-choice:has(input:enabled),
   background: var(--bg-card);
 }
 .website-source-preview { --website-source-inset: 1.25rem; }
+.website-source-preview > .source-preview-heading { position: relative; }
+.website-source-preview > .source-preview-heading::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--website-source-inset);
+  inset-block-end: 0;
+  border-block-end: 1px solid var(--border);
+  pointer-events: none;
+}
 .website-source-heading h2 { margin: 0; }
 .website-source-heading .website-title-end { align-items: end; }
 .website-source-heading .website-import-open-page { margin-block-end: max(0px, calc((1lh - 1.5rem) / 2)); }
