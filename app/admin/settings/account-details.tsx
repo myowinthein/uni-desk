@@ -108,7 +108,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
       setDraftUsername(result.username);
       clearSecrets(); setEditor(null);
       showToast(action === 'sessions' ? 'Other sessions signed out. You’re still signed in.'
-        : action === 'username' ? 'Username updated. Other sessions signed out.' : 'Password updated. Other sessions signed out.');
+        : action === 'username' ? 'Username updated.' : 'Password updated. Other sessions signed out.');
       requestAnimationFrame(() => opener.current?.focus());
     } catch {
       setError({ message: 'Could not connect. Check your connection and try again.' });
@@ -153,7 +153,6 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           <FieldError {...validation.fieldError('username')} />
           <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
         </div>
-        <p className="admin-account-hint">Saving will also sign out your other sessions.</p>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
           Save username

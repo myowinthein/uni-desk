@@ -22,11 +22,12 @@ import { verifyAdminToken } from '@/lib/admin-auth'
 import AdminLayout from '@/app/admin/layout'
 
 const makeReq = (cookie?: string) => makeAdminReq('/api/admin/test', cookie)
+const adminId = '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1'
 
 beforeEach(() => {
   mockGet.mockReset()
   mockQuery.mockReset()
-  mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 0 }] })
+  mockQuery.mockResolvedValue({ rows: [{ id: adminId, username: 'admin', sessionVersion: 0 }] })
 })
 
 describe('verifyAdminToken', () => {
@@ -63,17 +64,18 @@ describe('verifyAdminToken', () => {
 
   it('rejects legacy username-only sessions after sign out other sessions', async () => {
     mockGet.mockResolvedValue('admin')
-    mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 1 }] })
+    mockQuery.mockResolvedValue({ rows: [{ id: adminId, username: 'admin', sessionVersion: 1 }] })
     expect(await verifyAdminToken(makeReq('old-token'))).toBe(false)
   })
 
   it('keeps only sessions carrying the current account version', async () => {
-    mockQuery.mockResolvedValue({ rows: [{ id: 'admin-id', username: 'admin', sessionVersion: 2 }] })
-    mockGet.mockResolvedValue({ adminId: 'admin-id', username: 'admin', version: 2 })
+    mockQuery.mockResolvedValue({ rows: [{ id: adminId, username: 'new-admin', sessionVersion: 2 }] })
+    mockGet.mockResolvedValue({ adminId, username: 'admin', version: 2 })
     expect(await verifyAdminToken(makeReq('current-token'))).toBe(true)
-    mockGet.mockResolvedValue({ adminId: 'admin-id', username: 'admin', version: 1 })
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('AND id = $1'), [adminId])
+    mockGet.mockResolvedValue({ adminId, username: 'admin', version: 1 })
     expect(await verifyAdminToken(makeReq('other-token'))).toBe(false)
-    mockGet.mockResolvedValue({ adminId: 'different-admin', username: 'admin', version: 2 })
+    mockGet.mockResolvedValue({ adminId: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc2', username: 'admin', version: 2 })
     expect(await verifyAdminToken(makeReq('mismatched-token'))).toBe(false)
   })
 })

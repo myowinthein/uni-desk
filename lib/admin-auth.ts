@@ -1,19 +1,20 @@
 import { NextRequest } from 'next/server';
 import { redis, adminSessionKey } from '@/lib/redis';
 import { findSuperAdmin } from '@/lib/super-admin';
+import { UUID_RE } from '@/lib/uuid';
 
 export async function adminSessionAccount(token: string | undefined) {
   if (!token) return null;
   const session = await redis.get<unknown>(adminSessionKey(token));
-  // Existing username-only sessions remain valid until the first deliberate revocation.
+  // Legacy sessions can only be resolved by the username they were issued for.
   if (typeof session === 'string') {
-    const admin = await findSuperAdmin(session);
+    const admin = await findSuperAdmin({ username: session });
     return admin?.sessionVersion === 0 ? admin : null;
   }
   if (!session || typeof session !== 'object' || !('username' in session) || typeof session.username !== 'string'
-    || !('adminId' in session) || typeof session.adminId !== 'string'
+    || !('adminId' in session) || typeof session.adminId !== 'string' || !UUID_RE.test(session.adminId)
     || !('version' in session) || !Number.isInteger(session.version)) return null;
-  const admin = await findSuperAdmin(session.username);
+  const admin = await findSuperAdmin({ id: session.adminId });
   return admin?.id === session.adminId && admin.sessionVersion === session.version ? admin : null;
 }
 

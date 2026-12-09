@@ -65,15 +65,19 @@ export async function PUT(request: NextRequest) {
       if (!current || current.sessionVersion !== sessionAdmin.sessionVersion) {
         throw new AccountError('Your account changed. Sign in again to continue.', 401);
       }
+      if (action === 'username') {
+        if (username === current.username) throw new AccountError('Enter a different username.', 400, 'username');
+        await client.query('UPDATE super_admins SET username = $1, updated_at = now() WHERE id = $2', [username, current.id]);
+        return workspaceJson({ ok: true, username });
+      }
       if (action === 'password' && !await verifyAdminPasswordHash(current.password_hash, currentPassword)) {
         throw new AccountError('Your current password is incorrect.', 403, 'currentPassword');
       }
-      if (action === 'username' && username === current.username) throw new AccountError('Enter a different username.', 400, 'username');
       const passwordHash = action === 'password' ? await hashAdminPassword(body.newPassword as string) : current.password_hash;
       const { rows: [updated] } = await client.query<SuperAdmin>(
-        `UPDATE super_admins SET username = $1, password_hash = $2, session_version = session_version + 1, updated_at = now()
-         WHERE id = $3 RETURNING id, username, session_version AS "sessionVersion"`,
-        [action === 'username' ? username : current.username, passwordHash, current.id],
+        `UPDATE super_admins SET password_hash = $1, session_version = session_version + 1, updated_at = now()
+         WHERE id = $2 RETURNING id, username, session_version AS "sessionVersion"`,
+        [passwordHash, current.id],
       );
       // Store the replacement token before committing the change. A Redis failure rolls back PostgreSQL.
       return issueAdminSession(request, updated, { ok: true, username: updated.username });

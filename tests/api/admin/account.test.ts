@@ -40,7 +40,10 @@ beforeEach(() => {
   mocks.get.mockImplementation(async key => sessions.get(key) ?? null);
   mocks.set.mockImplementation(async (key, value) => { sessions.set(key, value); return 'OK'; });
   mocks.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
-    if (sql.startsWith('SELECT')) return { rows: !values.length || values[0] === account.username ? [{ ...account }] : [] };
+    if (sql.startsWith('SELECT')) {
+      const key = sql.includes('AND id = $1') ? 'id' : 'username';
+      return { rows: !values.length || values[0] === account[key] ? [{ ...account }] : [] };
+    }
     return { rowCount: 1 };
   });
   mocks.transaction.mockImplementation(async (sql: string, values: unknown[] = []) => {
@@ -48,8 +51,9 @@ beforeEach(() => {
     else if (sql === 'COMMIT') { account = pending!; pending = undefined; }
     else if (sql === 'ROLLBACK') pending = undefined;
     else if (sql.startsWith('SELECT')) return { rows: [{ ...pending! }] };
-    else if (sql.startsWith('UPDATE')) {
-      pending = { ...pending!, username: values[0] as string, password_hash: values[1] as string, sessionVersion: pending!.sessionVersion + 1 };
+    else if (sql.startsWith('UPDATE super_admins SET username')) pending = { ...pending!, username: values[0] as string };
+    else if (sql.startsWith('UPDATE super_admins SET password_hash')) {
+      pending = { ...pending!, password_hash: values[0] as string, sessionVersion: pending!.sessionVersion + 1 };
       return { rows: [{ ...pending }] };
     }
     return { rows: [], rowCount: 1 };
@@ -98,18 +102,19 @@ describe('admin account maintenance', () => {
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it('changes the username while preserving the account identity and current access', async () => {
-    const originalId = account.id;
+  it('changes the username without replacing or revoking existing sessions', async () => {
+    const original = { ...account };
     const response = await PUT(request({ action: 'username', username: ' new-admin ' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, username: 'new-admin' });
-    expect(account.id).toBe(originalId);
-    expect(account.username).toBe('new-admin');
-    expect(account.password_hash).toBe(legacyHash);
-    expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
-    expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
-    expect(response.headers.get('set-cookie')).toMatch(/max-age=86400/i);
-    expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+    expect(account).toEqual({ ...original, username: 'new-admin' });
+    for (const token of ['current', 'other']) {
+      const accountResponse = await GET(request(undefined, token));
+      expect(accountResponse.status).toBe(200);
+      expect(await accountResponse.json()).toEqual({ username: 'new-admin' });
+    }
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 
   it('stores a new Argon2id password and rejects the old password and old sessions', async () => {
@@ -120,6 +125,8 @@ describe('admin account maintenance', () => {
     expect(await verifyAdminToken(request(undefined, 'current'))).toBe(false);
     expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
     expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
+    expect(response.headers.get('set-cookie')).toMatch(/max-age=86400/i);
+    expect(response.headers.get('set-cookie')).toContain('HttpOnly');
     const signIn = (password: string) => login(new NextRequest('http://localhost/api/admin/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password }),
     }));
@@ -140,7 +147,7 @@ describe('admin account maintenance', () => {
   it('rolls back account changes if Redis cannot save the replacement session', async () => {
     const original = { ...account };
     mocks.set.mockRejectedValue(new Error('Redis unavailable'));
-    const response = await PUT(request({ action: 'username', username: 'new-admin' }));
+    const response = await PUT(request({ action: 'password', currentPassword, newPassword: nextPassword, confirmPassword: nextPassword }));
     expect(response.status).toBe(503);
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(account).toEqual(original);
@@ -160,11 +167,11 @@ describe('admin account maintenance', () => {
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it('rejects a session revoked between request authorization and the locked update', async () => {
+  it.each(['sessions', 'username'])('rejects a %s request revoked before the locked update', async action => {
     const transaction = mocks.transaction.getMockImplementation()!;
     mocks.transaction.mockImplementation(async (sql: string, values?: unknown[]) => sql.startsWith('SELECT')
       ? { rows: [{ ...account, sessionVersion: 6 }] } : transaction(sql, values));
-    const response = await PUT(request({ action: 'sessions' }));
+    const response = await PUT(request({ action, username: 'new-admin' }));
     expect(response.status).toBe(401);
     expect(mocks.set).not.toHaveBeenCalled();
     expect(account.sessionVersion).toBe(5);
