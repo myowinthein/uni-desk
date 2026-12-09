@@ -323,10 +323,13 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : requestLimit;
   const validSelection = selected.length > 0 && selected.length <= cap;
-  const selectionCostId = `${titleId}-selection-cost`;
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
+  const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
+  const sectionCostId = `${titleId}-section-cost`;
   const hasAllowance = available > 0;
-  const canStart = hasAllowance && (refresh || state?.slots !== 0);
+  const exceedsAllowance = hasAllowance && estimate > available;
+  const sourceSlotsFull = !refresh && state?.slots === 0;
+  const canStart = hasAllowance && !sourceSlotsFull;
   const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
@@ -355,6 +358,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
       {state && !showDraft && savedThisVisit > 0 && <p role="status">{savedThisVisit === 1 ? 'Website source saved.' : `${savedThisVisit} website sources saved.`}</p>}
+      {state && !showDraft && !refresh && <p className="website-import-muted">
+        Fetching a page uses 1 credit. Finding pages on a site uses 1 credit per search.
+      </p>}
       {state && !showDraft && <form onSubmit={start} className="website-import-fields" noValidate>
         {!refresh && <>
           <label>Import method
@@ -395,14 +401,19 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
             <FieldError {...validation.fieldError('institution')} />
           </div>
         </>}
-        {refresh && <p className="website-import-url">{refresh.url}</p>}
-        <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
-          {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
-          {!hasAllowance && ' There is no remaining allowance for this action.'}
-          {hasAllowance && estimate > available && ' This request exceeds the remaining allowance.'}
-        </p>
+        {refresh && <>
+          <p className="website-import-url">{refresh.url}</p>
+          <p className="website-import-muted">Fetching the latest page uses 1 credit.</p>
+        </>}
+        {showSectionEstimate && <p id={sectionCostId} className="website-import-muted">
+          Uses up to {pages} {pages === 1 ? 'credit' : 'credits'}.
+        </p>}
+        {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
+        {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
+        {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
         <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
           pendingLabel={refresh || mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
+          aria-describedby={showSectionEstimate ? sectionCostId : undefined}
           disabled={Boolean(busy || error?.retryAt) || !canStart}>
           {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
         </PendingButton>
@@ -425,12 +436,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       {showDraft && draft.status === 'choose' && <>
         <WebsiteDiscoveryResults links={draft.links} cap={cap}
           selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
-        {validSelection && <p id={selectionCostId} className="website-import-selection-cost website-import-muted">
-          Uses up to {selected.length} {selected.length === 1 ? 'credit' : 'credits'}
-        </p>}
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
-            disabled={Boolean(busy || error?.retryAt) || !validSelection} aria-describedby={validSelection ? selectionCostId : undefined}
+            disabled={Boolean(busy || error?.retryAt) || !validSelection}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
