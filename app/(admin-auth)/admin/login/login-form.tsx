@@ -63,7 +63,7 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
       <form onSubmit={handleSubmit} className="staff-login-card" aria-labelledby="admin-sign-in-title" noValidate>
         <header>
           <h1 id="admin-sign-in-title">Admin sign-in</h1>
-          <p>Manage Uni Desk chats, leads, and sources.</p>
+          <p>Manage Uni Desk chats, workspaces, and sources.</p>
         </header>
         <div className="form-field">
           <label className="login-field">Username

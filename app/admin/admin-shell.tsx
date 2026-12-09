@@ -293,7 +293,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <DeskNavigation label="Admin navigation" home="/admin" workspaceSections={{ collapseOnMobile: true, waiting }} links={[
           { href: '/admin', label: 'Dashboard', current: pathname === '/admin' },
           { href: '/admin/chats', label: 'Chats', current: isChats },
-          { href: '/admin/leads', label: 'Leads', current: isLeads },
           { href: '/admin/sources', label: 'Sources', current: isSources },
           { href: '/admin/settings', label: 'Settings', current: isSettings },
         ]} actions={<>

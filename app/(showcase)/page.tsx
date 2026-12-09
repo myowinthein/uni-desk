@@ -92,7 +92,7 @@ export default function Home() {
           <p>The private console requires a separate admin login. It opens to a dashboard of current public and workspace activity. The owner can switch into an active workspace and choose to assist as staff.</p>
           <ul className={styles.guideList}>
             <li>Find and triage conversations, take over from Gemini, and hand them back when ready.</li>
-            <li>Manage the shared source catalog and review or export guest leads.</li>
+            <li>Manage the shared source catalog for guest chat and new demo workspaces.</li>
             <li>Set the shared Gemini key and default model, and manage passkey sign-in.</li>
           </ul>
         </div>
