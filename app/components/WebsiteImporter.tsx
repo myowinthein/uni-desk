@@ -7,8 +7,9 @@ import { PendingButton } from './PendingButton';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
+import { useAnchoredPopover } from './use-anchored-popover';
 import { useFieldValidation } from './use-field-validation';
-import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
@@ -46,6 +47,115 @@ export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   return <div className="website-source-text md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
     <ReferenceMarkdown sourcePreview>{text}</ReferenceMarkdown>
   </div>;
+}
+
+function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSelect }: {
+  links: WebsiteLink[];
+  cap: number;
+  selected: string[];
+  savedUrls: string[];
+  busy: boolean;
+  onSelect: (url: string) => void;
+}) {
+  const [preview, setPreview] = useState<{ href: string; title: string } | null>(null);
+  const anchor = useRef<HTMLSpanElement | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const tooltip = useAnchoredPopover<HTMLDivElement>(anchor, Boolean(preview), 'start', preview?.href);
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    if (!preview) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      clearTimeout(closeTimer.current);
+      setPreview(null);
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [preview]);
+
+  function showTitle(container: HTMLElement, href: string, title: string) {
+    clearTimeout(closeTimer.current);
+    const text = container.querySelector<HTMLSpanElement>('.website-import-choice-title');
+    if (!text || text.scrollHeight <= text.clientHeight + 1) {
+      setPreview(null);
+      return;
+    }
+    anchor.current = text;
+    setPreview({ href, title });
+  }
+
+  function closeTitle(href: string) {
+    setPreview(current => current?.href === href ? null : current);
+  }
+
+  function scheduleClose(href: string) {
+    if (anchor.current?.closest('li')?.querySelector(':focus-visible')) return;
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => closeTitle(href), 150);
+  }
+
+  const pages = links.map(link => {
+    const address = new URL(link.url);
+    const title = link.title.replace(/\s+/g, ' ').trim();
+    // Discovery uses the URL path as the fallback title.
+    return { address, title: title === address.pathname || title === address.href ? '' : title };
+  });
+  const titleCounts = new Map<string, number>();
+  for (const { title } of pages) {
+    const key = title.toLowerCase();
+    titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
+  }
+  const firstPage = pages[0];
+
+  return <>
+    <div className="website-import-discovery-heading">
+      <h3>Choose pages to fetch</h3>
+      {firstPage && <span className="website-import-muted">{websiteHostKey(firstPage.address.hostname)}</span>}
+    </div>
+    <p className="website-import-muted">
+      {!firstPage ? 'No matching pages found. Try a different topic or URL.'
+        : cap === 0 ? 'No credits left to fetch these pages.'
+          : `Choose up to ${cap} ${cap === 1 ? 'page' : 'pages'}.`}
+      {cap > 0 && selected.length > 0 && ` Fetching your selection uses up to ${selected.length} ${selected.length === 1 ? 'credit' : 'credits'}.`}
+    </p>
+    {firstPage && <ul className="website-import-checklist" role="list">
+      {pages.map(({ address, title }) => {
+        const { href, pathname } = address;
+        const duplicateTitle = Boolean(title && (titleCounts.get(title.toLowerCase()) ?? 0) > 1);
+        const label = title || (pathname === '/' ? 'Home page' : pathname);
+        const alreadySaved = savedUrls.includes(href);
+        const checked = selected.includes(href);
+        return <li key={href}
+          onFocus={event => { if (event.target.matches(':focus-visible')) showTitle(event.currentTarget, href, label); }}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeTitle(href); }}>
+          <label className="website-import-choice"
+            onPointerEnter={event => { if (event.pointerType === 'mouse') showTitle(event.currentTarget, href, label); }}
+            onPointerLeave={event => { if (event.pointerType === 'mouse') scheduleClose(href); }}>
+            <span className="website-import-choice-checkbox">
+              <input type="checkbox" checked={checked}
+                disabled={busy || !checked && (selected.length >= cap || alreadySaved)}
+                onChange={() => onSelect(href)} />
+            </span>
+            <span className="website-import-choice-text">
+              <span className="website-import-choice-title">{label}</span>
+              {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
+              {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
+            </span>
+          </label>
+          <a className="website-import-open-page" href={href} target="_blank" rel="noopener noreferrer"
+            aria-label={`Open ${label}${duplicateTitle ? ` (${pathname})` : ''}`} title="Open page">
+            <ExternalReferenceIcon />
+          </a>
+        </li>;
+      })}
+    </ul>}
+    {preview && <div key={preview.href} ref={tooltip} className="desk-nav-disclosure-panel website-import-title-tooltip"
+      aria-hidden="true" onPointerEnter={() => clearTimeout(closeTimer.current)} onPointerLeave={() => scheduleClose(preview.href)}>
+      {preview.title}
+    </div>}
+  </>;
 }
 
 export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props) {
@@ -271,18 +381,6 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
-  const discoveredPages = draft?.status === 'choose' ? draft.links.map(link => {
-    const address = new URL(link.url);
-    const title = link.title.replace(/\s+/g, ' ').trim();
-    // Discovery uses the URL path as the fallback title.
-    return { address, title: title === address.pathname || title === address.href ? '' : title };
-  }) : [];
-  const titleCounts = new Map<string, number>();
-  for (const { title } of discoveredPages) {
-    const key = title.toLowerCase();
-    titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
-  }
-  const firstDiscoveredPage = discoveredPages[0];
 
   return (
     <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
@@ -376,43 +474,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       </>}
 
       {showDraft && draft.status === 'choose' && <>
-        <div className="website-import-discovery-heading">
-          <h3>Choose pages to fetch</h3>
-          {firstDiscoveredPage && <span className="website-import-muted">{websiteHostKey(firstDiscoveredPage.address.hostname)}</span>}
-        </div>
-        <p className="website-import-muted">
-          {!firstDiscoveredPage ? 'No matching pages found. Try a different topic or URL.'
-            : cap === 0 ? 'No credits left to fetch these pages.'
-              : `Choose up to ${cap} ${cap === 1 ? 'page' : 'pages'}.`}
-          {cap > 0 && selected.length > 0 && ` Fetching your selection uses up to ${selected.length} ${selected.length === 1 ? 'credit' : 'credits'}.`}
-        </p>
-        {firstDiscoveredPage && <ul className="website-import-checklist" role="list">
-          {discoveredPages.map(({ address, title }) => {
-            const { href, pathname } = address;
-            const duplicateTitle = Boolean(title && (titleCounts.get(title.toLowerCase()) ?? 0) > 1);
-            const label = title || (pathname === '/' ? 'Home page' : pathname);
-            const alreadySaved = state.savedUrls.includes(href);
-            const checked = selected.includes(href);
-            return <li key={href}>
-              <label className="website-import-choice">
-                <span className="website-import-choice-checkbox">
-                  <input type="checkbox" checked={checked}
-                    disabled={Boolean(busy) || !checked && (selected.length >= cap || alreadySaved)}
-                    onChange={() => select(href)} />
-                </span>
-                <span className="website-import-choice-text">
-                  <span className="website-import-choice-title" title={label}>{label}</span>
-                  {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
-                  {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
-                </span>
-              </label>
-              <a className="website-import-open-page" href={href} target="_blank" rel="noopener noreferrer"
-                aria-label={`Open ${label}${duplicateTitle ? ` (${pathname})` : ''}`} title="Open page">
-                <ExternalReferenceIcon />
-              </a>
-            </li>;
-          })}
-        </ul>}
+        <WebsiteDiscoveryResults key={draft.id} links={draft.links} cap={cap}
+          selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
             disabled={Boolean(busy || error?.retryAt) || !selected.length || selected.length > cap}

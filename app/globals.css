@@ -1819,6 +1819,13 @@ dialog::backdrop {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.website-import-title-tooltip {
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 1rem));
+  padding: 0.625rem 0.75rem;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
 .website-import-choice-path {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 export function useAnchoredPopover<T extends HTMLElement>(
-  anchorRef: RefObject<HTMLButtonElement>,
+  anchorRef: RefObject<HTMLElement>,
   open: boolean,
   align: 'start' | 'end',
   content?: string,
