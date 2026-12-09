@@ -17,6 +17,7 @@ import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/worksp
 
 type ImportState<Source> = {
   draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null; savedSources?: Source[];
+  refreshableWebsiteIds?: Record<string, string>;
 };
 
 class ImportRequestError extends Error {
@@ -174,7 +175,7 @@ function formatCredits(count: number) {
   return `${count} ${count === 1 ? 'credit' : 'credits'}`;
 }
 
-export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props<Source>) {
+export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh: initialRefresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const refreshCancel = useRef<HTMLButtonElement>(null);
   const refreshDone = useRef<HTMLButtonElement>(null);
@@ -183,6 +184,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   onSavedRef.current = onSaved;
   const titleId = useId();
   const [state, setState] = useState<ImportState<Source>>();
+  const [selectedRefresh, setSelectedRefresh] = useState<WebsiteRefreshTarget>();
+  const refresh = initialRefresh ?? selectedRefresh;
   const [checkedAt, setCheckedAt] = useState<string>();
   const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
   const [mode, setMode] = useState<WebsiteMode>('scrape');
@@ -205,9 +208,15 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const available = Math.min(sharedCredits, workspaceCredits ?? Infinity);
   const requestLimit = Math.min(limit, available);
   const startUrl = mode === 'batch' ? null : websiteImportUrl(url);
+  const savedPage = !refresh && mode === 'scrape' && startUrl && state?.savedUrls.includes(startUrl.href) ? startUrl.href : undefined;
+  const savedPageId = savedPage && state?.refreshableWebsiteIds?.[savedPage];
   const parsedBatchUrls = mode === 'batch' ? listedUrls.map(websiteImportUrl) : [];
   const invalidUrl = parsedBatchUrls.indexOf(null);
-  const batchSize = new Set(parsedBatchUrls.flatMap(url => url ? [url.href] : [])).size;
+  const uniqueBatchUrls = [...new Set(parsedBatchUrls.flatMap(url => url ? [url.href] : []))];
+  const newBatchUrls = uniqueBatchUrls.filter(url => !state?.savedUrls.includes(url));
+  const savedBatchCount = uniqueBatchUrls.length - newBatchUrls.length;
+  const batchSize = newBatchUrls.length;
+  const allBatchUrlsSaved = savedBatchCount > 0 && batchSize === 0 && invalidUrl < 0;
   const pages = Number(crawlLimit);
   const validation = useFieldValidation({
     url: !url.trim() ? 'Enter a website URL.'
@@ -363,9 +372,12 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     } catch (error) {
       const feedback = importError(error, 'The import could not be updated.');
       setError(feedback);
-      if (feedback.issue === 'preview') {
+      if (feedback.issue === 'preview' || feedback.issue === 'already-saved') {
         const result = await send().catch(() => null);
-        if (result) setState(result);
+        if (result) {
+          setState(result);
+          if (feedback.issue === 'already-saved') setError(null);
+        }
       }
     } finally {
       setBusy(null);
@@ -378,7 +390,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
-      void run('start', { action: 'start', mode, institution, url, urls: listedUrls, topic, limit: crawlLimit });
+      void run('start', { action: 'start', mode, institution, url, urls: newBatchUrls, topic, limit: crawlLimit });
     }
   }
 
@@ -452,14 +464,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewTitles = websiteTitleCounts(reviewing ? draft.pages.map(({ title }) => title) : []);
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
   const estimate = mode === 'batch' ? batchSize : mode === 'crawl' ? pages : 1;
-  const showEstimate = Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
+  const showEstimate = !savedPage && Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
   const refreshUrlId = `${titleId}-refresh-url`;
   const refreshResultId = `${titleId}-refresh-result`;
   const refreshUrlTail = refresh?.url.match(/[^/.-]{1,12}\/?$|.$/)?.[0] ?? '';
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
-  const canStart = hasAllowance && !sourceSlotsFull;
+  const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
@@ -535,11 +547,16 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
               <textarea required rows={4} value={urls} disabled={Boolean(busy)} {...validation.fieldProps('urls', setUrls)} />
             </label>
             <FieldError {...validation.fieldError('urls')} />
+            {savedBatchCount > 0 && invalidUrl < 0 && <p className="website-import-muted" role="status">
+              {allBatchUrlsSaved ? savedBatchCount === 1 ? 'This page is already saved.' : 'All these pages are already saved.'
+                : savedBatchCount === 1 ? '1 saved page will be skipped.' : `${savedBatchCount} saved pages will be skipped.`}
+            </p>}
           </div> : <div className="form-field">
             <label>{mode === 'crawl' ? 'Website section URL' : 'Website URL'}
               <input required type="url" value={url} disabled={Boolean(busy)} {...validation.fieldProps('url', setUrl)} />
             </label>
             <FieldError {...validation.fieldError('url')} />
+            {savedPage && <p className="website-import-muted" role="status">This page is already saved.</p>}
           </div>}
           {mode === 'map' && <div className="form-field">
             <label>Topic (optional)
@@ -563,12 +580,16 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
           {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
           {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
-          <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
+          {savedPage && savedPageId ? <button type="button" className="desk-primary" disabled={Boolean(busy)} onClick={() => {
+            setState(undefined);
+            setBusy('load');
+            setSelectedRefresh({ id: savedPageId, url: savedPage });
+          }}>Check for updates</button> : <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
             pendingLabel={mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
             disabled={Boolean(busy || error?.retryAt) || !canStart}>
             {mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
             {showEstimate && ` (${formatCredits(estimate)})`}
-          </PendingButton>
+          </PendingButton>}
         </form>}
 
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">

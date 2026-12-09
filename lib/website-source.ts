@@ -3,7 +3,7 @@ export type WebsitePage = { url: string; title: string; markdown: string; fetche
 export type WebsiteLink = { url: string; title: string };
 export type WebsiteMode = 'scrape' | 'batch' | 'map' | 'crawl';
 export type WebsiteAllowance = { site: number; workspace?: number };
-export type WebsiteImportIssue = 'page' | 'busy' | 'credits' | 'temporary' | 'preview' | 'unavailable';
+export type WebsiteImportIssue = 'page' | 'busy' | 'credits' | 'temporary' | 'preview' | 'unavailable' | 'already-saved';
 export type WebsiteReview = {
   id: string;
   status: 'running' | 'review' | 'choose' | 'saved';

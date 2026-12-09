@@ -119,6 +119,43 @@ describe('website sources', () => {
     expect(drafts.size).toBe(0);
   });
 
+  it('offers saved pages for refresh and rejects their re-import before reserving credits', async () => {
+    const website = savedWebsite();
+    catalog.push({ id: 'catalog-page', filename: website.title, website, rowCount: 1, chunkCount: 1, uploadedAt: website.fetchedAt });
+    const ownerId = 'workspace-a';
+    activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    workspaceCatalog.set(ownerId, [{ id: 'shared-page', filename: website.title, website, rowCount: 1, createdAt: website.fetchedAt, inherited: true, institutions: [] }]);
+
+    expect(await (await GET(request())).json()).toMatchObject({ savedUrls: [url], refreshableWebsiteIds: { [url]: 'catalog-page' } });
+    expect(await (await workspaceGet(request(undefined, workspaceUrl))).json()).toMatchObject({ savedUrls: [url], refreshableWebsiteIds: {} });
+    for (const [post, path] of [[POST, '/api/sources/website'], [workspacePost, workspaceUrl]] as const) {
+      const response = await post(request({ action: 'start', mode: 'scrape', url: `${url}#how-to-apply` }, path));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ issue: 'already-saved', error: 'This page is already saved.' });
+    }
+    expect(reservation).not.toHaveBeenCalled();
+    expect(fetchProvider).not.toHaveBeenCalled();
+    expect(drafts.size).toBe(0);
+  });
+
+  it('skips saved URLs in batch imports and only charges for new pages', async () => {
+    const website = savedWebsite();
+    catalog.push({ id: 'source', filename: website.title, website, rowCount: 1, chunkCount: 1, uploadedAt: website.fetchedAt });
+
+    const duplicate = await POST(request({ action: 'start', mode: 'batch', urls: [url, `${url}#details`] }));
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ issue: 'already-saved' });
+    expect(reservation).not.toHaveBeenCalled();
+    expect(fetchProvider).not.toHaveBeenCalled();
+
+    provider({ id: 'new-pages' });
+    const response = await POST(request({ action: 'start', mode: 'batch', urls: [url, funding, `${funding}#fees`] }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ draft: { status: 'running', total: 1 } });
+    expect(reservation).toHaveBeenCalledExactlyOnceWith(null, 1);
+    expect(JSON.parse(String(fetchProvider.mock.calls[0][1]?.body))).toMatchObject({ urls: [funding] });
+  });
+
   it('saves reviewed text and binds the citation to the submitted source URL, not an output link', async () => {
     store.mockImplementation(async (filename: string, _sheets: WorkspaceSheet[], website: SourceEntry['website']) => {
       catalog.push({ id: 'catalog-page', filename, website, rowCount: 1, chunkCount: 1, uploadedAt: '2026-12-09' });

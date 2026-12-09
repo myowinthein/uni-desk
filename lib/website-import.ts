@@ -18,6 +18,10 @@ async function sources(scope: ImportScope) {
   return scope ? listWorkspaceWebsiteSources(scope.ownerId) : listPlatformSources();
 }
 
+function canRefreshWebsite(source: Awaited<ReturnType<typeof sources>>[number]) {
+  return !('inherited' in source && source.inherited) && !('removing' in source && source.removing);
+}
+
 async function verifyWorkspace(scope: ImportScope) {
   if (!scope) return;
   const active = await workspaceTransaction(client => lockActiveWorkspace(client, scope.ownerId));
@@ -41,9 +45,14 @@ function visibleDraft(draft: WebsiteDraft | null): WebsiteReview | null {
 
 export async function websiteImportStatus(scope: ImportScope, saved?: { urls: Set<string>; workspaceSources: WorkspaceSource[] }) {
   const [draft, allowance, library] = await Promise.all([readWebsiteDraft(scope), websiteAllowance(scope), sources(scope)]);
+  const websites = library.flatMap(source => {
+    const url = websiteImportUrl(source.website?.url)?.href;
+    return url ? [{ url, id: source.id, refreshable: canRefreshWebsite(source) }] : [];
+  });
   return workspaceJson({
     draft: visibleDraft(draft), allowance,
-    savedUrls: library.flatMap(source => source.website ? [source.website.url] : []),
+    savedUrls: websites.map(source => source.url),
+    refreshableWebsiteIds: Object.fromEntries(websites.filter(source => source.refreshable).map(({ url, id }) => [url, id])),
     slots: scope ? Math.max(0, WORKSPACE_MAX_SOURCES - library.filter(source => 'inherited' in source && !source.inherited).length) : null,
     ...(saved && { savedSources: scope ? saved.workspaceSources
       : library.filter(source => source.website && saved.urls.has(source.website.url)) }),
@@ -81,7 +90,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
 
   if (body.sourceId !== undefined) {
     const source = (await sources(scope)).find(source => source.id === body.sourceId);
-    if (!source?.website || 'inherited' in source && source.inherited) throw new WorkspaceError('Website source not found.', 404);
+    if (!source?.website || !canRefreshWebsite(source)) throw new WorkspaceError('Website source not found.', 404);
     const start = requireWebsiteUrl(source.website.url);
     const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href, maxAge: 0 }, 1);
     const page = readWebsitePage(result.data, [start]);
@@ -102,18 +111,25 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   }
   draft.institution = institution;
   const library = await sources(scope);
+  const enteredUrls = mode === 'batch' ? readUrls(body.urls, limit) : [requireWebsiteUrl(body.url)];
+  const savedUrls = new Set(library.map(source => websiteImportUrl(source.website?.url)?.href));
+  const newUrls = enteredUrls.filter(url => !savedUrls.has(url.href));
+  if ((mode === 'scrape' || mode === 'batch') && !newUrls.length) {
+    const message = enteredUrls.length === 1 ? 'This page is already saved.' : 'All these pages are already saved.';
+    throw new WebsiteImportError(message, 409, 'already-saved');
+  }
   if (scope && library.filter(source => 'inherited' in source && !source.inherited).length >= WORKSPACE_MAX_SOURCES) {
     throw new WorkspaceError('This workspace already has five custom sources.', 409);
   }
 
   if (mode === 'batch') {
-    let starts = readUrls(body.urls, limit);
+    let starts = newUrls;
     if (mapped && current) {
-      if (starts.some(url => !current.links.some(link => link.url === url.href))) {
+      if (enteredUrls.some(url => !current.links.some(link => link.url === url.href))) {
         throw new WorkspaceError('Choose pages from the discovered list.', 400);
       }
       const unavailable = new Set([
-        ...(current.fetchedUrls ?? []), ...current.pages.map(page => page.url), ...library.map(source => source.website?.url),
+        ...(current.fetchedUrls ?? []), ...current.pages.map(page => page.url),
       ]);
       starts = starts.filter(url => !unavailable.has(url.href));
       if (!starts.length) throw new WorkspaceError('Choose a page that hasn’t been fetched or saved.', 400);
@@ -129,7 +145,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     return attachProvider({ ...draft, total: starts.length }, job.id, 'batch/scrape', starts, starts.length);
   }
 
-  const start = requireWebsiteUrl(body.url);
+  const [start] = enteredUrls;
   if (mode === 'map') {
     const query = typeof body.topic === 'string' ? body.topic.trim().slice(0, 100) : '';
     const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) }, 1);
