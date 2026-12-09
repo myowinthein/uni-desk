@@ -5,31 +5,27 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { WorkspaceSwitcher } from '@/app/admin/workspace-switcher';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
-import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import { RouteLoading } from '@/app/components/RouteLoading';
-import { UUID_RE } from '@/lib/uuid';
-import { isStaffSection, staffSections, type StaffSection } from '@/lib/workspace/staff-contracts';
+import type { StaffSection } from '@/lib/workspace/staff-contracts';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceChat, emptyChatState, type ChatState } from '../workspace-chat';
 import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceLeads } from '../workspace-leads';
 import { WorkspaceLifetime } from '../workspace-lifetime';
-import { staffWorkspaceHref, studentWorkspaceHref } from '../workspace-navigation';
+import { staffWorkspaceHref, staffWorkspaceLocation, studentWorkspaceHref } from '../workspace-navigation';
 import { WorkspacePage } from '../workspace-page';
 import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
 import { WorkspaceSources } from '../workspace-sources';
+import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
 
 export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: string; workspaceId?: string }) {
   const params = useSearchParams();
-  const chatParam = params.get('chat');
-  const requested = chatParam && UUID_RE.test(chatParam) ? chatParam.toLowerCase() : null;
+  const { chat: requested, chatParam, section } = staffWorkspaceLocation(params);
   const rememberedChat = useRef(requested);
-  const view = params.get('view');
-  const section = isStaffSection(view) ? view : requested ? 'chats' : 'dashboard';
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
   const [assisting, setAssisting] = useState(false);
   const [assistError, setAssistError] = useState('');
@@ -122,10 +118,8 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
       loading={!inbox && !staff.error} staff onSwitchSession={switchConversation} />}
-    navigation={<DeskNavigation home={workspaceId ? '/admin' : '/'} label="Staff workspace navigation"
-      workspaceSections={{ collapseOnMobile: true, waiting: header?.waiting }}
-      links={staffSections.map(([id, label]) => ({ href: href(id), label, current: section === id, onClick: navigate }))}
-      viewSwitch={workspaceId ? undefined : { href: studentHref, label: 'Student view', accessibleLabel: 'Switch to student view' }}
+    navigation={<StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
+      workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} onNavigate={navigate}
       sessionControl={workspaceKey && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
         clientDeadline={deadline.current?.local} onUpdate={staff.patchLifetime} onExpire={staff.verifyLifetime}
         onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}

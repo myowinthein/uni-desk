@@ -1,12 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/app/components/ToastProvider';
+import WorkspaceLoading from '@/app/workspace/loading';
 import { staffWorkspaceHref } from '@/app/workspace/workspace-navigation';
 import { WorkspacePortal } from '@/app/workspace/workspace-portal';
 import type { StudentWorkspaceSeed, WorkspaceConversation } from '@/lib/workspace/contracts';
 
 const useSearchParams = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({ useSearchParams, useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+const usePathname = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ usePathname, useSearchParams, useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 
 const primary = { id: 'primary', name: 'Primary student', program: '' };
 const other = { id: '550e8400-e29b-41d4-a716-446655440000', name: 'Other student', program: '' };
@@ -47,4 +49,27 @@ it('keeps staff chat IDs on chat links and retains the workspace ID in the super
   expect(staffWorkspaceHref('dashboard', { chat: primaryChat })).toBe('/workspace/staff?view=dashboard');
   expect(staffWorkspaceHref('chats', { chat: primaryChat })).toBe(`/workspace/staff?view=chats&chat=${primaryChat}`);
   expect(staffWorkspaceHref('sources', { workspace: 'workspace-a', chat: primaryChat })).toBe('/admin/workspaces?view=sources&workspace=workspace-a');
+});
+
+it('shows the requested staff menu while the workspace loads', () => {
+  usePathname.mockReturnValue('/workspace/staff');
+  useSearchParams.mockReturnValue(new URLSearchParams(`view=chats&chat=${otherChat}`));
+
+  const html = renderToStaticMarkup(<WorkspaceLoading />);
+
+  expect(html).toContain('aria-label="Staff workspace navigation"');
+  expect(html).toContain(`href="/workspace/staff?view=chats&amp;chat=${otherChat}"`);
+  expect(html).toContain('aria-current="page"');
+  expect(html).not.toContain('aria-label="Student navigation"');
+});
+
+it('keeps the student profile selected while the workspace loads', () => {
+  usePathname.mockReturnValue('/workspace');
+  useSearchParams.mockReturnValue(new URLSearchParams(`view=profile&student=${other.id}`));
+
+  const html = renderToStaticMarkup(<WorkspaceLoading />);
+
+  expect(html).toContain('aria-label="Student navigation"');
+  expect(html).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*href="/workspace\\?view=profile&amp;student=${other.id}"[^>]*>Profile</a>`));
+  expect(html).not.toContain('aria-label="Staff workspace navigation"');
 });
