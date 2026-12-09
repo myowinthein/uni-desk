@@ -75,7 +75,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                     aria-label="Phone country code" {...fieldProps('phoneCountry')} value={fields.phoneCountry}
                     style={{
                       ...inputStyle,
-                      paddingRight: 8,
+                      paddingInlineEnd: 8,
                       cursor: 'pointer',
                     }}
                   >

@@ -205,13 +205,8 @@
   font-size: inherit;
 }
 
-.workspace-page-section .workspace-form :is(input, select),
-.workspace-confirm-form .desk-key-field {
-  min-height: 2.875rem;
-}
-
 .workspace-page-section .workspace-form select {
-  padding: 0.65rem 0.75rem;
+  padding-inline: 0.75rem;
 }
 
 .workspace-page-narrow .workspace-profile-form {
@@ -373,7 +368,7 @@
 .workspace-shell input:not([type='file'], [type='checkbox']),
 .workspace-profile-form input {
   min-width: 0;
-  padding: 0.65rem 0.75rem;
+  padding-inline: 0.75rem;
   border: 1px solid var(--field-border);
   border-radius: 0.5rem;
   background: var(--bg);
@@ -483,10 +478,10 @@
 }
 
 .desk-student-switch select {
+  --desk-field-height: var(--desk-nav-control-height);
   appearance: none;
   width: 100%;
-  min-height: var(--desk-nav-control-height);
-  padding: .375rem .625rem;
+  padding-inline-start: .625rem;
   padding-inline-end: 1.875rem;
   border: 1px solid var(--border-md);
   border-radius: .5rem;
@@ -733,9 +728,8 @@
 
 .desk-scope, .desk-model-picker { display: grid; gap: .3rem; font-size: .875rem; min-width: 0; }
 .desk-scope select, .desk-model-picker :is(input, select), .desk-key-field {
-  min-height: 38px;
   max-width: 100%;
-  padding: .4rem .55rem;
+  padding-inline: .55rem;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--field-border);

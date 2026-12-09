@@ -97,7 +97,7 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
 const inputStyle: React.CSSProperties = {
   width: '100%',
   minWidth: 0,
-  padding: '10px 12px',
+  paddingInline: 12,
   fontSize: 14,
   border: '1px solid var(--field-border)',
   borderRadius: 8,

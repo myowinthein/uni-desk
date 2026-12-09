@@ -174,7 +174,7 @@ export default function LeadsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, email, country or program…"
           style={{
-            minWidth: 0, padding: '8px 12px', fontSize: 13,
+            minWidth: 0, paddingInline: 12, fontSize: 13,
             border: '1px solid var(--field-border)', borderRadius: 7,
             fontFamily: 'inherit', color: 'var(--text)', background: 'var(--bg)',
           }}

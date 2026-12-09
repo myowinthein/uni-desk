@@ -193,7 +193,8 @@ export function validate(f: FormFields): FormErrors {
 export const inputStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
-  padding: '10px 12px',
+  paddingInlineStart: 12,
+  paddingInlineEnd: 12,
   fontSize: 14,
   border: '1px solid var(--field-border)',
   borderRadius: 8,
