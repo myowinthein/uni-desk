@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
@@ -69,9 +69,12 @@ function Passkeys({ account, loadError, onReload, onChange }: {
   const [busy, setBusy] = useState<'add' | 'remove'>();
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [remove, setRemove] = useState<string>();
   const [removeError, setRemoveError] = useState('');
   const passkeyHeading = useRef<HTMLHeadingElement>(null);
+  const listToggle = useRef<HTMLButtonElement>(null);
+  const listId = useId();
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const cancelRemoval = useRef<HTMLButtonElement>(null);
   const validation = useFieldValidation({ password: password ? undefined : 'Enter your current admin password.' });
@@ -108,9 +111,13 @@ function Passkeys({ account, loadError, onReload, onChange }: {
     } finally { setBusy(undefined); }
   }
 
-  function cancelRemove() {
+  function resetRemoval() {
     setRemove(undefined);
     setRemoveError('');
+  }
+
+  function cancelRemove() {
+    resetRemoval();
     requestAnimationFrame(() => removeTrigger.current?.focus());
   }
 
@@ -120,11 +127,13 @@ function Passkeys({ account, loadError, onReload, onChange }: {
     setBusy('remove');
     try {
       await passkeyRequest({ action: 'remove', id: remove });
-      onChange({ ...account, keys: account.keys.filter(key => key.id !== remove) });
-      setRemove(undefined);
+      const keys = account.keys.filter(key => key.id !== remove);
+      onChange({ ...account, keys });
+      resetRemoval();
+      if (!keys.length) setExpanded(false);
       showToast('Passkey removed.');
       onReload();
-      requestAnimationFrame(() => passkeyHeading.current?.focus());
+      requestAnimationFrame(() => (listToggle.current ?? passkeyHeading.current)?.focus());
     } catch (failure) {
       setRemoveError(failure instanceof Error ? failure.message : 'Could not remove the passkey. Try again.');
     } finally { setBusy(undefined); }
@@ -134,16 +143,27 @@ function Passkeys({ account, loadError, onReload, onChange }: {
     <div className="admin-account-heading">
       <div>
         <h3 id="account-passkeys-title" ref={passkeyHeading} tabIndex={-1}>Passkeys</h3>
-        {account?.configured ? <p role="status">{keyCount ? `${keyCount} ${keyCount === 1 ? 'passkey' : 'passkeys'} saved` : 'No passkeys added'}</p>
-          : account && <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>}
+        {account?.configured && keyCount > 0 && <button type="button" ref={listToggle} className="admin-passkey-toggle"
+          aria-expanded={expanded} aria-controls={listId} disabled={busy === 'remove'} onClick={() => {
+            if (expanded) resetRemoval();
+            setExpanded(!expanded);
+          }}>
+          {keyCount} {keyCount === 1 ? 'passkey' : 'passkeys'} saved
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none"
+            stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m4 2.75 3.25 3.25L4 9.25" />
+          </svg>
+        </button>}
+        {account?.configured && keyCount === 0 && <p role="status">No passkeys added</p>}
+        {account?.configured === false && <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>}
       </div>
       {account?.configured && <button type="button" className="staff-button" aria-haspopup="dialog"
-        disabled={Boolean(busy)} onClick={() => { setRemove(undefined); setRemoveError(''); setAdding(true); }}>Add a passkey</button>}
+        disabled={Boolean(busy)} onClick={() => { resetRemoval(); setAdding(true); }}>Add a passkey</button>}
     </div>
     {loadError && <p role="alert" className="workspace-error">Could not load passkeys.{' '}
       <button type="button" className="staff-button" onClick={onReload}>Retry</button>
     </p>}
-    {account?.configured && keyCount > 0 && <ul className="admin-passkey-list" aria-label="Saved passkeys">
+    {account?.configured && keyCount > 0 && <ul id={listId} className="admin-passkey-list" aria-label="Saved passkeys" hidden={!expanded}>
       {account.keys.map(({ id, createdAt }) => <li key={id}>
         <span className="admin-passkey-details">
           <span>Added <time dateTime={createdAt}>{formatDate(createdAt, { dateStyle: 'medium' })}</time></span>

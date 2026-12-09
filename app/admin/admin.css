@@ -893,6 +893,21 @@
 .admin-account-section h3 { margin: 0 0 .25rem; font-size: 1rem; }
 .admin-account-heading p { margin: 0; overflow-wrap: anywhere; color: var(--text-3); }
 .admin-account-heading .staff-button { flex-shrink: 0; }
+.admin-passkey-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+}
+.admin-passkey-toggle:not(:disabled):is(:hover, :focus-visible) { color: var(--accent); }
+.admin-passkey-toggle svg { flex: none; }
+.admin-passkey-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .admin-passkey-list {
   margin: .375rem 0 0;
   padding: 0;
