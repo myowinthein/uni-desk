@@ -148,10 +148,9 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           <label>New username
             <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
               placeholder={fieldExamples.username}
-              {...validation.fieldProps('username', setDraftUsername, 'admin-username-hint')} />
+              {...validation.fieldProps('username', setDraftUsername)} />
           </label>
           <FieldError {...validation.fieldError('username')} />
-          <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
         </div>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
