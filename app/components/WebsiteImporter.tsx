@@ -487,7 +487,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           </PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
             onClick={() => run('discard', { action: 'discard', id: draft.id })}>
-            {draft.pages.length ? 'Discard preview' : 'Start new preview'}
+            Start over
           </PendingButton>
         </div>
       </>}
