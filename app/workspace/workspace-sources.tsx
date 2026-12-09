@@ -1,299 +1,56 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
-import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
-import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
-import { PendingButton } from '@/app/components/PendingButton';
-import { PdfSourcePreview } from '@/app/components/PdfSourcePreview';
-import { RouteLoading } from '@/app/components/RouteLoading';
-import { SourceDialogClose } from '@/app/components/SourceDialogClose';
+import { SourceLibrary, SourceUploadCard, type SourceUploadPhase } from '@/app/components/SourceLibrary';
+import { SourcePreview, sourcePreviewKey, type SourceSheetLoader } from '@/app/components/SourcePreview';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
-import { TabList, TabPanel } from '@/app/components/Tabs';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
-import { WebsiteSourceHeading, WebsiteSourceMetadata, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
-import { downloadSheetCsv } from '@/lib/csv-export';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
   WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
 } from '@/lib/workspace/contracts';
-import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
-import { DISCOVER_UNI_COURSE_COLUMN, DISCOVER_UNI_SAMPLE_NAME, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
 import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
-import { workspaceApi, workspaceUrl, WorkspaceRequestError, type WorkspaceRequestScope } from './client-api';
+import { workspaceApi, workspaceUrl, WorkspaceRequestError } from './client-api';
 import { WorkspacePage } from './workspace-page';
-
-const sampleSourceNotes = new Map([
-  [DISCOVER_UNI_SAMPLE_NAME, <p>
-    Discover Uni contains 36 courses selected and reformatted on 2 December 2026 from the <a href="https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset">HESA Discover Uni dataset <ExternalReferenceIcon /></a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 <ExternalReferenceIcon /></a>. Follow the course links for current fees and entry requirements.
-  </p>],
-  [COLLEGE_SCORECARD_SAMPLE_NAME, <p>
-    This sample comes from the{' '}
-    <a href="https://collegescorecard.ed.gov/data/">2 November 2026 U.S. College Scorecard release <ExternalReferenceIcon /></a>.
-    The year and group of students covered can vary by measure.
-  </p>],
-]);
-
-function SampleSourceInfo({ filename }: { filename: string }) {
-  const note = sampleSourceNotes.get(filename);
-  return note ? <SourceInfo label={`About ${filename}`}>{note}</SourceInfo> : null;
-}
-
-function SourceInfo({ label, showOnHover, children }: { label: string; showOnHover?: boolean; children: ReactNode }) {
-  return <DeskNavDisclosure className="workspace-source-info" accessibleName={label} showChevron={false} align="start" showOnHover={showOnHover}
-    label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5m0-8h.01" />
-    </svg>}>
-    {() => children}
-  </DeskNavDisclosure>;
-}
-
-function previewKey(source: WorkspaceSource) {
-  return `${source.id}:${source.website?.digest ?? source.website?.fetchedAt ?? ''}`;
-}
-
-async function loadSourceSheets(sourceId: string, key: string, previews: Map<string, WorkspaceSheet[]>, scope: WorkspaceRequestScope, signal: AbortSignal) {
-  const cached = previews.get(key);
-  if (cached) return cached;
-
-  const { sheets } = await workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${sourceId}`, { ...scope, signal });
-  if (!signal.aborted) {
-    if (!previews.has(key) && previews.size >= 2) previews.delete(previews.keys().next().value!);
-    previews.set(key, sheets);
-  }
-  return sheets;
-}
-
-function SourceRowExport({ source, scope, previews }: {
-  source: WorkspaceSource;
-  scope: WorkspaceRequestScope;
-  previews: Map<string, WorkspaceSheet[]>;
-}) {
-  const [loading, setLoading] = useState(false);
-  const [choices, setChoices] = useState<WorkspaceSheet[]>();
-  const request = useRef<AbortController>();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const showToast = useToast();
-
-  useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => {
-    if (choices && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [choices]);
-
-  function exportSheets(sheets: WorkspaceSheet[]) {
-    const available = sheets.filter(sheet => sheet.rows.length > 0);
-    if (available.length > 1) setChoices(available);
-    else if (available.length) downloadSheetCsv(source.filename, available[0], sheets.length > 1);
-    else showToast('This source has no rows to export.', 'error');
-  }
-
-  async function exportSource() {
-    if (request.current) return;
-    const key = previewKey(source);
-    try {
-      const cached = previews.get(key);
-      if (cached) return exportSheets(cached);
-
-      const controller = new AbortController();
-      request.current = controller;
-      setLoading(true);
-      const sheets = await loadSourceSheets(source.id, key, previews, scope, controller.signal);
-      if (!controller.signal.aborted) exportSheets(sheets);
-    } catch {
-      if (!request.current?.signal.aborted) showToast('Could not export this source. Try again.', 'error');
-    } finally {
-      if (request.current && !request.current.signal.aborted) setLoading(false);
-      request.current = undefined;
-    }
-  }
-
-  return <>
-    <PendingButton ref={trigger} className="workspace-button" aria-label={`Export CSV for ${source.filename}`}
-      disabled={!source.rowCount} pending={loading} pendingLabel="Preparing CSV…" onClick={exportSource}>
-      Export CSV
-    </PendingButton>
-    {choices && <dialog ref={dialog} className="workspace-dialog workspace-source-export-dialog" aria-labelledby={titleId}
-      onClose={() => { setChoices(undefined); trigger.current?.focus(); }}>
-      <h2 id={titleId}>Export {source.filename}</h2>
-      <form className="workspace-form" onSubmit={event => {
-        event.preventDefault();
-        const sheet = choices[Number(new FormData(event.currentTarget).get('sheet'))];
-        if (!sheet) return;
-        downloadSheetCsv(source.filename, sheet, true);
-        dialog.current?.close();
-      }}>
-        <label className="desk-model-picker">Sheet
-          <select name="sheet" autoFocus>
-            {choices.map((sheet, index) => <option key={index} value={index}>{sheet.name || `Sheet ${index + 1}`}</option>)}
-          </select>
-        </label>
-        <div className="workspace-actions">
-          <button type="button" className="workspace-button" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" className="desk-primary">Export CSV</button>
-        </div>
-      </form>
-    </dialog>}
-  </>;
-}
-
-function SourcePreview({ source, scope, previews, onClose }: {
-  source: WorkspaceSource; scope: WorkspaceRequestScope; previews: Map<string, WorkspaceSheet[]>; onClose: () => void;
-}) {
-  const { workspaceKey, workspaceId } = scope;
-  const key = previewKey(source);
-  const pdf = !source.website && isWorkspacePdf(source.filename);
-  const [sheets, setSheets] = useState<WorkspaceSheet[] | null>(() => previews.get(key) ?? null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState(0);
-  const headingId = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    loadSourceSheets(source.id, key, previews, { workspaceKey, workspaceId }, controller.signal)
-      .then(sheets => { if (!controller.signal.aborted) setSheets(sheets); })
-      .catch(() => { if (!controller.signal.aborted) setError('Could not load the source preview.'); });
-    return () => controller.abort();
-  }, [source.id, key, attempt, previews, workspaceId, workspaceKey]);
-
-  return (
-    <dialog ref={dialog} className={source.website ? 'workspace-dialog website-source-preview' : 'workspace-dialog'}
-      onClose={onClose} aria-labelledby={headingId}>
-      <header className="source-preview-heading source-dialog-heading">
-        {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} url={source.website.url} />
-          : <h2 id={headingId} className="source-preview-title">{source.filename}</h2>}
-        <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
-      </header>
-      {error && <p className="workspace-error" role="alert">{error}{' '}
-        <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
-      </p>}
-      {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
-      {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
-        ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
-        : sheets.length === 1
-        ? <SheetRows sheet={sheets[0]} />
-        : <>
-          <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
-            selected={tab} onSelect={setTab} />
-          {sheets.map((sheet, index) => (
-            <TabPanel key={index} id={headingId} index={index} selected={tab} focusable={false}>
-              {index === tab && <SheetRows sheet={sheet} />}
-            </TabPanel>
-          ))}
-        </>)}
-
-    </dialog>
-  );
-}
-
-function SheetColumnHeading({ column, open, onOpenChange }: {
-  column: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const [clipped, setClipped] = useState(false);
-
-  useEffect(() => {
-    const element = labelRef.current;
-    if (!element) return;
-    const measure = () => setClipped(element.scrollHeight > element.clientHeight + 1);
-    const resize = new ResizeObserver(measure);
-    measure();
-    resize.observe(element);
-    return () => resize.disconnect();
-  }, [column, clipped]);
-
-  const text = <span ref={labelRef} className="workspace-sheet-heading-label">{column}</span>;
-  return <th scope="col" aria-label={column}>
-    {clipped ? <DeskNavDisclosure className="workspace-sheet-heading-details" label={text}
-      accessibleName={column} showChevron={false} align="start" showOnHover contentKey={column}
-      open={open} onOpenChange={onOpenChange}>
-      {() => column}
-    </DeskNavDisclosure> : text}
-  </th>;
-}
-
-function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
-  const [page, setPage] = useState(0);
-  const [openHeading, setOpenHeading] = useState<number | null>(null);
-  const limit = 25;
-  const start = page * limit;
-  const columns = Math.max(sheet.headers.length, ...sheet.rows.map((row) => row.length));
-  const headings = Array.from({ length: columns }, (_, index) => sheet.headers[index] || `Column ${index + 1}`);
-  return (
-    <>
-      <div className="workspace-table workspace-sheet-rows" role="region" aria-label="Source rows" tabIndex={0}>
-        <table>
-          <thead><tr><th scope="col">Data row</th>{headings.map((column, index) => (
-            <SheetColumnHeading key={index} column={column} open={openHeading === index}
-              onOpenChange={open => setOpenHeading(current => open ? index : current === index ? null : current)} />
-          ))}</tr></thead>
-          <tbody>{sheet.rows.slice(start, start + limit).map((row, index) => (
-            <tr key={index}><th scope="row">{start + index + 1}</th>
-              {headings.map((heading, col) => (
-                <td key={col}>
-                  {heading === DISCOVER_UNI_COURSE_COLUMN && isDiscoverUniCourseUrl(row[col] ?? '')
-                    ? <a href={row[col]} target="_blank" rel="noopener noreferrer"
-                        aria-label={`View course in data row ${start + index + 1} on Discover Uni`}>View course <ExternalReferenceIcon /></a>
-                    : row[col]}
-                </td>
-              ))}
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-      {sheet.rows.length > limit && (
-        <div className="workspace-actions workspace-pagination">
-          <button type="button" className="workspace-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Data rows {start + 1}–{Math.min(start + limit, sheet.rows.length)}</span>
-          <button type="button" className="workspace-button" disabled={start + limit >= sheet.rows.length} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
-      )}
-    </>
-  );
-}
 
 export function WorkspaceSources({ sources, onUpdate, onChange, previews, workspaceId, workspaceKey, assistToken, readOnly = false, pdfUploadsEnabled = false, websiteImportsEnabled = false }: {
   sources: WorkspaceSource[]; onUpdate: () => Promise<void>; onChange: (change: WorkspaceEvent) => void;
   previews: Map<string, WorkspaceSheet[]>; workspaceId?: string; workspaceKey?: string; assistToken?: string;
   readOnly?: boolean; pdfUploadsEnabled?: boolean; websiteImportsEnabled?: boolean;
 }) {
-  const [search, setSearch] = useState('');
   const [institution, setInstitution] = useState('');
-  const query = search.trim().toLowerCase();
-  const visible = sources.filter(({ filename, institutions }) =>
-    [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [websiteImport, setWebsiteImport] = useState<WebsiteRefreshTarget | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
   const [removeError, setRemoveError] = useState('');
-  const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
+  const [pending, setPending] = useState<SourceUploadPhase | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
   const canAddSource = !readOnly && !pending && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
-  const fileErrorId = useId();
   const validation = useFieldValidation({ institution: workspaceInstitutionError(institution) });
-  const fileInput = useRef<HTMLInputElement>(null);
   const sourceListHeading = useRef<HTMLHeadingElement>(null);
 
   const scope = { workspaceKey, workspaceId, assistToken };
   const previewSource = sources.find(source => source.id === preview?.id);
+  const loadSheets: SourceSheetLoader = useCallback(async (sourceId, key, signal, refresh) => {
+    const cached = previews.get(key);
+    if (cached && !refresh) return cached;
+
+    const { sheets } = await workspaceApi<{ sheets: WorkspaceSheet[] }>(`/sources/${sourceId}`, { workspaceKey, workspaceId, assistToken, signal });
+    if (!signal.aborted) {
+      const oldest = previews.keys().next().value;
+      if (!previews.has(key) && previews.size >= 2 && oldest) previews.delete(oldest);
+      previews.set(key, sheets);
+    }
+    return sheets;
+  }, [assistToken, previews, workspaceId, workspaceKey]);
 
   useEffect(() => {
     if (readOnly) {
@@ -303,30 +60,20 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   }, [readOnly]);
 
   useEffect(() => {
-    const keys = new Set(sources.map(previewKey));
+    const keys = new Set(sources.map(sourcePreviewKey));
     for (const key of previews.keys()) if (!keys.has(key)) previews.delete(key);
     if (preview && !previewSource) setPreview(null);
   }, [preview, previewSource, previews, sources]);
 
-  function chooseFile(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFileError('');
-    if (canAddSource && validation.validateForm(event.currentTarget)) fileInput.current?.click();
-  }
-
-  async function upload(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file || !canAddSource) return;
+  async function upload(file: File) {
+    if (!canAddSource) return;
     const pdf = isWorkspacePdf(file.name);
     const llamaSpreadsheet = !pdf && pdfUploadsEnabled;
     const invalidFile = pdf && !pdfUploadsEnabled ? 'PDF uploads are unavailable. Choose a spreadsheet.'
       : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.'
         : !pdf && file.size > WORKSPACE_MAX_UPLOAD_BYTES ? 'Choose a spreadsheet under 256 KB.' : undefined;
     setFileError(invalidFile ?? '');
-    if (invalidFile) {
-      event.currentTarget.value = '';
-      return;
-    }
+    if (invalidFile) return;
     setPending(pdf ? 'pdf' : llamaSpreadsheet ? 'spreadsheet' : 'read');
     setError('');
     try {
@@ -371,7 +118,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       setError(pdf ? `PDF import failed. ${message}` : message);
     } finally {
       setPending(undefined);
-      if (fileInput.current) fileInput.current.value = '';
     }
   }
 
@@ -395,100 +141,37 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   return (
     <WorkspacePage title="Sources">
       {error && <p className="workspace-error" role="alert">{error}</p>}
-      <section className="workspace-page-section workspace-card" aria-labelledby="add-source-heading">
-        <header>
-          <div className="workspace-source-title">
-            <h2 id="add-source-heading">{pdfUploadsEnabled ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
-            <SourceInfo label="Upload requirements" showOnHover>
-              <ul className="workspace-upload-requirements">
-                <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
-                {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
-                <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
-                <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
-                <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}
-                  Gemini may receive relevant excerpts.</li>
-              </ul>
-            </SourceInfo>
-          </div>
-          <p>Add sample files the AI can use to answer student questions.</p>
-        </header>
-        <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
-          <div className="form-field">
-            <label className="desk-model-picker">Institution for the entire file (optional)
-              <input value={institution} disabled={readOnly || Boolean(pending)} placeholder={fieldExamples.institution}
-                {...validation.fieldProps('institution', setInstitution)} />
-            </label>
-            <FieldError {...validation.fieldError('institution')} />
-          </div>
-          <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} disabled={readOnly} hidden onChange={upload} />
-          <div className="form-field">
-            <div className="workspace-actions">
-              <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canAddSource}
-                aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
-                pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
-                pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
-                Upload file
-              </PendingButton>
-              {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={!canAddSource}
-                onClick={() => setWebsiteImport('new')}>Import website</button>}
-            </div>
-            {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
-          </div>
-        </form>
-      </section>
-      <section className="workspace-page-section workspace-card" aria-labelledby="workspace-sources-heading">
-        <header>
-          <div className="workspace-heading-row">
-            <h2 id="workspace-sources-heading" ref={sourceListHeading} tabIndex={-1}>Source library</h2>
-            <span className="workspace-muted">{uploadCount} of {WORKSPACE_MAX_SOURCES} upload slots used</span>
-          </div>
-          <p>The chatbot can use all sources in this library to answer student questions.</p>
-        </header>
-        {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
-        {sources.length > 0 && <label className="desk-model-picker">Search sources
-          <input type="search" value={search} placeholder={fieldExamples.sourceSearch} onChange={(event) => setSearch(event.target.value)} />
-        </label>}
-        {sources.length > 0 && !visible.length && <p>No sources match your search.</p>}
-        {visible.length > 0 && <ul className="workspace-source-list">
-          {visible.map((source) => (
-            <li key={source.id}>
-              <div className="workspace-source-details">
-                <div className="workspace-source-labels">
-                  <div className="workspace-source-title">
-                    <strong>{source.filename}</strong>
-                    <SampleSourceInfo filename={source.filename} />
-                  </div>
-                  {source.inherited && <span className="workspace-source-origin">Shared catalog</span>}
-                </div>
-                <p>
-                  {source.website ? <WebsiteSourceMetadata fetchedAt={source.website.fetchedAt} /> : source.pageCount
-                    ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
-                    : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
-                  {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
-                  {source.institutions.length > 1 && ` · ${source.institutions.length} institutions`}
-                </p>
-              </div>
-              <div className="workspace-actions workspace-source-actions">
-                <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
-                {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
-                {websiteImportsEnabled && source.website && !source.inherited && <button type="button" className="workspace-button"
-                  disabled={readOnly || Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
-                {!source.inherited && (
-                  <button type="button" className="workspace-button" disabled={readOnly || Boolean(pending)}
-                    aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
-                    onClick={() => { setRemoveError(''); setRemove(source); }}>Remove</button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>}
-      </section>
+      <SourceUploadCard description="Add sample files the AI can use to answer student questions."
+        pdfAvailable={pdfUploadsEnabled} disabled={!canAddSource} pending={pending === 'remove' ? undefined : pending}
+        fileError={fileError} beforeChoose={form => { setFileError(''); return validation.validateForm(form); }}
+        onUpload={upload} onImportWebsite={websiteImportsEnabled ? () => setWebsiteImport('new') : undefined}
+        requirements={<>
+          <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
+          {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
+          <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
+          <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
+          <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
+        </>}
+        fields={<div className="form-field">
+          <label className="desk-model-picker">Institution for the entire file (optional)
+            <input value={institution} disabled={readOnly || Boolean(pending)} placeholder={fieldExamples.institution}
+              {...validation.fieldProps('institution', setInstitution)} />
+          </label>
+          <FieldError {...validation.fieldError('institution')} />
+        </div>} />
+      <SourceLibrary sources={sources} headingRef={sourceListHeading}
+        description="The chatbot can use all sources in this library to answer student questions."
+        summary={`${uploadCount} of ${WORKSPACE_MAX_SOURCES} upload slots used`}
+        writeDisabled={readOnly || Boolean(pending)} loadSheets={loadSheets} onPreview={setPreview}
+        onWebsiteRefresh={websiteImportsEnabled ? setWebsiteImport : undefined}
+        onRemove={source => { setRemoveError(''); setRemove(source); }} />
       {!readOnly && remove && <ConfirmationDialog title={`Remove ${remove.filename}?`}
         description="This permanently deletes the workspace copy. Future AI answers will stop using this source."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={pending === 'remove'}
         confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id && !source.inherited)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemove(null)} onConfirm={() => removeSource(remove)} />}
-      {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
+      {previewSource && <SourcePreview key={sourcePreviewKey(previewSource)} source={previewSource}
+        initialSheets={previews.get(sourcePreviewKey(previewSource))} loadSheets={loadSheets} onClose={() => setPreview(null)} />}
       {!readOnly && websiteImport && <WebsiteImporter<WorkspaceSource> endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
         refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}
         onSaved={async (count, saved, action) => {

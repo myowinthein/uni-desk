@@ -205,7 +205,7 @@ body {
   outline-offset: 2px;
 }
 
-:where(button:not(.source-file-select),
+:where(button,
   input:not([type="checkbox"], [type="radio"]), select, textarea,
   .workspace-button, .desk-view-switch, .sidebar-session-action):focus-visible {
   outline-offset: var(--border-focus-offset);
@@ -800,52 +800,6 @@ dialog::backdrop {
   scroll-margin-block: 4px;
 }
 
-.sources-list {
-  container-type: inline-size;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.source-list-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8rem 5rem 13rem;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  font-size: 14px;
-}
-
-.source-list-header {
-  padding-block: 10px;
-  border-top: none;
-  border-radius: 10px 10px 0 0;
-  background: var(--bg-surface);
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.source-list-filename {
-  overflow-wrap: anywhere;
-}
-
-.source-list-meta {
-  color: var(--text-3);
-}
-
-.source-list-meta span {
-  display: none;
-}
-
-.source-list-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 .source-preview-heading {
   display: flex;
   align-items: center;
@@ -888,11 +842,6 @@ dialog::backdrop {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-inline-start: auto;
-}
-
-.desk-primary.source-export-button {
-  gap: 0.45em;
-  font-size: 0.875rem;
 }
 
 .tab-list {
@@ -943,8 +892,7 @@ dialog::backdrop {
 }
 
 .tab-list button:focus-visible,
-.tab-panel:focus-visible,
-.source-preview-rows:focus-visible {
+.tab-panel:focus-visible {
   outline-offset: -2px;
 }
 
@@ -975,36 +923,6 @@ dialog::backdrop {
 
 .source-preview::backdrop {
   background: rgb(0 0 0 / 45%);
-}
-
-@container (max-width: 37rem) {
-  .source-list-header {
-    display: none;
-  }
-
-  .source-list-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 16px;
-  }
-
-  .source-list-header + .source-list-row {
-    border-top: none;
-  }
-
-  .source-list-filename,
-  .source-list-actions {
-    grid-column: 1 / -1;
-  }
-
-  .source-list-actions {
-    justify-content: flex-start;
-  }
-
-  .source-list-meta span {
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-  }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
