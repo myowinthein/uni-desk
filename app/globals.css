@@ -1793,7 +1793,7 @@ dialog::backdrop {
   text-align: center;
 }
 .website-import-fetching .route-loading { grid-row: 2; min-height: 0; }
-.website-import-dialog .website-import-running-note { grid-row: 3; margin-block: 1rem 0; }
+.website-import-dialog .website-import-running-note { grid-row: 3; margin-block: 1.5rem 0; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
 .website-import-discovery-instruction { overflow-wrap: anywhere; }
 .website-import-step-heading {

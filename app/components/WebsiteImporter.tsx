@@ -574,8 +574,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">
         <RouteLoading>{fetchingStatus}</RouteLoading>
         {runningFetch && <p className="website-import-muted website-import-running-note">
-          You can close this dialog while the import runs.<br />
-          Reopen <strong>Import website</strong> to review the results.
+          Close this dialog anytime and reopen <strong>Import website</strong> to see the results.
         </p>}
       </div>}
       {runningFetch && error && <div className="source-preview-actions">
