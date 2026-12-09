@@ -192,7 +192,7 @@
   justify-self: start;
 }
 
-.workspace-page-section > :is(.desk-metrics, .workspace-table, .workspace-source-list) {
+.workspace-page-section > :is(.workspace-table, .workspace-source-list) {
   margin: 0;
 }
 
@@ -758,19 +758,6 @@
 .workspace-form .desk-model-picker select { font-weight: 650; }
 .workspace-form > label > input,
 :is(.workspace-form, .workspace-confirm-form) > .form-field > label > input { display: block; width: 100%; margin-top: .25rem; }
-.desk-dashboard-attention p { margin: 0; }
-.desk-dashboard-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 1.25rem;
-}
-.desk-dashboard-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  font-weight: 650;
-}
 .desk-dashboard-table :is(th, td) {
   min-width: 0;
   overflow-wrap: normal;
@@ -785,21 +772,8 @@
   min-height: 24px;
   overflow-wrap: anywhere;
 }
-.desk-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: .75rem 1.25rem;
-  padding-block: .75rem;
-  border-block: 1px solid var(--border);
-}
-.desk-metrics dt { color: var(--text-3); font-size: .875rem; }
-.desk-metrics dd { margin: .25rem 0 0; color: var(--text); font: 500 1.625rem / 1.15 var(--desk-display); }
-
 @media (width <= 25rem) {
   .desk-dashboard-table :is(th, td) { padding-inline: .25rem; }
-  .desk-metrics { grid-template-columns: 1fr; gap: .375rem; }
-  .desk-metrics div { display: flex; gap: .75rem; justify-content: space-between; align-items: baseline; }
-  .desk-metrics dd { margin: 0; }
 }
 
 .workspace-dashboard-totals,

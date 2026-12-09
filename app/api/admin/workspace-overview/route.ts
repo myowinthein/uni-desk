@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import { activeWorkspaceDirectory, workspaceDirectory } from '@/lib/workspace/metrics';
+import { activeWorkspaceDirectory, workspacePlatformActivity } from '@/lib/workspace/metrics';
 import { workspaceFailure, workspaceJson } from '@/lib/workspace/http';
 
 export async function GET(request: NextRequest) {
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     if (request.nextUrl.searchParams.has('directory')) {
       return workspaceJson({ workspaces: configured ? await activeWorkspaceDirectory() : [] });
     }
-    return workspaceJson({ workspaces: configured ? await workspaceDirectory() : null });
+    return workspaceJson({ workspaces: configured ? await workspacePlatformActivity() : null });
   } catch (error) {
     return workspaceFailure(error);
   }

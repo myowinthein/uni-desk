@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PendingButton } from '@/app/components/PendingButton';
+import type { ActiveWorkspace } from '@/lib/workspace/platform-activity';
 import { adminReadAborted, useAdminData } from './admin-data';
-
-export type ActiveWorkspace = { id: string; name: string; expiresAt: string };
 
 const workspaceNameKey = (name: string) => name.trim().toLowerCase();
 

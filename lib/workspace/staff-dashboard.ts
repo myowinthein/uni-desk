@@ -4,6 +4,7 @@ import { workspacePool } from './db';
 import type { StaffDashboardData, StaffGeminiUsage, StaffSourceMetrics, StaffStudentActivity } from './staff-contracts';
 import { conversationStudentId } from './students';
 import type { SessionMode } from '@/lib/types';
+import { dashboardMessageCounts, dashboardSourceFormat } from './dashboard-sql';
 
 type DashboardChat = {
   id: string; studentId: string; title: string; mode: SessionMode;
@@ -11,11 +12,6 @@ type DashboardChat = {
 };
 
 type DashboardMessages = Pick<StaffDashboardData, 'messages' | 'replyTimes' | 'activity' | 'activityWindow' | 'replyModels'> & { observedAt: Date };
-
-const messageCounts = `count(*)::int AS total,
-  count(*) FILTER (WHERE role = 'guest')::int AS student,
-  count(*) FILTER (WHERE role = 'ai')::int AS ai,
-  count(*) FILTER (WHERE role = 'admin')::int AS staff`;
 
 function readMessages(ownerId: string, trackModels: boolean) {
   return workspacePool().query<DashboardMessages>(
@@ -31,7 +27,7 @@ function readMessages(ownerId: string, trackModels: boolean) {
        SELECT conversation_id, role, position, created_at, ${trackModels ? 'reply_model' : 'NULL::text AS reply_model'}
        FROM workspace_message WHERE workspace_id = $1 AND sources->>'kind' IS DISTINCT FROM 'summary'
      ), timeline AS (
-       SELECT date_bin(w.bucket_width, m.created_at, w.started_at) AS start, ${messageCounts}
+       SELECT date_bin(w.bucket_width, m.created_at, w.started_at) AS start, ${dashboardMessageCounts}
        FROM messages m CROSS JOIN activity_window w
        WHERE m.created_at >= w.started_at AND m.created_at < w.observed_at GROUP BY 1
      ), activity_buckets AS (
@@ -60,7 +56,7 @@ function readMessages(ownerId: string, trackModels: boolean) {
      ), models AS (
        SELECT reply_model AS model, count(*)::int AS count
        FROM messages WHERE role = 'ai' AND reply_model IS NOT NULL GROUP BY reply_model
-     ), totals AS (SELECT ${messageCounts} FROM messages)
+     ), totals AS (SELECT ${dashboardMessageCounts} FROM messages)
      SELECT to_jsonb(totals) AS messages, now() AS "observedAt",
        COALESCE((SELECT jsonb_agg(b.* ORDER BY b.start) FROM activity_buckets b), '[]') AS activity,
        (SELECT jsonb_build_object('startedAt', started_at, 'intervalMinutes', interval_minutes) FROM activity_window) AS "activityWindow",
@@ -76,10 +72,7 @@ function readSources(ownerId: string, trackSizes: boolean) {
     `WITH sources AS (
        SELECT inherited, row_count, ${trackSizes ? 'original_size_bytes' : 'NULL::integer AS original_size_bytes'},
          jsonb_array_length(sheets) AS sheets,
-         CASE WHEN sheets->0->'website' IS NOT NULL THEN 'website'
-           WHEN lower(filename) LIKE '%.csv' THEN 'csv'
-           WHEN lower(filename) ~ '\\.(xlsx|xls)$' THEN 'excel'
-           WHEN lower(filename) LIKE '%.pdf' THEN 'pdf' ELSE 'other' END AS format
+         ${dashboardSourceFormat} AS format
        FROM workspace_source WHERE workspace_id = $1
      )
      SELECT count(*)::int AS total, count(*)::int AS enabled,

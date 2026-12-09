@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { MouseEventHandler } from 'react';
 import { formatRelativeTime } from '@/lib/format';
 import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
 import type { StaffDashboardData, StaffSourceMetrics } from '@/lib/workspace/staff-contracts';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceDashboardActivity } from './workspace-dashboard-activity';
+import { DashboardTotal } from './dashboard-total';
 
 const replyTimeMetrics = [['fastestSeconds', 'Fastest'], ['averageSeconds', 'Average'], ['slowestSeconds', 'Slowest']] as const;
 const countFormat = new Intl.NumberFormat();
@@ -41,12 +42,6 @@ function lifetimeZoneLabel(start: number, maximum: number) {
     lifetimeOffset.formatToParts(value).find(part => part.type === 'timeZoneName')?.value ?? timeZone));
   const range = [...offsets].join(' to ');
   return timeZonePlace ? `${timeZonePlace} (${range})` : range;
-}
-
-function DashboardTotal({ label, value, children }: { label: string; value: number; children: ReactNode }) {
-  return <div className="workspace-dashboard-total">
-    <dt>{label}</dt><dd className="workspace-dashboard-number">{count(value)}</dd><dd>{children}</dd>
-  </div>;
 }
 
 function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
