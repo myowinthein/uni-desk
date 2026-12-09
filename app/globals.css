@@ -1757,6 +1757,8 @@ dialog::backdrop {
   }
 }
 .website-import-dialog p { margin-block: 0.5rem; }
+.website-import-dialog :is(.website-refresh-title, .website-refresh-note) { margin-block: 0; }
+.website-refresh-title { font-weight: 600; }
 .website-import-fields { display: grid; gap: 0.75rem; }
 .website-import-fields label { display: grid; gap: 0.3rem; }
 .website-import-fields :is(input, select, textarea) {
@@ -1912,7 +1914,8 @@ label.website-import-choice:has(input:enabled),
   pointer-events: none;
 }
 .website-source-heading h2 { margin: 0; }
-.website-source-heading .website-title-end { align-items: end; }
-.website-source-heading .website-import-open-page { margin-block-end: max(0px, calc((1lh - 1.5rem) / 2)); }
+.website-source-title { overflow-wrap: anywhere; }
+.website-source-title .website-title-end { align-items: end; }
+.website-source-title .website-import-open-page { margin-block-end: max(0px, calc((1lh - 1.5rem) / 2)); }
 .website-source-heading p { margin: 0.25rem 0 0; }
 .website-source-text { padding: 0.75rem var(--website-source-inset); overflow: auto; }

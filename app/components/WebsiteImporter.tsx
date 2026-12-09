@@ -8,6 +8,7 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
+import { WebsiteSourceTitle } from './WebsiteSourcePreview';
 import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
@@ -25,12 +26,14 @@ function importError(error: unknown, fallback: string) {
   return error instanceof ImportRequestError ? error : new ImportRequestError(fallback);
 }
 
+export type WebsiteRefreshTarget = { id: string; title: string; url: string };
+
 type Props<Source> = {
   endpoint: string;
   assistToken?: string;
   workspaceKey?: string;
   workspaceId?: string;
-  refresh?: { id: string; url: string };
+  refresh?: WebsiteRefreshTarget;
   onClose: () => void;
   onSaved: (count: number, sources: Source[]) => Promise<unknown>;
 };
@@ -409,6 +412,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
   const sectionCostId = `${titleId}-section-cost`;
+  const refreshNoteId = `${titleId}-refresh-note`;
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
@@ -421,7 +425,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
       <header className="source-preview-heading source-dialog-heading">
-        <h2 id={titleId}>{refresh ? 'Check for website updates' : 'Import website'}</h2>
+        <h2 id={titleId}>{refresh ? 'Check for updates' : 'Import website'}</h2>
         {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
           {workspaceCredits} {workspaceCredits === 1 ? 'credit' : 'credits'} left
         </span>}
@@ -484,8 +488,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           </div>
         </>}
         {refresh && <>
-          <p className="website-import-url">{refresh.url}</p>
-          <p className="website-import-muted">Fetching the latest page uses 1 credit.</p>
+          <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
+          <p id={refreshNoteId} className="website-import-muted website-refresh-note">
+            Each check uses 1 credit. You can review any changes before saving.
+          </p>
         </>}
         {showSectionEstimate && <p id={sectionCostId} className="website-import-muted">
           Uses up to {pages} {pages === 1 ? 'credit' : 'credits'}.
@@ -494,10 +500,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
         {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
         <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
-          pendingLabel={refresh || mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
-          aria-describedby={showSectionEstimate ? sectionCostId : undefined}
+          pendingLabel={refresh ? 'Checking…' : mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
+          aria-describedby={refresh ? refreshNoteId : showSectionEstimate ? sectionCostId : undefined}
           disabled={Boolean(busy || error?.retryAt) || !canStart}>
-          {refresh ? 'Fetch latest page' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
+          {refresh ? 'Check now' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
         </PendingButton>
       </form>}
 

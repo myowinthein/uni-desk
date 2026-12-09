@@ -14,7 +14,7 @@ import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
-import { WebsiteImporter } from '@/app/components/WebsiteImporter';
+import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
 import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { adminReadAborted, useAdminData } from '../admin-data';
 
@@ -169,7 +169,7 @@ export default function SourcesPage() {
   const [cachedCatalog] = useState(() => admin.get<Catalog>('sources'));
   const [llamaAvailable, setLlamaAvailable] = useState(cachedCatalog?.llama ?? false);
   const [websiteAvailable, setWebsiteAvailable] = useState(cachedCatalog?.websites ?? false);
-  const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
+  const [websiteImport, setWebsiteImport] = useState<WebsiteRefreshTarget | 'new'>();
   const [updatingId, setUpdatingId] = useState<string>();
   const [search, setSearch] = useState('');
   const [sources, setSources] = useState<SourceEntry[]>(cachedCatalog?.sources ?? []);
@@ -437,7 +437,7 @@ export default function SourcesPage() {
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>
                         {websiteAvailable && src.website && !src.removing && <button type="button" className="staff-button" disabled={isBusy}
-                          onClick={() => src.website && setWebsiteImport({ id: src.id, url: src.website.url })}>Check for updates</button>}
+                          onClick={() => src.website && setWebsiteImport({ id: src.id, title: src.filename, url: src.website.url })}>Check for updates</button>}
                         <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
                           aria-label={`Use ${src.filename} in AI answers`} aria-pressed={src.enabled !== false}
                           pending={updatingId === src.id} pendingLabel="Saving…" onClick={() => toggleSource(src)}>

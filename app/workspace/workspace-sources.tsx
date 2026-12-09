@@ -13,7 +13,7 @@ import { SourceDialogClose } from '@/app/components/SourceDialogClose';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
-import { WebsiteImporter } from '@/app/components/WebsiteImporter';
+import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
 import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { downloadSheetCsv } from '@/lib/csv-export';
 import {
@@ -277,7 +277,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const visible = sources.filter(({ filename, institutions }) =>
     [filename, ...institutions].some((name) => name.toLowerCase().includes(query)));
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
-  const [websiteImport, setWebsiteImport] = useState<{ id: string; url: string } | 'new'>();
+  const [websiteImport, setWebsiteImport] = useState<WebsiteRefreshTarget | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
   const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
@@ -467,7 +467,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
-                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
+                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, title: source.filename, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && !source.inherited && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
