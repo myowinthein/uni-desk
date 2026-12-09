@@ -1775,4 +1775,63 @@ dialog::backdrop {
 .website-import-results details { margin-top: 0.5rem; }
 .website-import-results .md-body { max-height: 19rem; overflow: auto; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
+.website-import-discovery-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+.website-import-discovery-heading h3 { margin: 0; }
+.website-import-checklist {
+  margin-block: 0.75rem 1rem;
+  padding: 0;
+  list-style: none;
+}
+.website-import-checklist > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  border-block-start: 1px solid var(--border);
+}
+.website-import-checklist > li:last-child { border-block-end: 1px solid var(--border); }
+.website-import-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.25rem;
+}
+.website-import-choice:has(input:enabled) { cursor: pointer; }
+.website-import-choice input { margin: 0.25em 0 0; accent-color: var(--accent); }
+.website-import-choice-text { display: grid; gap: 0.125rem; }
+.website-import-choice-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.website-import-choice-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.website-import-choice-path,
+.website-import-choice-meta { font-size: 0.875rem; }
+.website-import-open-page {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.375rem;
+  color: var(--text-3);
+}
+.website-import-open-page:is(:hover, :focus-visible) {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+.website-import-open-page svg { inline-size: 1rem; block-size: 1rem; }
 .website-source-text { padding: 0.75rem 1.25rem; overflow: auto; }

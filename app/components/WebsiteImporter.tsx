@@ -8,7 +8,7 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
@@ -271,6 +271,18 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
+  const discoveredPages = draft?.status === 'choose' ? draft.links.map(link => {
+    const address = new URL(link.url);
+    const title = link.title.replace(/\s+/g, ' ').trim();
+    // Discovery uses the URL path as the fallback title.
+    return { address, title: title === address.pathname || title === address.href ? '' : title };
+  }) : [];
+  const titleCounts = new Map<string, number>();
+  for (const { title } of discoveredPages) {
+    const key = title.toLowerCase();
+    titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
+  }
+  const firstDiscoveredPage = discoveredPages[0];
 
   return (
     <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
@@ -364,17 +376,41 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       </>}
 
       {showDraft && draft.status === 'choose' && <>
-        <h3>Choose pages to fetch</h3>
-        <p className="website-import-muted">{draft.links.length ? `Choose up to ${Math.max(0, cap)} pages. Fetching them uses up to ${selected.length} credits.` : 'No matching pages found. Try a different topic or URL.'}</p>
-        <ul className="website-import-results">
-          {draft.links.map(link => <li key={link.url}>
-            <label><input type="checkbox" checked={selected.includes(link.url)}
-              disabled={Boolean(busy) || !selected.includes(link.url) && (selected.length >= cap || state.savedUrls.includes(link.url))}
-              onChange={() => select(link.url)} /> {link.title || link.url}</label>
-            <a className="website-import-url" href={link.url} rel="noopener noreferrer">{link.url} <ExternalReferenceIcon /></a>
-            {state.savedUrls.includes(link.url) && <p className="website-import-muted">Already saved</p>}
-          </li>)}
-        </ul>
+        <div className="website-import-discovery-heading">
+          <h3>Choose pages to fetch</h3>
+          {firstDiscoveredPage && <span className="website-import-muted">{websiteHostKey(firstDiscoveredPage.address.hostname)}</span>}
+        </div>
+        <p className="website-import-muted">
+          {!firstDiscoveredPage ? 'No matching pages found. Try a different topic or URL.'
+            : cap === 0 ? 'No credits left to fetch these pages.'
+              : `Choose up to ${cap} ${cap === 1 ? 'page' : 'pages'}.`}
+          {cap > 0 && selected.length > 0 && ` Fetching your selection uses up to ${selected.length} ${selected.length === 1 ? 'credit' : 'credits'}.`}
+        </p>
+        {firstDiscoveredPage && <ul className="website-import-checklist" role="list">
+          {discoveredPages.map(({ address, title }) => {
+            const { href, pathname } = address;
+            const duplicateTitle = Boolean(title && (titleCounts.get(title.toLowerCase()) ?? 0) > 1);
+            const label = title || (pathname === '/' ? 'Home page' : pathname);
+            const alreadySaved = state.savedUrls.includes(href);
+            const checked = selected.includes(href);
+            return <li key={href}>
+              <label className="website-import-choice">
+                <input type="checkbox" checked={checked}
+                  disabled={Boolean(busy) || !checked && (selected.length >= cap || alreadySaved)}
+                  onChange={() => select(href)} />
+                <span className="website-import-choice-text">
+                  <span className="website-import-choice-title" title={label}>{label}</span>
+                  {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
+                  {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
+                </span>
+              </label>
+              <a className="website-import-open-page" href={href} target="_blank" rel="noopener noreferrer"
+                aria-label={`Open ${label}${duplicateTitle ? ` (${pathname})` : ''}`} title="Open page">
+                <ExternalReferenceIcon />
+              </a>
+            </li>;
+          })}
+        </ul>}
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
             disabled={Boolean(busy || error?.retryAt) || !selected.length || selected.length > cap}
