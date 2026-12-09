@@ -291,7 +291,6 @@
 .desk-dashboard-table.platform-dashboard-table th:first-child { min-inline-size: 10rem; }
 .platform-dashboard-table :is(thead th, td) { white-space: nowrap; }
 .platform-dashboard-table td { font-variant-numeric: tabular-nums; }
-.platform-dashboard-table td small { color: var(--text-3); }
 .workspace-pagination.platform-dashboard-pagination { margin-block-start: 0; }
 
 .staff-login {

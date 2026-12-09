@@ -147,14 +147,8 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
           <tbody>{rows.slice(start, start + pageSize).map(workspace => (
             <tr key={workspace.id}>
               <th scope="row"><Link href={staffWorkspaceHref('chats', { workspace: workspace.id })}>{workspace.name}</Link></th>
-              <td>
-                <strong>{workspace.students.total.toLocaleString()}</strong>{' '}
-                <small>({workspace.students.participating.toLocaleString()} participated)</small>
-              </td>
-              <td>
-                <strong>{workspace.sources.total.toLocaleString()}</strong>{' '}
-                <small>({(workspace.sources.total - workspace.sources.inherited).toLocaleString()} added)</small>
-              </td>
+              <td>{workspace.students.total.toLocaleString()}</td>
+              <td>{workspace.sources.total.toLocaleString()}</td>
               <td>{workspace.chats.started.toLocaleString()}</td>
               <td>{workspace.chats.waiting > 0
                 ? <span className="staff-status" data-mode="requested">{workspace.chats.waiting.toLocaleString()}</span> : 0}</td>
