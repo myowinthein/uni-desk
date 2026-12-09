@@ -281,8 +281,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
       </header>
       {state && <p className="website-import-muted">
-        {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
-        {workspaceCredits !== undefined && ` · ${workspaceCredits} of ${WEBSITE_LIMIT.workspaceCredits} workspace credits left`}
+        {workspaceCredits !== undefined
+          ? `${workspaceCredits} of ${WEBSITE_LIMIT.workspaceCredits} workspace credits left`
+          : `${sharedCredits.toLocaleString('en-US')} of ${WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month`}
       </p>}
       {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
