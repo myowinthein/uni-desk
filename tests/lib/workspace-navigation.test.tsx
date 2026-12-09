@@ -88,3 +88,13 @@ it('keeps a staff section title visible while loading its data', () => {
   expect(html).toContain('Loading sources…');
   expect(html).not.toContain('route-loading-full-page');
 });
+
+it('renders both staff settings cards with their own loading states', () => {
+  usePathname.mockReturnValue('/workspace/staff');
+  useSearchParams.mockReturnValue(new URLSearchParams('view=settings'));
+  const html = renderToStaticMarkup(<WorkspaceLoading />);
+  expect(html).toContain('<h1>Settings</h1>');
+  expect(html).toMatch(/<h2>Gemini<\/h2>.*Loading Gemini settings…<\/div><\/section>/);
+  expect(html).toMatch(/<h2>Organization profile<\/h2>.*Loading organization profile…<\/div><\/section>/);
+  expect(html).not.toContain('Loading settings…');
+});

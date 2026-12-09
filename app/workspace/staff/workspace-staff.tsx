@@ -13,11 +13,11 @@ import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceLeads } from '../workspace-leads';
 import { WorkspaceLifetime } from '../workspace-lifetime';
 import { staffWorkspaceHref, staffWorkspaceLocation, studentWorkspaceHref } from '../workspace-navigation';
-import { WorkspacePage } from '../workspace-page';
 import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
 import { WorkspaceSources } from '../workspace-sources';
 import { StaffSectionLoading, WorkspaceChatLoading } from '../workspace-view-loading';
+import { StaffSettingsPage } from './staff-settings-page';
 import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
 
@@ -129,9 +129,16 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
     deadline.current = { expiresAt, serverNow, local: serverNow
       ? Date.now() + Math.max(0, Date.parse(expiresAt) - Date.parse(serverNow)) : Date.parse(expiresAt) };
   }
-  const sectionError = staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
-    <PendingButton className="workspace-button" pending={staff.refreshing} pendingLabel="Retrying…" onClick={staff.refresh}>Retry</PendingButton>
-  </p>;
+  function loadFailure(message: string, resource: 'workspace' | 'settings' | 'header') {
+    if (!message) return;
+    return <p className="workspace-error" role="alert">{message}{' '}
+      <PendingButton className="workspace-button" disabled={Boolean(staff.refreshing)} pending={staff.refreshing === resource}
+        pendingLabel="Retrying…" onClick={() => void staff.refresh(resource)}>Retry</PendingButton>
+    </p>;
+  }
+  const sectionError = loadFailure(staff.error || staff.headerError, 'workspace');
+  const geminiError = section === 'settings' ? loadFailure(staff.error, 'settings') : undefined;
+  const organizationError = section === 'settings' ? loadFailure(staff.headerError, 'header') : undefined;
 
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
@@ -151,7 +158,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
         <span className={reconnecting ? undefined : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
       </div>}
       <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
-        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} loading={!header && !staff.error} onNavigate={navigate}
+        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} loading={!header && !sectionError} onNavigate={navigate}
         onHomeClick={workspaceId ? exitFromBrand : undefined}
         sessionControl={(workspaceKey || workspaceId) && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
           workspaceId={workspaceId} assistToken={assist?.token} readOnly={editsDisabled}
@@ -162,7 +169,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
           }} onUnconfirmed={() => void staff.loadHeader(true)} />} />
     </>}>
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
-    {panels[section] ? sectionError : <StaffSectionLoading section={section} error={sectionError || undefined} />}
+    {section !== 'settings' && (panels[section] ? sectionError : <StaffSectionLoading section={section} error={sectionError} />)}
     {section === 'chats' && inbox && <>
       {staff.threadError && <div className="workspace-error"><p role="alert">{staff.threadError}</p>
         <PendingButton className="workspace-button" pending={retryingThread} pendingLabel="Retrying…" onClick={retryThread}>Retry</PendingButton>
@@ -190,13 +197,11 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
       onChange={staff.applyChange} onReload={async () => { await staff.loadPanel('students', true); }} />}
     {section === 'sources' && panels.sources && <WorkspaceSources {...panels.sources} {...scope} readOnly={editsDisabled}
       previews={previews.current} onChange={staff.applyChange} onUpdate={() => staff.loadPanel('sources', true)} />}
-    {section === 'settings' && panels.settings && <WorkspacePage title="Settings">
-      <div className="desk-settings-grid">
-        <WorkspaceSettings key={panels.settings.model.preferred ?? ''} saved={panels.settings.model} scope={scope}
-          readOnly={editsDisabled} onSave={state => staff.applyChange({ kind: 'model', state })} />
-        {header && <WorkspaceProfile key={header.displayName} displayName={header.displayName} scope={scope} readOnly={editsDisabled}
-          onSave={displayName => staff.applyChange({ kind: 'organization', displayName })} />}
-      </div>
-    </WorkspacePage>}
+    {section === 'settings' && <StaffSettingsPage geminiError={geminiError} organizationError={organizationError}
+      gemini={panels.settings && <WorkspaceSettings key={panels.settings.model.preferred ?? ''} saved={panels.settings.model}
+        scope={scope} readOnly={editsDisabled} loadError={geminiError} onSave={state => staff.applyChange({ kind: 'model', state })} />}
+      organization={header && <WorkspaceProfile key={header.displayName} displayName={header.displayName} scope={scope}
+        readOnly={editsDisabled} loadError={organizationError}
+        onSave={displayName => staff.applyChange({ kind: 'organization', displayName })} />} />}
   </DeskShell>;
 }

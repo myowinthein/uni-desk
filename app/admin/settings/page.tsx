@@ -5,6 +5,7 @@ import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { DEFAULT_MODEL, type ModelId } from '@/app/chat/constants';
@@ -104,7 +105,7 @@ export default function AdminSettingsPage() {
           description="AI replies will need an environment key after removal."
           confirmLabel="Remove saved key" pendingLabel="Removing…" pending={busy === 'remove'} error={removeError} fallbackFocus={geminiHeading}
           onCancel={() => setConfirmRemove(false)} onConfirm={() => update('remove')} />}
-        {!state && !error && <p role="status">Loading Gemini settings…</p>}
+        {!state && !error && <RouteLoading>Loading Gemini settings…</RouteLoading>}
         {error && !state && <p role="alert" className="workspace-error">{error}{' '}<button type="button" className="staff-button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></p>}
       </section>
       <AccountSecurity />

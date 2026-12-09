@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
@@ -8,8 +8,18 @@ import type { ModelId } from '@/app/chat/constants';
 import type { WorkspaceModelState } from '@/lib/workspace/contracts';
 import { workspaceApi, type WorkspaceRequestScope } from './client-api';
 
-export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
-  saved: WorkspaceModelState; scope: WorkspaceRequestScope; readOnly: boolean; onSave: (state: WorkspaceModelState) => void;
+export function WorkspaceSettingsCard({ children }: { children: ReactNode }) {
+  return <section className="workspace-page-section workspace-card">
+    <header>
+      <h2>Gemini</h2>
+      <p>Choose the default for student chats in this workspace.</p>
+    </header>
+    {children}
+  </section>;
+}
+
+export function WorkspaceSettings({ saved, scope, readOnly, onSave, loadError }: {
+  saved: WorkspaceModelState; scope: WorkspaceRequestScope; readOnly: boolean; onSave: (state: WorkspaceModelState) => void; loadError?: ReactNode;
 }) {
   const showToast = useToast();
   const [model, setModel] = useState<ModelId | ''>(saved.preferred ?? '');
@@ -30,11 +40,7 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
     } finally { setBusy(false); }
   }
 
-  return <section className="workspace-page-section workspace-card">
-    <header>
-      <h2>Gemini</h2>
-      <p>Choose the default for student chats in this workspace.</p>
-    </header>
+  return <WorkspaceSettingsCard>
     <form className="workspace-form" onSubmit={save}>
       <ModelPicker label="Chat model" value={model} inherited={`Use platform default (${saved.platform})`}
         onChange={setModel} disabled={readOnly || busy} />
@@ -42,5 +48,6 @@ export function WorkspaceSettings({ saved, scope, readOnly, onSave }: {
         pending={busy} pendingLabel="Saving…">Save changes</PendingButton>
     </form>
     {error && <p role="alert" className="workspace-error">{error}</p>}
-  </section>;
+    {loadError}
+  </WorkspaceSettingsCard>;
 }

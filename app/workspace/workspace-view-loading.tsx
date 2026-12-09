@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import type { StaffSection } from '@/lib/workspace/staff-contracts';
+import { StaffSettingsPage } from './staff/staff-settings-page';
 import { WorkspacePage } from './workspace-page';
 
 const staffPages = {
   dashboard: ['Workspace dashboard', 'Loading dashboard…'],
   students: ['Students', 'Loading student records…'],
   sources: ['Sources', 'Loading sources…'],
-  settings: ['Settings', 'Loading settings…'],
 } as const;
 
 export function WorkspaceChatLoading({ title = 'Chats', children = 'Loading conversations…', error }: {
@@ -24,6 +24,7 @@ export function WorkspaceChatLoading({ title = 'Chats', children = 'Loading conv
 
 export function StaffSectionLoading({ section, error }: { section: StaffSection; error?: ReactNode }) {
   if (section === 'chats') return <WorkspaceChatLoading error={error} />;
+  if (section === 'settings') return <StaffSettingsPage />;
   const [title, message] = staffPages[section];
   return <WorkspacePage title={title}>
     <section className="workspace-page-section workspace-card">{error ?? <RouteLoading>{message}</RouteLoading>}</section>

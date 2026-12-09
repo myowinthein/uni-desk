@@ -24,8 +24,9 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   const [threads, setThreads] = useState<Record<string, WorkspaceThread>>({});
   const threadRef = useRef(threads);
   const [error, setError] = useState('');
+  const [headerError, setHeaderError] = useState('');
   const [threadError, setThreadError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState<'workspace' | 'settings' | 'header'>();
   const [connection, setConnection] = useState<'connecting' | 'live' | 'reconnecting'>('connecting');
   const chats = panels.chats?.conversations;
   const waiting = chats?.filter(item => item.mode === 'requested').sort((a, b) =>
@@ -107,16 +108,19 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
     if (force) cache.invalidate(view);
     return cache.read(view, panelFreshMs[view], signal =>
       workspaceApi<StaffPanels[T]>(`/staff-view?resource=panel&view=${view}`, { workspaceKey, workspaceId, signal }),
-    value => setPanel(view, value));
+    value => {
+      setPanel(view, value);
+      if (currentSection.current === view) setError('');
+    });
   }, [cache, setPanel, workspaceId, workspaceKey]);
 
   const loadHeader = useCallback((force = false) => {
     if (force) cache.invalidate('header');
     return cache.read('header', 20_000, signal =>
       workspaceApi<StaffWorkspaceHeader>('/staff-view?resource=header', { workspaceKey, workspaceId, signal }),
-    setHeader).catch(failure => {
+    value => { setHeader(value); setHeaderError(''); }).catch(failure => {
       if (failure instanceof WorkspaceRequestError && [401, 404].includes(failure.status)) end();
-      else setError(failure instanceof Error ? failure.message : 'Could not refresh the workspace.');
+      else setHeaderError(failure instanceof Error ? failure.message : 'Could not refresh the workspace.');
     });
   }, [cache, end, workspaceId, workspaceKey]);
 
@@ -127,23 +131,29 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   }, [cache, end]);
 
   const initialized = Boolean(header);
+  const needsInitial = !initialized && section !== 'settings';
   const loadSection = useCallback(async (force = false) => {
-    if (initialized) return loadPanel(section, force);
+    if (!needsInitial) return loadPanel(section, force);
     return cache.read(`initial:${section}`, 0, signal =>
-      workspaceApi<StaffWorkspaceStart>(`/staff-view?resource=initial&view=${section}`, { workspaceKey, workspaceId, signal }),
+      workspaceApi<StaffWorkspaceStart<typeof section>>(`/staff-view?resource=initial&view=${section}`, { workspaceKey, workspaceId, signal }),
     value => {
       cache.remember('header');
       cache.remember(section);
       setHeader(current => current ?? value.header);
+      setHeaderError('');
       setPanel(section, value.panel);
     });
-  }, [cache, initialized, loadPanel, section, setPanel, workspaceId, workspaceKey]);
+  }, [cache, needsInitial, loadPanel, section, setPanel, workspaceId, workspaceKey]);
 
   useEffect(() => {
     if (cacheStatus === 'waiting') return;
     setError('');
     void loadSection().catch(reportError);
   }, [cacheStatus, loadSection, reportError]);
+
+  useEffect(() => {
+    if (cacheStatus === 'ready' && section === 'settings' && !initialized) void loadHeader();
+  }, [cacheStatus, initialized, loadHeader, section]);
 
   useEffect(() => {
     if (cacheStatus === 'restored') void loadHeader();
@@ -358,17 +368,20 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
     return () => clearInterval(timer);
   }, [connection, initialized, loadHeader, loadPanel, loadThread, reportError, section, selected]);
 
-  async function refresh() {
-    setRefreshing(true);
-    setError('');
+  async function refresh(resource: 'workspace' | 'settings' | 'header' = 'workspace') {
+    if (refreshing) return;
+    setRefreshing(resource);
+    if (resource === 'workspace') { setError(''); setHeaderError(''); }
     try {
-      await Promise.all([loadSection(true), initialized && loadHeader(true)]);
+      if (resource === 'settings') await loadPanel('settings', true);
+      else if (resource === 'header') await loadHeader(true);
+      else await Promise.all([loadSection(true), initialized && loadHeader(true)]);
     } catch (failure) { reportError(failure); }
-    finally { setRefreshing(false); }
+    finally { setRefreshing(undefined); }
   }
 
   const verifyLifetime = useCallback(() => { void loadHeader(true); }, [loadHeader]);
 
-  return { header, panels, row, thread: selected ? threads[selected] : undefined, error, threadError, refreshing, connection,
+  return { header, panels, row, thread: selected ? threads[selected] : undefined, error, headerError, threadError, refreshing, connection,
     loadHeader, verifyLifetime, loadPanel, loadThread, applyChange, applyMetadata, acceptThread, patchLifetime, refreshDashboard, refresh, end };
 }
