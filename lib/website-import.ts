@@ -112,7 +112,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const job = await startFirecrawl(scope, '/v2/batch/scrape', {
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
     }, starts.length);
-    return attachProvider(draft, job.id, 'batch/scrape', starts, starts.length);
+    return attachProvider({ ...draft, total: starts.length }, job.id, 'batch/scrape', starts, starts.length);
   }
 
   const start = requireWebsiteUrl(body.url);
@@ -179,7 +179,7 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
     }
   }
   const completed = Math.min(job.limit, Number(result.completed) || 0);
-  const total = Math.min(job.limit, Number(result.total) || completed);
+  const total = job.section ? Math.min(job.limit, Number(result.total) || completed) : job.limit;
   const provider = { ...job, next: part.next };
   if (!terminal || part.next) return { ...draft, provider, pages: [...pages.values()], failedUrls: [...failed].slice(0, job.limit), completed, total };
   const errors = job.section || failed.size < job.limit - pages.size

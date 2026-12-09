@@ -118,7 +118,11 @@ describe('website sources', () => {
     provider({ id: 'batch-123' });
     const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
     expect(reservation.mock.calls).toEqual([[null, 1], [null, 2]]);
-    expect((await (await GET(request())).json()).draft).toMatchObject({ id: draft.id, status: 'running' });
+    expect(draft).toMatchObject({ status: 'running', total: 2 });
+    expect((await (await GET(request())).json()).draft).toMatchObject({ id: draft.id, status: 'running', total: 2 });
+    provider({ status: 'queued' });
+    const queued = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
+    expect(queued.draft).toMatchObject({ status: 'running', completed: 0, total: 2 });
     provider({ status: 'completed', completed: 1, total: 2, data: [page(), page(funding, 404)] });
     const reviewed = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
     expect(Object.keys(reviewed)).toEqual(['draft']);

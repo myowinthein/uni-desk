@@ -1769,7 +1769,14 @@ dialog::backdrop {
 }
 .website-import-fields > button { justify-self: start; }
 .website-import-muted { color: var(--text-3); }
-.website-import-running-note { text-align: center; }
+.website-import-fetching {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  min-block-size: 10rem;
+  text-align: center;
+}
+.website-import-fetching .route-loading { grid-row: 2; min-height: 0; }
+.website-import-dialog .website-import-running-note { grid-row: 3; margin-block: 0.625rem 0; }
 .website-import-results { display: grid; gap: 0.65rem; padding: 0; list-style: none; }
 .website-import-results > li { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; }
 .website-import-results details { margin-top: 0.5rem; }
