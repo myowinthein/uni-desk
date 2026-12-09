@@ -467,7 +467,7 @@ export default function SourcesPage() {
         confirmDisabled={isBusy || loadError || Boolean(removeError) || !sources.some(source => source.id === removalTarget.id)}
         error={removeError} fallbackFocus={headingRef} onCancel={() => setRemovalTarget(null)} onConfirm={() => handleRemove(removalTarget)} />}
       {websiteImport && <WebsiteImporter<SourceEntry> endpoint="/api/sources/website" refresh={websiteImport === 'new' ? undefined : websiteImport}
-        onClose={() => setWebsiteImport(undefined)} onSaved={async (count, saved) => {
+        onClose={() => setWebsiteImport(undefined)} onSaved={async (count, saved, action) => {
           if (saved.length) updateCatalog(current => {
             const next = [...current];
             for (const source of saved) {
@@ -478,7 +478,7 @@ export default function SourcesPage() {
             return next;
           });
           if (saved.length < count) await loadSources(true);
-          showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
+          if (action !== 'checked') showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
         }} />}
     </>
   );

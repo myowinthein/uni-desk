@@ -16,8 +16,14 @@ export type WebsiteReview = {
   completed?: number;
   total?: number;
   refresh?: { id: string; fetchedAt: string };
+  checkedAt?: string;
   saved?: number;
 };
+
+export function unchangedWebsitePage(draft: WebsiteReview | null | undefined) {
+  const page = draft?.pages[0];
+  return draft?.status === 'review' && draft.refresh && page?.changed === false ? page : null;
+}
 
 export const WEBSITE_LIMIT = { adminJob: 20, demoJob: 5, workspaceCredits: 13, site: 1000 };
 

@@ -5,7 +5,7 @@ import type { SourceEntry } from '@/lib/types';
 import type { WorkspaceSheet, WorkspaceSource } from '@/lib/workspace/contracts';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
-const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
+const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, updateCatalogDate, updateWorkspaceDate, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
   drafts: new Map<string, WebsiteDraft>(),
   catalog: [] as SourceEntry[],
   workspaceCatalog: new Map<string, WorkspaceSource[]>(),
@@ -13,6 +13,8 @@ const { drafts, catalog, workspaceCatalog, reservation, release, store, workspac
   release: vi.fn(),
   store: vi.fn(),
   workspaceStore: vi.fn(),
+  updateCatalogDate: vi.fn(),
+  updateWorkspaceDate: vi.fn(),
   fetchProvider: vi.fn<typeof fetch>(),
   activeWorkspace: vi.fn(),
 }));
@@ -24,17 +26,19 @@ vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ 
 vi.mock('@/lib/workspace/sources', () => ({
   listWorkspaceWebsiteSources: (id: string) => workspaceCatalog.get(id) ?? [],
   saveWorkspaceWebsite: workspaceStore,
+  updateWorkspaceWebsiteDate: updateWorkspaceDate,
   retireWorkspaceWebsiteVectors: async () => {},
   indexWorkspaceSource: async () => {},
 }));
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: async () => {}, workspaceEventOrigin: () => undefined }));
 vi.mock('@/lib/source-catalog', () => ({ listPlatformSources: async () => catalog.slice() }));
-vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store }));
+vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store, updatePlatformWebsiteDate: updateCatalogDate }));
 vi.mock('@/lib/website-import-state', () => ({
   readWebsiteDraft: async (scope: { ownerId: string } | null) => drafts.get(scope?.ownerId ?? 'admin') ?? null,
   saveWebsiteDraft: async (scope: { ownerId: string } | null, draft: WebsiteDraft) => {
     drafts.set(scope?.ownerId ?? 'admin', structuredClone(draft));
   },
+  discardWebsiteDraft: async (scope: { ownerId: string } | null) => { drafts.delete(scope?.ownerId ?? 'admin'); },
   withWebsiteImportLock: async (_scope: unknown, _token: string, run: () => unknown) => run(),
   reserveWebsiteImport: reservation,
   websiteAllowance: async (scope: { ownerId: string } | null) => ({ site: 1000, ...(scope ? { workspace: 13 } : {}) }),
@@ -44,6 +48,7 @@ import { verifyAdminToken } from '@/lib/admin-auth';
 import { POST, GET } from '@/app/api/sources/website/route';
 import { POST as workspacePost, GET as workspaceGet } from '@/app/api/workspace/sources/website/route';
 import { WorkspaceError } from '@/lib/workspace/error';
+import { websiteDigest } from '@/lib/firecrawl';
 
 const url = 'https://www.ox.ac.uk/admissions/undergraduate';
 const funding = `${url}/fees-and-funding`;
@@ -61,6 +66,12 @@ function page(address = url, statusCode = 200, text = '# Undergraduate admission
 function provider(data: object) { fetchProvider.mockResolvedValueOnce(Response.json({ success: true, ...data })); }
 function providerError(status: number, data: object = {}, headers?: HeadersInit) {
   fetchProvider.mockResolvedValueOnce(Response.json({ success: false, error: 'Provider detail containing a private URL', ...data }, { status, headers }));
+}
+
+function savedWebsite() {
+  const fetchedAt = '2026-12-01T10:00:00.000Z';
+  const title = page().metadata.title;
+  return { url, fetchedAt, title, digest: websiteDigest({ url, title, fetchedAt, markdown: page().markdown }) };
 }
 
 beforeEach(() => {
@@ -227,6 +238,61 @@ describe('website sources', () => {
     entry.website = { ...entry.website!, fetchedAt: '2026-12-02' };
     expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(409);
     expect(store).not.toHaveBeenCalled();
+  });
+
+  it('automatically records an unchanged catalog check without replacing the source', async () => {
+    const website = savedWebsite();
+    const entry = { id: 'source', filename: website.title, website, rowCount: 2, chunkCount: 2, enabled: false, uploadedAt: website.fetchedAt };
+    catalog.push(entry);
+    updateCatalogDate.mockImplementationOnce(async (_id, _previousDate, fetchedAt) => {
+      catalog[0] = { ...entry, website: { ...website, fetchedAt } };
+    });
+    provider({ data: page() });
+
+    const response = await POST(request({ action: 'start', sourceId: entry.id }));
+    expect(response.status).toBe(200);
+    const { draft, savedSources } = await response.json();
+    expect(draft).toMatchObject({ status: 'saved', pages: [], checkedAt: expect.any(String) });
+    expect(savedSources).toEqual([{ ...entry, website: { ...website, fetchedAt: draft.checkedAt } }]);
+    expect(updateCatalogDate).toHaveBeenCalledWith(entry.id, website.fetchedAt, draft.checkedAt);
+    expect(store).not.toHaveBeenCalled();
+    expect(reservation).toHaveBeenCalledExactlyOnceWith(null, 1);
+    expect((await (await GET(request())).json()).draft.checkedAt).toBe(draft.checkedAt);
+  });
+
+  it('returns the updated workspace row after an unchanged check', async () => {
+    const ownerId = 'workspace-a';
+    const website = savedWebsite();
+    const source = { id: 'source', filename: website.title, website, rowCount: 2, createdAt: website.fetchedAt, inherited: false, institutions: [] };
+    workspaceCatalog.set(ownerId, [source]);
+    activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    updateWorkspaceDate.mockImplementationOnce(async (_client, _ownerId, _id, _previousDate, fetchedAt) => ({ ...source, website: { ...website, fetchedAt } }));
+    provider({ data: page() });
+
+    const response = await workspacePost(request({ action: 'start', sourceId: source.id }, workspaceUrl));
+    expect(response.status).toBe(200);
+    const { draft, savedSources } = await response.json();
+    expect(draft).toMatchObject({ status: 'saved', pages: [], checkedAt: expect.any(String) });
+    expect(savedSources).toEqual([{ ...source, website: { ...website, fetchedAt: draft.checkedAt } }]);
+    expect(updateWorkspaceDate).toHaveBeenCalledWith(expect.anything(), ownerId, source.id, website.fetchedAt, draft.checkedAt);
+    expect(workspaceStore).not.toHaveBeenCalled();
+    expect(fetchProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('can finish a pending unchanged check without another fetch', async () => {
+    const website = savedWebsite();
+    const entry = { id: 'source', filename: website.title, website, rowCount: 2, chunkCount: 2, uploadedAt: website.fetchedAt };
+    catalog.push(entry);
+    const checkedAt = '2026-12-02T10:00:00.000Z';
+    drafts.set('admin', { id: 'pending-check', status: 'review', failed: 0, links: [], refresh: { id: entry.id, fetchedAt: website.fetchedAt },
+      pages: [{ url, title: website.title, markdown: page().markdown, fetchedAt: checkedAt, changed: false }] });
+    updateCatalogDate.mockImplementationOnce(async () => { catalog[0] = { ...entry, website: { ...website, fetchedAt: checkedAt } }; });
+
+    const response = await POST(request({ action: 'save', id: 'pending-check', urls: [url] }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ draft: { status: 'saved', checkedAt }, savedSources: [{ id: entry.id, website: { fetchedAt: checkedAt } }] });
+    expect(reservation).not.toHaveBeenCalled();
+    expect(fetchProvider).not.toHaveBeenCalled();
   });
 
   it('applies the workspace cap before calling Firecrawl and keeps a draft private to its workspace', async () => {

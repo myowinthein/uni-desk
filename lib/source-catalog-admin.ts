@@ -7,7 +7,7 @@ import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
 
-async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website', id: string, value: string, expected = '') {
+async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
     `local saved = redis.call('GET', KEYS[1])
      local entries = saved and cjson.decode(saved) or {}
@@ -41,6 +41,9 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
            entry.removing = true
          elseif action == 'remove' then
            table.remove(entries, i)
+         elseif action == 'website-date' then
+           if entry.removing or not entry.website or entry.website.fetchedAt ~= ARGV[4] then return 4 end
+           entry.website.fetchedAt = ARGV[3]
          else return 2 end
          redis.call('SET', KEYS[1], #entries > 0 and cjson.encode(entries) or '[]')
          return 1
@@ -57,6 +60,10 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
   if (outcome === 4) throw new WorkspaceError('This source changed. Fetch a fresh preview before replacing it.', 409);
   if (outcome === 5) throw new WorkspaceError('This website page is already saved.', 409);
   if (outcome !== 1) throw new WorkspaceError('Source not found.', 404);
+}
+
+export async function updatePlatformWebsiteDate(id: string, previousDate: string, fetchedAt: string) {
+  await changeCatalog('website-date', id, fetchedAt, previousDate);
 }
 
 export async function savePlatformWebsite(filename: string, sheets: WorkspaceSheet[], website: WebsiteSource, previous?: SourceEntry) {

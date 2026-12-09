@@ -50,6 +50,18 @@ export async function listWorkspaceWebsiteSources(workspaceId: string) {
   return rows;
 }
 
+export async function updateWorkspaceWebsiteDate(client: PoolClient, workspaceId: string, sourceId: string, previousDate: string, fetchedAt: string) {
+  const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
+    `UPDATE workspace_source s
+     SET sheets = jsonb_set(s.sheets, '{0,website,fetchedAt}', to_jsonb($4::text))
+     WHERE s.workspace_id = $1 AND s.id = $2 AND NOT s.inherited AND ${website}->>'fetchedAt' = $3
+     RETURNING s.id, ${sourceTitle} AS filename, s.row_count AS "rowCount", s.created_at AS "createdAt", s.inherited, ${website} AS website`,
+    [workspaceId, sourceId, previousDate, fetchedAt],
+  );
+  if (!source) throw new WorkspaceError('This source changed. Check for updates again.', 409);
+  return { ...source, institutions: source.website?.institution ? [source.website.institution] : [] };
+}
+
 function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }

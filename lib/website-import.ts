@@ -2,16 +2,16 @@ import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import { firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsiteUrl, unreadableWebsitePage, websiteDigest, websiteImportUnavailable, websitePathPattern, websitePreviewExpired, websiteScrapeOptions, websiteSheets, withinWebsiteScope, WebsiteImportError, type FirecrawlDocument } from './firecrawl';
 import { listPlatformSources } from './source-catalog';
-import { savePlatformWebsite } from './source-catalog-admin';
+import { savePlatformWebsite, updatePlatformWebsiteDate } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
-import { WEBSITE_LIMIT, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
+import { unchangedWebsitePage, WEBSITE_LIMIT, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSource } from './workspace/contracts';
 import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
 import { lockActiveWorkspace } from './workspace/source-upload';
-import { indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite } from './workspace/sources';
+import { indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite, updateWorkspaceWebsiteDate } from './workspace/sources';
 import type { NextRequest } from 'next/server';
 
 async function sources(scope: ImportScope) {
@@ -257,6 +257,19 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   if (draft.refresh && (existing?.id !== draft.refresh.id || existing.website?.fetchedAt !== draft.refresh.fetchedAt)) {
     throw new WorkspaceError('This source changed. Fetch a fresh preview before saving it.', 409);
   }
+  if (draft.refresh && existing?.website?.digest === website.digest) {
+    const { id, fetchedAt } = draft.refresh;
+    if (!scope) {
+      await updatePlatformWebsiteDate(id, fetchedAt, website.fetchedAt);
+      return;
+    }
+    const source = await workspaceTransaction(async client => {
+      await lockActiveWorkspace(client, scope.ownerId);
+      return updateWorkspaceWebsiteDate(client, scope.ownerId, id, fetchedAt, website.fetchedAt);
+    });
+    waitUntil(publishWorkspace(scope.ownerId, { kind: 'sources', source, origin }));
+    return source;
+  }
   const sheets = websiteSheets(page, draft.institution ?? '');
   if (!sheets.length) throw new WorkspaceError('The page has no text to save.', 422);
   sheets[0].website = website;
@@ -281,6 +294,15 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   return saved.source;
 }
 
+async function finishUnchangedCheck(scope: ImportScope, page: WebsitePage, draft: WebsiteDraft, origin?: string) {
+  const source = await storePage(scope, page, draft, origin).catch(async error => {
+    if (error instanceof WorkspaceError && [404, 409].includes(error.status)) await discardWebsiteDraft(scope);
+    throw error;
+  });
+  await persistDraft(scope, { ...draft, status: 'saved', pages: [], checkedAt: page.fetchedAt });
+  return websiteImportStatus(scope, { urls: new Set([page.url]), workspaceSources: source ? [source] : [] });
+}
+
 async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
   const body = await workspaceBody(request, 48_000);
   if (!body) throw new WorkspaceError('Choose a website import action.', 400);
@@ -291,6 +313,8 @@ async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
       if (!process.env.FIRECRAWL_API_KEY) throw websiteImportUnavailable();
       const draft = await startWebsiteImport(scope, body, current);
       await persistDraft(scope, draft);
+      const unchanged = unchangedWebsitePage(draft);
+      if (unchanged) return finishUnchangedCheck(scope, unchanged, draft, workspaceEventOrigin(request));
     } else {
       if (!current || body.id !== current.id) throw websitePreviewExpired();
       if (body.action === 'poll') {
@@ -312,6 +336,8 @@ async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
         const urls = new Set(Array.isArray(body.urls) ? body.urls : []);
         const selected = current.pages.filter(page => urls.has(page.url));
         if (!selected.length || selected.length !== urls.size) throw new WorkspaceError('Choose one or more reviewed pages to save.', 400);
+        const unchanged = unchangedWebsitePage(current);
+        if (unchanged) return finishUnchangedCheck(scope, unchanged, current, workspaceEventOrigin(request));
         const saved = new Set(current.savedUrls);
         const workspaceSources: WorkspaceSource[] = [];
         for (const page of selected) {

@@ -54,7 +54,7 @@ function SourceInfo({ label, showOnHover, children }: { label: string; showOnHov
 }
 
 function previewKey(source: WorkspaceSource) {
-  return `${source.id}:${source.website?.fetchedAt ?? ''}`;
+  return `${source.id}:${source.website?.digest ?? source.website?.fetchedAt ?? ''}`;
 }
 
 async function loadSourceSheets(sourceId: string, key: string, previews: Map<string, WorkspaceSheet[]>, scope: WorkspaceRequestScope, signal: AbortSignal) {
@@ -486,10 +486,10 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
       {!readOnly && websiteImport && <WebsiteImporter<WorkspaceSource> endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
         refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}
-        onSaved={async (count, saved) => {
+        onSaved={async (count, saved, action) => {
           for (const source of saved) onChange({ kind: 'sources', source });
           if (saved.length < count) await onUpdate().catch(() => {});
-          showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
+          if (action !== 'checked') showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
         }} />}
     </WorkspacePage>
   );

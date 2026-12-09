@@ -97,6 +97,19 @@ describe('GET /api/sources/[id]/rows — multi-sheet dispatch', () => {
     expect(names).toContain('Programs')
     expect(names).toContain('Fees')
   })
+
+  it('uses the catalog fetch date for a saved web page while preserving its stored rows', async () => {
+    const website = { url: 'https://www.ox.ac.uk/admissions', title: 'Admissions', digest: 'original', fetchedAt: '2026-12-01' }
+    const checkedAt = '2026-12-10'
+    const sheet = { name: 'Admissions', headers: ['Content'], rows: [['Original page content']], website }
+    mockGet.mockResolvedValueOnce([{ id: SOURCE_ID, parsed: true, website: { ...website, fetchedAt: checkedAt } }])
+      .mockResolvedValueOnce([sheet])
+
+    const response = await GET(makeReq(), makeParams())
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ type: 'multi-sheet', sheets: [{ ...sheet, website: { ...website, fetchedAt: checkedAt } }] })
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
 })
 
 describe('GET /api/sources/[id]/rows — parseCSVLine (via flat CSV chunks)', () => {

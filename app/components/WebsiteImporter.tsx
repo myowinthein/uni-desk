@@ -9,7 +9,8 @@ import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
 import { WebsiteOriginalPageLink } from './WebsiteSourcePreview';
-import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
+import { formatDate } from '@/lib/format';
+import { unchangedWebsitePage, websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
@@ -35,7 +36,7 @@ type Props<Source> = {
   workspaceId?: string;
   refresh?: WebsiteRefreshTarget;
   onClose: () => void;
-  onSaved: (count: number, sources: Source[]) => Promise<unknown>;
+  onSaved: (count: number, sources: Source[], action?: 'checked') => Promise<unknown>;
 };
 
 const options: { mode: WebsiteMode; label: string }[] = [
@@ -176,9 +177,13 @@ function formatCredits(count: number) {
 export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const refreshCancel = useRef<HTMLButtonElement>(null);
+  const refreshDone = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
   const titleId = useId();
   const [state, setState] = useState<ImportState<Source>>();
+  const [checkedAt, setCheckedAt] = useState<string>();
   const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
   const [mode, setMode] = useState<WebsiteMode>('scrape');
   const [url, setUrl] = useState('');
@@ -192,6 +197,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [error, setError] = useState<ImportRequestError | null>(null);
   const [pollAgain, setPollAgain] = useState(0);
   const draft = state?.draft;
+  const refreshId = refresh?.id;
   const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
   const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
   const sharedCredits = state?.allowance.site ?? 0;
@@ -253,12 +259,28 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     return () => clearTimeout(timer);
   }, [error]);
 
+  const showCheckedDate = useCallback(async (result: ImportState<Source>) => {
+    if (!refreshId || result.draft?.refresh?.id !== refreshId || !result.draft?.checkedAt) return;
+    await onSavedRef.current(1, result.savedSources ?? [], 'checked').catch(() => {});
+    setCheckedAt(result.draft.checkedAt);
+  }, [refreshId]);
+
   const load = useCallback((checkStart?: { previousDraftId?: string }) => {
     const controller = new AbortController();
     setBusy('load');
     setError(null);
-    void send(undefined, controller.signal).then(result => {
+    void send(undefined, controller.signal).then(async result => {
       if (controller.signal.aborted) return;
+      const unchanged = result.draft?.refresh?.id === refreshId ? unchangedWebsitePage(result.draft) : null;
+      if (unchanged && result.draft) {
+        setState(result);
+        const completed = await send({ action: 'save', id: result.draft.id, urls: [unchanged.url] }, controller.signal);
+        if (controller.signal.aborted) return;
+        await showCheckedDate(completed);
+        setState(completed);
+        return;
+      }
+      if (checkStart && result.draft?.id !== checkStart.previousDraftId) await showCheckedDate(result);
       setState(result);
       if (checkStart && (!result.draft || result.draft.id === checkStart.previousDraftId)) {
         setError(new ImportRequestError('There’s no new import to review. You can try again.'));
@@ -269,7 +291,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       if (!controller.signal.aborted) setBusy(null);
     });
     return controller;
-  }, [send]);
+  }, [refreshId, send, showCheckedDate]);
   useEffect(() => {
     const controller = load();
     return () => controller.abort();
@@ -333,7 +355,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     setBusy(kind);
     setError(null);
     try {
-      setState(await send(body));
+      const result = await send(body);
+      if (kind === 'start') await showCheckedDate(result);
+      setState(result);
       setSelected([]);
       if (kind === 'discard' || !body.id) setReviewSelection([]);
     } catch (error) {
@@ -401,16 +425,18 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     }
   }
 
-  const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
-  const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
+  const reviewingRefresh = draft?.refresh?.id === refreshId && Boolean(draft?.refresh);
+  const pendingCheckSave = reviewingRefresh && Boolean(unchangedWebsitePage(draft));
+  const showDraft = draft && draft.status !== 'saved' && !pendingCheckSave && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const reviewing = showDraft && draft.status === 'review';
   const compactRefresh = Boolean(refresh && !showDraft);
-  const confirmingRefresh = compactRefresh && Boolean(state);
+  const confirmingRefresh = compactRefresh && Boolean(state) && !checkedAt && !pendingCheckSave;
   const showingRefreshReview = Boolean(reviewing && reviewingRefresh);
   useEffect(() => {
-    if (confirmingRefresh) refreshCancel.current?.focus();
+    if (checkedAt) refreshDone.current?.focus();
+    else if (confirmingRefresh) refreshCancel.current?.focus();
     else if (showingRefreshReview) reviewHeading.current?.focus();
-  }, [confirmingRefresh, showingRefreshReview]);
+  }, [checkedAt, confirmingRefresh, showingRefreshReview]);
   const hasDiscoveredPages = reviewing && draft.links.length > 0;
   const showDiscovery = showDraft && (draft.status === 'choose' || hasDiscoveredPages && discoveryDraftId === draft.id);
   const fetchedUrls = new Set([...(draft?.fetchedUrls ?? []), ...(draft?.pages.map(page => page.url) ?? [])]);
@@ -428,36 +454,40 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const estimate = mode === 'batch' ? batchSize : mode === 'crawl' ? pages : 1;
   const showEstimate = Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
   const refreshUrlId = `${titleId}-refresh-url`;
+  const refreshResultId = `${titleId}-refresh-result`;
   const refreshUrlTail = refresh?.url.match(/[^/.-]{1,12}\/?$|.$/)?.[0] ?? '';
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
   const canStart = hasAllowance && !sourceSlotsFull;
-  const sameRefresh = draft?.pages[0]?.changed === false;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
   return (
     <dialog ref={dialog} className={compactRefresh ? 'workspace-dialog workspace-confirm-dialog' : 'website-import-dialog'}
-      onClose={onClose} aria-labelledby={titleId} aria-describedby={confirmingRefresh ? refreshUrlId : undefined}
+      onClose={onClose} aria-labelledby={titleId} aria-describedby={checkedAt ? refreshResultId : confirmingRefresh ? refreshUrlId : undefined}
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
-      <header className={`source-preview-heading${compactRefresh ? ' website-refresh-heading' : ''}${confirmingRefresh ? '' : ' source-dialog-heading'}`}>
+      <header className={`source-preview-heading${compactRefresh ? ' website-refresh-heading' : ''}${confirmingRefresh || checkedAt ? '' : ' source-dialog-heading'}`}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
         {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
           {formatCredits(workspaceCredits)} left
         </span>}
-        {!confirmingRefresh && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
+        {!confirmingRefresh && !checkedAt && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
       </header>
       {state && workspaceCredits === undefined && <p className="website-import-muted">
         {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
       </p>}
-      {busy === 'load' && !confirmingRefresh && <RouteLoading>{refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
+      {busy === 'load' && !confirmingRefresh && !checkedAt &&
+        <RouteLoading>{pendingCheckSave ? 'Saving fetch date…' : refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
         {error.message}
         {error.issue === 'busy' && (retrySeconds
           ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
       </p>}
       {!state && error && <button type="button" className="staff-button" onClick={() => load()}>Retry</button>}
+      {pendingCheckSave && error && !busy && <div className="workspace-confirm-form">
+        <div className="workspace-actions"><button type="button" className="workspace-button" onClick={() => load({})}>Retry saving date</button></div>
+      </div>}
       {state && error?.checkStart && draft?.status !== 'running' && !busy &&
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
@@ -478,6 +508,17 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </PendingButton>
           </div>
         </form>
+      </>}
+
+      {checkedAt && <>
+        <p id={refreshResultId} role="status">No changes found. Last fetched <time dateTime={checkedAt}>
+          {formatDate(checkedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
+        </time>.</p>
+        <div className="workspace-confirm-form">
+          <div className="workspace-actions">
+            <button ref={refreshDone} type="button" className="desk-primary" onClick={() => dialog.current?.close()}>Done</button>
+          </div>
+        </div>
       </>}
 
       {state && !showDraft && !refresh &&
@@ -550,7 +591,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {reviewing && !startingSelectedPages && <div className="website-import-step-heading">
         {(showDiscovery || !hasDiscoveredPages) && <h3 ref={showingRefreshReview ? reviewHeading : undefined}
           tabIndex={showingRefreshReview ? -1 : undefined}>{showDiscovery ? 'Choose pages to fetch'
-          : draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>}
+          : draft.refresh ? 'Review updated content' : 'Review pages'}</h3>}
         {hasDiscoveredPages && <button type="button" className="website-import-step-button" disabled={Boolean(busy)}
           onClick={() => setDiscoveryDraftId(showDiscovery ? null : draft.id)}>
           {showDiscovery ? <>Review fetched pages <span aria-hidden="true">→</span></>
@@ -600,7 +641,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
             disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !reviewSelection.length)} onClick={save}>
-            {draft.refresh ? sameRefresh ? 'Confirm last checked date' : 'Replace saved page' : 'Save selected pages'}
+            {draft.refresh ? 'Replace saved page' : 'Save selected pages'}
           </PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
             onClick={() => run('discard', { action: 'discard', id: draft.id })}>
