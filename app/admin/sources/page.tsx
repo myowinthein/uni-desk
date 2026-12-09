@@ -439,7 +439,7 @@ export default function SourcesPage() {
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"
                           aria-label={`Preview ${src.filename}`}>Preview</button>
                         {websiteAvailable && src.website && !src.removing && <button type="button" className="staff-button" disabled={isBusy}
-                          onClick={() => src.website && setWebsiteImport({ id: src.id, title: src.filename, url: src.website.url })}>Check for updates</button>}
+                          onClick={() => src.website && setWebsiteImport({ id: src.id, url: src.website.url })}>Check for updates</button>}
                         <PendingButton className="staff-button" disabled={isBusy || loadError || src.removing}
                           aria-label={`Use ${src.filename} in AI answers`} aria-pressed={src.enabled !== false}
                           pending={updatingId === src.id} pendingLabel="Saving…" onClick={() => toggleSource(src)}>

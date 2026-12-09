@@ -579,8 +579,6 @@
 .workspace-confirm-form > .workspace-error { margin: 0; }
 .workspace-confirm-form > .workspace-actions button { min-height: var(--desk-button-height); }
 
-.website-refresh-confirm > .website-refresh-title { color: var(--text); }
-
 .workspace-student-dialog > header {
   display: block;
   margin-block-end: 1rem;

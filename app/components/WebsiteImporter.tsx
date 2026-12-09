@@ -8,7 +8,6 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { WebsiteSourceTitle } from './WebsiteSourcePreview';
 import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
@@ -26,7 +25,7 @@ function importError(error: unknown, fallback: string) {
   return error instanceof ImportRequestError ? error : new ImportRequestError(fallback);
 }
 
-export type WebsiteRefreshTarget = { id: string; title: string; url: string };
+export type WebsiteRefreshTarget = { id: string; url: string };
 
 type Props<Source> = {
   endpoint: string;
@@ -423,7 +422,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const estimate = mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
   const sectionCostId = `${titleId}-section-cost`;
-  const refreshNoteId = `${titleId}-refresh-note`;
+  const refreshUrlId = `${titleId}-refresh-url`;
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
@@ -433,8 +432,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
   return (
-    <dialog ref={dialog} className={confirmingRefresh ? 'workspace-dialog workspace-confirm-dialog website-refresh-confirm' : 'website-import-dialog'}
-      onClose={onClose} aria-labelledby={titleId} aria-describedby={confirmingRefresh ? refreshNoteId : undefined}
+    <dialog ref={dialog} className={confirmingRefresh ? 'workspace-dialog workspace-confirm-dialog' : 'website-import-dialog'}
+      onClose={onClose} aria-labelledby={titleId} aria-describedby={confirmingRefresh ? refreshUrlId : undefined}
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
       <header className={confirmingRefresh ? 'source-preview-heading website-refresh-heading' : 'source-preview-heading source-dialog-heading'}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
@@ -457,8 +456,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
       {refresh && !showDraft && <>
-        <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
-        <p id={refreshNoteId}>Review changes before replacing.</p>
+        <p id={refreshUrlId} className="website-import-url">
+          <a href={refresh.url}>{refresh.url} <ExternalReferenceIcon /></a>
+        </p>
         <form className="workspace-confirm-form" onSubmit={start} noValidate>
           {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
           <div className="workspace-actions">

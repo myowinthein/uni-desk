@@ -467,7 +467,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                 <button type="button" className="workspace-button" aria-label={`Preview ${source.filename}`} onClick={() => setPreview(source)}>Preview</button>
                 {!source.website && !isWorkspacePdf(source.filename) && <SourceRowExport source={source} scope={scope} previews={previews} />}
                 {websiteImportsEnabled && !readOnly && source.website && !source.inherited && <button type="button" className="workspace-button"
-                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, title: source.filename, url: source.website.url })}>Check for updates</button>}
+                  disabled={Boolean(pending)} onClick={() => source.website && setWebsiteImport({ id: source.id, url: source.website.url })}>Check for updates</button>}
                 {!readOnly && !source.inherited && (
                   <button type="button" className="workspace-button" disabled={Boolean(pending)}
                     aria-label={`Remove ${source.filename}`} aria-haspopup="dialog"
