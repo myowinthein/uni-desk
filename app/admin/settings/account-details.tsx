@@ -158,7 +158,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
       </form>}
       {editor === action && action === 'sessions' && <ConfirmationDialog title="Sign out other sessions?"
         description="Other browsers and devices will need to sign in again."
-        confirmLabel={button} pendingLabel={pending} pending={busy} error={errorMessage}
+        confirmLabel="Sign out" pendingLabel={pending} pending={busy} error={errorMessage}
         onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save} />}
     </section>;
   }
