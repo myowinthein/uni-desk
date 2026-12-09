@@ -428,7 +428,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">
         <RouteLoading>{fetchingStatus}</RouteLoading>
         {runningFetch && <p className="website-import-muted website-import-running-note">
-          You can close this dialog while the import runs. Reopen <strong>Import website</strong> to review the results.
+          You can close this dialog while the import runs.<br />
+          Reopen <strong>Import website</strong> to review the results.
         </p>}
       </div>}
       {runningFetch && error && <div className="source-preview-actions">
