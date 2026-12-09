@@ -13,11 +13,13 @@ export function ModelPicker({ label, value, onChange, inherited, disabled }: {
   return (
     <div className="desk-model-picker">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} disabled={disabled}
-        onChange={(event) => onChange(event.target.value as ModelId | '')}>
-        {inherited && <option value="">{inherited}</option>}
-        {MODELS.map((model) => <option key={model} value={model}>{model}</option>)}
-      </select>
+      <span className="desk-model-select">
+        <select id={id} value={value} disabled={disabled}
+          onChange={(event) => onChange(event.target.value as ModelId | '')}>
+          {inherited && <option value="">{inherited}</option>}
+          {MODELS.map((model) => <option key={model} value={model}>{model}</option>)}
+        </select>
+      </span>
     </div>
   );
 }

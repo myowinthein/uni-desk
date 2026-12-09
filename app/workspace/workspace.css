@@ -492,7 +492,7 @@
   text-overflow: ellipsis;
 }
 
-:is(.desk-student-switch, .desk-scope-select)::after {
+:is(.desk-student-switch, .desk-scope-select, .desk-model-select)::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -763,6 +763,13 @@
   text-overflow: ellipsis;
 }
 .desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
+.desk-model-select { position: relative; display: flex; min-width: 0; }
+.desk-model-picker .desk-model-select select {
+  appearance: none;
+  width: 100%;
+  padding-inline: .75rem 1.875rem;
+  text-overflow: ellipsis;
+}
 .workspace-form .desk-model-picker select { font-weight: 650; }
 .workspace-form > label > input,
 :is(.workspace-form, .workspace-confirm-form) > .form-field > label > input { display: block; width: 100%; margin-top: .25rem; }
