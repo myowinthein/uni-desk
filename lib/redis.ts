@@ -9,14 +9,4 @@ if (!url || !token) {
 export const redis = new Redis({ url, token });
 
 export const SOURCES_KEY = 'sources:list';
-export const SESSIONS_ACTIVE_KEY = 'sessions:active';
-
-export const sessionMessagesKey = (id: string) => `session:${id}:messages`;
-export const sessionModeKey = (id: string) => `session:${id}:mode`;
-export const sessionMetaKey = (id: string) => `session:${id}:meta`;
-export const sessionModelKey = (id: string) => `session:${id}:model`;
-export const guestSessionsKey = (guestId: string) => `guest:${guestId}:sessions`;
 export const adminSessionKey = (token: string) => `admin:session:${token}`;
-
-export const LEADS_ALL_KEY = 'leads:all';
-export const leadKey = (guestId: string) => `lead:${guestId}`;

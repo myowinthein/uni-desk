@@ -1,5 +1,5 @@
 name: Report a problem
-description: Report a problem with guest chat, the admin panel, setup or a guide.
+description: Report a problem with a demo workspace, the Super Admin console, or setup.
 body:
   - type: markdown
     attributes:
@@ -11,16 +11,16 @@ body:
       label: What happened?
       description: Describe what you expected and what happened instead.
       placeholder: |
-        Expected: an admin reply would appear in guest chat immediately.
-        Actual: the reply appeared only after refreshing the guest page.
+        Expected: a staff reply would appear in Student View immediately.
+        Actual: the reply appeared only after refreshing Student View.
     validations:
       required: true
   - type: input
     id: context
     attributes:
       label: Where did it happen?
-      description: Name the page or feature and whether you were using guest chat or the admin panel.
-      placeholder: /chat as a guest, while an admin replies
+      description: Name the page or feature and include which view you were using.
+      placeholder: Student View while staff replies
     validations:
       required: false
   - type: textarea
@@ -29,10 +29,10 @@ body:
       label: Steps to reproduce
       description: Share the steps or a small example we can follow. If it happens intermittently, describe what led up to it and how often it occurs.
       placeholder: |
-        1. Start a guest chat with sample contact details.
-        2. Open the conversation in the admin panel and take over.
+        1. Start a demo workspace and send a message in Student View.
+        2. Open the conversation in Staff View and take over.
         3. Send a sample reply.
-        4. Check for the reply in the guest chat.
+        4. Return to Student View and check for the reply.
     validations:
       required: false
   - type: textarea

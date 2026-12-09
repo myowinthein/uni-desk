@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
 
 const windows = [
-  { scope: 'guest', seconds: 60, limit: 8 },
+  { scope: 'workspace', seconds: 60, limit: 8 },
   { scope: 'site', seconds: 60, limit: 80 },
   { scope: 'site', seconds: 86400, limit: 600 },
 ] as const;
@@ -26,10 +26,11 @@ const reserve = `
   return 0
 `;
 
-export async function checkGuestAiBudget(guestId: string) {
+export async function checkWorkspaceAiBudget(workspaceId: string) {
   const now = Math.floor(Date.now() / 1000);
   const keys = windows.map(({ scope, seconds }) => {
-    const owner = scope === 'guest' ? guestId : 'site';
+    const owner = scope === 'workspace' ? `workspace:${workspaceId}` : 'site';
+    // Keep the existing Redis prefix so rolling deployments share the same allowance.
     return `limit:{guest-ai}:${owner}:${seconds}:${Math.floor(now / seconds)}`;
   });
   const args = windows.flatMap(({ limit, seconds }) => [limit, seconds - now % seconds]);
@@ -38,7 +39,7 @@ export async function checkGuestAiBudget(guestId: string) {
     const message = retryAfter > 60
       ? 'The demo has reached today’s AI limit. Try again after the daily reset.'
       : 'The demo is receiving too many AI requests. Wait a moment and try again.';
-    return NextResponse.json({ error: message, code: 'GUEST_AI_LIMIT' }, {
+    return NextResponse.json({ error: message, code: 'WORKSPACE_AI_LIMIT' }, {
       status: 429,
       headers: { 'Retry-After': String(retryAfter) },
     });

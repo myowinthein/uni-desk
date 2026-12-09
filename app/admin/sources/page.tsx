@@ -239,7 +239,7 @@ export default function SourcesPage() {
           <li><strong>Data handling.</strong> {llamaAvailable && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
         </>} />
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
-        description="Enabled sources feed guest chat and are copied into new demo workspaces."
+        description="New demo workspaces start with the enabled sources in this catalog."
         summary={isLoadingSources || loadError ? undefined : `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
         loading={isLoadingSources} writeDisabled={isBusy || loadError} loadSheets={loadSheets} includeSingleSheetName
         error={loadError && <div className="workspace-error" role="alert">
@@ -265,7 +265,7 @@ export default function SourcesPage() {
           {toggleError && <p className="workspace-error" role="alert">{toggleError}</p>}
         </div>} />}
       {removalTarget && <ConfirmationDialog title={`Remove ${removalTarget.filename}?`}
-        description="This deletes the source from the public catalog. Existing workspaces keep their copies."
+        description="This deletes the source from the shared catalog. Existing workspaces keep their copies."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={removingId !== null}
         confirmDisabled={isBusy || loadError || Boolean(removeError) || !sources.some(source => source.id === removalTarget.id)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemovalTarget(null)} onConfirm={() => handleRemove(removalTarget)} />}

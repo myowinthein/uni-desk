@@ -1,8 +1,8 @@
-import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
+import { checkWorkspaceAiBudget } from '@/lib/workspace/ai-budget';
 import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { isModel } from '@/app/chat/constants';
-import { UUID_RE } from '@/lib/guest-auth';
+import { UUID_RE } from '@/lib/uuid';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { messageTooLong } from '@/lib/message-limits';
 import { generateWorkspaceAnswer, summarizeWorkspace } from '@/lib/workspace/answer';
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest, params: Params) {
     const thread = after && UUID_RE.test(after) && !request.nextUrl.searchParams.has('summary')
       ? await getWorkspaceThread(ownerId, id, false, after) : await getWorkspaceThread(ownerId, id);
     if (!request.nextUrl.searchParams.has('summary')) return workspaceJson(thread);
-    const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+    const limited = await checkWorkspaceAiBudget(ownerId);
     if (limited) return limited;
     const model = request.nextUrl.searchParams.get('model');
     return workspaceJson({ summary: await summarizeConversation(ownerId, thread.messages, isModel(model) ? model : thread.conversation.geminiModel) });
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest, params: Params) {
       const last = thread.messages.at(-1);
       if (!last) throw new WorkspaceError('There are no messages to summarize yet.', 409);
       if (last.kind === 'summary') return workspaceJson(changesOnly ? await readChanges() : thread);
-      const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+      const limited = await checkWorkspaceAiBudget(ownerId);
       if (limited) return limited;
       const model = isModel(body?.model) ? body.model : thread.conversation.geminiModel;
       const summary = await summarizeConversation(ownerId, thread.messages, model);

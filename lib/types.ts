@@ -16,19 +16,6 @@ export interface SourceEntry {
 
 export type SessionMode = 'ai' | 'requested' | 'human' | 'ended';
 
-export interface SessionMeta {
-  title: string;
-  createdAt: string;
-  guestId: string;
-  guestMaxExpiresAt?: number;
-  browser?: string;
-  browserVersion?: string;
-  os?: string;
-  osVersion?: string;
-  device?: string;
-  timezone?: string;
-}
-
 export interface SessionMessage {
   role: 'guest' | 'ai' | 'admin';
   text: string;
@@ -49,17 +36,4 @@ export interface SessionRow {
   createdAt: string;
   lastActiveAt: string;
   mode: SessionMode;
-}
-
-export interface LeadData {
-  guestId: string;
-  name: string;
-  email: string;
-  phone: string;
-  country: string;
-  educationLevel: string;
-  programOfInterest: string;
-  intendedIntake: string;
-  submittedAt: string;
-  temporary?: boolean;
 }

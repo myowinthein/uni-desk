@@ -1,9 +1,9 @@
 import type { SessionMessage } from '@/lib/types';
 
-export function ChatMessageIdentity({ role, staffView = false, guestLabel }: {
+export function ChatMessageIdentity({ role, staffView = false, studentName }: {
   role: SessionMessage['role'];
   staffView?: boolean;
-  guestLabel?: string;
+  studentName?: string;
 }) {
   return (
     <div className="desk-message-role">
@@ -17,7 +17,7 @@ export function ChatMessageIdentity({ role, staffView = false, guestLabel }: {
           </g>
         </svg>
       )}
-      <span>{role === 'ai' ? 'Uni Desk AI' : role === 'admin' ? 'Staff' : guestLabel ?? (staffView ? 'Student' : 'You')}</span>
+      <span>{role === 'ai' ? 'Uni Desk AI' : role === 'admin' ? 'Staff' : studentName ?? (staffView ? 'Student' : 'You')}</span>
     </div>
   );
 }

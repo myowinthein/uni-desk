@@ -25,15 +25,7 @@ function post(body: unknown) {
 
 beforeEach(() => { vi.clearAllMocks(); });
 
-it('rejects a guest copy request from an older tab without creating a conversation', async () => {
-  const response = await post({ fromGuest: true, studentId });
-
-  expect(response.status).toBe(400);
-  expect(createConversation).not.toHaveBeenCalled();
-  expect(publish).not.toHaveBeenCalled();
-});
-
-it('still opens an empty conversation for the selected workspace student', async () => {
+it('opens an empty conversation for the selected workspace student', async () => {
   const conversation = { id: 'new-conversation', studentId, title: UNTITLED_CHAT, mode: 'ai', messageCount: 0 };
   createConversation.mockResolvedValueOnce(conversation);
 

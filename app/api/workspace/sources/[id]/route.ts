@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
-import { UUID_RE } from '@/lib/guest-auth';
+import { UUID_RE } from '@/lib/uuid';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';

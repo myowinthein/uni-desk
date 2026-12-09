@@ -19,11 +19,10 @@ export function createAdminDataCache() {
     entries.delete(key);
     entries.set(key, { value, time: Date.now() });
     watchers.get(key)?.forEach(listener => listener());
-    const prefix = key.startsWith('sources-preview:') ? 'sources-preview:' : key.startsWith('thread:') ? 'thread:' : '';
-    if (prefix) {
-      const limit = prefix === 'sources-preview:' ? 2 : 8;
+    const prefix = 'sources-preview:';
+    if (key.startsWith(prefix)) {
       const completed = [...entries].filter(([name, entry]) => name.startsWith(prefix) && !entry.request);
-      if (completed.length > limit) entries.delete(completed[0][0]);
+      if (completed.length > 2) entries.delete(completed[0][0]);
     }
     if (entries.size > 32) {
       for (const [oldest, entry] of entries) {

@@ -60,7 +60,7 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
           </p>
         )}
         {!configured && (
-          <p role="status">Education Workspace is temporarily unavailable. You can still <Link href="/chat">try guest chat</Link>.</p>
+          <p role="status">Education Workspace is temporarily unavailable. Please try again later.</p>
         )}
         {error && <p className="workspace-error" role="alert">{error}</p>}
         {configured && (

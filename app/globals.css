@@ -356,10 +356,6 @@ a:where(:hover) {
   background: var(--bg-surface);
 }
 
-.conversation-sidebar-admin {
-  --expanded-width: 300px;
-}
-
 .conversation-sidebar-header {
   display: flex;
   align-items: center;
@@ -634,66 +630,6 @@ a:where(:hover) {
   overflow-wrap: anywhere;
 }
 
-.chat-summary {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: min(32dvh, 20rem);
-  margin: 0 16px 4px;
-  padding: 8px 12px 10px;
-  border: 1px solid var(--info-br);
-  border-radius: 10px;
-  background: var(--info-bg);
-}
-
-.chat-summary-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.chat-summary-header h2 {
-  margin: 0;
-  color: var(--info-text);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.chat-summary-header button {
-  flex-shrink: 0;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 18px;
-  line-height: 1;
-}
-
-.chat-summary-body {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  color: var(--info-body);
-  font-size: 13px;
-}
-
-.chat-summary-body:focus-visible {
-  outline-offset: -2px;
-}
-
-@media (max-height: 480px) {
-  .chat-summary {
-    padding-block: 4px 6px;
-  }
-}
-
 dialog {
   border: 1px solid var(--border-md);
   border-radius: 0.75rem;
@@ -705,62 +641,6 @@ dialog::backdrop {
   background: rgb(0 0 0 / 50%);
 }
 
-.guest-info-dialog {
-  width: min(420px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 0;
-}
-
-.guest-info-content {
-  padding: clamp(16px, 5vw, 28px);
-}
-
-.guest-info-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.guest-info-header h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.guest-info-header button {
-  min-width: 28px;
-  min-height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 20px;
-}
-
-.guest-info-details {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-
-.guest-info-details > div {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
-  gap: 8px;
-  overflow-wrap: anywhere;
-}
-
-.guest-info-details dt {
-  color: var(--text-4);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.guest-info-details dd {
-  margin: 0;
-  font-size: 14px;
-}
-
 .login-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -768,36 +648,6 @@ dialog::backdrop {
   color: var(--text-2);
   font-size: 13px;
   font-weight: 500;
-}
-
-.lead-field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 16px 24px;
-}
-
-.required-fields-note {
-  margin: 0 0 16px;
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.lead-split-field {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.lead-split-field select {
-  flex: 1 1 8rem;
-}
-
-.lead-split-field input[type="tel"] {
-  flex: 1 1 8rem;
-}
-
-.lead-split-field :is(input, select) {
-  scroll-margin-block: 4px;
 }
 
 .source-preview-heading {
@@ -915,28 +765,6 @@ dialog::backdrop {
 
 .animate-spin { animation: spin 1s linear infinite; }
 .animate-pulse { animation: pulse var(--pulse-duration, 1.5s) ease-in-out infinite; }
-.chat-typing {
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--accent-br);
-  border-radius: 10px;
-  background: var(--accent-bg);
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.chat-typing-dots { display: flex; gap: 4px; }
-
-.typing-dot {
-  --pulse-duration: 1.2s;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
 .animate-fade-in { animation: fadeIn 0.18s ease; }
 
 @media (prefers-reduced-motion: reduce) {

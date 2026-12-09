@@ -4,7 +4,7 @@ import styles from '../showcase.module.css';
 
 export const metadata: Metadata = {
   title: 'Developer guide | Uni Desk',
-  description: 'Run Uni Desk locally and explore its spreadsheet retrieval, Gemini grounding, and live handoff architecture.',
+  description: 'Run Uni Desk locally and explore its source retrieval, Gemini answers, and live staff handoff.',
   alternates: { canonical: '/developers' },
 };
 
@@ -13,7 +13,7 @@ const commands = [
   ['npm run build', 'Create and type-check the production build.'],
   ['npm start', 'Serve the production build locally after building.'],
   ['npm test', 'Run the Vitest suite with mocked integrations.'],
-  ['npm test -- tests/api/chat.test.ts', 'Run only the public chat API tests.'],
+  ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace conversation API tests.'],
   ['npm run test:watch', 'Rerun tests as files change.'],
   ['npm run test:coverage', 'Generate a coverage report.'],
   ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
@@ -42,14 +42,13 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Retrieve evidence.</strong> Uni Desk uses LlamaParse by default for CSV, Excel and PDF uploads. If LlamaParse cannot parse a spreadsheet, the built-in importer takes over. PDF imports require LlamaParse. The shared catalog is indexed in Upstash Vector for public chat.
+              <strong>Retrieve evidence.</strong> Uni Desk uses LlamaParse by default for CSV, Excel and PDF uploads. If LlamaParse cannot parse a spreadsheet, the built-in importer takes over. PDF imports require LlamaParse.
               Each workspace searches its own source excerpts using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
             </li>
             <li>
               <strong>Generate and cite.</strong> Related follow-up questions can use an earlier university or program to find relevant evidence.
-              The public chat can use Google Search grounding for education questions when spreadsheet matches are missing or contact details are requested.
               Source references are checked against the retrieved excerpts. Workspace citations identify the file and its PDF page or spreadsheet sheet and row when available.
-              Enabled platform sources serve guest chat. New Education Workspaces copy that catalog; each workspace then uses its own sources.
+              New Education Workspaces copy the enabled platform sources. Each workspace then uses its own library.
             </li>
             <li>
               <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
@@ -59,7 +58,7 @@ export default function DeveloperGuide() {
           <details className={styles.disclosure}>
             <summary>Where to look in the code</summary>
             <div className={styles.detailBody}>
-              <p><code>app/api/chat/route.ts</code> handles guest turns and grounding. It uses a client message ID to recognize a retry of a saved turn.</p>
+              <p><code>app/api/workspace/conversations/[id]/route.ts</code> handles student and staff messages. It uses a client message ID to recognize a retry of a saved turn.</p>
               <p><code>lib/workspace/sources.ts</code> and <code>lib/workspace/answer.ts</code> handle the workspace’s retrieval and citations.</p>
               <p><code>app/workspace/(authenticated)/layout.tsx</code> shares the signed-in view across the Student and Staff routes, keeping the chat data and live connection in place when switching.</p>
             </div>
@@ -71,7 +70,7 @@ export default function DeveloperGuide() {
         <h2 id="stack-title">Tech stack</h2>
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
-          <div><dt>Answers and sources</dt><dd>Gemini, Google Search grounding, Upstash Vector, LlamaParse, and SheetJS for fallback Excel imports.</dd></div>
+          <div><dt>Answers and sources</dt><dd>Gemini, Upstash Vector, LlamaParse, Firecrawl, and SheetJS for fallback Excel imports.</dd></div>
           <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
           <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini conversation titles until they are saved or the workspace expires.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
@@ -90,7 +89,7 @@ export default function DeveloperGuide() {
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
             </li>
             <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a>. PostgreSQL stores the Super Admin account and temporary Education Workspaces.</li>
-            <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Try the public chat at <code>/chat</code>, or sign in at <code>/admin/login</code> to upload a sample source.</li>
+            <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Start a demo workspace from the homepage, or sign in at <code>/admin/login</code> to upload a sample source.</li>
           </ol>
           <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
           <p>Uni Desk is available under the <a href="https://github.com/myowinthein/uni-desk/blob/main/LICENSE">MIT License <ExternalReferenceIcon /></a>.</p>

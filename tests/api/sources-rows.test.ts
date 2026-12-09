@@ -8,7 +8,7 @@ import { verifyAdminToken } from '@/lib/admin-auth'
 const mockVerify = vi.mocked(verifyAdminToken)
 
 const mockFetch = vi.hoisted(() => vi.fn())
-// Keep the real chunker/ID contract while preventing SDK network access.
+// Keep the legacy chunk ID contract while preventing SDK network access.
 vi.mock('@upstash/vector', () => ({
   Index: vi.fn(function () { return { fetch: mockFetch } }),
 }))
@@ -20,9 +20,6 @@ vi.mock('@/lib/redis', () => ({
 }))
 
 import { GET } from '@/app/api/sources/[id]/rows/route'
-import * as XLSX from 'xlsx'
-import { xlsxToCSV } from '@/lib/xlsx-utils'
-import { chunkCsv } from '@/lib/vector'
 
 const SOURCE_ID = 'src-123'
 
@@ -141,49 +138,5 @@ describe('GET /api/sources/[id]/rows — parseCSVLine (via flat CSV chunks)', ()
     setupSource('OnlyHeader')
     const body = await (await GET(makeReq(), makeParams())).json()
     expect(body.rows).toHaveLength(0)
-  })
-})
-
-it('reconstructs accepted workbook rows exactly once across multiple chunks of the same sheet', async () => {
-  const programs = [
-    ['Arts, design', 'Say "hello"\nnext', '1'],
-    ['Business', '', '2'],
-    ['Computing', 'Lab', '3'],
-    ['Science', 'Fieldwork', '4'],
-    ['Maths', 'Seminars', '5'],
-    ['Engineering', 'Project', '6'],
-  ]
-  const fees = [['Arts', '100'], ['Business', '200']]
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-    ['Name', 'Note', 'Years'], ...programs,
-  ]), 'Programs')
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-    ['Course', 'Fee'], ...fees,
-  ]), 'Fees')
-  const csv = xlsxToCSV(XLSX, workbook)
-  const chunks = chunkCsv(csv, 'programs.xlsx')
-  expect(chunks).toHaveLength(3)
-  mockGet.mockResolvedValue([{ id: SOURCE_ID, chunkCount: 3 }])
-  mockFetch.mockResolvedValue(chunks.map((text, i) => ({
-    id: SOURCE_ID + '_chunk_' + i, metadata: { text },
-  })))
-  const response = await GET(makeReq(), makeParams())
-  expect(response.status).toBe(200)
-  expect(mockFetch).toHaveBeenCalledExactlyOnceWith([
-    SOURCE_ID + '_chunk_0', SOURCE_ID + '_chunk_1', SOURCE_ID + '_chunk_2',
-  ], { includeMetadata: true })
-  expect(await response.json()).toEqual({
-    type: 'multi-sheet',
-    sheets: [
-      {
-        name: 'Programs', headers: ['Name', 'Note', 'Years'],
-        rows: [
-          ['Arts, design', 'Say "hello" next', '1'],
-          ...programs.slice(1),
-        ],
-      },
-      { name: 'Fees', headers: ['Course', 'Fee'], rows: fees },
-    ],
   })
 })

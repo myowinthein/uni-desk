@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
-import { checkGuestAiBudget } from '@/lib/guest-ai-budget';
+import { checkWorkspaceAiBudget } from './ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
@@ -202,7 +202,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
 
     const generate = role === 'guest' && conversation.mode === 'ai';
     if (generate) {
-      const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+      const limited = await checkWorkspaceAiBudget(ownerId);
       if (limited) return { type: 'limit', response: limited } as const;
     }
 
@@ -237,7 +237,7 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
     if (last.pendingRevision === current.revision && last.pendingUntil && Date.parse(last.pendingUntil) > Date.now()) {
       return { type: 'changed' } as const;
     }
-    const limited = await checkGuestAiBudget(`workspace:${ownerId}`);
+    const limited = await checkWorkspaceAiBudget(ownerId);
     if (limited) return { type: 'limit', response: limited } as const;
     const revision = current.revision + 1;
     await client.query(

@@ -10,7 +10,7 @@ import { workspaceApi, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceStudentForm } from './workspace-student-profile';
 
-export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChange, onReload }: {
+export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onChange, onReload }: {
   students: WorkspaceStudent[]; studentLimit: number; scope: WorkspaceRequestScope;
   readOnly: boolean; onChange: (change: WorkspaceEvent) => void; onReload: () => Promise<void>;
 }) {

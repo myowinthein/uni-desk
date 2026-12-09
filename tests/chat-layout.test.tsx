@@ -5,7 +5,6 @@ import { ChatHeader } from '../app/chat/components/ChatHeader';
 import { ChatInput } from '../app/chat/components/ChatInput';
 import { ChatModelSelector } from '../app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '../app/chat/components/ChatSidebar';
-import { ConversationSummary } from '../app/chat/components/ConversationSummary';
 import { MessageList } from '../app/chat/components/MessageList';
 
 const noop = () => {};
@@ -38,20 +37,6 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
   expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(html).not.toContain('Choose Gemini model');
-});
-
-it('keeps a guest summary readable after ending without offering an unsupported resume action', () => {
-  const html = renderToStaticMarkup(createElement(Fragment, null,
-    createElement(ChatHeader, header),
-    createElement(ConversationSummary, { summary: 'Review the program prerequisites.', onClose: noop }),
-    createElement(ChatInput, composer),
-  ));
-  expect(html.match(/aria-label="Summarize conversation"/g)).toHaveLength(1);
-  expect(html).toContain('Review the program prerequisites.');
-  expect(html).toContain('aria-label="Close summary"');
-  expect(html).not.toContain('Resume chat');
-  expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
 });
 
 it('blocks staff replies during a handoff and displays the existing draft when replies become available', () => {

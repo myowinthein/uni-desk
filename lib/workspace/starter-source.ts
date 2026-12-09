@@ -4,7 +4,7 @@ import { storeWorkspaceSource } from './sources';
 
 export async function readWorkspaceStarterSources() {
   const catalog = await listPlatformSources();
-  // Legacy guest uploads only have vector chunks. Inherit sources published with canonical sheets.
+  // Inherit catalog entries with canonical sheets. Older vector-only entries remain available in the catalog.
   return Promise.all(catalog.filter(source => source.parsed && source.enabled !== false).map(async source => ({
     filename: source.filename,
     sheets: await readPlatformSource(source.id, source.website),

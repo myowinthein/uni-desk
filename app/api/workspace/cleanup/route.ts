@@ -1,4 +1,3 @@
-import { cleanupExpiredGuests } from '@/lib/timed-guest-chat';
 import { timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { cleanupTemporaryWorkspaces } from '@/lib/workspace/temporary';
@@ -33,14 +32,11 @@ export async function GET(request: NextRequest) {
   }
   try {
     const [cleanup] = await Promise.allSettled([
-      Promise.all([
-        process.env.WORKSPACE_DATABASE_URL ? cleanupTemporaryWorkspaces(100) : { removed: 0, failed: 0, more: false },
-        cleanupExpiredGuests(),
-      ]),
+      process.env.WORKSPACE_DATABASE_URL ? cleanupTemporaryWorkspaces(100) : { removed: 0, failed: 0, more: false },
       checkVectorIndex(),
     ]);
     if (cleanup.status === 'rejected') throw cleanup.reason;
-    const [result, expiredGuests] = cleanup.value;
-    return workspaceJson({ ...result, expiredGuests }, result.failed > 0 || result.more || expiredGuests === 100 ? 503 : 200);
+    const result = cleanup.value;
+    return workspaceJson(result, result.failed > 0 || result.more ? 503 : 200);
   } catch (error) { return workspaceFailure(error); }
 }

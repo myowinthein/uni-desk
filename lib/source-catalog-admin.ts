@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { redis, SOURCES_KEY } from '@/lib/redis';
 import { listPlatformSources, sourceSheetsKey } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
-import { chunkCsv, deleteSourceVectors, indexSource, indexSourceChunks } from '@/lib/vector';
+import { deleteSourceVectors } from '@/lib/vector';
 import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
@@ -89,19 +89,17 @@ export async function savePlatformWebsite(filename: string, sheets: WorkspaceShe
     throw new WorkspaceError('This website page is already saved.', 409);
   }
   const id = randomUUID();
-  const chunks = sheets.flatMap(sheet => sheet.rows.map(row => row.join(' · ')));
   const entry: SourceEntry = {
-    id, filename, website, rowCount: chunks.length, chunkCount: chunks.length,
+    id, filename, website, rowCount: sheets.reduce((total, sheet) => total + sheet.rows.length, 0), chunkCount: 0,
     uploadedAt: new Date().toISOString(), parsed: true, enabled: true,
   };
   try {
     await redis.set(sourceSheetsKey(id), sheets);
-    await indexSourceChunks(id, chunks);
     await changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt);
   } catch (error) {
     const saved = await listPlatformSources().catch(() => null);
     if (!saved?.some(source => source.id === id)) {
-      if (saved) await Promise.allSettled([redis.del(sourceSheetsKey(id)), deleteSourceVectors(id, chunks.length)]);
+      if (saved) await redis.del(sourceSheetsKey(id)).catch(() => {});
       throw error;
     }
   }
@@ -116,27 +114,19 @@ export async function savePlatformSource(filename: string, sheets: WorkspaceShee
     throw new WorkspaceError('A source with this filename already exists.', 409);
   }
   const id = randomUUID();
-  const pdfChunks = pageCount === undefined ? undefined : sheets.flatMap(({ name, rows }) => rows.map(([text]) => `${name}\n${text}`));
-  const csv = pdfChunks ? '' : sheets.map(({ name, headers, rows }) => [
-    ...(name || sheets.length > 1 ? [`# Sheet: ${(name || 'CSV').replace(/[\r\n]/g, ' ')}`] : []),
-    ...[headers, ...rows].map(row => row.map(cell => `"${cell.replace(/[\r\n]+/g, ' ').replace(/"/g, '""')}"`).join(',')),
-  ].join('\n')).join('\n');
-  const chunkCount = pdfChunks?.length ?? chunkCsv(csv, filename).length;
   const entry: SourceEntry = {
     id, filename, rowCount: sheets.reduce((total, { rows }) => total + rows.length, 0),
-    uploadedAt: new Date().toISOString(), chunkCount, pageCount, parsed: true, enabled: true,
+    uploadedAt: new Date().toISOString(), chunkCount: 0, pageCount, parsed: true, enabled: true,
   };
   try {
     await redis.set(sourceSheetsKey(id), sheets);
-    if (pdfChunks) await indexSourceChunks(id, pdfChunks);
-    else await indexSource(id, filename, csv);
     await changeCatalog('add', filename, JSON.stringify(entry));
   } catch (error) {
-    // Reconcile an uncertain catalog write before cleaning up the indexed rows.
+    // Reconcile an uncertain catalog write before removing the stored sheets.
     const saved = await listPlatformSources().catch(() => null);
     const committed = saved?.find(source => source.id === id);
     if (committed) return committed;
-    if (saved) await Promise.allSettled([redis.del(sourceSheetsKey(id)), deleteSourceVectors(id, chunkCount)]);
+    if (saved) await redis.del(sourceSheetsKey(id)).catch(() => {});
     throw error;
   }
   return entry;

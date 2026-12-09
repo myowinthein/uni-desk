@@ -40,7 +40,6 @@
 }
 
 .page:not([data-recovery-area='public']) .publicLink,
-.page:not([data-recovery-area='chat']) .chatLink,
 .page:not([data-recovery-area='admin']) .adminLink,
 .page:not([data-recovery-area='workspace']) .workspaceLink {
   display: none;

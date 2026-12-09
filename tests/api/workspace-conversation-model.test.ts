@@ -26,7 +26,7 @@ vi.mock('@/lib/workspace/answer', () => ({ generateWorkspaceAnswer: generateAnsw
 vi.mock('@/lib/workspace/events', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/workspace/events')>(), publishWorkspace: publish,
 }));
-vi.mock('@/lib/guest-ai-budget', () => ({ checkGuestAiBudget: async () => null }));
+vi.mock('@/lib/workspace/ai-budget', () => ({ checkWorkspaceAiBudget: async () => null }));
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const params = { params: { id } };

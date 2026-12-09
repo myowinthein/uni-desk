@@ -10,7 +10,7 @@ import type { StaffSection } from '@/lib/workspace/staff-contracts';
 import type { WorkspaceLifetimeData, WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceChat, emptyChatState, type ChatState } from '../workspace-chat';
 import { WorkspaceDashboard } from '../workspace-dashboard';
-import { WorkspaceLeads } from '../workspace-leads';
+import { WorkspaceStudents } from '../workspace-students';
 import { WorkspaceLifetime } from '../workspace-lifetime';
 import { staffWorkspaceHref, staffWorkspaceLocation, studentWorkspaceHref } from '../workspace-navigation';
 import { WorkspaceProfile } from '../workspace-profile';
@@ -192,7 +192,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard name={name} data={panels.dashboard}
       lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
-    {section === 'students' && panels.students && <WorkspaceLeads students={panels.students.students}
+    {section === 'students' && panels.students && <WorkspaceStudents students={panels.students.students}
       studentLimit={panels.students.studentLimit} scope={scope} readOnly={editsDisabled}
       onChange={staff.applyChange} onReload={async () => { await staff.loadPanel('students', true); }} />}
     {section === 'sources' && panels.sources && <WorkspaceSources {...panels.sources} {...scope} readOnly={editsDisabled}

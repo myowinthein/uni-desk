@@ -21,7 +21,7 @@ describe('middleware', () => {
   })
 
   it('returns 401 JSON for /api/admin/* without a token', () => {
-    const res = middleware(makeReq('/api/admin/sessions'))
+    const res = middleware(makeReq('/api/admin/workspace-overview'))
     expect(res.status).toBe(401)
   })
 
@@ -38,8 +38,8 @@ describe('middleware', () => {
     expect(res.status).not.toBe(401)
   })
 
-  it('passes /api/admin/sessions through when token cookie is present', () => {
-    const res = middleware(makeReq('/api/admin/sessions', 'some-token'))
+  it('passes /api/admin/workspace-overview through when token cookie is present', () => {
+    const res = middleware(makeReq('/api/admin/workspace-overview', 'some-token'))
     expect(res.status).not.toBe(401)
     expect(res.headers.get('location')).toBeNull()
   })

@@ -8,7 +8,7 @@ function toCSVRow(cells: string[]): string {
 }
 
 // Output: multi-section CSV, one "# Sheet: <name>" block per non-empty sheet.
-// chunkCsv() in lib/vector.ts knows how to parse this format.
+// The spreadsheet importer reads each of these sections as a separate sheet.
 export function xlsxToCSV(XLSX: typeof import('xlsx'), workbook: import('xlsx').WorkBook): string {
   type Row = string[];
 

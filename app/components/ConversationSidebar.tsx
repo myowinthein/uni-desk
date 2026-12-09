@@ -5,12 +5,11 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 
 interface ConversationSidebarProps {
   title: string;
-  admin?: boolean;
   home?: string;
   children: (closeCompact: () => void) => ReactNode;
 }
 
-export function ConversationSidebar({ title, admin = false, home, children }: ConversationSidebarProps) {
+export function ConversationSidebar({ title, home, children }: ConversationSidebarProps) {
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [compactOpen, setCompactOpen] = useState(false);
   const compactToggle = useRef<HTMLButtonElement>(null);
@@ -25,7 +24,7 @@ export function ConversationSidebar({ title, admin = false, home, children }: Co
   return (
     <aside
       aria-label="Conversation history"
-      className={admin ? 'conversation-sidebar conversation-sidebar-admin' : 'conversation-sidebar'}
+      className="conversation-sidebar"
       data-desktop-open={desktopOpen}
       data-compact-open={compactOpen}
     >

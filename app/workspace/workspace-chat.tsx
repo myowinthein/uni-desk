@@ -323,7 +323,7 @@ const StaffMessageRow = memo(function StaffMessageRow({ message, studentName }: 
   return <article className={message.kind === 'summary' ? 'desk-saved-summary' : 'workspace-message'}
     data-role={message.kind ?? message.role}>
     {message.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
-      : <ChatMessageIdentity role={message.role} staffView guestLabel={studentName} />}
+      : <ChatMessageIdentity role={message.role} staffView studentName={studentName} />}
     {message.role === 'ai'
       ? <div className="md-body"><ReferenceMarkdown>{message.text}</ReferenceMarkdown></div>
       : <p className="workspace-message-body">{message.text}</p>}

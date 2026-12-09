@@ -2,9 +2,9 @@
 
 University Q&A showcase with AI answers and live staff handoff.
 
-Uni Desk shows how Gemini, vector retrieval from uploaded spreadsheets, and web grounding work together in a university chatbot. I use this project to evaluate new integrations that could improve answer quality, make sources easier to verify, or help staff support students.
+Uni Desk shows how Gemini, source retrieval, and live staff handoff work together in a university chatbot. I use this project to evaluate new integrations that could improve answer quality, make sources easier to verify, or help staff support students.
 
-The demo uses Next.js 14, React 18, and TypeScript. Upstash Redis stores conversations and supports live updates, and Upstash Vector provides retrieval.
+The demo uses Next.js 14, React 18, and TypeScript. PostgreSQL stores workspace profiles and conversations. Upstash Redis stores admin sessions and the shared source catalog and supports live updates. Upstash Vector provides retrieval within each workspace.
 
 [Visit the Uni Desk showcase](https://uni-desk.myowin.dev/).
 
@@ -75,12 +75,12 @@ Workspace chat titles use Vercel Queues. To test title retries locally, run `ver
 
 Open [admin login](http://localhost:3000/admin/login) and sign in with the account migrated into PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
 
-Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your username keeps your sessions active. Changing your password requires your current password and signs out other sessions. To sign out other sessions directly, confirm the action. Revoked sessions stop receiving live admin chat updates.
+Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your username keeps your sessions active. Changing your password requires your current password and signs out other sessions. To sign out other sessions directly, confirm the action.
 
-1. Open **Sources** and upload a CSV or Excel workbook (`.csv`, `.xlsx` or `.xls`) containing university information. CSV input should have a header row followed by data rows; Excel conversion processes sheets separately.
-2. Open [guest chat](http://localhost:3000/chat) and ask about the uploaded information. Uni Desk creates a temporary profile with sample details. Use **Profile** to edit the display name and program of interest.
-3. Use the chat controls to choose a model, request human assistance or generate a conversation summary. Education-related questions can use web grounding when local context is missing or contact information is requested.
-4. In the admin **Chats** view, open the conversation and select **Take over chat** to reply. Leaving returns it to AI mode. Guest messages remain stored while a human is requested or handling the conversation.
+1. Start a demo workspace from [Uni Desk](http://localhost:3000). It opens in Student View with fictional student details.
+2. Ask a question about a university, program, or admissions. Use the chat controls to choose a model, request staff assistance, or summarize a conversation.
+3. Switch to **Staff View** to reply to students, manage the roster, or upload sources. Open **Chats** to take over a conversation.
+4. Use **Sources** in the Super Admin console to manage the catalog copied into new demo workspaces.
 
 For a production server:
 
@@ -96,24 +96,21 @@ The repository includes a Vercel framework declaration. Deployment credentials, 
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the Vitest suite |
-| `npm test -- tests/api/chat.test.ts` | Run the chat-route tests |
+| `npm test -- tests/api/workspace-conversations.test.ts` | Run the chat-route tests |
 | `npm run test:watch` | Watch tests |
 | `npm run test:coverage` | Generate coverage reports |
 | `npm run type-check` | Check TypeScript without emitting JavaScript |
 
 Tests use dummy environment values from `vitest.setup.ts` and mocked integrations. No ESLint configuration is checked in; `npm run lint` starts Next's interactive setup.
 
-Project boundaries and implementation contracts are documented in [AGENTS.md](AGENTS.md). Guest and workspace chats share the core answer and summary instructions in [lib/prompts.ts](lib/prompts.ts).
+Project boundaries and implementation contracts are documented in [AGENTS.md](AGENTS.md). Workspace chat and summary instructions live in [lib/prompts.ts](lib/prompts.ts).
 
 ## Limitations and data handling
 
-- This is an internal demo. Browser-local guest UUIDs identify records; they do not provide account authentication. Treat lead details and conversation identifiers as sensitive.
-- The guest interface requires an uploaded source before AI chat, even though the API supports education grounding without a matching vector chunk.
-- The guest **Switch to AI** control calls an admin-protected endpoint and returns 401 for ordinary guests.
+- Use fictional student details and public or sample sources.
 - Messages are limited to 4,000 UTF-16 code units. Some characters, including many emoji, count as two units.
 - Live updates require a working Redis TCP subscription as well as the REST connection.
-- Admin **Settings** can clear sessions, sources or leads in the configured services. These are destructive actions.
-- `scripts/reindex-sources.mjs` deletes existing source vectors before reading replacement workbooks from `sources/`. It is not a setup or verification command.
+- The Super Admin dashboard can clear the shared source catalog. Existing workspaces keep their copies.
 
 ## Contributing
 
@@ -132,11 +129,9 @@ Apply workspace migrations `001` through `006`, then `009` and `010`, from `db/`
 The staff dashboard reads workspace activity from PostgreSQL. Migration `010-workspace-dashboard.sql` starts recording the model that answered, Gemini request and token usage, original upload sizes, and extension times. Grant the runtime role `SELECT` and `INSERT` on `workspace_gemini_usage` if it differs from the migration owner. Earlier activity still contributes to counts, with unavailable details shown separately.
 
 
-New guest sessions and education workspaces start with fictional student names and editable interests. Workspace interests reflect subjects in Discover Uni. Public chat expires after one hour, with extensions up to four hours from start. The platform console lists current demo sessions and shows a short guest ID next to duplicate names. Older public records keep their existing retention and are excluded from the active view.
-
 For a fresh installation, upload [Discover Uni](public/samples/discover-uni.csv) and [U.S. College Scorecard](public/samples/college-scorecard.csv) in Super Admin → Sources.
 
-In Staff View → Sources, assign a file to one institution or include an Institution column for multi-institution data. The default sample contains 36 courses selected and reformatted on 2 December 2026 from the [HESA Discover Uni dataset](https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The catalog also includes a 15-college sample from the [2 November 2026 U.S. College Scorecard release](https://collegescorecard.ed.gov/data/) to compare costs and outcomes at U.S. institutions. Student View retrieves and cites rows by institution. Super Admin can pause a source for guest chat and future workspaces. Workspace Staff can add up to five sources, and all sources in the workspace library are available to student chat. Both Sources views use LlamaParse by default for CSV, Excel and PDF uploads when `LLAMA_CLOUD_API_KEY` is configured. CSV and Excel use the built-in importer when LlamaParse is unavailable or the upload exceeds its limits. PDF imports require LlamaParse. In Staff View → Students, add or edit up to three fictional students. Student View lets you switch between them, with separate profiles and conversation lists. The Staff inbox shows the student name on each conversation.
+In Staff View → Sources, assign a file to one institution or include an Institution column for multi-institution data. The default sample contains 36 courses selected and reformatted on 2 December 2026 from the [HESA Discover Uni dataset](https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The catalog also includes a 15-college sample from the [2 November 2026 U.S. College Scorecard release](https://collegescorecard.ed.gov/data/) to compare costs and outcomes at U.S. institutions. Student View retrieves and cites rows by institution. Super Admin can pause a catalog source to keep it out of new workspaces. Workspace Staff can add up to five sources, and all sources in the workspace library are available to student chat. Both Sources views use LlamaParse by default for CSV, Excel and PDF uploads when `LLAMA_CLOUD_API_KEY` is configured. CSV and Excel use the built-in importer when LlamaParse is unavailable or the upload exceeds its limits. PDF imports require LlamaParse. In Staff View → Students, add or edit up to three fictional students. Student View lets you switch between them, with separate profiles and conversation lists. The Staff inbox shows the student name on each conversation.
 
 The private staff console opens in Platform mode. Use **View workspace** to inspect an active workspace, then **Assist as staff** to act on it. The session stays scoped to that workspace. The student and staff demos use the same temporary workspace cookie, so opening Staff View requires no second sign-in.
 

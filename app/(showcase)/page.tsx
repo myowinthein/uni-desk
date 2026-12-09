@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { temporaryWorkspaceStatus } from '@/lib/workspace/temporary';
 import { SampleConversation } from './sample-conversation';
@@ -8,7 +7,7 @@ import { WorkspaceLink } from './workspace-link';
 import styles from './showcase.module.css';
 
 const title = 'Uni Desk | AI university Q&A demo';
-const description = 'Try a university Q&A chatbot that combines Gemini, spreadsheet retrieval, Google Search grounding, and live handoff to staff.';
+const description = 'Try a university Q&A workspace with sample sources, Gemini answers, and live handoff to staff.';
 const shareImage = {
   url: '/uni-desk-social.png',
   width: 1200,
@@ -37,13 +36,9 @@ export default function Home() {
           <p className={styles.demoLabel}>Demo with UK and U.S. university data</p>
           <h1 id="guide-title">From a question to a conversation.</h1>
           <p className={styles.lede}>
-            Ask a university question as a guest, or explore a temporary education workspace with sample data, a student chat, and a staff console.
+            Explore a temporary education workspace with sample university data, a student chat, and a staff console.
           </p>
           <div className={styles.actions}>
-            <div className={styles.guestAction}>
-              <Link href="/chat" className="desk-primary" aria-describedby="guide-guest-note">Try guest chat <span aria-hidden="true">→</span></Link>
-              <p className={styles.formNote} id="guide-guest-note">Staff can review guest chats. Use fictional details.</p>
-            </div>
             <Suspense fallback={
               <div className={styles.workspaceAction} role="status">
                 <span className={styles.workspacePlaceholder} aria-hidden="true" />
@@ -58,20 +53,9 @@ export default function Home() {
       </section>
 
       <nav className={styles.contents} aria-label="User guide sections">
-        <a href="#ask">Ask as a guest</a>
         <a href="#practice">Education Workspace</a>
         <a href="#admin">Admin console</a>
       </nav>
-
-      <section className={styles.guideSection} id="ask" aria-labelledby="ask-title">
-        <h2 id="ask-title">Ask as a guest</h2>
-        <dl className={styles.guideFeatures}>
-          <div><dt>Start with a university question</dt><dd>Try a UK course comparison or look up U.S. college costs and outcomes.</dd></div>
-          <div><dt>See where an answer came from</dt><dd>Answers cite matching source excerpts. Google Search can help with questions outside the catalog or with contact details.</dd></div>
-          <div><dt>Keep the conversation going</dt><dd>Reopen chats from the sidebar for one hour, extend up to four, switch models, or generate a summary. Ask for staff when you need a person to join.</dd></div>
-          <div><dt>Update your details</dt><dd>Edit your sample name and program of interest in <Link href="/profile">Profile</Link>. You can chat without giving contact details.</dd></div>
-        </dl>
-      </section>
 
       <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
         <h2 id="practice-title">Explore an education workspace</h2>
@@ -79,7 +63,7 @@ export default function Home() {
           <ol className={styles.steps}>
             <li><strong>Open a temporary workspace.</strong> Start with a fictional education organization and the shared source catalog, including Discover Uni and U.S. College Scorecard. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
             <li><strong>Add something to ask about.</strong> Upload a source in Staff View to make it available in student chat. Assign a file to one institution or use the Institution column in a spreadsheet to cover several.</li>
-            <li><strong>Try the student side.</strong> Ask about a course or compare institutions and review the cited rows. Start a new conversation or copy your latest public chat from this browser.</li>
+            <li><strong>Try the student side.</strong> Ask about a course or compare institutions, then review the sources cited in the answer.</li>
             <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
           </ol>
           <p>Use sample spreadsheets and fictional details. Expired workspace data is hard-deleted during daily cleanup and when encountered during new visits. Choose End workspace to delete your workspace immediately. Staff can review or export the demo profile under Students, and choose a default Gemini model under Settings.</p>
@@ -89,10 +73,10 @@ export default function Home() {
       <section className={styles.guideSection} id="admin" aria-labelledby="admin-title">
         <h2 id="admin-title">Admin console</h2>
         <div className={styles.guideCopy}>
-          <p>The private console requires a separate admin login. It opens to a dashboard of current public and workspace activity. The owner can switch into an active workspace and choose to assist as staff.</p>
+          <p>The private console requires a separate admin login. The dashboard lists active workspaces. The owner can open a workspace and choose to assist as staff.</p>
           <ul className={styles.guideList}>
             <li>Find and triage conversations, take over from Gemini, and hand them back when ready.</li>
-            <li>Manage the shared source catalog for guest chat and new demo workspaces.</li>
+            <li>Manage the shared source catalog used by new demo workspaces.</li>
             <li>Set the shared Gemini key and default model, and manage passkey sign-in.</li>
           </ul>
         </div>

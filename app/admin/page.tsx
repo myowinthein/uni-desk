@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DeskMetrics } from '@/app/components/DeskMetrics';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { PlatformDataControls } from './platform-data-controls';
@@ -9,10 +9,9 @@ import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { ActiveWorkspace } from './workspace-switcher';
 import { adminReadAborted, useAdminData } from './admin-data';
-import { AdminWorkspaceContext } from './workspace';
 
 type WorkspaceRow = ActiveWorkspace & { openChats: number; waiting: number };
-type PlatformActivity = { activeGuests: number; workspaces: WorkspaceRow[] | null };
+type PlatformActivity = { workspaces: WorkspaceRow[] | null };
 
 function timeUntilExpiry(expiresAt: string, now: number) {
   const minutes = Math.ceil((Date.parse(expiresAt) - now) / 60_000);
@@ -21,14 +20,12 @@ function timeUntilExpiry(expiresAt: string, now: number) {
 }
 
 export default function AdminDashboardPage() {
-  const inbox = useContext(AdminWorkspaceContext);
   const admin = useAdminData();
   const [data, setData] = useState(() => admin.get<PlatformActivity>('dashboard'));
   const [now, setNow] = useState(0);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const refreshInbox = inbox?.refreshInbox;
 
   useEffect(() => {
     let disposed = false;
@@ -69,33 +66,27 @@ export default function AdminDashboardPage() {
   function refresh() {
     setRefreshing(true);
     setAttempt((n) => n + 1);
-    refreshInbox?.();
   }
 
   const workspaces = data?.workspaces
     ?.filter(workspace => Date.parse(workspace.expiresAt) > now)
     .sort((a, b) => b.waiting - a.waiting);
-  const guestWaiting = inbox?.waiting;
-  const workspaceWaiting = workspaces?.reduce((total, workspace) => total + workspace.waiting, 0);
-  const waiting = guestWaiting !== undefined && workspaceWaiting !== undefined ? guestWaiting + workspaceWaiting : undefined;
+  const waiting = workspaces?.reduce((total, workspace) => total + workspace.waiting, 0);
 
   return (
-    <WorkspacePage title="Platform dashboard" description="Activity from active guest sessions and education workspaces."
+    <WorkspacePage title="Platform dashboard" description="Activity across active education workspaces."
       action={<PendingButton className="workspace-button" onClick={refresh} pending={refreshing} pendingLabel="Refreshing…">Refresh</PendingButton>}>
       <section className="workspace-page-section workspace-card desk-dashboard-attention" aria-labelledby="platform-waiting">
         <h2 id="platform-waiting">Waiting for staff{waiting !== undefined && ` · ${waiting.toLocaleString()}`}</h2>
         {waiting === 0 && <p className="workspace-muted">No chats waiting for staff.</p>}
-        <div className="desk-dashboard-links">
-          <Link href="/admin/chats?status=requested">Public demo queue{guestWaiting !== undefined && ` (${guestWaiting.toLocaleString()})`}</Link>
-          {workspaceWaiting !== undefined && <Link href="#active-workspaces">Workspace queues ({workspaceWaiting.toLocaleString()})</Link>}
-        </div>
-        {inbox?.queueError && <p className="workspace-error" role="alert">Could not refresh the public demo queue count.</p>}
+        {Boolean(waiting) && <div className="desk-dashboard-links"><Link href="#active-workspaces">View workspace queues</Link></div>}
       </section>
       <div className="workspace-page-section">
         {error && <p role="alert" className="workspace-error">Could not refresh platform activity. Use Refresh to try again.</p>}
         {!data && !error && <RouteLoading>Loading platform activity…</RouteLoading>}
         {data && <DeskMetrics items={[
-          ['Active workspaces', workspaces?.length ?? 'Unavailable'], ['Active guests', data.activeGuests],
+          ['Active workspaces', workspaces?.length ?? 'Unavailable'],
+          ['Open chats', workspaces?.reduce((total, workspace) => total + workspace.openChats, 0) ?? 'Unavailable'],
         ]} />}
       </div>
       <section className="workspace-page-section" id="active-workspaces" aria-labelledby="active-workspaces-title">
@@ -119,10 +110,7 @@ export default function AdminDashboardPage() {
         ) : workspaces && <p className="staff-inbox-state">No active workspaces.</p>}
         {data?.workspaces === null && <p className="staff-inbox-state">Workspace activity is unavailable.</p>}
       </section>
-      <PlatformDataControls onUpdate={resource => {
-        if (resource === 'sessions') refreshInbox?.();
-        if (resource === 'sources') admin.invalidate('sources', true);
-      }} />
+      <PlatformDataControls onUpdate={() => admin.invalidate('sources', true)} />
     </WorkspacePage>
   );
 }

@@ -9,7 +9,7 @@ body:
     id: feedback
     attributes:
       label: What could be better?
-      description: Describe the improvement or unclear passage and why it matters. Include the guest or admin feature, page or guide link when relevant.
+      description: Describe the improvement or unclear passage and why it matters. Include the feature, page or guide link when relevant.
       placeholder: I'd like a clearer indication of whether the chatbot or a person is handling the conversation.
     validations:
       required: true
