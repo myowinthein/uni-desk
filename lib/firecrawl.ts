@@ -117,14 +117,20 @@ export function readWebsitePage(document: unknown, starts: URL[], section = fals
   const final = websiteImportUrl(metadata?.url ?? metadata?.sourceURL);
   const source = websiteImportUrl(metadata?.sourceURL ?? metadata?.url);
   const status = metadata?.statusCode;
-  if (!final || !source || !starts.some(start => withinWebsiteScope(final, start, section)
-    && (section ? withinWebsiteScope(source, start, true) : source.pathname === start.pathname && withinWebsiteScope(source, start)))) return null;
+  if (!final || !source) return null;
+  const start = starts.find(start => start.href === source.href && withinWebsiteScope(final, start, section))
+    ?? starts.find(start => withinWebsiteScope(final, start, section)
+    && (section ? withinWebsiteScope(source, start, true) : source.pathname === start.pathname && withinWebsiteScope(source, start)));
+  if (!start) return null;
   if (status !== undefined && (status < 200 || status >= 300) || metadata?.error) return null;
   if (metadata?.contentType && !/^(?:text\/html|application\/xhtml\+xml)\b/i.test(metadata.contentType)) return null;
   const clean = typeof markdown === 'string' ? markdown.replace(/\0/g, '').trim() : '';
   if (!clean || clean.length > maxPageText) return null;
   const title = typeof metadata?.title === 'string' ? metadata.title.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
-  return { url: final.href, title: title || final.hostname, markdown: clean, fetchedAt: new Date().toISOString() };
+  // A section's root URL is not an alternate URL for its descendant pages.
+  const aliases = [...new Set(section ? [source.href] : [source.href, start.href])].filter(url => url !== final.href);
+  return { url: final.href, ...(aliases.length ? { aliases } : {}), title: title || final.hostname,
+    markdown: clean, fetchedAt: new Date().toISOString() };
 }
 
 export function websiteDigest(page: WebsitePage) {

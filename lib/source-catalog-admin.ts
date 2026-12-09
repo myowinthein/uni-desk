@@ -7,7 +7,7 @@ import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
 
-async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date', id: string, value: string, expected = '') {
+async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date' | 'website-aliases', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
     `local saved = redis.call('GET', KEYS[1])
      local entries = saved and cjson.decode(saved) or {}
@@ -44,6 +44,18 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
          elseif action == 'website-date' then
            if entry.removing or not entry.website or entry.website.fetchedAt ~= ARGV[4] then return 4 end
            entry.website.fetchedAt = ARGV[3]
+         elseif action == 'website-aliases' then
+           if entry.removing or not entry.website or entry.website.url ~= ARGV[4] then return 0 end
+           local aliases = entry.website.aliases or {}
+           local known = {}
+           for _, alias in ipairs(aliases) do known[alias] = true end
+           for _, alias in ipairs(cjson.decode(ARGV[3])) do
+             if not known[alias] then
+               table.insert(aliases, alias)
+               known[alias] = true
+             end
+           end
+           entry.website.aliases = aliases
          else return 2 end
          redis.call('SET', KEYS[1], #entries > 0 and cjson.encode(entries) or '[]')
          return 1
@@ -59,11 +71,16 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
   if (outcome === 3) throw new WorkspaceError('Finish removing this source before changing its status.', 409);
   if (outcome === 4) throw new WorkspaceError('This source changed. Fetch a fresh preview before replacing it.', 409);
   if (outcome === 5) throw new WorkspaceError('This website page is already saved.', 409);
+  if (outcome === 0 && action === 'website-aliases') return;
   if (outcome !== 1) throw new WorkspaceError('Source not found.', 404);
 }
 
 export async function updatePlatformWebsiteDate(id: string, previousDate: string, fetchedAt: string) {
   await changeCatalog('website-date', id, fetchedAt, previousDate);
+}
+
+export async function addPlatformWebsiteAliases(id: string, url: string, aliases: string[]) {
+  await changeCatalog('website-aliases', id, JSON.stringify(aliases), url);
 }
 
 export async function savePlatformWebsite(filename: string, sheets: WorkspaceSheet[], website: WebsiteSource, previous?: SourceEntry) {

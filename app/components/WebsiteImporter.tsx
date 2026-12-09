@@ -175,6 +175,19 @@ function formatCredits(count: number) {
   return `${count} ${count === 1 ? 'credit' : 'credits'}`;
 }
 
+function WebsiteReviewAddresses({ label, urls, inline, description }: {
+  label: string; urls: string[]; inline?: boolean; description?: string;
+}) {
+  if (!urls.length) return null;
+  const list = <ul>{urls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>;
+  const className = 'website-import-failures website-import-muted';
+  return inline ? <div className={className}>{list}</div> : <details className={className}>
+    <summary>{label} ({urls.length})</summary>
+    {description && <p>{description}</p>}
+    {list}
+  </details>;
+}
+
 export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh: initialRefresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const refreshCancel = useRef<HTMLButtonElement>(null);
@@ -202,6 +215,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [error, setError] = useState<ImportRequestError | null>(null);
   const [pollAgain, setPollAgain] = useState(0);
   const draft = state?.draft;
+  const appliedReviewUrls = new Set(draft?.savedPageUrls);
+  const reviewPages = draft?.pages.filter(page => draft.refresh || appliedReviewUrls.has(page.url) || !state?.savedUrls.includes(page.url)) ?? [];
+  const selectedReviewUrls = reviewSelection.filter(url => !appliedReviewUrls.has(url) && reviewPages.some(page => page.url === url));
   const refreshId = refresh?.id;
   const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
   const listedUrls = splitWebsiteUrls(urls);
@@ -216,7 +232,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const invalidUrl = parsedBatchUrls.indexOf(null);
   const uniqueBatchUrls = [...new Set(parsedBatchUrls.flatMap(url => url ? [url.href] : []))];
   const newBatchUrls = uniqueBatchUrls.filter(url => !state?.savedUrls.includes(url));
-  const savedBatchCount = uniqueBatchUrls.length - newBatchUrls.length;
+  const skippedBatchUrls = uniqueBatchUrls.filter(url => state?.savedUrls.includes(url));
+  const savedBatchCount = skippedBatchUrls.length;
   const batchSize = newBatchUrls.length;
   const allBatchUrlsSaved = savedBatchCount > 0 && batchSize === 0 && invalidUrl < 0;
   const pages = Number(crawlLimit);
@@ -421,13 +438,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
-      void run('start', { action: 'start', mode, institution, url, urls: newBatchUrls, topic, limit: crawlLimit });
+      void run('start', { action: 'start', mode, institution, url, urls: newBatchUrls, topic, limit: crawlLimit,
+        ...(skippedBatchUrls.length ? { skippedUrls: skippedBatchUrls } : {}) });
     }
   }
 
   async function save() {
     if (!draft || busy) return;
-    const chosen = draft.refresh ? draft.pages.map(page => page.url) : reviewSelection;
+    const chosen = draft.refresh ? draft.pages.map(page => page.url) : selectedReviewUrls;
     if (!chosen.length) return;
     setBusy('save');
     setError(null);
@@ -487,12 +505,18 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     document.getElementById(urlFieldId)?.focus();
   }, [busy, showDraft, urlFieldId]);
   const hasDiscoveredPages = reviewing && draft.links.length > 0;
-  const noPagesImported = reviewing && draft.pages.length === 0;
+  const noPagesImported = Boolean(reviewing && reviewPages.length === 0);
   const failedUrls = reviewing ? draft.failedUrls ?? [] : [];
-  const showFailedUrls = noPagesImported && Math.max(draft.failed, failedUrls.length) <= 2;
-  const failedUrlList = failedUrls.length > 0 && <ul>
-    {failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}
-  </ul>;
+  const showFailedUrls = noPagesImported && Math.max(draft?.failed ?? 0, failedUrls.length) <= 2;
+  const skippedUrls = reviewing && !draft.refresh ? [...new Set([
+    ...(draft.skippedUrls ?? []),
+    ...draft.pages.filter(page => !appliedReviewUrls.has(page.url) && state.savedUrls.includes(page.url)).flatMap(page => {
+      const addresses = [page.url, ...(page.aliases ?? [])];
+      const requested = addresses.filter(url => draft.fetchedUrls?.includes(url));
+      return requested.length ? requested : addresses.slice(0, 1);
+    }),
+  ])] : [];
+  const onlySkippedPages = noPagesImported && skippedUrls.length > 0 && !draft?.failed && !failedUrls.length && !draft?.interrupted;
   const showDiscovery = showDraft && (draft.status === 'choose' || hasDiscoveredPages && discoveryDraftId === draft.id);
   const fetchedUrls = new Set([...(draft?.fetchedUrls ?? []), ...(draft?.pages.map(page => page.url) ?? [])]);
   const fetchSelection = showDiscovery ? selected.filter(url => draft.links.some(link => link.url === url)
@@ -504,7 +528,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const fetchingStatus = fetchingPageCount && fetchingPageCount > 1 && runningFetch?.completed !== undefined
     ? `${fetchingLabel} · ${runningFetch.completed} of ${fetchingPageCount}` : `${fetchingLabel}…`;
   const reviewCap = state?.slots ?? limit;
-  const reviewTitles = websiteTitleCounts(reviewing ? draft.pages.map(({ title }) => title) : []);
+  const reviewTitles = websiteTitleCounts(reviewPages.map(({ title }) => title));
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
   const estimate = mode === 'batch' ? batchSize : mode === 'crawl' ? pages : 1;
   const showEstimate = !savedPage && Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
@@ -676,33 +700,31 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       </>}
 
       {reviewing && !showDiscovery && <>
-        {noPagesImported && <p role="status">{draft.interrupted === 'expired'
-          ? 'The import expired before any pages were ready.' : 'No pages could be imported.'}</p>}
+        {noPagesImported && <p role="status">{onlySkippedPages
+          ? skippedUrls.length === 1 ? 'This page is already saved.' : 'These pages are already saved.'
+          : draft.interrupted === 'expired' ? 'The import expired before any pages were ready.' : 'No pages could be imported.'}</p>}
         {!noPagesImported && draft.interrupted && <p role="status">
           {draft.interrupted === 'expired' ? 'The import expired.' : 'The import stopped early.'} You can still save the pages below.
         </p>}
-        {draft.pages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
-          {draft.pages.map(page => {
-            const alreadySaved = !draft.refresh && state.savedUrls.includes(page.url);
-            const checked = reviewSelection.includes(page.url);
+        {reviewPages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
+          {reviewPages.map(page => {
+            const alreadySaved = appliedReviewUrls.has(page.url);
+            const checked = selectedReviewUrls.includes(page.url);
             return <WebsiteReviewRow key={`${draft.id}:${page.url}`} page={page} alreadySaved={alreadySaved}
               disambiguate={(reviewTitles.get(page.title.toLowerCase()) ?? 0) > 1}
               selection={draft.refresh ? undefined : {
                 checked,
-                disabled: Boolean(busy) || alreadySaved || !checked && reviewSelection.length >= reviewCap,
+                disabled: Boolean(busy) || alreadySaved || !checked && selectedReviewUrls.length >= reviewCap,
                 onChange: () => setReviewSelection(current => toggleSelection(current, page.url)),
               }} />;
           })}
         </ul>}
-        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !failedUrlList && <p role="status">
+        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !failedUrls.length && <p role="status">
           {draft.failed} {draft.failed === 1 ? 'page couldn’t' : 'pages couldn’t'} be imported.
         </p>}
-        {failedUrlList && (showFailedUrls
-          ? <div className="website-import-failures website-import-muted">{failedUrlList}</div>
-          : <details key={draft.id} className="website-import-failures website-import-muted">
-            <summary>Failed pages ({failedUrls.length})</summary>
-            {failedUrlList}
-          </details>)}
+        <WebsiteReviewAddresses key={`${draft.id}:failed`} label="Failed pages" urls={failedUrls} inline={showFailedUrls} />
+        <WebsiteReviewAddresses key={`${draft.id}:skipped`} label="Skipped pages" urls={skippedUrls}
+          inline={onlySkippedPages && skippedUrls.length <= 2} description="Already saved in Sources." />
         <div className="source-preview-actions">
           {noPagesImported ? hasDiscoveredPages
             ? <button type="button" className="desk-primary" disabled={Boolean(busy)}
@@ -711,7 +733,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
               pendingLabel="Opening form…" onClick={() => editUrls(draft)}>Edit URLs</PendingButton>
             : <>
               <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
-                disabled={Boolean(busy) || !draft.refresh && !reviewSelection.length} onClick={save}>
+                disabled={Boolean(busy) || !draft.refresh && !selectedReviewUrls.length} onClick={save}>
                 {draft.refresh ? 'Replace saved page' : 'Save selected pages'}
               </PendingButton>
               <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"

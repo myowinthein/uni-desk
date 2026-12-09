@@ -2,7 +2,7 @@ import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import { firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsiteUrl, unreadableWebsitePage, websiteDigest, websiteImportUnavailable, websitePathPattern, websitePreviewExpired, websiteScrapeOptions, websiteSheets, withinWebsiteScope, WebsiteImportError, type FirecrawlDocument } from './firecrawl';
 import { listPlatformSources } from './source-catalog';
-import { savePlatformWebsite, updatePlatformWebsiteDate } from './source-catalog-admin';
+import { addPlatformWebsiteAliases, savePlatformWebsite, updatePlatformWebsiteDate } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
 import { unchangedWebsitePage, WEBSITE_LIMIT, websiteBatchUrl, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
@@ -11,7 +11,7 @@ import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
 import { lockActiveWorkspace } from './workspace/source-upload';
-import { indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite, updateWorkspaceWebsiteDate } from './workspace/sources';
+import { addWorkspaceWebsiteAliases, indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite, updateWorkspaceWebsiteDate } from './workspace/sources';
 import type { NextRequest } from 'next/server';
 
 async function sources(scope: ImportScope) {
@@ -20,6 +20,44 @@ async function sources(scope: ImportScope) {
 
 function canRefreshWebsite(source: Awaited<ReturnType<typeof sources>>[number]) {
   return !('inherited' in source && source.inherited) && !('removing' in source && source.removing);
+}
+
+type WebsiteLibrary = Awaited<ReturnType<typeof sources>>;
+
+function savedWebsiteAddresses(library: WebsiteLibrary) {
+  const addresses = new Map<string, WebsiteLibrary[number]>();
+  for (const source of library) {
+    const url = websiteImportUrl(source.website?.url);
+    if (!url) continue;
+    addresses.set(url.href, source);
+    for (const value of source.website?.aliases ?? []) {
+      const alias = websiteImportUrl(value);
+      if (alias && !addresses.has(alias.href)) addresses.set(alias.href, source);
+    }
+  }
+  return addresses;
+}
+
+async function rememberWebsiteAliases(scope: ImportScope, library: WebsiteLibrary, pages: WebsitePage[]) {
+  const addresses = savedWebsiteAddresses(library);
+  const updates = pages.flatMap(page => {
+    const source = addresses.get(page.url);
+    const url = source?.website?.url;
+    const aliases = page.aliases?.filter(alias => !addresses.has(alias));
+    return source && url && websiteImportUrl(url)?.href === page.url && aliases?.length
+      ? [{ id: source.id, url, aliases }] : [];
+  });
+  if (!updates.length) return;
+  if (!scope) {
+    await Promise.all(updates.map(({ id, url, aliases }) => addPlatformWebsiteAliases(id, url, aliases)));
+    return;
+  }
+  await workspaceTransaction(async client => {
+    await lockActiveWorkspace(client, scope.ownerId);
+    for (const { id, url, aliases } of updates) {
+      await addWorkspaceWebsiteAliases(client, scope.ownerId, id, url, aliases);
+    }
+  });
 }
 
 async function verifyWorkspace(scope: ImportScope) {
@@ -39,20 +77,17 @@ async function persistDraft(scope: ImportScope, draft: WebsiteDraft) {
 
 function visibleDraft(draft: WebsiteDraft | null): WebsiteReview | null {
   if (!draft) return null;
-  const { provider: _provider, institution: _institution, savedUrls: _saved, ...review } = draft;
-  return review;
+  const { provider: _provider, institution: _institution, savedUrls, ...review } = draft;
+  return { ...review, ...(savedUrls?.length ? { savedPageUrls: savedUrls } : {}) };
 }
 
 export async function websiteImportStatus(scope: ImportScope, saved?: { urls: Set<string>; workspaceSources: WorkspaceSource[] }) {
   const [draft, allowance, library] = await Promise.all([readWebsiteDraft(scope), websiteAllowance(scope), sources(scope)]);
-  const websites = library.flatMap(source => {
-    const url = websiteImportUrl(source.website?.url)?.href;
-    return url ? [{ url, id: source.id, refreshable: canRefreshWebsite(source) }] : [];
-  });
+  const websites = [...savedWebsiteAddresses(library)];
   return workspaceJson({
     draft: visibleDraft(draft), allowance,
-    savedUrls: websites.map(source => source.url),
-    refreshableWebsiteIds: Object.fromEntries(websites.filter(source => source.refreshable).map(({ url, id }) => [url, id])),
+    savedUrls: websites.map(([url]) => url),
+    refreshableWebsiteIds: Object.fromEntries(websites.filter(([, source]) => canRefreshWebsite(source)).map(([url, source]) => [url, source.id])),
     slots: scope ? Math.max(0, WORKSPACE_MAX_SOURCES - library.filter(source => 'inherited' in source && !source.inherited).length) : null,
     ...(saved && { savedSources: scope ? saved.workspaceSources
       : library.filter(source => source.website && saved.urls.has(source.website.url)) }),
@@ -118,7 +153,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   draft.institution = institution;
   const library = await sources(scope);
   const enteredUrls = mode === 'batch' ? readUrls(body.urls, limit) : [requireWebsiteUrl(body.url)];
-  const savedUrls = new Set(library.map(source => websiteImportUrl(source.website?.url)?.href));
+  const savedUrls = savedWebsiteAddresses(library);
   const newUrls = enteredUrls.filter(url => !savedUrls.has(url.href));
   if ((mode === 'scrape' || mode === 'batch') && !newUrls.length) {
     const message = enteredUrls.length === 1 ? 'This page is already saved.' : 'All these pages are already saved.';
@@ -129,6 +164,9 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   }
 
   if (mode === 'batch') {
+    const previouslySkipped = !mapped && body.skippedUrls !== undefined ? readUrls(body.skippedUrls, limit) : [];
+    const inputUrls = [...new Set([...enteredUrls, ...previouslySkipped].map(url => url.href))];
+    const skippedUrls = inputUrls.filter(url => savedUrls.has(url));
     let starts = newUrls;
     if (mapped && current) {
       if (enteredUrls.some(url => !current.links.some(link => link.url === url.href))) {
@@ -143,12 +181,16 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
         ...draft,
         links: current.links, pages: current.pages, fetchedUrls: current.fetchedUrls,
         failedUrls: current.failedUrls, failed: current.failed, savedUrls: current.savedUrls,
+        skippedUrls: [...new Set([...(current.skippedUrls ?? []), ...skippedUrls])],
       };
     }
     const job = await startFirecrawl(scope, '/v2/batch/scrape', {
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
     }, starts.length);
-    if (!mapped) draft.retryInput = { mode: 'batch', urls: enteredUrls.map(url => url.href), institution };
+    if (!mapped) {
+      draft.retryInput = { mode: 'batch', urls: inputUrls, institution };
+      if (skippedUrls.length) draft.skippedUrls = skippedUrls;
+    }
     return attachProvider({ ...draft, total: starts.length }, job.id, 'batch/scrape', starts, starts.length);
   }
 
@@ -170,6 +212,10 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const result = await startFirecrawl(scope, '/v2/scrape', { ...websiteScrapeOptions, url: start.href }, 1);
     const page = readWebsitePage(result.data, [start]);
     if (!page) throw unreadableWebsitePage();
+    if (savedUrls.get(page.url)?.website?.url === page.url) {
+      await rememberWebsiteAliases(scope, library, [page]);
+      throw new WebsiteImportError('This page is already saved.', 409, 'already-saved');
+    }
     draft.pages = [page];
     return draft;
   }
@@ -208,27 +254,30 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   const part = nextPage ?? result;
   for (const document of Array.isArray(part.data) ? part.data.slice(0, job.limit) : []) {
     const page = readWebsitePage(document, starts, job.section);
-    if (discoveryBatch) {
-      const metadata = (document as FirecrawlDocument | null)?.metadata;
+    const metadata = (document as FirecrawlDocument | null)?.metadata;
+    if (page) {
+      const previous = pages.get(page.url);
+      if (!previous && !discoveryBatch && pages.size >= job.limit) continue;
+      const aliases = [...new Set([...(previous?.aliases ?? []), ...(page.aliases ?? [])])];
+      const kept = discoveryBatch && previous ? previous : page;
+      pages.set(page.url, aliases.length ? { ...kept, aliases } : kept);
+      failed.delete(page.url);
+      if (job.section) continue;
       const source = websiteImportUrl(metadata?.sourceURL ?? metadata?.url);
-      if (!page || !source) continue;
+      if (!source) continue;
       const start = starts.find(url => url.href === source.href)
         ?? starts.find(url => url.pathname === source.pathname && withinWebsiteScope(source, url));
-      if (start && !fetchedUrls.has(start.href)) {
-        if (!pages.has(page.url)) pages.set(page.url, page);
+      if (start) {
         fetchedUrls.add(start.href);
         failed.delete(start.href);
-        failed.delete(page.url);
       }
-      continue;
-    }
-    if (page && (pages.has(page.url) || pages.size < job.limit)) {
-      pages.set(page.url, page);
-      failed.delete(page.url);
-    } else if (!page) {
-      const original = websiteImportUrl((document as FirecrawlDocument | null)?.metadata?.sourceURL);
-      if (original && starts.some(start => withinWebsiteScope(original, start, job.section)) && !pages.has(original.href)) {
-        failed.add(original.href);
+    } else if (!discoveryBatch) {
+      const original = websiteImportUrl(metadata?.sourceURL);
+      if (original) {
+        const start = starts.find(start => withinWebsiteScope(original, start, job.section)
+          && (job.section || original.pathname === start.pathname));
+        const failedUrl = job.section ? original.href : start?.href;
+        if (start && failedUrl && !pages.has(failedUrl) && !fetchedUrls.has(failedUrl)) failed.add(failedUrl);
       }
     }
   }
@@ -248,8 +297,10 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
       pages: [...pages.values()], fetchedUrls: [...fetchedUrls], failedUrls: [...failed], failed: failed.size, completed, total,
     };
   }
-  if (!terminal || part.next) return { ...draft, provider, pages: [...pages.values()], failedUrls: [...failed].slice(0, job.limit), completed, total };
-  const errors = job.section || failed.size < job.limit - pages.size
+  if (!terminal || part.next) return { ...draft, provider, pages: [...pages.values()], fetchedUrls: [...fetchedUrls],
+    failedUrls: [...failed].slice(0, job.limit), completed, total };
+  const successful = job.section ? pages.size : starts.filter(start => fetchedUrls.has(start.href) || pages.has(start.href)).length;
+  const errors = job.section || failed.size < job.limit - successful
     ? await requestFirecrawl(`${job.path}/errors`).catch(() => null)
     : null;
   const reports = Array.isArray(errors?.errors) ? errors.errors.map(item => item?.url) : [];
@@ -257,26 +308,34 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   if (Array.isArray(errors?.robotsBlocked)) reports.push(...errors.robotsBlocked);
   for (const address of reports.slice(0, job.limit)) {
     const url = websiteImportUrl(address);
-    if (url && !pages.has(url.href) && starts.some(start => job.section ? withinWebsiteScope(url, start, true) : url.href === start.href)) {
+    if (url && !pages.has(url.href) && !fetchedUrls.has(url.href)
+      && starts.some(start => job.section ? withinWebsiteScope(url, start, true) : url.href === start.href)) {
       failed.add(url.href);
+    }
+  }
+  if (!job.section) {
+    for (const start of starts) {
+      if (!fetchedUrls.has(start.href) && !pages.has(start.href)) failed.add(start.href);
     }
   }
   const expected = job.section ? Math.max(total + rejected, completed, result.status === 'completed' ? 0 : 1) : job.limit;
   const failedUrls = [...failed].slice(0, job.limit);
   return {
-    ...draft, provider: undefined, status: 'review', pages: [...pages.values()], failedUrls,
-    failed: Math.max(failedUrls.length, expected - pages.size),
+    ...draft, provider: undefined, status: 'review', pages: [...pages.values()], fetchedUrls: [...fetchedUrls], failedUrls,
+    failed: Math.max(failedUrls.length, expected - successful),
     ...(result.status === 'completed' ? {} : { interrupted: 'stopped' }),
   };
 }
 
 async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDraft, origin?: string) {
+  const library = await sources(scope);
+  const existing = library.find(source => source.website?.url === page.url);
+  const aliases = [...new Set([...(existing?.website?.aliases ?? []), ...(page.aliases ?? [])])];
   const website: WebsiteSource = {
     url: page.url, title: page.title, fetchedAt: page.fetchedAt, digest: websiteDigest(page),
+    ...(aliases.length ? { aliases } : {}),
     ...(draft.institution ? { institution: draft.institution } : {}),
   };
-  const library = await sources(scope);
-  const existing = library.find(source => source.website?.url === website.url);
   if (existing?.website?.fetchedAt === website.fetchedAt && existing.website.digest === website.digest) return;
   if (draft.refresh && (existing?.id !== draft.refresh.id || existing.website?.fetchedAt !== draft.refresh.fetchedAt)) {
     throw new WorkspaceError('This source changed. Fetch a fresh preview before saving it.', 409);
@@ -350,7 +409,12 @@ async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
             failed: Math.max(current.failed, current.failedUrls?.length ?? 0),
           } satisfies WebsiteDraft;
         });
-        if (next !== current) await persistDraft(scope, next);
+        if (next !== current) {
+          if (next.status === 'review' && next.pages.some(page => page.aliases?.length)) {
+            await rememberWebsiteAliases(scope, await sources(scope), next.pages);
+          }
+          await persistDraft(scope, next);
+        }
         if (body.response === 'progress') return workspaceJson({ draft: visibleDraft(next) });
       } else if (body.action === 'discard') {
         await discardWebsiteDraft(scope);

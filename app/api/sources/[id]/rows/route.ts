@@ -38,7 +38,7 @@ export async function GET(
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   if (source.parsed) {
-    const sheets = await readPlatformSource(source.id, source.website?.fetchedAt);
+    const sheets = await readPlatformSource(source.id, source.website);
     return NextResponse.json({ type: 'multi-sheet', sheets });
   }
 

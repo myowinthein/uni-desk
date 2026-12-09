@@ -5,7 +5,7 @@ import type { SourceEntry } from '@/lib/types';
 import type { WorkspaceSheet, WorkspaceSource } from '@/lib/workspace/contracts';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
-const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, updateCatalogDate, updateWorkspaceDate, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
+const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, updateCatalogDate, updateWorkspaceDate, addCatalogAliases, addWorkspaceAliases, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
   drafts: new Map<string, WebsiteDraft>(),
   catalog: [] as SourceEntry[],
   workspaceCatalog: new Map<string, WorkspaceSource[]>(),
@@ -15,6 +15,8 @@ const { drafts, catalog, workspaceCatalog, reservation, release, store, workspac
   workspaceStore: vi.fn(),
   updateCatalogDate: vi.fn(),
   updateWorkspaceDate: vi.fn(),
+  addCatalogAliases: vi.fn(),
+  addWorkspaceAliases: vi.fn(),
   fetchProvider: vi.fn<typeof fetch>(),
   activeWorkspace: vi.fn(),
 }));
@@ -27,12 +29,13 @@ vi.mock('@/lib/workspace/sources', () => ({
   listWorkspaceWebsiteSources: (id: string) => workspaceCatalog.get(id) ?? [],
   saveWorkspaceWebsite: workspaceStore,
   updateWorkspaceWebsiteDate: updateWorkspaceDate,
+  addWorkspaceWebsiteAliases: addWorkspaceAliases,
   retireWorkspaceWebsiteVectors: async () => {},
   indexWorkspaceSource: async () => {},
 }));
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: async () => {}, workspaceEventOrigin: () => undefined }));
 vi.mock('@/lib/source-catalog', () => ({ listPlatformSources: async () => catalog.slice() }));
-vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store, updatePlatformWebsiteDate: updateCatalogDate }));
+vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store, updatePlatformWebsiteDate: updateCatalogDate, addPlatformWebsiteAliases: addCatalogAliases }));
 vi.mock('@/lib/website-import-state', () => ({
   readWebsiteDraft: async (scope: { ownerId: string } | null) => drafts.get(scope?.ownerId ?? 'admin') ?? null,
   saveWebsiteDraft: async (scope: { ownerId: string } | null, draft: WebsiteDraft) => {
@@ -164,6 +167,82 @@ describe('website sources', () => {
     expect(await response.json()).toMatchObject({ draft: { status: 'running', total: 1 } });
     expect(reservation).toHaveBeenCalledExactlyOnceWith(null, 1);
     expect(JSON.parse(String(fetchProvider.mock.calls[0][1]?.body))).toMatchObject({ urls: [funding] });
+  });
+
+  it('saves a confirmed redirect alias and skips it when a later batch includes new pages', async () => {
+    const original = 'https://www.manchester.ac.uk/collaborate';
+    const canonical = `${original}/index.htm`;
+    const research = 'https://www.manchester.ac.uk/research/';
+    const redirected = page(original);
+    redirected.metadata.url = canonical;
+    store.mockImplementation(async (filename: string, _sheets: WorkspaceSheet[], website: SourceEntry['website']) => {
+      catalog.push({ id: 'catalog-page', filename, website, rowCount: 1, chunkCount: 1, uploadedAt: '2026-12-09' });
+    });
+    provider({ data: redirected });
+    const initial = await (await POST(request({ action: 'start', mode: 'scrape', url: original }))).json();
+    const saved = await POST(request({ action: 'save', id: initial.draft.id, urls: [canonical] }));
+    expect(await saved.json()).toMatchObject({
+      savedUrls: [canonical, original], refreshableWebsiteIds: { [original]: 'catalog-page' },
+      savedSources: [{ website: { url: canonical, aliases: [original] } }],
+    });
+
+    provider({ id: 'research-only' });
+    const batch = await (await POST(request({ action: 'start', mode: 'batch', urls: [research], skippedUrls: [original] }))).json();
+    expect(batch.draft).toMatchObject({ total: 1, skippedUrls: [original] });
+    expect(JSON.parse(String(fetchProvider.mock.calls[1][1]?.body))).toMatchObject({ urls: [research] });
+    provider({ status: 'completed', completed: 1, total: 1, data: [page(research)] });
+    const review = await (await POST(request({ action: 'poll', id: batch.draft.id }))).json();
+    expect(review.draft).toMatchObject({ pages: [{ url: research }], skippedUrls: [original], failed: 0 });
+    expect(reservation.mock.calls).toEqual([[null, 1], [null, 1]]);
+  });
+
+  it.each(['catalog', 'workspace'] as const)('learns a redirect to a previously saved %s page after one fetch', async (scope) => {
+    const ownerId = 'workspace-a';
+    const original = 'https://www.manchester.ac.uk/collaborate/';
+    const website = { ...savedWebsite(), url: `${original}index.htm` };
+    const inherited = scope === 'workspace';
+    const entry: SourceEntry & WorkspaceSource = { id: 'previous-page', filename: 'Collaborate', website, rowCount: 1, chunkCount: 1,
+      uploadedAt: website.fetchedAt, createdAt: website.fetchedAt, inherited, institutions: [] };
+    const post = scope === 'catalog' ? POST : workspacePost;
+    const get = scope === 'catalog' ? GET : workspaceGet;
+    const path = scope === 'catalog' ? '/api/sources/website' : workspaceUrl;
+    const addAliases = scope === 'catalog' ? addCatalogAliases : addWorkspaceAliases;
+    activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    if (scope === 'catalog') catalog.push(entry);
+    else workspaceCatalog.set(ownerId, [entry]);
+    addAliases.mockImplementationOnce(async (...args) => { entry.website = { ...website, aliases: args.at(-1) }; });
+    const redirected = page(original);
+    redirected.metadata.url = website.url;
+    provider({ data: redirected });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await post(request({ action: 'start', mode: 'scrape', url: original }, path));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ issue: 'already-saved' });
+    }
+    const state = await (await get(request(undefined, path))).json();
+    expect(state.savedUrls).toEqual([website.url, original]);
+    expect(state.refreshableWebsiteIds[original]).toBe(inherited ? undefined : entry.id);
+    expect(addAliases).toHaveBeenCalledTimes(1);
+    expect(fetchProvider).toHaveBeenCalledTimes(1);
+    expect(reservation).toHaveBeenCalledTimes(1);
+    expect(store).not.toHaveBeenCalled();
+    expect(workspaceStore).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unreturned new URL visible as failed when a different batch URL resolves to a saved page', async () => {
+    const saved = savedWebsite();
+    catalog.push({ id: 'catalog-page', filename: saved.title, website: saved, rowCount: 1, chunkCount: 1, uploadedAt: saved.fetchedAt });
+    provider({ id: 'batch-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', urls: [funding, outside] }))).json();
+    const redirected = page(funding);
+    redirected.metadata.url = url;
+    provider({ status: 'completed', completed: 1, total: 2, data: [redirected] });
+    provider({});
+
+    const review = await (await POST(request({ action: 'poll', id: draft.id }))).json();
+    expect(review.draft).toMatchObject({ pages: [{ url, aliases: [funding] }], failed: 1, failedUrls: [outside] });
+    expect(addCatalogAliases).toHaveBeenCalledWith('catalog-page', url, [funding]);
   });
 
   it('saves reviewed text and binds the citation to the submitted source URL, not an output link', async () => {

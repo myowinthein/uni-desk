@@ -62,6 +62,18 @@ export async function updateWorkspaceWebsiteDate(client: PoolClient, workspaceId
   return { ...source, institutions: source.website?.institution ? [source.website.institution] : [] };
 }
 
+export async function addWorkspaceWebsiteAliases(client: PoolClient, workspaceId: string, sourceId: string, url: string, aliases: string[]) {
+  await client.query(
+    `UPDATE workspace_source s
+     SET sheets = jsonb_set(s.sheets, '{0,website,aliases}', (
+       SELECT jsonb_agg(DISTINCT address)
+       FROM jsonb_array_elements(COALESCE(${website}->'aliases', '[]'::jsonb) || $4::jsonb) AS urls(address)
+     ))
+     WHERE s.workspace_id = $1 AND s.id = $2 AND ${website}->>'url' = $3`,
+    [workspaceId, sourceId, url, JSON.stringify(aliases)],
+  );
+}
+
 function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }

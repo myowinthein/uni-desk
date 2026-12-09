@@ -1,5 +1,5 @@
-export type WebsiteSource = { url: string; title?: string; fetchedAt: string; digest: string; institution?: string };
-export type WebsitePage = { url: string; title: string; markdown: string; fetchedAt: string; changed?: boolean };
+export type WebsiteSource = { url: string; aliases?: string[]; title?: string; fetchedAt: string; digest: string; institution?: string };
+export type WebsitePage = { url: string; aliases?: string[]; title: string; markdown: string; fetchedAt: string; changed?: boolean };
 export type WebsiteLink = { url: string; title: string };
 export type WebsiteMode = 'scrape' | 'batch' | 'map' | 'crawl';
 export type WebsiteAllowance = { site: number; workspace?: number };
@@ -10,6 +10,8 @@ export type WebsiteReview = {
   pages: WebsitePage[];
   links: WebsiteLink[];
   fetchedUrls?: string[];
+  skippedUrls?: string[];
+  savedPageUrls?: string[];
   failed: number;
   interrupted?: 'expired' | 'stopped';
   failedUrls?: string[];
