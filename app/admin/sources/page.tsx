@@ -14,8 +14,8 @@ import { formatDate } from '@/lib/format';
 import { xlsxToCSV } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
-import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
-import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { WebsiteImporter } from '@/app/components/WebsiteImporter';
+import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { adminReadAborted, useAdminData } from '../admin-data';
 
 function formatRows(n: number) {
@@ -111,20 +111,18 @@ function SourcePreview({ src }: { src: SourceEntry }) {
     : <p style={{ padding: 24, color: 'var(--text-3)' }}>No rows found.</p>;
 
   return (
-    <section className="source-detail" aria-labelledby={`${tabId}-title`}>
-      <header className="source-preview-heading" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-        <div className="source-preview-title">
-          <h2 id={`${tabId}-title`} style={{ margin: 0, fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{src.filename}</h2>
-          {src.website ? <div className="website-import-muted">
-            <a className="website-import-url" href={src.website.url}>View original page <ExternalReferenceIcon /></a>
-            Last fetched {formatDate(src.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
-          </div> : !loading && !error && (
-            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-              {src.pageCount ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}`
-                : `${formatRows(totalRows)} rows total · ${sheets.length} ${sheets.length === 1 ? 'sheet' : 'sheets'}`}
-            </div>
-          )}
-        </div>
+    <section className={src.website ? 'source-detail website-source-preview' : 'source-detail'} aria-labelledby={`${tabId}-title`}>
+      <header className="source-preview-heading">
+        {src.website ? <WebsiteSourceHeading id={`${tabId}-title`} title={src.filename} website={src.website} />
+          : <div className="source-preview-title">
+            <h2 id={`${tabId}-title`}>{src.filename}</h2>
+            {!loading && !error && (
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+                {src.pageCount ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}`
+                  : `${formatRows(totalRows)} rows total · ${sheets.length} ${sheets.length === 1 ? 'sheet' : 'sheets'}`}
+              </div>
+            )}
+          </div>}
         {!src.website && !src.pageCount && <div className="source-preview-actions">
           <SourceExportButton filename={src.filename} sheet={loading || error ? undefined : current} />
         </div>}

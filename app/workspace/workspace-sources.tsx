@@ -13,8 +13,8 @@ import { SourceDialogClose } from '@/app/components/SourceDialogClose';
 import { useToast } from '@/app/components/ToastProvider';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { TabList, TabPanel } from '@/app/components/Tabs';
-import { WebsiteImporter, WebsiteSourceText } from '@/app/components/WebsiteImporter';
-import { formatDate } from '@/lib/format';
+import { WebsiteImporter } from '@/app/components/WebsiteImporter';
+import { WebsiteSourceHeading, WebsiteSourceText } from '@/app/components/WebsiteSourcePreview';
 import { downloadSheetCsv } from '@/lib/csv-export';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
@@ -169,22 +169,18 @@ function SourcePreview({ source, scope, previews, onClose }: {
   }, [source.id, key, attempt, previews, workspaceId, workspaceKey]);
 
   return (
-    <dialog ref={dialog} className="workspace-dialog" onClose={onClose} aria-labelledby={headingId}>
+    <dialog ref={dialog} className={source.website ? 'workspace-dialog website-source-preview' : 'workspace-dialog'}
+      onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading source-dialog-heading">
-        <h2 id={headingId} className="source-preview-title">{source.filename}</h2>
+        {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} website={source.website} />
+          : <h2 id={headingId} className="source-preview-title">{source.filename}</h2>}
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
       {error && <p className="workspace-error" role="alert">{error}{' '}
         <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
       </p>}
       {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
-      {source.website ? <>
-        <p className="website-import-muted">
-          <a className="website-import-url" href={source.website.url}>View original page <ExternalReferenceIcon /></a>
-          Last fetched {formatDate(source.website.fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
-        </p>
-        {!error && sheets && <WebsiteSourceText sheets={sheets} />}
-      </> : !error && sheets && (pdf
+      {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
         ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
         : sheets.length === 1
         ? <SheetRows sheet={sheets[0]} />

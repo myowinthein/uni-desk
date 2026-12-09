@@ -608,6 +608,12 @@
   gap: 0.5rem;
 }
 
+.workspace-dialog.website-source-preview > .source-dialog-heading {
+  padding-inline-start: var(--website-source-inset);
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+
 .workspace-table {
   min-width: 0;
   max-height: 50vh;

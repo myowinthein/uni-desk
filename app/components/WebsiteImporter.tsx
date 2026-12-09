@@ -10,7 +10,6 @@ import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
 import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
-import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
 
@@ -42,13 +41,6 @@ const options: { mode: WebsiteMode; label: string }[] = [
   { mode: 'map', label: 'Find pages on a website' },
   { mode: 'crawl', label: 'Import a website section' },
 ];
-
-export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
-  const text = sheets.flatMap(sheet => sheet.rows.map(row => row[sheet.headers.indexOf('Content')] ?? '')).join('\n\n');
-  return <div className="website-source-text md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
-    <ReferenceMarkdown sourcePreview>{text}</ReferenceMarkdown>
-  </div>;
-}
 
 type PageSelection = { checked: boolean; disabled: boolean; onChange: () => void };
 
@@ -148,7 +140,7 @@ function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
       <div className="website-import-choice-text">
         <div className="website-import-choice-title">
           {firstWords && <TitlePart {...titleProps}>{firstWords}</TitlePart>}
-          <span className="website-import-review-title-end">
+          <span className="website-title-end">
             <TitlePart {...titleProps}>{lastWord}</TitlePart>
             <WebsitePageLink url={page.url} name={name} inline />
           </span>
