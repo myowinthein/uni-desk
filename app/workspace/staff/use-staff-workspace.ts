@@ -270,7 +270,8 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         if (change.source || change.removed) {
           patchPanel('sources', panel => ({
             ...panel,
-            sources: change.source ? [...panel.sources.filter(item => item.id !== change.source?.id), change.source]
+            sources: change.source ? [change.source, ...panel.sources.filter(item => item.id !== change.source?.id)]
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
               : panel.sources.filter(item => item.id !== change.sourceId),
           }));
         } else {

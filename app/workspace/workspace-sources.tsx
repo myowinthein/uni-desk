@@ -488,9 +488,13 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         confirmDisabled={Boolean(removeError) || !sources.some(source => source.id === remove.id && !source.inherited)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemove(null)} onConfirm={() => removeSource(remove)} />}
       {previewSource && <SourcePreview key={previewKey(previewSource)} scope={scope} previews={previews} source={previewSource} onClose={() => setPreview(null)} />}
-      {!readOnly && websiteImport && <WebsiteImporter endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
+      {!readOnly && websiteImport && <WebsiteImporter<WorkspaceSource> endpoint={workspaceUrl('/sources/website', workspaceId)} workspaceKey={workspaceKey} workspaceId={workspaceId} assistToken={assistToken}
         refresh={websiteImport === 'new' ? undefined : websiteImport} onClose={() => setWebsiteImport(undefined)}
-        onSaved={async count => { await onUpdate(); showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`); }} />}
+        onSaved={async (count, saved) => {
+          for (const source of saved) onChange({ kind: 'sources', source });
+          if (saved.length < count) await onUpdate().catch(() => {});
+          showToast(count === 1 ? 'Website source saved.' : `${count} website sources saved.`);
+        }} />}
     </WorkspacePage>
   );
 }

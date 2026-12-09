@@ -6,7 +6,7 @@ import { savePlatformWebsite } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
 import { WEBSITE_LIMIT, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
-import { WORKSPACE_MAX_SOURCES } from './workspace/contracts';
+import { WORKSPACE_MAX_SOURCES, type WorkspaceSource } from './workspace/contracts';
 import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
@@ -39,12 +39,14 @@ function visibleDraft(draft: WebsiteDraft | null): WebsiteReview | null {
   return review;
 }
 
-export async function websiteImportStatus(scope: ImportScope) {
+export async function websiteImportStatus(scope: ImportScope, saved?: { urls: Set<string>; workspaceSources: WorkspaceSource[] }) {
   const [draft, allowance, library] = await Promise.all([readWebsiteDraft(scope), websiteAllowance(scope), sources(scope)]);
   return workspaceJson({
     draft: visibleDraft(draft), allowance,
     savedUrls: library.flatMap(source => source.website ? [source.website.url] : []),
     slots: scope ? Math.max(0, WORKSPACE_MAX_SOURCES - library.filter(source => 'inherited' in source && !source.inherited).length) : null,
+    ...(saved && { savedSources: scope ? saved.workspaceSources
+      : library.filter(source => source.website && saved.urls.has(source.website.url)) }),
   });
 }
 
@@ -262,7 +264,8 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
     const previous = draft.refresh ? (await listPlatformSources()).find(source => source.id === draft.refresh?.id
       && source.website?.fetchedAt === draft.refresh.fetchedAt) : undefined;
     if (draft.refresh && !previous) throw new WorkspaceError('This source changed. Fetch a fresh preview before saving it.', 409);
-    return savePlatformWebsite(page.title, sheets, website, previous);
+    await savePlatformWebsite(page.title, sheets, website, previous);
+    return;
   }
   const saved = await workspaceTransaction(async client => {
     await lockActiveWorkspace(client, scope.ownerId);
@@ -272,9 +275,10 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   });
   waitUntil(Promise.all([
     retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired)
-      .then(() => indexWorkspaceSource(scope.ownerId, saved.id, saved.rows)),
-    publishWorkspace(scope.ownerId, { kind: 'sources', sourceId: saved.id, origin }),
+      .then(() => indexWorkspaceSource(scope.ownerId, saved.source.id, saved.rows)),
+    publishWorkspace(scope.ownerId, { kind: 'sources', sourceId: saved.source.id, origin }),
   ]));
+  return saved.source;
 }
 
 async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
@@ -309,14 +313,17 @@ async function updateWebsiteImport(request: NextRequest, scope: ImportScope) {
         const selected = current.pages.filter(page => urls.has(page.url));
         if (!selected.length || selected.length !== urls.size) throw new WorkspaceError('Choose one or more reviewed pages to save.', 400);
         const saved = new Set(current.savedUrls);
+        const workspaceSources: WorkspaceSource[] = [];
         for (const page of selected) {
           if (saved.has(page.url)) continue;
-          await storePage(scope, page, current, workspaceEventOrigin(request));
+          const source = await storePage(scope, page, current, workspaceEventOrigin(request));
+          if (source) workspaceSources.push(source);
           saved.add(page.url);
           current.savedUrls = [...saved];
           await persistDraft(scope, current);
         }
         if (body.finish !== false) await persistDraft(scope, { ...current, status: 'saved', pages: [], saved: saved.size });
+        return websiteImportStatus(scope, { urls, workspaceSources });
       } else {
         throw new WorkspaceError('Choose a website import action.', 400);
       }

@@ -14,7 +14,9 @@ import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
 
-type ImportState = { draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null };
+type ImportState<Source> = {
+  draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null; savedSources?: Source[];
+};
 
 class ImportRequestError extends Error {
   constructor(message: string, readonly issue?: WebsiteImportIssue, readonly retryAt?: number, readonly checkStart = false) { super(message); }
@@ -24,14 +26,14 @@ function importError(error: unknown, fallback: string) {
   return error instanceof ImportRequestError ? error : new ImportRequestError(fallback);
 }
 
-type Props = {
+type Props<Source> = {
   endpoint: string;
   assistToken?: string;
   workspaceKey?: string;
   workspaceId?: string;
   refresh?: { id: string; url: string };
   onClose: () => void;
-  onSaved: (count: number) => Promise<unknown>;
+  onSaved: (count: number, sources: Source[]) => Promise<unknown>;
 };
 
 const options: { mode: WebsiteMode; label: string }[] = [
@@ -172,10 +174,10 @@ function toggleSelection(current: string[], url: string) {
   return current.includes(url) ? current.filter(value => value !== url) : [...current, url];
 }
 
-export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props) {
+export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [state, setState] = useState<ImportState>();
+  const [state, setState] = useState<ImportState<Source>>();
   const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
   const [mode, setMode] = useState<WebsiteMode>('scrape');
   const [url, setUrl] = useState('');
@@ -212,7 +214,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       ? `Use up to ${WORKSPACE_MAX_INSTITUTION_LENGTH} characters on one line.` : undefined,
   });
 
-  const send = useCallback(async (body?: Record<string, unknown>, signal?: AbortSignal): Promise<ImportState> => {
+  const send = useCallback(async (body?: Record<string, unknown>, signal?: AbortSignal): Promise<ImportState<Source>> => {
     const response = await fetch(endpoint, {
       method: body ? 'POST' : 'GET', cache: 'no-store', signal,
       headers: {
@@ -358,6 +360,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     if (!chosen.length) return;
     setBusy('save');
     setError(null);
+    const savedSources = new Map<string, Source>();
     let applied = 0;
     let complete = false;
     try {
@@ -366,6 +369,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       for (const [index, url] of chosen.entries()) {
         const finish = index === chosen.length - 1;
         const result = await send({ action: 'save', id: draft.id, urls: [url], finish });
+        for (const source of result.savedSources ?? []) savedSources.set(source.id, source);
         applied++;
         if (!finish) {
           setState(result);
@@ -387,9 +391,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         }
       }
     } finally {
+      if (applied) await onSaved(applied, [...savedSources.values()]).catch(() => {});
       if (complete) dialog.current?.close();
-      if (applied) await onSaved(applied).catch(() => {});
-      if (!complete) setBusy(null);
+      else setBusy(null);
     }
   }
 

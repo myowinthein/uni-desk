@@ -94,10 +94,11 @@ export async function storeWorkspaceSource(client: PoolClient, workspaceId: stri
 export async function saveWorkspaceWebsite(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], refresh?: { id: string; fetchedAt: string }) {
   const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [workspaceId]);
   if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
-  const { rows: existing } = await client.query<Pick<WorkspaceSource, 'id' | 'inherited' | 'website'>>(
-    `SELECT id, inherited, ${website} AS website FROM workspace_source s WHERE workspace_id = $1 FOR UPDATE`, [workspaceId],
+  const { rows: existing } = await client.query<Pick<WorkspaceSource, 'id' | 'createdAt' | 'inherited' | 'website'>>(
+    `SELECT id, created_at AS "createdAt", inherited, ${website} AS website FROM workspace_source s WHERE workspace_id = $1 FOR UPDATE`, [workspaceId],
   );
-  const url = sheets[0].website?.url;
+  const metadata = sheets[0].website;
+  const url = metadata?.url;
   if (existing.some(source => source.id !== refresh?.id && source.website?.url === url)) {
     throw new WorkspaceError('This website page is already saved.', 409);
   }
@@ -106,7 +107,7 @@ export async function saveWorkspaceWebsite(client: PoolClient, workspaceId: stri
       throw new WorkspaceError('This workspace already has five custom sources.', 409);
     }
     const saved = await storeWorkspaceSource(client, workspaceId, filename, sheets);
-    return { id: saved.source.id, rows: saved.rows, retired: [] as string[] };
+    return { source: { ...saved.source, website: metadata }, rows: saved.rows, retired: [] as string[] };
   }
   const source = existing.find(entry => entry.id === refresh.id);
   if (!source || source.inherited || source.website?.fetchedAt !== refresh.fetchedAt || source.website?.url !== url) {
@@ -121,7 +122,11 @@ export async function saveWorkspaceWebsite(client: PoolClient, workspaceId: stri
     [workspaceId, source.id, JSON.stringify(sheets), rows.length],
   );
   await insertSourceRows(client, workspaceId, source.id, rows);
-  return { id: source.id, rows, retired: retired.map(row => row.id) };
+  return {
+    source: { ...source, filename, website: metadata, rowCount: rows.length, institutions: metadata?.institution ? [metadata.institution] : [] },
+    rows,
+    retired: retired.map(row => row.id),
+  };
 }
 
 export async function retireWorkspaceWebsiteVectors(workspaceId: string, ids: string[]) {

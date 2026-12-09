@@ -2,23 +2,32 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebsiteDraft } from '@/lib/website-import-state';
 import type { SourceEntry } from '@/lib/types';
+import type { WorkspaceSheet, WorkspaceSource } from '@/lib/workspace/contracts';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
-const { drafts, catalog, reservation, release, store, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
+const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
   drafts: new Map<string, WebsiteDraft>(),
   catalog: [] as SourceEntry[],
+  workspaceCatalog: new Map<string, WorkspaceSource[]>(),
   reservation: vi.fn(),
   release: vi.fn(),
   store: vi.fn(),
+  workspaceStore: vi.fn(),
   fetchProvider: vi.fn<typeof fetch>(),
   activeWorkspace: vi.fn(),
 }));
 
 vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
 vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: activeWorkspace }));
-vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({}) }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({ query: vi.fn() }) }));
 vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ maxExpiresAt: new Date(Date.now() + 60_000) }) }));
-vi.mock('@/lib/workspace/sources', () => ({ listWorkspaceWebsiteSources: () => [], saveWorkspaceWebsite: vi.fn() }));
+vi.mock('@/lib/workspace/sources', () => ({
+  listWorkspaceWebsiteSources: (id: string) => workspaceCatalog.get(id) ?? [],
+  saveWorkspaceWebsite: workspaceStore,
+  retireWorkspaceWebsiteVectors: async () => {},
+  indexWorkspaceSource: async () => {},
+}));
+vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: async () => {}, workspaceEventOrigin: () => undefined }));
 vi.mock('@/lib/source-catalog', () => ({ listPlatformSources: async () => catalog.slice() }));
 vi.mock('@/lib/source-catalog-admin', () => ({ savePlatformWebsite: store }));
 vi.mock('@/lib/website-import-state', () => ({
@@ -58,6 +67,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   drafts.clear();
   catalog.length = 0;
+  workspaceCatalog.clear();
   vi.stubGlobal('fetch', fetchProvider);
   vi.stubEnv('FIRECRAWL_API_KEY', 'test-only');
   vi.mocked(verifyAdminToken).mockResolvedValue(true);
@@ -99,15 +109,40 @@ describe('website sources', () => {
   });
 
   it('saves reviewed text and binds the citation to the submitted source URL, not an output link', async () => {
+    store.mockImplementation(async (filename: string, _sheets: WorkspaceSheet[], website: SourceEntry['website']) => {
+      catalog.push({ id: 'catalog-page', filename, website, rowCount: 1, chunkCount: 1, uploadedAt: '2026-12-09' });
+    });
     provider({ data: page(url, 200, '# Admissions\n[Apply](https://other.example) by 15 October.') });
     const { draft } = await (await POST(request({ action: 'start', mode: 'scrape', url }))).json();
     expect(draft.pages[0].url).toBe(url);
     expect(store).not.toHaveBeenCalled();
     expect((await POST(request({ action: 'save', id: draft.id, urls: [outside] }))).status).toBe(400);
-    expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
+    const saved = await POST(request({ action: 'save', id: draft.id, urls: [url] }));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ savedSources: [{ id: 'catalog-page', filename: 'Oxford admissions', website: { url } }] });
     expect(store).toHaveBeenCalledWith('Oxford admissions',
       [expect.objectContaining({ name: 'Admissions', website: expect.objectContaining({ url }) })],
       expect.objectContaining({ url }), undefined);
+  });
+
+  it('returns the saved workspace source with metadata for the library', async () => {
+    const ownerId = 'workspace-a';
+    activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    workspaceStore.mockImplementation(async (_client: unknown, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) => {
+      const source = { id: 'workspace-page', filename, website: sheets[0].website, institutions: ['University of Oxford'],
+        rowCount: 1, createdAt: '2026-12-09', inherited: false };
+      workspaceCatalog.set(workspaceId, [source]);
+      return { source, rows: [], retired: [] };
+    });
+    provider({ data: page() });
+    const start = await workspacePost(request({ action: 'start', mode: 'scrape', url, institution: 'University of Oxford' }, workspaceUrl));
+    const { draft } = await start.json();
+    const saved = await workspacePost(request({ action: 'save', id: draft.id, urls: [url] }, workspaceUrl));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({
+      draft: { status: 'saved' }, slots: 4,
+      savedSources: [{ id: 'workspace-page', filename: 'Oxford admissions', rowCount: 1, institutions: ['University of Oxford'], website: { url } }],
+    });
   });
 
   it('discovers pages on the starting site and opens a resumable batch that keeps valid results when a URL fails', async () => {
