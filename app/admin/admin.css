@@ -915,39 +915,44 @@
   list-style: none;
 }
 .admin-passkey-list li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: .375rem .75rem;
+  gap: .375rem .5rem;
   padding-block: .5rem;
 }
 .admin-passkey-list li + li { border-block-start: 1px solid var(--border); }
-.admin-passkey-details { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .5rem; font-size: .875rem; }
+.admin-passkey-details { display: flex; align-items: baseline; gap: .5rem; font-size: .875rem; white-space: nowrap; }
+.admin-passkey-details > :is(span, code) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.admin-passkey-details > span { flex: 0 0 auto; max-inline-size: 100%; }
 .admin-passkey-details code { color: var(--text-3); }
-.admin-passkey-remove:not([hidden]) {
+.admin-passkey-action:not([hidden]) {
   display: inline-grid;
   place-items: center;
-  min-inline-size: 2rem;
-  min-block-size: 2rem;
-  margin-inline-start: auto;
+  inline-size: 2rem;
+  block-size: 2rem;
   padding: .25rem;
   border: 1px solid transparent;
   border-radius: .375rem;
   background: transparent;
   color: var(--text-3);
 }
-.admin-passkey-remove:not(:disabled):is(:hover, :focus-visible) { background: var(--bg-hover); color: var(--danger); }
+.admin-passkey-action:not(:disabled):is(:hover, :focus-visible) { background: var(--bg-hover); }
+.admin-passkey-remove:not(:disabled):is(:hover, :focus-visible) { color: var(--danger); }
+.admin-passkey-confirm-action:not([hidden]) {
+  border-color: var(--danger-br);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 .admin-passkey-confirm {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: .375rem .5rem;
-  margin-inline-start: auto;
+  gap: .25rem;
   color: var(--text-3);
   font-size: .8125rem;
+  white-space: nowrap;
 }
-.admin-passkey-error { flex-basis: 100%; margin: 0; }
+.admin-passkey-error { grid-column: 1 / -1; margin: 0; }
 .admin-account-form { margin-top: .75rem; }
 .admin-account-hint { display: block; margin: .25rem 0 0; font-size: .8125rem; font-weight: 400; color: var(--text-3); }
 @media (min-width: 70rem) {

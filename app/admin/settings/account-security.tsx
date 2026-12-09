@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
-import { PendingButton } from '@/app/components/PendingButton';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
@@ -167,9 +167,9 @@ function Passkeys({ account, loadError, onReload, onChange }: {
       {account.keys.map(({ id, createdAt }) => <li key={id}>
         <span className="admin-passkey-details">
           <span>Added <time dateTime={createdAt}>{formatDate(createdAt, { dateStyle: 'medium' })}</time></span>
-          <code>{id.slice(0, 8)}</code>
+          <code title={id.slice(0, 8)}>{id.slice(0, 8)}</code>
         </span>
-        <button type="button" className="admin-passkey-remove" hidden={remove === id} disabled={Boolean(busy)}
+        <button type="button" className="admin-passkey-action admin-passkey-remove" hidden={remove === id} disabled={Boolean(busy)}
           aria-label={`Remove passkey ${id.slice(0, 8)}`} title="Remove passkey" onClick={event => {
             removeTrigger.current = event.currentTarget;
             setRemoveError('');
@@ -182,12 +182,22 @@ function Passkeys({ account, loadError, onReload, onChange }: {
         </button>
         {remove === id && <div className="admin-passkey-confirm" role="group" aria-label={`Remove passkey ${id.slice(0, 8)}`}
           onKeyDown={event => { if (event.key === 'Escape' && !busy) cancelRemove(); }}>
-          <span>Remove this passkey?</span>
-          <div className="workspace-actions">
-            <button type="button" ref={cancelRemoval} className="workspace-button" disabled={Boolean(busy)} onClick={cancelRemove}>Cancel</button>
-            <PendingButton className="workspace-button workspace-danger" pending={busy === 'remove'} pendingLabel="Removing…"
-              onClick={() => void removePasskey()}>Remove</PendingButton>
-          </div>
+          <span>Remove?</span>
+          <button type="button" ref={cancelRemoval} className="admin-passkey-action" disabled={Boolean(busy)}
+            aria-label="Cancel removal" title="Cancel removal" onClick={cancelRemove}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+          <button type="button" className="admin-passkey-action admin-passkey-confirm-action" disabled={Boolean(busy)}
+            aria-busy={busy === 'remove' || undefined} aria-label={busy === 'remove' ? 'Removing passkey' : 'Confirm removal'}
+            title="Confirm removal" onClick={() => void removePasskey()}>
+            {busy === 'remove' ? <SpinnerIcon /> : <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m5 12 4 4L19 6" />
+            </svg>}
+          </button>
         </div>}
         {remove === id && removeError && <p className="workspace-error admin-passkey-error" role="alert">{removeError}</p>}
       </li>)}
