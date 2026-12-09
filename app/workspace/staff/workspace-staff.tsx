@@ -119,20 +119,22 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
       loading={!inbox && !staff.error} staff onSwitchSession={switchConversation} />}
-    navigation={<StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
-      workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} onNavigate={navigate}
-      sessionControl={workspaceKey && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
-        clientDeadline={deadline.current?.local} onUpdate={staff.patchLifetime} onExpire={staff.verifyLifetime}
-        onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}
-      actions={workspaceId ? <WorkspaceSwitcher compact selected={workspaceId} /> : undefined} />}>
-    {workspaceId && <div className="desk-workspace-status">
-      <p role="status">{readOnly ? 'Read-only view' : 'Assisting as staff'}</p>
-      <PendingButton className="staff-button" disabled={!header} pending={assisting}
-        pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
-        {readOnly ? 'Assist as staff' : 'Stop assisting'}
-      </PendingButton>
-      <span className={reconnecting ? 'workspace-muted' : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
-    </div>}
+    navigation={<>
+      {workspaceId && <div className="desk-workspace-status">
+        <p role="status">{readOnly ? 'Read-only view' : 'Assisting as staff'}</p>
+        <PendingButton className="staff-button" disabled={!header} pending={assisting}
+          pendingLabel={readOnly ? 'Starting assistance…' : 'Stopping assistance…'} onClick={toggleAssist}>
+          {readOnly ? 'Assist as staff' : 'Stop assisting'}
+        </PendingButton>
+        <span className={reconnecting ? 'workspace-muted' : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
+      </div>}
+      <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
+        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} onNavigate={navigate}
+        sessionControl={workspaceKey && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
+          clientDeadline={deadline.current?.local} onUpdate={staff.patchLifetime} onExpire={staff.verifyLifetime}
+          onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}
+        actions={workspaceId ? <WorkspaceSwitcher compact selected={workspaceId} /> : undefined} />
+    </>}>
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
     {staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
       <PendingButton className="workspace-button" pending={staff.refreshing} pendingLabel="Retrying…" onClick={staff.refresh}>Retry</PendingButton>
