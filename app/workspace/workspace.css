@@ -177,7 +177,8 @@
 }
 
 .workspace-page .workspace-page-section h2,
-.workspace-dialog.workspace-confirm-dialog > h2 {
+.workspace-dialog.workspace-confirm-dialog > h2,
+.website-refresh-heading h2 {
   margin: 0;
   font: 700 1.125rem / 1.35 var(--font-sans), system-ui, sans-serif;
 }
@@ -577,6 +578,8 @@
 
 .workspace-confirm-form > .workspace-error { margin: 0; }
 .workspace-confirm-form > .workspace-actions button { min-height: var(--desk-button-height); }
+
+.website-refresh-confirm > .website-refresh-title { color: var(--text); font-weight: 600; }
 
 .workspace-student-dialog > header {
   display: block;

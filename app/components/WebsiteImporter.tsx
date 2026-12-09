@@ -171,6 +171,8 @@ function toggleSelection(current: string[], url: string) {
 
 export function WebsiteImporter<Source extends { id: string }>({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props<Source>) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const refreshCancel = useRef<HTMLButtonElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const [state, setState] = useState<ImportState<Source>>();
   const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
@@ -235,7 +237,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     return data;
   }, [endpoint, assistToken, workspaceKey, workspaceId]);
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    refreshCancel.current?.setAttribute('autofocus', '');
+    dialog.current?.showModal();
+  }, []);
 
   useEffect(() => {
     if (!error?.retryAt) return;
@@ -395,6 +400,12 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const reviewing = showDraft && draft.status === 'review';
+  const confirmingRefresh = Boolean(refresh && !showDraft);
+  const showingRefreshReview = Boolean(reviewing && reviewingRefresh);
+  useEffect(() => {
+    if (confirmingRefresh) refreshCancel.current?.focus();
+    else if (showingRefreshReview) reviewHeading.current?.focus();
+  }, [confirmingRefresh, showingRefreshReview]);
   const hasDiscoveredPages = reviewing && draft.links.length > 0;
   const showDiscovery = showDraft && (draft.status === 'choose' || hasDiscoveredPages && discoveryDraftId === draft.id);
   const fetchedUrls = new Set([...(draft?.fetchedUrls ?? []), ...(draft?.pages.map(page => page.url) ?? [])]);
@@ -409,7 +420,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewCap = state?.slots ?? limit;
   const reviewTitles = websiteTitleCounts(reviewing ? draft.pages.map(({ title }) => title) : []);
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
-  const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
+  const estimate = mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
   const sectionCostId = `${titleId}-section-cost`;
   const refreshNoteId = `${titleId}-refresh-note`;
@@ -422,19 +433,20 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
   return (
-    <dialog ref={dialog} className="website-import-dialog" onClose={onClose} aria-labelledby={titleId}
+    <dialog ref={dialog} className={confirmingRefresh ? 'workspace-dialog workspace-confirm-dialog website-refresh-confirm' : 'website-import-dialog'}
+      onClose={onClose} aria-labelledby={titleId} aria-describedby={confirmingRefresh ? refreshNoteId : undefined}
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
-      <header className="source-preview-heading source-dialog-heading">
-        <h2 id={titleId}>{refresh ? 'Check for updates' : 'Import website'}</h2>
+      <header className={confirmingRefresh ? 'source-preview-heading website-refresh-heading' : 'source-preview-heading source-dialog-heading'}>
+        <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
         {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
           {workspaceCredits} {workspaceCredits === 1 ? 'credit' : 'credits'} left
         </span>}
-        <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
+        {!confirmingRefresh && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
       </header>
       {state && workspaceCredits === undefined && <p className="website-import-muted">
         {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
       </p>}
-      {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
+      {busy === 'load' && !confirmingRefresh && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
         {error.message}
         {error.issue === 'busy' && (retrySeconds
@@ -444,11 +456,24 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {state && error?.checkStart && draft?.status !== 'running' && !busy &&
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
-      {state && !showDraft && !refresh && <p className="website-import-muted">
-        Fetching a page uses 1 credit. Finding pages on a site uses 1 credit per search.
-      </p>}
-      {state && !showDraft && <form onSubmit={start} className="website-import-fields" noValidate>
-        {!refresh && <>
+      {refresh && !showDraft && <>
+        <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
+        <p id={refreshNoteId}>Each check uses 1 credit. You can review any changes before saving.</p>
+        <form className="workspace-confirm-form" onSubmit={start} noValidate>
+          {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
+          <div className="workspace-actions">
+            <button ref={refreshCancel} type="button" className="workspace-button" disabled={closeLocked} onClick={() => dialog.current?.close()}>Cancel</button>
+            <PendingButton type="submit" className="desk-primary" pending={busy === 'load' || busy === 'start'}
+              pendingLabel={busy === 'load' ? 'Loading…' : 'Checking…'} disabled={!state || closeLocked || Boolean(error?.retryAt) || !hasAllowance}>
+              Check now
+            </PendingButton>
+          </div>
+        </form>
+      </>}
+
+      {state && !showDraft && !refresh && <>
+        <p className="website-import-muted">Fetching a page uses 1 credit. Finding pages on a site uses 1 credit per search.</p>
+        <form onSubmit={start} className="website-import-fields" noValidate>
           <label>Import method
             <span className="website-import-select">
               <select value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
@@ -486,26 +511,19 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </label>
             <FieldError {...validation.fieldError('institution')} />
           </div>
-        </>}
-        {refresh && <>
-          <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
-          <p id={refreshNoteId} className="website-import-muted website-refresh-note">
-            Each check uses 1 credit. You can review any changes before saving.
-          </p>
-        </>}
-        {showSectionEstimate && <p id={sectionCostId} className="website-import-muted">
-          Uses up to {pages} {pages === 1 ? 'credit' : 'credits'}.
-        </p>}
-        {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
-        {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
-        {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
-        <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
-          pendingLabel={refresh ? 'Checking…' : mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
-          aria-describedby={refresh ? refreshNoteId : showSectionEstimate ? sectionCostId : undefined}
-          disabled={Boolean(busy || error?.retryAt) || !canStart}>
-          {refresh ? 'Check now' : mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
-        </PendingButton>
-      </form>}
+          {showSectionEstimate && <p id={sectionCostId} className="website-import-muted">
+            Uses up to {pages} {pages === 1 ? 'credit' : 'credits'}.
+          </p>}
+          {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
+          {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
+          {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
+          <PendingButton type="submit" className="desk-primary" pending={busy === 'start'}
+            pendingLabel={mode === 'scrape' ? 'Loading preview…' : mode === 'map' ? 'Finding pages…' : 'Starting import…'}
+            aria-describedby={showSectionEstimate ? sectionCostId : undefined} disabled={Boolean(busy || error?.retryAt) || !canStart}>
+            {mode === 'map' ? 'Find pages' : mode === 'scrape' ? 'Preview page' : 'Start import'}
+          </PendingButton>
+        </form>
+      </>}
 
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">
         <RouteLoading>{fetchingStatus}</RouteLoading>
@@ -525,7 +543,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       </div>}
 
       {reviewing && !startingSelectedPages && <div className="website-import-step-heading">
-        {(showDiscovery || !hasDiscoveredPages) && <h3>{showDiscovery ? 'Choose pages to fetch'
+        {(showDiscovery || !hasDiscoveredPages) && <h3 ref={showingRefreshReview ? reviewHeading : undefined}
+          tabIndex={showingRefreshReview ? -1 : undefined}>{showDiscovery ? 'Choose pages to fetch'
           : draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>}
         {hasDiscoveredPages && <button type="button" className="website-import-step-button" disabled={Boolean(busy)}
           onClick={() => setDiscoveryDraftId(showDiscovery ? null : draft.id)}>
