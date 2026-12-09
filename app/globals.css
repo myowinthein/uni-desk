@@ -1820,7 +1820,8 @@ dialog::backdrop {
   gap: 0.625rem;
   padding: 0.5rem 0.25rem;
 }
-.website-import-choice:has(input:enabled) { cursor: pointer; }
+label.website-import-choice:has(input:enabled),
+.website-import-choice:has(input:enabled) .website-import-choice-title label { cursor: pointer; }
 .website-import-choice-checkbox {
   display: grid;
   place-items: center;
@@ -1849,9 +1850,14 @@ dialog::backdrop {
   color: var(--accent);
 }
 .website-import-open-page svg { inline-size: 1rem; block-size: 1rem; }
+.website-import-open-page-inline {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
 .website-import-review-list > li { row-gap: 0; }
-.website-import-review-title { padding: 0.5rem 0.25rem; }
-.website-import-review-actions { display: flex; align-items: center; gap: 0.25rem; }
+.website-import-review-title-only { grid-template-columns: minmax(0, 1fr); }
+.website-import-review-title-end { display: inline-flex; align-items: center; gap: 0.25rem; max-inline-size: 100%; }
 .website-import-preview-toggle {
   display: inline-flex;
   align-items: center;

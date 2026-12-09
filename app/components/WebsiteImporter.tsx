@@ -57,8 +57,9 @@ function WebsitePageChoice({ children, selection }: { children: ReactNode; selec
   </label>;
 }
 
-function WebsitePageLink({ url, name }: { url: string; name: string }) {
-  return <a className="website-import-open-page" href={url} target="_blank" rel="noopener noreferrer"
+function WebsitePageLink({ url, name, inline = false }: { url: string; name: string; inline?: boolean }) {
+  return <a className={inline ? 'website-import-open-page website-import-open-page-inline' : 'website-import-open-page'}
+    href={url} target="_blank" rel="noopener noreferrer"
     aria-label={`Open ${name}`} title="Open page">
     <ExternalReferenceIcon />
   </a>;
@@ -123,27 +124,44 @@ function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
   page: WebsitePage; disambiguate: boolean; alreadySaved: boolean; selection?: PageSelection;
 }) {
   const id = useId();
+  const checkboxId = `${id}-select`;
+  const statusId = `${id}-status`;
   const [expanded, setExpanded] = useState(false);
+  const title = page.title.trim();
+  const lastWordStart = title.lastIndexOf(' ') + 1;
+  const firstWords = title.slice(0, lastWordStart);
+  const lastWord = title.slice(lastWordStart);
+  const TitlePart = selection ? 'label' : 'strong';
+  const titleProps = selection ? { htmlFor: checkboxId } : undefined;
   const address = new URL(page.url);
   const location = disambiguate ? `${address.hostname}${address.pathname}` : '';
-  const name = location ? `${page.title} (${location})` : page.title;
+  const name = location ? `${title} (${location})` : title;
 
   return <li>
-    {selection ? <WebsitePageChoice selection={selection}>
-      <span className="website-import-choice-title">{page.title}</span>
-      {location && <span className="website-import-choice-path website-import-muted" title={location}>{location}</span>}
-      {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
-    </WebsitePageChoice> : <strong className="website-import-review-title website-import-choice-title">{page.title}</strong>}
-    <div className="website-import-review-actions">
-      <button type="button" className="website-import-preview-toggle" aria-label={`Preview ${name}`}
-        aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>
-        Preview
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m4 2.75 3.25 3.25L4 9.25" />
-        </svg>
-      </button>
-      <WebsitePageLink url={page.url} name={name} />
+    <div className={selection ? 'website-import-choice' : 'website-import-choice website-import-review-title-only'}>
+      {selection && <span className="website-import-choice-checkbox">
+        <input id={checkboxId} type="checkbox" aria-label={name}
+          aria-describedby={alreadySaved ? statusId : undefined} {...selection} />
+      </span>}
+      <div className="website-import-choice-text">
+        <div className="website-import-choice-title">
+          {firstWords && <TitlePart {...titleProps}>{firstWords}</TitlePart>}
+          <span className="website-import-review-title-end">
+            <TitlePart {...titleProps}>{lastWord}</TitlePart>
+            <WebsitePageLink url={page.url} name={name} inline />
+          </span>
+        </div>
+        {location && <span className="website-import-choice-path website-import-muted" title={location}>{location}</span>}
+        {alreadySaved && <span id={statusId} className="website-import-choice-meta website-import-muted">Already saved</span>}
+      </div>
     </div>
+    <button type="button" className="website-import-preview-toggle" aria-label={`Preview ${name}`}
+      aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>
+      Preview
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m4 2.75 3.25 3.25L4 9.25" />
+      </svg>
+    </button>
     <div id={id} className="website-import-review-content md-body" role="region" aria-label={`Extracted content from ${name}`} tabIndex={0} hidden={!expanded}>
       {expanded && <ReferenceMarkdown sourcePreview>{page.markdown}</ReferenceMarkdown>}
     </div>
