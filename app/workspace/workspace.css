@@ -492,7 +492,7 @@
   text-overflow: ellipsis;
 }
 
-.desk-student-switch::after {
+:is(.desk-student-switch, .desk-scope-select)::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -743,7 +743,18 @@
   border-radius: .5rem;
   font: inherit;
 }
-.desk-scope select { max-width: min(12rem, 48vw); }
+.desk-scope-select {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: min(12rem, 48vw);
+}
+.desk-scope-select select {
+  appearance: none;
+  width: 100%;
+  padding-inline: .625rem 1.875rem;
+  text-overflow: ellipsis;
+}
 .desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
 .workspace-form .desk-model-picker select { font-weight: 650; }
 .workspace-form > label > input,

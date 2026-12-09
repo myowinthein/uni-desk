@@ -56,17 +56,19 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
   return (
     <div className={compact ? 'desk-scope desk-scope-compact' : 'desk-scope'}>
       <label htmlFor={id} className={compact ? 'sr-only' : undefined}>View workspace</label>
-      <select id={id} value={selected} disabled={!fromDashboard && state !== 'ready' && !selected}
-        onFocus={() => void refresh()} onChange={(event) => {
-        const workspace = event.target.value;
-        router.push(workspace ? `/admin/workspaces?workspace=${encodeURIComponent(workspace)}` : '/admin');
-      }}>
-        <option value="">Platform</option>
-        {selected && !active.some(({ id }) => id === selected) && <option value={selected}>Selected workspace</option>}
-        {active.map(({ id, name, expiresAt }) => (
-          <option key={id} value={id}>{name} · {id.slice(0, 5)} · {Math.max(0, Math.ceil((Date.parse(expiresAt) - (now || Date.now())) / 60_000))} min</option>
-        ))}
-      </select>
+      <span className="desk-scope-select">
+        <select id={id} value={selected} disabled={!fromDashboard && state !== 'ready' && !selected}
+          onFocus={() => void refresh()} onChange={(event) => {
+            const workspace = event.target.value;
+            router.push(workspace ? `/admin/workspaces?workspace=${encodeURIComponent(workspace)}` : '/admin');
+          }}>
+          <option value="">Platform</option>
+          {selected && !active.some(({ id }) => id === selected) && <option value={selected}>Selected workspace</option>}
+          {active.map(({ id, name, expiresAt }) => (
+            <option key={id} value={id}>{name} · {id.slice(0, 5)} · {Math.max(0, Math.ceil((Date.parse(expiresAt) - (now || Date.now())) / 60_000))} min</option>
+          ))}
+        </select>
+      </span>
       {state === 'error' && <PendingButton className="staff-button" pending={retrying} pendingLabel="Retrying…"
         onClick={() => { setRetrying(true); void refresh(true); }}>Retry workspaces</PendingButton>}
     </div>
