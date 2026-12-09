@@ -3,6 +3,13 @@ import { formatDate } from '@/lib/format';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
 
+export function WebsiteOriginalPageLink({ url }: { url: string }) {
+  return <a className="website-import-open-page website-import-open-page-inline" href={url}
+    aria-label="View original page" title="View original page">
+    <ExternalReferenceIcon />
+  </a>;
+}
+
 export function WebsiteSourceTitle({ title, url }: { title: string; url: string }) {
   const label = title.trim();
   const lastWord = label.match(/\S+$/)?.[0] ?? '';
@@ -11,10 +18,7 @@ export function WebsiteSourceTitle({ title, url }: { title: string; url: string 
   return <span className="website-source-title">
     {firstWords}<span className="website-title-end">
       <span>{lastWord}</span>
-      <a className="website-import-open-page website-import-open-page-inline" href={url}
-        aria-label="View original page" title="View original page">
-        <ExternalReferenceIcon />
-      </a>
+      <WebsiteOriginalPageLink url={url} />
     </span>
   </span>;
 }

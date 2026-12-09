@@ -8,6 +8,7 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
+import { WebsiteOriginalPageLink } from './WebsiteSourcePreview';
 import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
@@ -429,6 +430,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const estimate = mode === 'batch' ? batchSize : mode === 'crawl' ? pages : 1;
   const showEstimate = Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
   const refreshUrlId = `${titleId}-refresh-url`;
+  const refreshUrlTail = refresh?.url.match(/[^/.-]{1,12}\/?$|.$/)?.[0] ?? '';
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
@@ -462,8 +464,11 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
       {refresh && !showDraft && <>
-        <p id={refreshUrlId} className="website-import-url">
-          <a href={refresh.url}>{refresh.url} <ExternalReferenceIcon /></a>
+        <p id={refreshUrlId} className="website-import-url website-refresh-url">
+          {refresh.url.slice(0, refresh.url.length - refreshUrlTail.length)}<span className="website-title-end">
+            <span>{refreshUrlTail}</span>
+            <WebsiteOriginalPageLink url={refresh.url} />
+          </span>
         </p>
         <form className="workspace-confirm-form" onSubmit={start} noValidate>
           {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
