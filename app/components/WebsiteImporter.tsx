@@ -458,14 +458,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
 
       {refresh && !showDraft && <>
         <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
-        <p id={refreshNoteId}>Uses 1 credit. Review changes before replacing.</p>
+        <p id={refreshNoteId}>Review changes before replacing.</p>
         <form className="workspace-confirm-form" onSubmit={start} noValidate>
           {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
           <div className="workspace-actions">
             <button ref={refreshCancel} type="button" className="workspace-button" disabled={closeLocked} onClick={() => dialog.current?.close()}>Cancel</button>
             <PendingButton type="submit" className="desk-primary" pending={busy === 'load' || busy === 'start'}
               pendingLabel={busy === 'load' ? 'Loading…' : 'Checking…'} disabled={!state || closeLocked || Boolean(error?.retryAt) || !hasAllowance}>
-              Check now
+              Check now (1 credit)
             </PendingButton>
           </div>
         </form>
