@@ -283,7 +283,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState<'read' | 'upload' | 'pdf' | 'spreadsheet' | 'remove'>();
   const uploadCount = sources.filter(source => !source.inherited).length;
-  const canUpload = !pending && uploadCount < WORKSPACE_MAX_SOURCES;
+  const canAddSource = !pending && uploadCount < WORKSPACE_MAX_SOURCES;
   const showToast = useToast();
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
@@ -304,12 +304,12 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   function chooseFile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFileError('');
-    if (canUpload && validation.validateForm(event.currentTarget)) fileInput.current?.click();
+    if (canAddSource && validation.validateForm(event.currentTarget)) fileInput.current?.click();
   }
 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file || !canUpload) return;
+    if (!file || !canAddSource) return;
     const pdf = isWorkspacePdf(file.name);
     const llamaSpreadsheet = !pdf && pdfUploadsEnabled;
     const invalidFile = pdf && !pdfUploadsEnabled ? 'PDF uploads are unavailable. Choose a spreadsheet.'
@@ -417,13 +417,13 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
             <input ref={fileInput} type="file" accept={pdfUploadsEnabled ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} hidden onChange={upload} />
             <div className="form-field">
               <div className="workspace-actions">
-                <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canUpload}
+                <PendingButton className="desk-primary source-upload-action" type="submit" disabled={!canAddSource}
                   aria-invalid={Boolean(fileError) || undefined} aria-describedby={fileError ? fileErrorId : undefined}
                   pending={pending === 'read' || pending === 'upload' || pending === 'pdf' || pending === 'spreadsheet'}
                   pendingLabel={pending === 'pdf' ? 'Processing PDF…' : pending === 'spreadsheet' ? 'Processing spreadsheet…' : pending === 'read' ? 'Reading spreadsheet…' : 'Uploading…'}>
                   Upload file
                 </PendingButton>
-                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={Boolean(pending)}
+                {websiteImportsEnabled && <button type="button" className="workspace-button" disabled={!canAddSource}
                   onClick={() => setWebsiteImport('new')}>Import website</button>}
               </div>
               {fileError && <p className="form-field-error" id={fileErrorId} role="alert">{fileError}</p>}
