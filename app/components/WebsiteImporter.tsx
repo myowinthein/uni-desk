@@ -173,8 +173,8 @@ function toggleSelection(current: string[], url: string) {
   return current.includes(url) ? current.filter(value => value !== url) : [...current, url];
 }
 
-function formatCredits(count: number) {
-  return `${count} ${count === 1 ? 'credit' : 'credits'}`;
+function formatCredits(count: number, scope?: 'shared') {
+  return `${count.toLocaleString('en-US')} ${scope ? `${scope} ` : ''}${count === 1 ? 'credit' : 'credits'}`;
 }
 
 function WebsiteReviewAddresses({ label, urls, inline }: {
@@ -550,9 +550,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       <header className={`source-preview-heading${compactRefresh ? ' website-refresh-heading' : ''}${confirmingRefresh || checkedAt ? '' : ' source-dialog-heading'}`}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
         {state && <span className="website-import-credits website-import-muted" role="status">
-          {workspaceCredits === undefined
-            ? `${sharedCredits.toLocaleString('en-US')} of ${WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month`
-            : `${formatCredits(workspaceCredits)} left`}
+          {workspaceCredits === undefined ? formatCredits(sharedCredits, 'shared') : formatCredits(workspaceCredits)} left
         </span>}
         {!confirmingRefresh && !checkedAt && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
       </header>
