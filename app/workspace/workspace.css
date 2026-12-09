@@ -141,7 +141,7 @@
 .workspace-source-title { display: flex; align-items: center; gap: 0.25rem; }
 .workspace-source-title strong { min-inline-size: 0; overflow-wrap: anywhere; }
 .workspace-source-details { flex: 1 1 16rem; min-inline-size: 0; }
-.workspace-source-details > p { margin: 0.25rem 0 0; }
+.workspace-source-details > p { margin: 0.125rem 0 0; }
 .workspace-source-labels { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .workspace-source-labels .workspace-source-title { min-inline-size: 0; }
 .workspace-source-origin {
