@@ -10,7 +10,7 @@ import { WorkspaceDashboardActivity } from './workspace-dashboard-activity';
 const replyTimeMetrics = [['fastestSeconds', 'Fastest'], ['averageSeconds', 'Average'], ['slowestSeconds', 'Slowest']] as const;
 const countFormat = new Intl.NumberFormat();
 const rateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent' });
 const lifetimeTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const lifetimeTimestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
 const lifetimeOffset = new Intl.DateTimeFormat(undefined, { timeZoneName: 'shortOffset' });
@@ -50,40 +50,40 @@ function DashboardTotal({ label, value, children }: { label: string; value: numb
 }
 
 function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
-  const formats = [
-    { label: 'CSV', color: 'var(--accent)', value: sources.csv, details: countWithUnit(sources.csvRows, 'row') },
-    { label: 'Excel', color: 'var(--success-text)', value: sources.excel, details: countWithUnit(sources.excelRows, 'row') },
-    { label: 'PDF', color: 'var(--text-3)', value: sources.pdf, details: countWithUnit(sources.pdfPages, 'page') },
+  const formats: { label: string; color: string; value: number; unit: string; details?: string }[] = [
+    { label: 'CSV', color: 'var(--accent)', value: sources.csv, unit: 'file', details: countWithUnit(sources.csvRows, 'row') },
+    { label: 'Excel', color: 'var(--success-text)', value: sources.excel, unit: 'file', details: countWithUnit(sources.excelRows, 'row') },
+    { label: 'PDF', color: 'var(--text-3)', value: sources.pdf, unit: 'file', details: countWithUnit(sources.pdfPages, 'page') },
+    { label: 'Web pages', color: 'var(--requested-text)', value: sources.websites, unit: 'page' },
   ];
-  const files = sources.csv + sources.excel + sources.pdf;
-  let filesPlotted = 0;
-  const segments = files ? formats.map(({ color, value }) => {
-    const start = filesPlotted / files * 100;
-    filesPlotted += value;
-    return `${color} ${start}% ${filesPlotted / files * 100}%`;
+  if (sources.other > 0) formats.push({ label: 'Other', color: 'var(--field-border)', value: sources.other, unit: 'source' });
+  const { total } = sources;
+  let plotted = 0;
+  const segments = total ? formats.map(({ color, value }) => {
+    const start = plotted / total * 100;
+    plotted += value;
+    return `${color} ${start}% ${plotted / total * 100}%`;
   }) : [];
-  const backgroundImage = files ? `conic-gradient(${segments.join(', ')})` : undefined;
+  const backgroundImage = total ? `conic-gradient(${segments.join(', ')})` : undefined;
 
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-sources">
     <h2 id="dashboard-sources">Source library</h2>
     <div className="workspace-dashboard-file-mix">
-      <dl className="workspace-dashboard-file-legend" aria-label="File formats">
-        {formats.map(({ label, color, value, details }) => <div key={label}>
+      <dl className="workspace-dashboard-file-legend" aria-label="Source types">
+        {formats.map(({ label, color, value, unit, details }) => <div key={label}>
           <dt>
             <span className="workspace-dashboard-file-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
             {label}
           </dt>
-          <dd><span>{countWithUnit(value, 'file')} ({percentFormat.format(files ? value / files : 0)})</span> · {details}</dd>
+          <dd><span>{countWithUnit(value, unit)} ({percentFormat.format(total ? value / total : 0)})</span>{details && ` · ${details}`}</dd>
         </div>)}
       </dl>
       <figure className="workspace-dashboard-file-figure">
-        <div className="workspace-dashboard-file-pie" style={{ backgroundImage }} data-empty={files === 0 || undefined} aria-hidden="true" />
-        <figcaption>{countWithUnit(files, 'file')}</figcaption>
+        <div className="workspace-dashboard-file-pie" style={{ backgroundImage }} data-empty={total === 0 || undefined} aria-hidden="true" />
+        <figcaption>{countWithUnit(total, 'source')}</figcaption>
       </figure>
     </div>
     <div className="workspace-dashboard-source-summary">
-      <span><strong>{count(sources.websites)}</strong> imported web {sources.websites === 1 ? 'page' : 'pages'}</span>
-      {sources.other > 0 && <span><strong>{count(sources.other)}</strong> other {sources.other === 1 ? 'source' : 'sources'}</span>}
       <span><strong>{count(sources.inherited)}</strong> {sources.inherited === 1 ? 'source' : 'sources'} from the shared catalog</span>
     </div>
   </section>;
