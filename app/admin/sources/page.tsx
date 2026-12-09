@@ -433,7 +433,7 @@ export default function SourcesPage() {
                       <button type="button" className="source-list-filename source-file-select"
                         aria-pressed={selectedSource?.id === src.id} onClick={() => setViewSource(src)}>{src.filename}</button>
                       <div className="source-list-meta"><span>Upload date</span>{formatDate(src.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}</div>
-                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Website' : src.pageCount
+                      <div className="source-list-meta"><span>Entries</span>{src.website ? 'Web page' : src.pageCount
                         ? `${src.pageCount} ${src.pageCount === 1 ? 'page' : 'pages'}` : formatRows(src.rowCount)}</div>
                       <div className="source-list-actions">
                         <button type="button" onClick={() => setViewSource(src)} className="staff-button"

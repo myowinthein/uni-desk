@@ -460,7 +460,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
                   {source.inherited && <span className="workspace-source-origin">Shared catalog</span>}
                 </div>
                 <p>
-                  {source.website ? 'Website' : source.pageCount
+                  {source.website ? 'Web page' : source.pageCount
                     ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
                     : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
                   {source.institutions.length === 1 && ` · ${source.institutions[0]}`}
