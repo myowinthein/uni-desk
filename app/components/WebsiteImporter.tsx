@@ -608,10 +608,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
       </div>}
 
-      {reviewing && !startingSelectedPages && <div className="website-import-step-heading">
-        {(showDiscovery || !hasDiscoveredPages) && <h3 ref={showingRefreshReview ? reviewHeading : undefined}
+      {reviewing && !startingSelectedPages && (hasDiscoveredPages || showingRefreshReview) && <div className="website-import-step-heading">
+        {(showDiscovery || showingRefreshReview) && <h3 ref={showingRefreshReview ? reviewHeading : undefined}
           tabIndex={showingRefreshReview ? -1 : undefined}>{showDiscovery ? 'Choose pages to fetch'
-          : draft.refresh ? 'Review updated content' : 'Review pages'}</h3>}
+          : 'Review updated content'}</h3>}
         {hasDiscoveredPages && <button type="button" className="website-import-step-button" disabled={Boolean(busy)}
           onClick={() => setDiscoveryDraftId(showDiscovery ? null : draft.id)}>
           {showDiscovery ? <>Review fetched pages <span aria-hidden="true">→</span></>
