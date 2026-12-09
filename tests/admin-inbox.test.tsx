@@ -29,7 +29,7 @@ it('shows references only for duplicate names while still finding a unique guest
   function renderInbox(query: string) {
     return renderToStaticMarkup(
       <AdminWorkspaceContext.Provider value={{
-        sessions, repeatedGuestNames, inboxState: 'ready', inboxRefreshing: false, waiting: 1, queueError: false, leadsVersion: 0, threadReset: 0, connection: 'live',
+        sessions, repeatedGuestNames, inboxState: 'ready', inboxRefreshing: false, waiting: 1, queueError: false, threadReset: 0, connection: 'live',
         inboxView: { ...initialInboxView, query }, setInboxView: () => {},
         refreshInbox: () => {}, canEnableNotifications: false,
         enableNotifications: async () => 'denied',
@@ -66,7 +66,7 @@ it('opens only waiting conversations from the dashboard queue link, even with a 
         { ...guest, id: 'waiting', title: 'Application deadline question', mode: 'requested' },
         { ...guest, id: 'staff', title: 'Course comparison', mode: 'human' },
       ],
-      repeatedGuestNames: new Set(), inboxState: 'ready', inboxRefreshing: false, waiting: 1, queueError: false, leadsVersion: 0, threadReset: 0, connection: 'live',
+      repeatedGuestNames: new Set(), inboxState: 'ready', inboxRefreshing: false, waiting: 1, queueError: false, threadReset: 0, connection: 'live',
       inboxView: { query: 'Course', filter: 'human', page: 2 }, setInboxView: () => {},
       refreshInbox: () => {}, canEnableNotifications: false, enableNotifications: async () => 'denied',
     }}>

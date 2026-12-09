@@ -643,34 +643,10 @@
   background: var(--success-bg);
 }
 
-.staff-leads .admin-action-error {
-  margin: 0;
-}
-
-.staff-leads {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.staff-leads .staff-page-heading {
-  margin: 0;
-}
-
 .staff-page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.staff-leads-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.staff-leads-search input {
-  flex: 1 1 10rem;
 }
 
 .staff-inline-status {
@@ -681,27 +657,6 @@
 
 .staff-text-link:hover {
   text-decoration-thickness: 2px;
-}
-
-.staff-lead-chat {
-  display: block;
-  width: fit-content;
-  min-height: 24px;
-  margin-top: 0.125rem;
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.staff-lead-column {
-  display: inline-block;
-  padding: 0.5rem 0.875rem;
-}
-
-.staff-leads-table {
-  flex: 1 0 auto;
-  overflow-x: auto;
-  border: 1px solid var(--border-md);
-  border-radius: 0.625rem;
 }
 
 .staff-settings-card {

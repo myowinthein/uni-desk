@@ -870,18 +870,6 @@ dialog::backdrop {
   color: var(--accent);
 }
 
-.lead-sort-button {
-  display: block;
-  width: 100%;
-  padding: 10px 14px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  white-space: nowrap;
-}
-
 .settings-retry {
   padding: 4px 10px;
   border: 1px solid var(--field-border);
@@ -894,10 +882,6 @@ dialog::backdrop {
 .tab-list button:focus-visible,
 .tab-panel:focus-visible {
   outline-offset: -2px;
-}
-
-.lead-sort-button:focus-visible {
-  outline-offset: -4px;
 }
 
 .source-preview {
@@ -1016,7 +1000,7 @@ dialog::backdrop {
   text-decoration: none;
 }
 
-:is(.workspace-actions, .source-preview-actions, .staff-leads-search):has(> .desk-primary)
+:is(.workspace-actions, .source-preview-actions):has(> .desk-primary)
   > :is(.desk-primary, .workspace-button, .staff-button) {
   min-height: var(--desk-button-height);
   align-self: stretch;

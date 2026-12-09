@@ -51,7 +51,6 @@ export const AdminWorkspaceContext = createContext<{
   inboxRefreshing: boolean;
   waiting: number | undefined;
   queueError: boolean;
-  leadsVersion: number;
   threadReset: number;
   inboxView: InboxView;
   setInboxView: Dispatch<SetStateAction<InboxView>>;

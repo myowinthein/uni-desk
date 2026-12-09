@@ -69,7 +69,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const showsGuestInbox = pathname !== '/admin/workspaces';
   const isChats = pathname === '/admin/chats' || pathname.startsWith('/admin/sessions');
   const isSources = pathname === '/admin/sources';
-  const isLeads = pathname === '/admin/leads';
   const isSettings = pathname === '/admin/settings';
   const activeSessionId = pathname.match(/^\/admin\/sessions\/([^/]+)/)?.[1] ?? null;
 
@@ -77,7 +76,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const sessionsRef = useRef(sessions);
   const [waiting, setWaiting] = useState<number>();
   const [queueError, setQueueError] = useState(false);
-  const [leadsVersion, setLeadsVersion] = useState(0);
   const [threadReset, setThreadReset] = useState(0);
   const [inboxState, setInboxState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [inboxView, setInboxView] = useState(initialInboxView);
@@ -161,17 +159,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       return;
     }
     if (change?.kind === 'leads') {
-      admin.invalidate('leads:');
-      setLeadsVersion(version => version + 1);
       if (isChats) void fetchSessions();
       else admin.invalidate('inbox');
       return;
     }
     if (change?.kind !== 'session' || !UUID_RE.test(change.id)) return;
-    if (change.firstMessage) {
-      admin.invalidate('leads:');
-      if (isLeads) setLeadsVersion(version => version + 1);
-    }
     if (change.id !== activeSessionId) admin.invalidate(`thread:${change.id}`);
     if (!isChats) {
       admin.invalidate('inbox');
@@ -286,7 +278,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <AdminWorkspaceContext.Provider value={{
-      sessions, repeatedGuestNames, inboxState, inboxRefreshing, waiting, queueError, leadsVersion, threadReset, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
+      sessions, repeatedGuestNames, inboxState, inboxRefreshing, waiting, queueError, threadReset, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
       <DeskShell staff navigation={

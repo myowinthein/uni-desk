@@ -121,7 +121,6 @@ export default function AdminDashboardPage() {
       </section>
       <PlatformDataControls onUpdate={resource => {
         if (resource === 'sessions') refreshInbox?.();
-        if (resource === 'leads') admin.invalidate('leads:', true);
         if (resource === 'sources') admin.invalidate('sources', true);
       }} />
     </WorkspacePage>
