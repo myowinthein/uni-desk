@@ -75,7 +75,7 @@ Workspace chat titles use Vercel Queues. To test title retries locally, run `ver
 
 Open [admin login](http://localhost:3000/admin/login) and sign in with the account migrated into PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
 
-Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your username or password requires your current password and signs out other sessions. To sign out other sessions directly, confirm the action and stay signed in on your current device. Revoked sessions stop receiving live admin chat updates.
+Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your password requires your current password. Saving a new username or password signs out other sessions and keeps your current session active. To sign out other sessions directly, confirm the action. Revoked sessions stop receiving live admin chat updates.
 
 1. Open **Sources** and upload a CSV or Excel workbook (`.csv`, `.xlsx` or `.xls`) containing university information. CSV input should have a header row followed by data rows; Excel conversion processes sheets separately.
 2. Open [guest chat](http://localhost:3000/chat), fill in the form with fictional details, and ask about the uploaded information. Uni Desk saves a guest ID in your browser to load your conversations on later visits.

@@ -70,7 +70,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
-          ...(action === 'username' ? { currentPassword, username: draftUsername } : {}),
+          ...(action === 'username' ? { username: draftUsername } : {}),
           ...(action === 'password' ? { currentPassword, newPassword, confirmPassword } : {}),
         }),
       });
@@ -94,14 +94,6 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
     } finally { setBusy(false); }
   }
 
-  const passwordField = <div className="form-field">
-    <label>Current password
-      <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
-        placeholder={fieldExamples.currentPassword}
-        {...validation.fieldProps('currentPassword', setCurrentPassword)} />
-    </label>
-    <FieldError {...validation.fieldError('currentPassword')} />
-  </div>;
   const errorMessage = error && <>{error.message}{error.expired && <> <Link href="/admin/login">Sign in again</Link></>}</>;
 
   function renderAction(action: Action) {
@@ -130,8 +122,15 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           <FieldError {...validation.fieldError('username')} />
           <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
         </div>}
-        {passwordField}
         {action === 'password' && <>
+          <div className="form-field">
+            <label>Current password
+              <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
+                placeholder={fieldExamples.currentPassword}
+                {...validation.fieldProps('currentPassword', setCurrentPassword)} />
+            </label>
+            <FieldError {...validation.fieldError('currentPassword')} />
+          </div>
           <div className="form-field">
             <label>New password
               <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required

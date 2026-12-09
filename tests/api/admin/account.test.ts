@@ -66,16 +66,16 @@ describe('admin account maintenance', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
   });
 
-  it('rejects a cross-origin change before accessing the account', async () => {
-    const req = request({ action: 'sessions' });
+  it.each(['sessions', 'username'])('rejects a cross-origin %s action before accessing the account', async action => {
+    const req = request({ action, username: 'new-admin' });
     req.headers.set('origin', 'https://attacker.invalid');
     expect((await PUT(req)).status).toBe(403);
     expect(mocks.query).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it('requires an active admin session to sign out other sessions', async () => {
-    expect((await PUT(request({ action: 'sessions' }, 'missing'))).status).toBe(401);
+  it.each(['sessions', 'username'])('requires an active admin session for the %s action', async action => {
+    expect((await PUT(request({ action, username: 'new-admin' }, 'missing'))).status).toBe(401);
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
@@ -86,24 +86,26 @@ describe('admin account maintenance', () => {
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it.each(['username', 'password'])('requires the current password for %s changes', async action => {
+  it.each([
+    { currentPassword: undefined, status: 400 },
+    { currentPassword: 'wrong-password', status: 403 },
+  ])('rejects a password change with status $status when the current password is missing or incorrect', async ({ currentPassword, status }) => {
     const original = { ...account };
-    const response = await PUT(request({ action, currentPassword: 'wrong-password', username: 'new-admin', newPassword: nextPassword, confirmPassword: nextPassword }));
-    expect(response.status).toBe(403);
+    const response = await PUT(request({ action: 'password', currentPassword, newPassword: nextPassword, confirmPassword: nextPassword }));
+    expect(response.status).toBe(status);
     expect(await response.json()).toMatchObject({ field: 'currentPassword' });
     expect(account).toEqual(original);
     expect(mocks.set).not.toHaveBeenCalled();
-    expect(mocks.transaction).toHaveBeenCalledWith('ROLLBACK');
   });
 
   it('changes the username while preserving the account identity and current access', async () => {
     const originalId = account.id;
-    const response = await PUT(request({ action: 'username', currentPassword, username: ' new-admin ' }));
+    const response = await PUT(request({ action: 'username', username: ' new-admin ' }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, username: 'new-admin' });
     expect(account.id).toBe(originalId);
     expect(account.username).toBe('new-admin');
-    expect(await verify(account.password_hash, currentPassword)).toBe(true);
+    expect(account.password_hash).toBe(legacyHash);
     expect(await verifyAdminToken(request(undefined, tokenFrom(response)))).toBe(true);
     expect(await verifyAdminToken(request(undefined, 'other'))).toBe(false);
     expect(response.headers.get('set-cookie')).toMatch(/max-age=86400/i);
@@ -138,7 +140,7 @@ describe('admin account maintenance', () => {
   it('rolls back account changes if Redis cannot save the replacement session', async () => {
     const original = { ...account };
     mocks.set.mockRejectedValue(new Error('Redis unavailable'));
-    const response = await PUT(request({ action: 'username', username: 'new-admin', currentPassword }));
+    const response = await PUT(request({ action: 'username', username: 'new-admin' }));
     expect(response.status).toBe(503);
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(account).toEqual(original);
