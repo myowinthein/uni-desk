@@ -177,15 +177,14 @@ function formatCredits(count: number) {
   return `${count} ${count === 1 ? 'credit' : 'credits'}`;
 }
 
-function WebsiteReviewAddresses({ label, urls, inline, description }: {
-  label: string; urls: string[]; inline?: boolean; description?: string;
+function WebsiteReviewAddresses({ label, urls, inline }: {
+  label: string; urls: string[]; inline?: boolean;
 }) {
   if (!urls.length) return null;
   const list = <ul>{urls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>;
   const className = 'website-import-failures website-import-muted';
   return inline ? <div className={className}>{list}</div> : <details className={className}>
     <summary>{label} ({urls.length})</summary>
-    {description && <p>{description}</p>}
     {list}
   </details>;
 }
@@ -536,7 +535,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const showEstimate = !savedPage && Number.isInteger(estimate) && estimate > 0 && estimate <= limit && parsedBatchUrls.length <= limit && invalidUrl < 0;
   const refreshUrlId = `${titleId}-refresh-url`;
   const refreshResultId = `${titleId}-refresh-result`;
-  const batchHelpId = `${titleId}-batch-help`;
   const refreshUrlTail = refresh?.url.match(/[^/.-]{1,12}\/?$|.$/)?.[0] ?? '';
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
@@ -616,10 +614,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             <label>Page URLs
               <textarea required rows={4} value={urls} disabled={Boolean(busy)}
                 placeholder={`${exampleWebsite}/admissions/\n${exampleWebsite}/scholarships/`}
-                {...validation.fieldProps('urls', setUrls, batchHelpId)} />
+                {...validation.fieldProps('urls', setUrls)} />
             </label>
             <FieldError {...validation.fieldError('urls')} />
-            <p className="website-import-muted" id={batchHelpId}>Separate URLs with commas or line breaks.</p>
             {savedBatchCount > 0 && invalidUrl < 0 && <p className="website-import-muted" role="status">
               {allBatchUrlsSaved ? savedBatchCount === 1 ? 'This page is already saved.' : 'All these pages are already saved.'
                 : savedBatchCount === 1 ? '1 saved page will be skipped.' : `${savedBatchCount} saved pages will be skipped.`}
@@ -731,7 +728,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         </p>}
         <WebsiteReviewAddresses key={`${draft.id}:failed`} label="Failed pages" urls={failedUrls} inline={showFailedUrls} />
         <WebsiteReviewAddresses key={`${draft.id}:skipped`} label="Skipped pages" urls={skippedUrls}
-          inline={onlySkippedPages && skippedUrls.length <= 2} description="Already saved in Sources." />
+          inline={onlySkippedPages && skippedUrls.length <= 2} />
         <div className="source-preview-actions">
           {noPagesImported ? hasDiscoveredPages
             ? <button type="button" className="desk-primary" disabled={Boolean(busy)}
