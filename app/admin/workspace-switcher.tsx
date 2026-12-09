@@ -7,6 +7,8 @@ import { adminReadAborted, useAdminData } from './admin-data';
 
 export type ActiveWorkspace = { id: string; name: string; expiresAt: string };
 
+const workspaceNameKey = (name: string) => name.trim().toLowerCase();
+
 export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compact = false }: {
   selected?: string; fromDashboard?: boolean; compact?: boolean;
 }) {
@@ -51,7 +53,15 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, [admin, fromDashboard, refresh]);
 
-  const active = items.filter(({ expiresAt }) => Date.parse(expiresAt) > now);
+  const directoryTime = now || Date.now();
+  const active = items.filter(({ expiresAt }) => Date.parse(expiresAt) > directoryTime);
+  const idsByName = new Map<string, string[]>();
+  for (const { id, name } of active) {
+    const key = workspaceNameKey(name);
+    const ids = idsByName.get(key);
+    if (ids) ids.push(id);
+    else idsByName.set(key, [id]);
+  }
 
   return (
     <div className={compact ? 'desk-scope desk-scope-compact' : 'desk-scope'}>
@@ -64,9 +74,13 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
           }}>
           <option value="">Platform</option>
           {selected && !active.some(({ id }) => id === selected) && <option value={selected}>Selected workspace</option>}
-          {active.map(({ id, name, expiresAt }) => (
-            <option key={id} value={id}>{name} · {id.slice(0, 5)} · {Math.max(0, Math.ceil((Date.parse(expiresAt) - (now || Date.now())) / 60_000))} min</option>
-          ))}
+          {active.map(({ id, name, expiresAt }) => {
+            const matchingIds = idsByName.get(workspaceNameKey(name)) ?? [];
+            const prefix = id.slice(0, 5);
+            const reference = matchingIds.some(other => other !== id && other.startsWith(prefix)) ? id : prefix;
+            const minutes = Math.ceil((Date.parse(expiresAt) - directoryTime) / 60_000);
+            return <option key={id} value={id}>{name}{matchingIds.length > 1 && ` · ${reference}`} ({minutes} min)</option>;
+          })}
         </select>
       </span>
       {state === 'error' && <PendingButton className="staff-button" pending={retrying} pendingLabel="Retrying…"
