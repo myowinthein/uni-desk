@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
+import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { MAX_ADMIN_PASSWORD_LENGTH, MAX_ADMIN_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH } from '@/lib/admin-account-policy';
@@ -15,7 +15,7 @@ type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';
 const actions = {
   username: { title: 'Username', button: 'Change username', pending: 'Saving username…' },
   password: { title: 'Password', button: 'Change password', pending: 'Saving password…' },
-  sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out other sessions…' },
+  sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out…' },
 };
 
 export function AccountDetails({ username, loadError, onRetry, onSave, passkeys }: {
@@ -30,6 +30,10 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; expired?: boolean }>();
   const opener = useRef<HTMLButtonElement | null>(null);
+  const sessionConfirmationId = useId();
+  const sessionConfirmationOpen = editor === 'sessions';
+  const sessionConfirmation = useAnchoredPopover<HTMLFormElement>(opener, sessionConfirmationOpen, 'end', busy ? 'pending' : error?.message);
+  const cancelSessionConfirmation = useRef<HTMLButtonElement>(null);
   const trimmedUsername = draftUsername.trim();
   const passwordLength = Array.from(newPassword).length;
   const unchanged = editor === 'username' ? trimmedUsername === username
@@ -45,6 +49,22 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
     confirmPassword: !confirmPassword ? 'Confirm your new password.'
       : newPassword !== confirmPassword ? 'The new passwords do not match.' : undefined,
   });
+
+  useEffect(() => {
+    if (!sessionConfirmationOpen || busy) return;
+    cancelSessionConfirmation.current?.focus({ preventScroll: true });
+    function closeOutside(event: PointerEvent) {
+      const target = event.target as Node;
+      if (!opener.current?.contains(target) && !sessionConfirmation.current?.contains(target)) setEditor(null);
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [busy, sessionConfirmation, sessionConfirmationOpen]);
+
+  function closeSessionConfirmation() {
+    setEditor(null);
+    opener.current?.focus({ preventScroll: true });
+  }
 
   function clearSecrets() {
     setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
@@ -99,15 +119,24 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
   function renderAction(action: Action) {
     if (username === undefined) return null;
     const { title, button, pending } = actions[action];
-    return <section className="admin-account-section" aria-labelledby={`account-${action}-title`}>
+    const confirmingSessions = action === 'sessions' && sessionConfirmationOpen;
+    return <section className="admin-account-section" aria-labelledby={`account-${action}-title`}
+      onBlur={confirmingSessions && !busy ? event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setEditor(null);
+      } : undefined}
+      onKeyDown={confirmingSessions && !busy ? event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeSessionConfirmation();
+        }
+      } : undefined}>
       <div className="admin-account-heading">
         <div><h3 id={`account-${action}-title`}>{title}</h3>
           <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>
         </div>
         <button type="button" className="staff-button" disabled={busy}
-          aria-haspopup={action === 'sessions' ? 'dialog' : undefined}
-          aria-expanded={action === 'sessions' ? undefined : editor === action}
-          aria-controls={action !== 'sessions' && editor === action ? `account-${action}-form` : undefined}
+          aria-expanded={editor === action}
+          aria-controls={editor === action ? action === 'sessions' ? sessionConfirmationId : `account-${action}-form` : undefined}
           onClick={event => open(action, event.currentTarget)}>
           {editor === action && action !== 'sessions' ? 'Cancel' : button}
         </button>
@@ -155,10 +184,20 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           {action === 'username' ? 'Save username' : 'Save password'}
         </PendingButton>
       </form>}
-      {editor === action && action === 'sessions' && <ConfirmationDialog title="Sign out other sessions?"
-        description="Other browsers and devices will need to sign in again."
-        confirmLabel="Sign out" pendingLabel={pending} pending={busy} error={errorMessage}
-        onCancel={() => { setEditor(null); clearSecrets(); setError(undefined); validation.reset(); }} onConfirm={save} />}
+      {confirmingSessions && <form id={sessionConfirmationId} ref={sessionConfirmation} className="admin-session-popover"
+        aria-labelledby={`${sessionConfirmationId}-title`} aria-describedby={`${sessionConfirmationId}-description`}
+        onSubmit={save}>
+        <p id={`${sessionConfirmationId}-title`}><strong>Sign out other sessions?</strong></p>
+        <p id={`${sessionConfirmationId}-description`}>Other browsers and devices will need to sign in again.</p>
+        {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
+        <div className="workspace-actions">
+          <button ref={cancelSessionConfirmation} type="button" className="workspace-button" disabled={busy}
+            onClick={closeSessionConfirmation}>Cancel</button>
+          <PendingButton type="submit" className="workspace-button workspace-danger" pending={busy} pendingLabel={pending}>
+            Sign out
+          </PendingButton>
+        </div>
+      </form>}
     </section>;
   }
 

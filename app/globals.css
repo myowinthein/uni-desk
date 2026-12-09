@@ -544,17 +544,14 @@ a:where(:hover) {
 
 .chat-more-actions-toggle > svg { flex: none; }
 
-.chat-more-actions-panel, .chat-model-popover, .desk-nav-disclosure-panel {
+.chat-more-actions-panel, .admin-session-popover, .chat-model-popover, .desk-nav-disclosure-panel {
   position: fixed;
   overflow: auto;
   visibility: hidden;
 }
 
-.chat-more-actions-panel {
+:is(.chat-more-actions-panel, .admin-session-popover) {
   z-index: 25;
-  width: max-content;
-  min-width: min(10rem, calc(100vw - 2rem));
-  max-width: min(16rem, calc(100vw - 2rem));
   max-height: var(--anchored-popover-room, 100dvh);
   padding: 0.375rem;
   border: 1px solid var(--border-md);
@@ -562,6 +559,12 @@ a:where(:hover) {
   background: var(--bg-card);
   color: var(--text);
   box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+}
+
+.chat-more-actions-panel {
+  width: max-content;
+  min-width: min(10rem, calc(100vw - 2rem));
+  max-width: min(16rem, calc(100vw - 2rem));
 }
 
 .chat-more-action {
