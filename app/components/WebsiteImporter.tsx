@@ -128,7 +128,6 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const [discoveryDraftId, setDiscoveryDraftId] = useState<string | null>(null);
   const [error, setError] = useState<ImportRequestError | null>(null);
   const [pollAgain, setPollAgain] = useState(0);
-  const [savedThisVisit, setSavedThisVisit] = useState(0);
   const draft = state?.draft;
   const limit = state?.slots === null ? WEBSITE_LIMIT.adminJob : WEBSITE_LIMIT.demoJob;
   const listedUrls = urls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
@@ -300,28 +299,37 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     setBusy('save');
     setError(null);
     let applied = 0;
+    let complete = false;
     try {
       // Persist each confirmed page before sending the next. A partial result
       // remains visible and the remaining pages can be retried.
       for (const [index, url] of chosen.entries()) {
-        const result = await send({ action: 'save', id: draft.id, urls: [url], finish: index === chosen.length - 1 });
+        const finish = index === chosen.length - 1;
+        const result = await send({ action: 'save', id: draft.id, urls: [url], finish });
         applied++;
-        setState(result);
-        setReviewSelection(value => value.filter(item => item !== url));
+        if (!finish) {
+          setState(result);
+          setReviewSelection(value => value.filter(item => item !== url));
+        }
       }
-      setSavedThisVisit(applied);
+      complete = true;
     } catch (error) {
-      setError(importError(error, 'Some pages could not be saved.'));
-      // Redis or the database may have confirmed the last page before the
-      // connection dropped. Reload the review so the user can see the result.
-      try {
-        const result = await send();
-        setState(result);
-        setReviewSelection(items => items.filter(item => !result.savedUrls.includes(item)));
-      } catch { /* Keep the last confirmed review. */ }
+      // The save may have completed before the response was lost.
+      const result = await send().catch(() => null);
+      if (result?.draft?.id === draft.id && result.draft.status === 'saved' && chosen.every(url => result.savedUrls.includes(url))) {
+        complete = true;
+        applied = chosen.length;
+      } else {
+        setError(importError(error, 'Some pages could not be saved.'));
+        if (result) {
+          setState(result);
+          setReviewSelection(items => items.filter(item => !result.savedUrls.includes(item)));
+        }
+      }
     } finally {
+      if (complete) dialog.current?.close();
       if (applied) await onSaved(applied).catch(() => {});
-      setBusy(null);
+      if (!complete) setBusy(null);
     }
   }
 
@@ -375,7 +383,6 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       {state && error?.checkStart && draft?.status !== 'running' && !busy &&
         <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
-      {state && !showDraft && savedThisVisit > 0 && <p role="status">{savedThisVisit === 1 ? 'Website source saved.' : `${savedThisVisit} website sources saved.`}</p>}
       {state && !showDraft && !refresh && <p className="website-import-muted">
         Fetching a page uses 1 credit. Finding pages on a site uses 1 credit per search.
       </p>}
