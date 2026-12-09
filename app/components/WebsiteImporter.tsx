@@ -70,15 +70,10 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
   const firstPage = pages[0];
 
   return <>
-    <div className="website-import-discovery-heading">
-      <h3>Choose pages to fetch</h3>
-      {firstPage && <span className="website-import-muted">{websiteHostKey(firstPage.address.hostname)}</span>}
-    </div>
-    <p className="website-import-muted">
+    <p className="website-import-discovery-instruction website-import-muted">
       {!firstPage ? 'No matching pages found. Try a different topic or URL.'
         : cap === 0 ? 'No credits left to fetch these pages.'
-          : `Choose up to ${cap} ${cap === 1 ? 'page' : 'pages'}.`}
-      {cap > 0 && selected.length > 0 && ` Fetching your selection uses up to ${selected.length} ${selected.length === 1 ? 'credit' : 'credits'}.`}
+          : `Select up to ${cap} ${cap === 1 ? 'page' : 'pages'} from ${websiteHostKey(firstPage.address.hostname)}.`}
     </p>
     {firstPage && <ul className="website-import-checklist" role="list">
       {pages.map(({ address, title }) => {
@@ -327,6 +322,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
   const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : requestLimit;
+  const validSelection = selected.length > 0 && selected.length <= cap;
+  const selectionCostId = `${titleId}-selection-cost`;
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const hasAllowance = available > 0;
   const canStart = hasAllowance && (refresh || state?.slots !== 0);
@@ -430,8 +427,11 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'start'} pendingLabel="Starting import…"
-            disabled={Boolean(busy || error?.retryAt) || !selected.length || selected.length > cap}
+            disabled={Boolean(busy || error?.retryAt) || !validSelection} aria-describedby={validSelection ? selectionCostId : undefined}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</PendingButton>
+          {validSelection && <span id={selectionCostId} className="website-import-selection-cost website-import-muted">
+            Up to {selected.length} {selected.length === 1 ? 'credit' : 'credits'}
+          </span>}
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}

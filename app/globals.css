@@ -1775,15 +1775,11 @@ dialog::backdrop {
 .website-import-results details { margin-top: 0.5rem; }
 .website-import-results .md-body { max-height: 19rem; overflow: auto; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
-.website-import-discovery-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  overflow-wrap: anywhere;
+.website-import-discovery-instruction { overflow-wrap: anywhere; }
+.website-import-selection-cost {
+  align-self: center;
+  font-size: 0.875rem;
 }
-.website-import-discovery-heading h3 { margin: 0; }
 .website-import-checklist {
   margin-block: 0.75rem 1rem;
   padding: 0;
