@@ -20,14 +20,14 @@ function WorkspaceLoading() {
 
   if (pathname === '/workspace/staff') {
     const { section, chat } = staffWorkspaceLocation(params);
-    return <DeskShell staff navigation={<StaffWorkspaceNavigation section={section} chat={chat} />}>
+    return <DeskShell staff navigation={<StaffWorkspaceNavigation section={section} chat={chat} loading />}>
       <RouteLoading>Opening Staff View…</RouteLoading>
     </DeskShell>;
   }
 
   if (pathname === '/workspace') {
     return <StudentEntryShell profile={params.get('view') === 'profile'} student={params.get('student') ?? undefined} chat={params.get('chat')}>
-      <RouteLoading>Loading workspace…</RouteLoading>
+      <RouteLoading>Opening Student View…</RouteLoading>
     </StudentEntryShell>;
   }
 

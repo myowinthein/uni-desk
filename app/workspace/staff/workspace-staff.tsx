@@ -145,7 +145,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
         <span className={reconnecting ? undefined : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
       </div>}
       <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
-        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} onNavigate={navigate}
+        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} loading={!header && !staff.error} onNavigate={navigate}
         onHomeClick={workspaceId ? exitFromBrand : undefined}
         sessionControl={(workspaceKey || workspaceId) && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
           workspaceId={workspaceId} assistToken={assist?.token} readOnly={editsDisabled}

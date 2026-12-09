@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { DeskNavDisclosure } from './DeskNavDisclosure';
+import { DeskViewSwitch } from './DeskViewSwitch';
 
 export type DeskLink = { href: string; label: string; current?: boolean; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void };
 
@@ -10,7 +11,7 @@ export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSw
   home: string;
   onHomeClick?: DeskLink['onClick'];
   links: DeskLink[];
-  viewSwitch?: Omit<DeskLink, 'current'> & { accessibleLabel: string };
+  viewSwitch?: ComponentProps<typeof DeskViewSwitch>;
   label?: string;
   actions?: ReactNode;
   session?: ReactNode;
@@ -46,10 +47,7 @@ export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSw
         {!workspaceSections && (staff ? <div className="staff-nav-links">{renderLinks()}</div> : renderLinks())}
         {sessionControl}
         {actions}
-        {viewSwitch && <Link href={viewSwitch.href} className="desk-view-switch" aria-label={viewSwitch.accessibleLabel}>
-          <span className="desk-view-switch-symbol" aria-hidden="true">⇄</span>
-          {viewSwitch.label}
-        </Link>}
+        {viewSwitch && <DeskViewSwitch {...viewSwitch} />}
         <ThemeToggle />
       </div>
       {session && <div className="desk-nav-session">{session}</div>}

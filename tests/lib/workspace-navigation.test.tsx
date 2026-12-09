@@ -61,6 +61,7 @@ it('shows the requested staff menu while the workspace loads', () => {
   expect(html).toContain(`href="/workspace/staff?view=chats&amp;chat=${otherChat}"`);
   expect(html).toContain('aria-current="page"');
   expect(html).not.toContain('aria-label="Student navigation"');
+  expect(html).not.toContain('aria-label="Switch to student view"');
 });
 
 it('keeps the student profile selected while the workspace loads', () => {
@@ -70,6 +71,7 @@ it('keeps the student profile selected while the workspace loads', () => {
   const html = renderToStaticMarkup(<WorkspaceLoading />);
 
   expect(html).toContain('aria-label="Student navigation"');
+  expect(html).toContain('Opening Student View…');
   expect(html).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*href="/workspace\\?view=profile&amp;student=${other.id}"[^>]*>Profile</a>`));
   expect(html).not.toContain('aria-label="Staff workspace navigation"');
 });

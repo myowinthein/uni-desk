@@ -62,5 +62,5 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
       <p role="alert">{error}</p>
       <button type="button" className="workspace-button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
     </section>
-    : <RouteLoading>Loading workspace…</RouteLoading>}</StudentEntryShell>;
+    : <RouteLoading>Opening Student View…</RouteLoading>}</StudentEntryShell>;
 }

@@ -1526,10 +1526,8 @@ dialog::backdrop {
 }
 .desk-nav .nav-link:hover { color: var(--accent); text-decoration: none; }
 .desk-nav .desk-view-switch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .375rem;
+  display: inline-grid;
+  place-items: center;
   max-width: 100%;
   padding: .375rem .625rem;
   border: 1px solid var(--border-md);
@@ -1539,12 +1537,22 @@ dialog::backdrop {
   text-align: center;
   text-decoration: none;
 }
+.desk-view-switch > span { grid-area: 1 / 1; }
+.desk-view-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+.desk-view-switch:not([aria-busy="true"]) .desk-view-switch-progress,
+.desk-view-switch[aria-busy="true"] .desk-view-switch-label { visibility: hidden; }
+.desk-view-switch:not([aria-busy="true"]) .desk-view-switch-progress .animate-spin { animation: none; }
+.desk-nav .desk-view-switch[aria-disabled="true"] { cursor: wait; color: var(--text-3); }
 .desk-view-switch-symbol {
   flex: none;
   font-size: 1rem;
   line-height: 1;
 }
-.desk-nav .desk-view-switch:is(:hover, :active) {
+.desk-nav .desk-view-switch:not([aria-disabled="true"]):is(:hover, :active) {
   border-color: var(--accent-br);
   background: var(--accent-bg);
   color: var(--accent-hover);
