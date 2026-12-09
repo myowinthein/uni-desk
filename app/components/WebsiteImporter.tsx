@@ -48,11 +48,12 @@ export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   </div>;
 }
 
-function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSelect }: {
+function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls, busy, onSelect }: {
   links: WebsiteLink[];
   cap: number;
   selected: string[];
   savedUrls: string[];
+  fetchedUrls: Set<string>;
   busy: boolean;
   onSelect: (url: string) => void;
 }) {
@@ -68,31 +69,33 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
     titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
   }
   const firstPage = pages[0];
+  const hasAvailablePages = links.some(({ url }) => !fetchedUrls.has(url) && !savedUrls.includes(url));
 
   return <>
     <p className="website-import-discovery-instruction website-import-muted">
       {!firstPage ? 'No matching pages found. Try a different topic or URL.'
-        : cap === 0 ? 'No credits left to fetch these pages.'
-          : `Select up to ${cap} ${cap === 1 ? 'page' : 'pages'} from ${websiteHostKey(firstPage.address.hostname)}.`}
+        : !hasAvailablePages ? 'All discovered pages have been fetched or saved.'
+          : cap === 0 ? 'No credits left to fetch these pages.'
+            : `Select up to ${cap} ${cap === 1 ? 'page' : 'pages'} from ${websiteHostKey(firstPage.address.hostname)}.`}
     </p>
     {firstPage && <ul className="website-import-checklist" role="list">
       {pages.map(({ address, title }) => {
         const { href, pathname } = address;
         const duplicateTitle = Boolean(title && (titleCounts.get(title.toLowerCase()) ?? 0) > 1);
         const label = title || (pathname === '/' ? 'Home page' : pathname);
-        const alreadySaved = savedUrls.includes(href);
+        const status = savedUrls.includes(href) ? 'Already saved' : fetchedUrls.has(href) ? 'Already fetched' : null;
         const checked = selected.includes(href);
         return <li key={href}>
           <label className="website-import-choice">
             <span className="website-import-choice-checkbox">
               <input type="checkbox" checked={checked}
-                disabled={busy || !checked && (selected.length >= cap || alreadySaved)}
+                disabled={busy || Boolean(status) || !checked && selected.length >= cap}
                 onChange={() => onSelect(href)} />
             </span>
             <span className="website-import-choice-text">
               <span className="website-import-choice-title">{label}</span>
               {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
-              {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
+              {status && <span className="website-import-choice-meta website-import-muted">{status}</span>}
             </span>
           </label>
           <a className="website-import-open-page" href={href} target="_blank" rel="noopener noreferrer"
@@ -103,6 +106,10 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, busy, onSele
       })}
     </ul>}
   </>;
+}
+
+function toggleSelection(current: string[], url: string) {
+  return current.includes(url) ? current.filter(value => value !== url) : [...current, url];
 }
 
 export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspaceId, refresh, onClose, onSaved }: Props) {
@@ -117,6 +124,8 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const [institution, setInstitution] = useState('');
   const [crawlLimit, setCrawlLimit] = useState('5');
   const [selected, setSelected] = useState<string[]>([]);
+  const [reviewSelection, setReviewSelection] = useState<string[]>([]);
+  const [discoveryDraftId, setDiscoveryDraftId] = useState<string | null>(null);
   const [error, setError] = useState<ImportRequestError | null>(null);
   const [pollAgain, setPollAgain] = useState(0);
   const [savedThisVisit, setSavedThisVisit] = useState(0);
@@ -261,6 +270,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     try {
       setState(await send(body));
       setSelected([]);
+      if (kind === 'discard' || !body.id) setReviewSelection([]);
     } catch (error) {
       const feedback = importError(error, 'The import could not be updated.');
       setError(feedback);
@@ -283,13 +293,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
     }
   }
 
-  function select(value: string) {
-    setSelected(current => current.includes(value) ? current.filter(url => url !== value) : [...current, value]);
-  }
-
   async function save() {
     if (!draft || busy) return;
-    const chosen = draft.refresh ? draft.pages.map(page => page.url) : selected;
+    const chosen = draft.refresh ? draft.pages.map(page => page.url) : reviewSelection;
     if (!chosen.length) return;
     setBusy('save');
     setError(null);
@@ -301,7 +307,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         const result = await send({ action: 'save', id: draft.id, urls: [url], finish: index === chosen.length - 1 });
         applied++;
         setState(result);
-        setSelected(value => value.filter(item => item !== url));
+        setReviewSelection(value => value.filter(item => item !== url));
       }
       setSavedThisVisit(applied);
     } catch (error) {
@@ -311,7 +317,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       try {
         const result = await send();
         setState(result);
-        setSelected(items => items.filter(item => !result.savedUrls.includes(item)));
+        setReviewSelection(items => items.filter(item => !result.savedUrls.includes(item)));
       } catch { /* Keep the last confirmed review. */ }
     } finally {
       if (applied) await onSaved(applied).catch(() => {});
@@ -321,14 +327,20 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
 
   const reviewingRefresh = draft?.refresh?.id === refresh?.id && Boolean(draft?.refresh);
   const showDraft = draft && draft.status !== 'saved' && (draft.status === 'running' || !refresh && !draft.refresh || reviewingRefresh);
-  const startingSelectedPages = busy === 'start' && showDraft && draft.status === 'choose';
+  const reviewing = showDraft && draft.status === 'review';
+  const hasDiscoveredPages = reviewing && draft.links.length > 0;
+  const showDiscovery = showDraft && (draft.status === 'choose' || hasDiscoveredPages && discoveryDraftId === draft.id);
+  const fetchedUrls = new Set([...(draft?.fetchedUrls ?? []), ...(draft?.pages.map(page => page.url) ?? [])]);
+  const fetchSelection = showDiscovery ? selected.filter(url => draft.links.some(link => link.url === url)
+    && !fetchedUrls.has(url) && !state.savedUrls.includes(url)) : [];
+  const startingSelectedPages = busy === 'start' && showDiscovery;
   const runningFetch = showDraft && draft.status === 'running' ? draft : null;
-  const fetchingPageCount = startingSelectedPages ? selected.length : runningFetch?.total;
+  const fetchingPageCount = startingSelectedPages ? fetchSelection.length : runningFetch?.total;
   const fetchingLabel = fetchingPageCount === 1 ? 'Fetching page' : 'Fetching pages';
   const fetchingStatus = fetchingPageCount && fetchingPageCount > 1 && runningFetch?.completed !== undefined
     ? `${fetchingLabel} · ${runningFetch.completed} of ${fetchingPageCount}` : `${fetchingLabel}…`;
-  const cap = showDraft && draft?.status === 'review' ? state?.slots ?? limit : requestLimit;
-  const validSelection = selected.length > 0 && selected.length <= cap;
+  const reviewCap = state?.slots ?? limit;
+  const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
   const sectionCostId = `${titleId}-section-cost`;
@@ -442,18 +454,28 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
       </div>}
 
-      {showDraft && draft.status === 'choose' && !startingSelectedPages && <>
-        <WebsiteDiscoveryResults links={draft.links} cap={cap}
-          selected={selected} savedUrls={state.savedUrls} busy={Boolean(busy)} onSelect={select} />
+      {reviewing && !startingSelectedPages && <div className="website-import-step-heading">
+        <h3>{showDiscovery ? 'Choose pages to fetch'
+          : draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>
+        {hasDiscoveredPages && <button type="button" className="website-import-step-button" disabled={Boolean(busy)}
+          onClick={() => setDiscoveryDraftId(showDiscovery ? null : draft.id)}>
+          {showDiscovery ? <>Review fetched pages <span aria-hidden="true">→</span></>
+            : <><span aria-hidden="true">←</span> Back to discovered pages</>}
+        </button>}
+      </div>}
+
+      {showDiscovery && !startingSelectedPages && <>
+        <WebsiteDiscoveryResults links={draft.links} cap={requestLimit} selected={fetchSelection} savedUrls={state.savedUrls}
+          fetchedUrls={fetchedUrls} busy={Boolean(busy)}
+          onSelect={url => setSelected(current => toggleSelection(current, url))} />
         <div className="source-preview-actions">
           <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt) || !validSelection}
-            onClick={() => run('start', { action: 'start', mode: 'batch', urls: selected, institution, id: draft.id })}>Fetch selected pages</button>
+            onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>Fetch selected pages</button>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}
 
-      {showDraft && draft.status === 'review' && <>
-        <h3>{draft.refresh ? sameRefresh ? 'No content changes' : 'Review updated content' : 'Review pages'}</h3>
+      {reviewing && !showDiscovery && <>
         {draft.interrupted && <p role="status">
           {draft.interrupted === 'expired' ? 'The import expired.' : 'The import stopped before it could finish.'}
           {draft.pages.length > 0 ? ' You can still save the pages below.' : ' Start a new preview to try again.'}
@@ -471,8 +493,9 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
             const duplicate = !draft.refresh && state.savedUrls.includes(page.url);
             return <li key={page.url}>
               {draft.refresh ? <strong>{page.title}</strong> : <label>
-                <input type="checkbox" checked={selected.includes(page.url)} disabled={Boolean(busy) || duplicate || !selected.includes(page.url) && selected.length >= cap}
-                  onChange={() => select(page.url)} /> {page.title}
+                <input type="checkbox" checked={reviewSelection.includes(page.url)}
+                  disabled={Boolean(busy) || duplicate || !reviewSelection.includes(page.url) && reviewSelection.length >= reviewCap}
+                  onChange={() => setReviewSelection(current => toggleSelection(current, page.url))} /> {page.title}
               </label>}
               <a className="website-import-url" href={page.url} rel="noopener noreferrer">{page.url} <ExternalReferenceIcon /></a>
               {duplicate && <p className="website-import-muted">Already saved</p>}
@@ -482,7 +505,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         </ul>
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
-            disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !selected.length)} onClick={save}>
+            disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !reviewSelection.length)} onClick={save}>
             {draft.refresh ? sameRefresh ? 'Confirm last checked date' : 'Replace saved page' : 'Save selected pages'}
           </PendingButton>
           <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"

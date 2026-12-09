@@ -74,7 +74,7 @@ async function startFirecrawl(scope: ImportScope, path: string, body: object, cr
 async function startWebsiteImport(scope: ImportScope, body: Record<string, unknown>, current: WebsiteDraft | null) {
   if (current?.status === 'running') throw new WorkspaceError('Finish the current import before starting another.', 409);
   const limit = pageLimit(scope);
-  const draft: WebsiteDraft = { id: randomUUID(), status: 'review', pages: [], links: [], failed: 0 };
+  let draft: WebsiteDraft = { id: randomUUID(), status: 'review', pages: [], links: [], failed: 0 };
   const mode = body.mode;
 
   if (body.sourceId !== undefined) {
@@ -91,7 +91,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   }
 
   const mapped = mode === 'batch' && body.id !== undefined;
-  if (mapped && (current?.status !== 'choose' || current.id !== body.id)) {
+  if (mapped && (!current?.links.length || current.id !== body.id || !['choose', 'review'].includes(current.status))) {
     throw websitePreviewExpired();
   }
   const institution = mapped ? current?.institution ?? '' : typeof body.institution === 'string' ? body.institution.trim() : '';
@@ -105,9 +105,21 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   }
 
   if (mode === 'batch') {
-    const starts = readUrls(body.urls, limit);
-    if (mapped && starts.some(url => !current?.links.some(link => link.url === url.href))) {
-      throw new WorkspaceError('Choose pages from the discovered list.', 400);
+    let starts = readUrls(body.urls, limit);
+    if (mapped && current) {
+      if (starts.some(url => !current.links.some(link => link.url === url.href))) {
+        throw new WorkspaceError('Choose pages from the discovered list.', 400);
+      }
+      const unavailable = new Set([
+        ...(current.fetchedUrls ?? []), ...current.pages.map(page => page.url), ...library.map(source => source.website?.url),
+      ]);
+      starts = starts.filter(url => !unavailable.has(url.href));
+      if (!starts.length) throw new WorkspaceError('Choose a page that hasn’t been fetched or saved.', 400);
+      draft = {
+        ...draft,
+        links: current.links, pages: current.pages, fetchedUrls: current.fetchedUrls,
+        failedUrls: current.failedUrls, failed: current.failed, savedUrls: current.savedUrls,
+      };
     }
     const job = await startFirecrawl(scope, '/v2/batch/scrape', {
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
@@ -165,9 +177,25 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   const pages = new Map(draft.pages.map(page => [page.url, page]));
   const failed = new Set(draft.failedUrls);
   const starts = job.starts.map(url => new URL(url));
+  const discoveryBatch = !job.section && draft.links.length > 0;
+  const fetchedUrls = new Set(draft.fetchedUrls);
   const part = nextPage ?? result;
   for (const document of Array.isArray(part.data) ? part.data.slice(0, job.limit) : []) {
     const page = readWebsitePage(document, starts, job.section);
+    if (discoveryBatch) {
+      const metadata = (document as FirecrawlDocument | null)?.metadata;
+      const source = websiteImportUrl(metadata?.sourceURL ?? metadata?.url);
+      if (!page || !source) continue;
+      const start = starts.find(url => url.href === source.href)
+        ?? starts.find(url => url.pathname === source.pathname && withinWebsiteScope(source, url));
+      if (start && !fetchedUrls.has(start.href)) {
+        if (!pages.has(page.url)) pages.set(page.url, page);
+        fetchedUrls.add(start.href);
+        failed.delete(start.href);
+        failed.delete(page.url);
+      }
+      continue;
+    }
     if (page && (pages.has(page.url) || pages.size < job.limit)) {
       pages.set(page.url, page);
       failed.delete(page.url);
@@ -181,6 +209,19 @@ async function pollWebsiteImport(draft: WebsiteDraft): Promise<WebsiteDraft> {
   const completed = Math.min(job.limit, Number(result.completed) || 0);
   const total = job.section ? Math.min(job.limit, Number(result.total) || completed) : job.limit;
   const provider = { ...job, next: part.next };
+  if (discoveryBatch) {
+    const finished = terminal && !part.next;
+    if (finished) {
+      for (const url of job.starts) {
+        if (!fetchedUrls.has(url)) failed.add(url);
+      }
+    }
+    return {
+      ...draft, status: finished ? 'review' : 'running', provider: finished ? undefined : provider,
+      ...(finished && result.status !== 'completed' ? { interrupted: 'stopped' as const } : {}),
+      pages: [...pages.values()], fetchedUrls: [...fetchedUrls], failedUrls: [...failed], failed: failed.size, completed, total,
+    };
+  }
   if (!terminal || part.next) return { ...draft, provider, pages: [...pages.values()], failedUrls: [...failed].slice(0, job.limit), completed, total };
   const errors = job.section || failed.size < job.limit - pages.size
     ? await requestFirecrawl(`${job.path}/errors`).catch(() => null)

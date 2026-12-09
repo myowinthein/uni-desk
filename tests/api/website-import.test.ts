@@ -131,6 +131,39 @@ describe('website sources', () => {
     expect(store.mock.calls[0][2].institution).toBe('University of Oxford');
   });
 
+  it('uses the stored discovery list and only charges for new pages when extending a preview', async () => {
+    const redirected = `${url}/overview`;
+    const links = [url, redirected, funding].map(url => ({ url, title: url }));
+    provider({ links });
+    const mapped = await (await POST(request({ action: 'start', mode: 'map', url }))).json();
+    provider({ id: 'first-batch' });
+    const first = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url] }))).json();
+    const original = page();
+    original.metadata.url = redirected;
+    provider({ status: 'completed', completed: 1, total: 1, data: [original] });
+    await POST(request({ action: 'poll', id: first.draft.id }));
+
+    const { draft } = await (await GET(request())).json();
+    expect(draft).toMatchObject({ status: 'review', links, fetchedUrls: [url], pages: [expect.objectContaining({ url: redirected })] });
+    expect(reservation.mock.calls).toEqual([[null, 1], [null, 1]]);
+    const extend = (urls: string[]) => POST(request({ action: 'start', mode: 'batch', id: draft.id, urls }));
+    expect((await extend([outside])).status).toBe(400);
+    expect((await extend([url, redirected])).status).toBe(400);
+    expect(fetchProvider).toHaveBeenCalledTimes(3);
+
+    provider({ id: 'second-batch' });
+    const second = await (await extend([url, redirected, funding])).json();
+    expect(JSON.parse(String(fetchProvider.mock.calls[3][1]?.body))).toMatchObject({ urls: [funding] });
+    expect(reservation.mock.calls).toEqual([[null, 1], [null, 1], [null, 1]]);
+    expect(second.draft).toMatchObject({ status: 'running', total: 1, pages: draft.pages });
+    provider({ status: 'completed', completed: 1, total: 1, data: [page(funding)] });
+    const result = await (await POST(request({ action: 'poll', id: second.draft.id }))).json();
+    expect(result.draft).toMatchObject({ status: 'review', links, fetchedUrls: [url, funding], failed: 0 });
+    expect(result.draft.pages.map((page: { url: string }) => page.url)).toEqual([redirected, funding]);
+    expect((await POST(request({ action: 'save', id: second.draft.id, urls: [redirected, funding] }))).status).toBe(200);
+    expect(store.mock.calls.map(call => call[2].url)).toEqual([redirected, funding]);
+  });
+
   it('caps crawl requests and filters pages outside the chosen section', async () => {
     expect((await POST(request({ action: 'start', mode: 'crawl', url, limit: 21 }))).status).toBe(400);
     expect(reservation).not.toHaveBeenCalled();

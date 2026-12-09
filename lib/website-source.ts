@@ -9,6 +9,7 @@ export type WebsiteReview = {
   status: 'running' | 'review' | 'choose' | 'saved';
   pages: WebsitePage[];
   links: WebsiteLink[];
+  fetchedUrls?: string[];
   failed: number;
   interrupted?: 'expired' | 'stopped';
   failedUrls?: string[];
