@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { FieldError } from './FieldError';
 import { PendingButton } from './PendingButton';
@@ -8,7 +8,7 @@ import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { useFieldValidation } from './use-field-validation';
-import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsiteReview } from '@/lib/website-source';
+import { websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 
@@ -48,6 +48,31 @@ export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   </div>;
 }
 
+type PageSelection = { checked: boolean; disabled: boolean; onChange: () => void };
+
+function WebsitePageChoice({ children, selection }: { children: ReactNode; selection: PageSelection }) {
+  return <label className="website-import-choice">
+    <span className="website-import-choice-checkbox"><input type="checkbox" {...selection} /></span>
+    <span className="website-import-choice-text">{children}</span>
+  </label>;
+}
+
+function WebsitePageLink({ url, name }: { url: string; name: string }) {
+  return <a className="website-import-open-page" href={url} target="_blank" rel="noopener noreferrer"
+    aria-label={`Open ${name}`} title="Open page">
+    <ExternalReferenceIcon />
+  </a>;
+}
+
+function websiteTitleCounts(titles: string[]) {
+  const counts = new Map<string, number>();
+  for (const title of titles) {
+    const key = title.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls, busy, onSelect }: {
   links: WebsiteLink[];
   cap: number;
@@ -63,11 +88,7 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls,
     // Discovery uses the URL path as the fallback title.
     return { address, title: title === address.pathname || title === address.href ? '' : title };
   });
-  const titleCounts = new Map<string, number>();
-  for (const { title } of pages) {
-    const key = title.toLowerCase();
-    titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
-  }
+  const titleCounts = websiteTitleCounts(pages.map(({ title }) => title));
   const firstPage = pages[0];
   const hasAvailablePages = links.some(({ url }) => !fetchedUrls.has(url) && !savedUrls.includes(url));
 
@@ -86,26 +107,47 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls,
         const status = savedUrls.includes(href) ? 'Already saved' : fetchedUrls.has(href) ? 'Already fetched' : null;
         const checked = selected.includes(href);
         return <li key={href}>
-          <label className="website-import-choice">
-            <span className="website-import-choice-checkbox">
-              <input type="checkbox" checked={checked}
-                disabled={busy || Boolean(status) || !checked && selected.length >= cap}
-                onChange={() => onSelect(href)} />
-            </span>
-            <span className="website-import-choice-text">
-              <span className="website-import-choice-title">{label}</span>
-              {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
-              {status && <span className="website-import-choice-meta website-import-muted">{status}</span>}
-            </span>
-          </label>
-          <a className="website-import-open-page" href={href} target="_blank" rel="noopener noreferrer"
-            aria-label={`Open ${label}${duplicateTitle ? ` (${pathname})` : ''}`} title="Open page">
-            <ExternalReferenceIcon />
-          </a>
+          <WebsitePageChoice selection={{ checked, disabled: busy || Boolean(status) || !checked && selected.length >= cap, onChange: () => onSelect(href) }}>
+            <span className="website-import-choice-title">{label}</span>
+            {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}
+            {status && <span className="website-import-choice-meta website-import-muted">{status}</span>}
+          </WebsitePageChoice>
+          <WebsitePageLink url={href} name={duplicateTitle ? `${label} (${pathname})` : label} />
         </li>;
       })}
     </ul>}
   </>;
+}
+
+function WebsiteReviewRow({ page, disambiguate, alreadySaved, selection }: {
+  page: WebsitePage; disambiguate: boolean; alreadySaved: boolean; selection?: PageSelection;
+}) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  const address = new URL(page.url);
+  const location = disambiguate ? `${address.hostname}${address.pathname}` : '';
+  const name = location ? `${page.title} (${location})` : page.title;
+
+  return <li>
+    {selection ? <WebsitePageChoice selection={selection}>
+      <span className="website-import-choice-title">{page.title}</span>
+      {location && <span className="website-import-choice-path website-import-muted" title={location}>{location}</span>}
+      {alreadySaved && <span className="website-import-choice-meta website-import-muted">Already saved</span>}
+    </WebsitePageChoice> : <strong className="website-import-review-title website-import-choice-title">{page.title}</strong>}
+    <div className="website-import-review-actions">
+      <button type="button" className="website-import-preview-toggle" aria-label={`Preview ${name}`}
+        aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>
+        Preview
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m4 2.75 3.25 3.25L4 9.25" />
+        </svg>
+      </button>
+      <WebsitePageLink url={page.url} name={name} />
+    </div>
+    <div id={id} className="website-import-review-content md-body" role="region" aria-label={`Extracted content from ${name}`} tabIndex={0} hidden={!expanded}>
+      {expanded && <ReferenceMarkdown sourcePreview>{page.markdown}</ReferenceMarkdown>}
+    </div>
+  </li>;
 }
 
 function toggleSelection(current: string[], url: string) {
@@ -348,6 +390,7 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
   const fetchingStatus = fetchingPageCount && fetchingPageCount > 1 && runningFetch?.completed !== undefined
     ? `${fetchingLabel} · ${runningFetch.completed} of ${fetchingPageCount}` : `${fetchingLabel}…`;
   const reviewCap = state?.slots ?? limit;
+  const reviewTitles = websiteTitleCounts(reviewing ? draft.pages.map(({ title }) => title) : []);
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
   const estimate = refresh || mode === 'scrape' || mode === 'map' ? 1 : mode === 'crawl' ? pages : listedUrls.length;
   const showSectionEstimate = !refresh && mode === 'crawl' && Number.isInteger(pages) && pages > 0;
@@ -495,21 +538,19 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
         {!!draft.failedUrls?.length && <details><summary>Pages that could not be imported</summary>
           <ul>{draft.failedUrls.map(url => <li key={url} className="website-import-url">{url}</li>)}</ul>
         </details>}
-        <ul className="website-import-results">
+        {draft.pages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
           {draft.pages.map(page => {
-            const duplicate = !draft.refresh && state.savedUrls.includes(page.url);
-            return <li key={page.url}>
-              {draft.refresh ? <strong>{page.title}</strong> : <label>
-                <input type="checkbox" checked={reviewSelection.includes(page.url)}
-                  disabled={Boolean(busy) || duplicate || !reviewSelection.includes(page.url) && reviewSelection.length >= reviewCap}
-                  onChange={() => setReviewSelection(current => toggleSelection(current, page.url))} /> {page.title}
-              </label>}
-              <a className="website-import-url" href={page.url} rel="noopener noreferrer">{page.url} <ExternalReferenceIcon /></a>
-              {duplicate && <p className="website-import-muted">Already saved</p>}
-              <details><summary>Preview extracted content</summary><div className="md-body"><ReferenceMarkdown sourcePreview>{page.markdown}</ReferenceMarkdown></div></details>
-            </li>;
+            const alreadySaved = !draft.refresh && state.savedUrls.includes(page.url);
+            const checked = reviewSelection.includes(page.url);
+            return <WebsiteReviewRow key={`${draft.id}:${page.url}`} page={page} alreadySaved={alreadySaved}
+              disambiguate={(reviewTitles.get(page.title.toLowerCase()) ?? 0) > 1}
+              selection={draft.refresh ? undefined : {
+                checked,
+                disabled: Boolean(busy) || alreadySaved || !checked && reviewSelection.length >= reviewCap,
+                onChange: () => setReviewSelection(current => toggleSelection(current, page.url)),
+              }} />;
           })}
-        </ul>
+        </ul>}
         <div className="source-preview-actions">
           <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
             disabled={Boolean(busy) || (draft.refresh ? !draft.pages.length : !reviewSelection.length)} onClick={save}>

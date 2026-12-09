@@ -1777,10 +1777,6 @@ dialog::backdrop {
 }
 .website-import-fetching .route-loading { grid-row: 2; min-height: 0; }
 .website-import-dialog .website-import-running-note { grid-row: 3; margin-block: 1rem 0; }
-.website-import-results { display: grid; gap: 0.65rem; padding: 0; list-style: none; }
-.website-import-results > li { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; }
-.website-import-results details { margin-top: 0.5rem; }
-.website-import-results .md-body { max-height: 19rem; overflow: auto; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
 .website-import-discovery-instruction { overflow-wrap: anywhere; }
 .website-import-step-heading {
@@ -1848,9 +1844,38 @@ dialog::backdrop {
   border-radius: 0.375rem;
   color: var(--text-3);
 }
-.website-import-open-page:is(:hover, :focus-visible) {
+:is(.website-import-open-page, .website-import-preview-toggle):is(:hover, :focus-visible) {
   background: var(--bg-hover);
   color: var(--accent);
 }
 .website-import-open-page svg { inline-size: 1rem; block-size: 1rem; }
+.website-import-review-list > li { row-gap: 0; }
+.website-import-review-title { padding: 0.5rem 0.25rem; }
+.website-import-review-actions { display: flex; align-items: center; gap: 0.25rem; }
+.website-import-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 2rem;
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-3);
+  font: 600 0.875rem / 1.35 var(--font-sans), system-ui, sans-serif;
+}
+.website-import-preview-toggle svg { flex: none; }
+.website-import-preview-toggle[aria-expanded='true'] { color: var(--accent); }
+.website-import-preview-toggle[aria-expanded='true'] svg { transform: rotate(90deg); }
+.website-import-review-content {
+  grid-column: 1 / -1;
+  max-block-size: 19rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin-block: 0.125rem 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg-card);
+}
 .website-source-text { padding: 0.75rem 1.25rem; overflow: auto; }
