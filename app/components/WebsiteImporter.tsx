@@ -395,9 +395,11 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
             const checked = selected.includes(href);
             return <li key={href}>
               <label className="website-import-choice">
-                <input type="checkbox" checked={checked}
-                  disabled={Boolean(busy) || !checked && (selected.length >= cap || alreadySaved)}
-                  onChange={() => select(href)} />
+                <span className="website-import-choice-checkbox">
+                  <input type="checkbox" checked={checked}
+                    disabled={Boolean(busy) || !checked && (selected.length >= cap || alreadySaved)}
+                    onChange={() => select(href)} />
+                </span>
                 <span className="website-import-choice-text">
                   <span className="website-import-choice-title" title={label}>{label}</span>
                   {duplicateTitle && <span className="website-import-choice-path website-import-muted" title={pathname}>{pathname}</span>}

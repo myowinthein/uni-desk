@@ -1805,7 +1805,12 @@ dialog::backdrop {
   padding: 0.5rem 0.25rem;
 }
 .website-import-choice:has(input:enabled) { cursor: pointer; }
-.website-import-choice input { margin: 0.25em 0 0; accent-color: var(--accent); }
+.website-import-choice-checkbox {
+  display: grid;
+  place-items: center;
+  block-size: 1lh;
+}
+.website-import-choice-checkbox input { margin: 0; accent-color: var(--accent); }
 .website-import-choice-text { display: grid; gap: 0.125rem; }
 .website-import-choice-title {
   display: -webkit-box;
