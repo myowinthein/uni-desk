@@ -8,6 +8,7 @@ import { ConversationSummary } from '@/app/chat/components/ConversationSummary';
 import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ChatInput } from '@/app/chat/components/ChatInput';
 import { useMessageScroll } from '@/app/chat/components/use-message-scroll';
+import { fieldExamples } from '@/app/components/field-examples';
 import type { SessionMessage, SessionMode } from '@/lib/types';
 import { useEventSource } from '@/lib/use-event-source';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -307,7 +308,7 @@ function AdminThread({ id }: { id: string }) {
       {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
       <span role="status" className="sr-only">{actionStatus}</span>
       <ChatInput inputText={inputText} isLoading={updatingChat} disabledReason={replyUnavailable}
-        sending={sending} mode={mode} placeholder="Reply to guest…"
+        sending={sending} mode={mode} placeholder={fieldExamples.staffReply}
         inputLabel="Reply as admin" textareaRef={textareaRef} onInputChange={handleReplyChange} onSend={sendMessage} />
     </main>
   );

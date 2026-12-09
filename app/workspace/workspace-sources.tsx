@@ -6,6 +6,7 @@ import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { DeskNavDisclosure } from '@/app/components/DeskNavDisclosure';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import { PdfSourcePreview } from '@/app/components/PdfSourcePreview';
 import { RouteLoading } from '@/app/components/RouteLoading';
@@ -409,7 +410,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           <form className="workspace-source-upload" onSubmit={chooseFile} noValidate>
             <div className="form-field">
               <label className="desk-model-picker">Institution for the entire file (optional)
-                <input value={institution} disabled={Boolean(pending)} placeholder="e.g. University of Bath"
+                <input value={institution} disabled={Boolean(pending)} placeholder={fieldExamples.institution}
                   {...validation.fieldProps('institution', setInstitution)} />
               </label>
               <FieldError {...validation.fieldError('institution')} />
@@ -441,7 +442,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         </header>
         {sources.length === 0 && <p>No sources yet. Upload a file to give the chatbot something to reference.</p>}
         {sources.length > 0 && <label className="desk-model-picker">Search sources
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input type="search" value={search} placeholder={fieldExamples.sourceSearch} onChange={(event) => setSearch(event.target.value)} />
         </label>}
         {sources.length > 0 && !visible.length && <p>No sources match your search.</p>}
         {visible.length > 0 && <ul className="workspace-source-list">

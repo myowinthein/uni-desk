@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
@@ -113,6 +114,7 @@ export function AccountDetails() {
   const passwordField = <div className="form-field">
     <label>Current password
       <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
+        placeholder={fieldExamples.currentPassword}
         {...validation.fieldProps('currentPassword', setCurrentPassword)} />
     </label>
     <FieldError {...validation.fieldError('currentPassword')} />
@@ -137,6 +139,7 @@ export function AccountDetails() {
         {action === 'username' && <div className="form-field">
           <label>New username
             <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
+              placeholder={fieldExamples.username}
               {...validation.fieldProps('username', setDraftUsername, 'admin-username-hint')} />
           </label>
           <FieldError {...validation.fieldError('username')} />
@@ -147,6 +150,7 @@ export function AccountDetails() {
           <div className="form-field">
             <label>New password
               <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
+                placeholder="Enter a new password"
                 {...validation.fieldProps('newPassword', setNewPassword, 'admin-password-hint')} />
             </label>
             <FieldError {...validation.fieldError('newPassword')} />
@@ -155,6 +159,7 @@ export function AccountDetails() {
           <div className="form-field">
             <label>Confirm new password
               <input className="desk-key-field" type="password" autoComplete="new-password" value={confirmPassword} disabled={busy} required
+                placeholder="Re-enter the new password"
                 {...validation.fieldProps('confirmPassword', setConfirmPassword)} />
             </label>
             <FieldError {...validation.fieldError('confirmPassword')} />

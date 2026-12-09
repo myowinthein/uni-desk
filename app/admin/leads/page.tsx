@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { LeadData } from '@/lib/types';
 import { formatDate } from '@/lib/format';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useToast } from '@/app/components/ToastProvider';
 import { LEAD_COLUMNS as COLUMNS, LEAD_SORT_KEYS, leadsToCSV } from '@/lib/leads-csv';
@@ -172,7 +173,7 @@ export default function LeadsPage() {
           aria-label="Search leads"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search by name, email, country or program…"
+          placeholder={fieldExamples.studentName}
           style={{
             minWidth: 0, paddingInline: 12, fontSize: 13,
             border: '1px solid var(--field-border)', borderRadius: 7,

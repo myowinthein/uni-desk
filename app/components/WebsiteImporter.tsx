@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { FieldError } from './FieldError';
+import { fieldExamples } from './field-examples';
 import { PendingButton } from './PendingButton';
 import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
@@ -46,6 +47,7 @@ const options: { mode: WebsiteMode; label: string }[] = [
   { mode: 'map', label: 'Find pages on a website' },
   { mode: 'crawl', label: 'Import a website section' },
 ];
+const exampleWebsite = 'https://uni.example';
 
 type PageSelection = { checked: boolean; disabled: boolean; onChange: () => void };
 
@@ -613,6 +615,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           {mode === 'batch' ? <div className="form-field">
             <label>Page URLs
               <textarea required rows={4} value={urls} disabled={Boolean(busy)}
+                placeholder={`${exampleWebsite}/admissions/\n${exampleWebsite}/scholarships/`}
                 {...validation.fieldProps('urls', setUrls, batchHelpId)} />
             </label>
             <FieldError {...validation.fieldError('urls')} />
@@ -623,7 +626,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </p>}
           </div> : <div className="form-field">
             <label>{mode === 'crawl' ? 'Website section URL' : 'Website URL'}
-              <input required type="url" value={url} disabled={Boolean(busy)} {...validation.fieldProps('url', setUrl)} />
+              <input required type="url" value={url} disabled={Boolean(busy)}
+                placeholder={mode === 'map' ? exampleWebsite : `${exampleWebsite}/admissions/`}
+                {...validation.fieldProps('url', setUrl)} />
             </label>
             <FieldError {...validation.fieldError('url')} />
             {savedPage && <p className="website-import-muted" role="status">This page is already saved.</p>}
@@ -637,13 +642,15 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           {mode === 'crawl' && <div className="form-field">
             <label>Maximum pages to fetch
               <input type="number" required min={1} max={Math.max(1, requestLimit)} value={crawlLimit} disabled={Boolean(busy)}
+                placeholder={String(Math.max(1, Math.min(5, requestLimit)))}
                 {...validation.fieldProps('crawlLimit', setCrawlLimit)} />
             </label>
             <FieldError {...validation.fieldError('crawlLimit')} />
           </div>}
           <div className="form-field">
             <label>Institution name (optional)
-              <input value={institution} disabled={Boolean(busy)} {...validation.fieldProps('institution', setInstitution)} />
+              <input value={institution} disabled={Boolean(busy)} placeholder={fieldExamples.institution}
+                {...validation.fieldProps('institution', setInstitution)} />
             </label>
             <FieldError {...validation.fieldError('institution')} />
           </div>

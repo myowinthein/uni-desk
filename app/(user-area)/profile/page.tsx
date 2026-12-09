@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
@@ -52,11 +53,15 @@ function GuestProfileForm({ guestId, profile, onSave }: { guestId: string; profi
       </header>
       <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
         <div className="form-field">
-          <label>Display name<input required value={name} {...validation.fieldProps('name', setName)} /></label>
+          <label>Display name
+            <input required value={name} placeholder={fieldExamples.studentName} {...validation.fieldProps('name', setName)} />
+          </label>
           <FieldError {...validation.fieldError('name')} />
         </div>
         <div className="form-field">
-          <label>Program of interest (optional)<input value={program} {...validation.fieldProps('program', setProgram)} /></label>
+          <label>Program of interest (optional)
+            <input value={program} placeholder={fieldExamples.program} {...validation.fieldProps('program', setProgram)} />
+          </label>
           <FieldError {...validation.fieldError('program')} />
         </div>
         <div className="workspace-actions">

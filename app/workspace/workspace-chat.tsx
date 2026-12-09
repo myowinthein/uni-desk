@@ -13,6 +13,7 @@ import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { useMessageScroll, type MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
+import { fieldExamples } from '@/app/components/field-examples';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
@@ -308,7 +309,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       </div>
       {error && <p className="workspace-error" role="alert">{error}</p>}
       <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} disabledReason={replyUnavailable}
-        mode={mode} placeholder="Reply as staff…" inputLabel="Staff reply" textareaRef={draftRef}
+        mode={mode} placeholder={fieldExamples.staffReply} inputLabel="Staff reply" textareaRef={draftRef}
         onInputChange={changeDraft} onSend={send} />
     </section>
   );

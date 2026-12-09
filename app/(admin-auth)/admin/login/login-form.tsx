@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { passkeyRequest } from '@/app/admin/passkey-client';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 
@@ -66,14 +67,14 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
         </header>
         <div className="form-field">
           <label className="login-field">Username
-            <input type="text" autoComplete="username" value={username} required style={inputStyle}
+            <input type="text" autoComplete="username" value={username} required style={inputStyle} placeholder={fieldExamples.username}
               {...validation.fieldProps('username', setUsername)} />
           </label>
           <FieldError {...validation.fieldError('username')} />
         </div>
         <div className="form-field">
           <label className="login-field">Password
-            <input type="password" autoComplete="current-password" value={password} required style={inputStyle}
+            <input type="password" autoComplete="current-password" value={password} required style={inputStyle} placeholder="Enter your password"
               {...validation.fieldProps('password', setPassword)} />
           </label>
           <FieldError {...validation.fieldError('password')} />

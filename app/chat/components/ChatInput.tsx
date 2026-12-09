@@ -33,7 +33,7 @@ export function ChatInput({
   allowDraftWhileLoading = false,
   pendingLabel = 'Sending…',
   mode,
-  placeholder = mode === 'ai' ? 'Ask about universities, programs, or admissions…' : 'Add a note for staff…',
+  placeholder = mode === 'ai' ? 'e.g. Which courses offer a placement year?' : 'e.g. Can you help with my UCAS application?',
   inputLabel = 'Message',
   modelSelector,
   textareaRef,

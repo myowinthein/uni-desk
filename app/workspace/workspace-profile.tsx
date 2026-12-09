@@ -43,7 +43,8 @@ export function WorkspaceProfile({ displayName, workspaceKey, onSave }: {
       <form className="workspace-form workspace-profile-form" onSubmit={save} noValidate>
         <div className="form-field">
           <label>Organization name
-            <input required autoComplete="organization" value={name} {...validation.fieldProps('name', setName)} />
+            <input required autoComplete="organization" value={name} placeholder="e.g. Brackenford Admissions"
+              {...validation.fieldProps('name', setName)} />
           </label>
           <FieldError {...validation.fieldError('name')} />
         </div>

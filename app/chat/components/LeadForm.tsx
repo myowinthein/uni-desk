@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import {
   COUNTRY_CODES, COUNTRIES, EDUCATION_LEVELS, MONTHS, CURRENT_YEAR,
@@ -51,7 +52,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <input
                   style={inputStyle}
                   type="text" {...fieldProps('name')} value={fields.name}
-                  placeholder="e.g. Ahmad Firdaus"
+                  placeholder={fieldExamples.studentName}
                 />
                 <FieldError {...fieldError('name')} />
               </div>
@@ -62,7 +63,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <input
                   style={inputStyle}
                   type="email" {...fieldProps('email')} value={fields.email}
-                  placeholder="you@example.com"
+                  placeholder="e.g. amelia.bennett@example.com"
                 />
                 <FieldError {...fieldError('email')} />
               </div>
@@ -88,7 +89,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                   <input
                     style={inputStyle}
                     type="tel" {...fieldProps('phoneNumber')} value={fields.phoneNumber}
-                    placeholder="12 345 6789"
+                    placeholder={fields.phoneCountry === '+44' ? '7700 900123' : 'Phone number'}
                   />
                 </div>
                 <FieldError {...fieldError('phoneCountry')} />
@@ -129,7 +130,7 @@ export function LeadForm({ guestId, onComplete }: LeadFormProps) {
                 <input
                   style={inputStyle}
                   type="text" {...fieldProps('programOfInterest')} value={fields.programOfInterest}
-                  placeholder="e.g. Computer Science, Business, Engineering…"
+                  placeholder={fieldExamples.program}
                 />
                 <FieldError {...fieldError('programOfInterest')} />
               </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
+import { fieldExamples } from '@/app/components/field-examples';
 import { useToast } from '@/app/components/ToastProvider';
 import { downloadCsv } from '@/lib/csv-export';
 import { PRIMARY_STUDENT_ID, type WorkspaceEvent, type WorkspaceRoster, type WorkspaceStudent } from '@/lib/workspace/contracts';
@@ -129,7 +130,8 @@ export function WorkspaceLeads({ students, studentLimit, scope, readOnly, onChan
           <p>These profiles are available in the workspace’s Student View.</p>
         </header>
         <label className="desk-model-picker">Search students
-          <input type="search" value={search} disabled={removing} onChange={event => setSearch(event.target.value)} />
+          <input type="search" value={search} disabled={removing} placeholder={fieldExamples.studentName}
+            onChange={event => setSearch(event.target.value)} />
         </label>
         {visible.length ? <div className="workspace-table" role="region" aria-label="Students" tabIndex={0}>
           <table>

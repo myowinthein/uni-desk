@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
+import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
@@ -63,6 +64,7 @@ export function AccountSecurity() {
   const passwordField = <div className="form-field">
     <label>Current admin password
       <input type="password" className="desk-key-field" autoComplete="current-password" value={password} required disabled={busy}
+        placeholder={fieldExamples.currentPassword}
         {...validation.fieldProps('password', setPassword)} />
     </label>
     <FieldError {...validation.fieldError('password')} />

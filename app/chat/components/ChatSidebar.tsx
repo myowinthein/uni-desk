@@ -5,6 +5,7 @@ import { formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
 import type { SessionMode } from '@/lib/types';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
+import { fieldExamples } from '@/app/components/field-examples';
 import { SpinnerIcon } from './SpinnerIcon';
 
 const modeLabel: Record<SessionMode, string> = {
@@ -42,7 +43,7 @@ export function ChatSidebar({
             + New chat
           </button>}
           {(sessions.length > 5 || query) && <input type="search" className="chat-sidebar-search"
-            aria-label="Search conversations" placeholder="Search conversations" value={query}
+            aria-label="Search conversations" placeholder={fieldExamples.chatSearch} value={query}
             onChange={event => setQuery(event.target.value)} />}
         </div>
         <div className="chat-sidebar-scroll">

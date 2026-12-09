@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
+import { fieldExamples } from '@/app/components/field-examples';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -415,7 +416,7 @@ export default function SourcesPage() {
               <>
                 <p className="staff-inline-status">{sources.length} {sources.length === 1 ? 'source' : 'sources'} uploaded</p>
                 <label className="desk-model-picker">Search sources
-                  <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+                  <input type="search" value={search} placeholder={fieldExamples.sourceSearch} onChange={(event) => setSearch(event.target.value)} />
                 </label>
                 {!filteredSources.length && <p>No sources match your search.</p>}
                 {filteredSources.length > 0 && <div className="sources-list">

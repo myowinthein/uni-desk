@@ -4,6 +4,7 @@ import { Suspense, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { PendingButton } from '@/app/components/PendingButton';
+import { fieldExamples } from '@/app/components/field-examples';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useToast } from '@/app/components/ToastProvider';
 import { formatRelativeTime } from '@/lib/format';
@@ -154,7 +155,7 @@ function AdminChatInbox() {
               <input
                 type="search"
                 aria-label="Search conversations"
-                placeholder="Search by title, name, guest ID, or email"
+                placeholder={fieldExamples.chatSearch}
                 value={query}
                 onChange={(event) => updateInbox({ query: event.target.value, filter, page: 1 })}
               />
