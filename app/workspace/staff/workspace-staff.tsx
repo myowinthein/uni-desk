@@ -123,7 +123,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
       sessionControl={workspaceKey && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
         clientDeadline={deadline.current?.local} onUpdate={staff.patchLifetime} onExpire={staff.verifyLifetime}
         onEnded={() => staff.end(false)} onUnconfirmed={() => void staff.loadHeader(true)} />}
-      actions={workspaceId ? <WorkspaceSwitcher selected={workspaceId} /> : undefined} />}>
+      actions={workspaceId ? <WorkspaceSwitcher compact selected={workspaceId} /> : undefined} />}>
     {workspaceId && <div className="desk-workspace-status">
       <p><strong>{name ?? 'Education Workspace'}</strong> · {readOnly ? 'Viewing as super admin' : 'Assisting as staff'}</p>
       <PendingButton className="staff-button" disabled={!header} pending={assisting}

@@ -64,7 +64,7 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
   }
 
   return (
-    <div className={compact ? 'desk-scope desk-scope-compact' : 'desk-scope'}>
+    <div className={compact ? 'desk-scope desk-scope-compact' : 'desk-scope'} data-selected-workspace={Boolean(selected) || undefined}>
       <label htmlFor={id} className={compact ? 'sr-only' : undefined}>View workspace</label>
       <span className="desk-scope-select">
         <select id={id} value={selected} disabled={!fromDashboard && state !== 'ready' && !selected}

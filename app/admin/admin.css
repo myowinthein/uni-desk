@@ -20,6 +20,8 @@
   width: clamp(7rem, 16vw, 10rem);
 }
 
+.desk-scope-compact[data-selected-workspace] { width: min(12rem, 48vw); }
+
 .desk-scope-compact .desk-scope-select { width: 100%; }
 
 .desk-nav-actions:has(> .desk-scope-compact) { gap: .625rem; }
