@@ -7,7 +7,9 @@ import { adminReadAborted, useAdminData } from './admin-data';
 
 export type ActiveWorkspace = { id: string; name: string; expiresAt: string };
 
-export function WorkspaceSwitcher({ selected = '', fromDashboard = false }: { selected?: string; fromDashboard?: boolean }) {
+export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compact = false }: {
+  selected?: string; fromDashboard?: boolean; compact?: boolean;
+}) {
   const router = useRouter();
   const id = useId();
   const admin = useAdminData();
@@ -52,8 +54,8 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false }: { se
   const active = items.filter(({ expiresAt }) => Date.parse(expiresAt) > now);
 
   return (
-    <div className="desk-scope">
-      <label htmlFor={id}>View workspace</label>
+    <div className={compact ? 'desk-scope desk-scope-compact' : 'desk-scope'}>
+      <label htmlFor={id} className={compact ? 'sr-only' : undefined}>View workspace</label>
       <select id={id} value={selected} disabled={!fromDashboard && state !== 'ready' && !selected}
         onFocus={() => void refresh()} onChange={(event) => {
         const workspace = event.target.value;

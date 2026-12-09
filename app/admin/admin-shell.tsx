@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatRelativeTime } from '@/lib/format';
 import { useEventSource } from '@/lib/use-event-source';
-import { DeskSectionMenu } from '@/app/components/DeskSectionMenu';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
+import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import { WorkspaceSwitcher } from './workspace-switcher';
@@ -290,17 +289,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       sessions, repeatedGuestNames, inboxState, inboxRefreshing, waiting, queueError, leadsVersion, threadReset, inboxView, setInboxView, connection, refreshInbox: fetchSessions,
       canEnableNotifications: notificationPermission === 'default', enableNotifications,
     }}>
-      <DeskShell staff menu={
-        <DeskSectionMenu title="Admin navigation" home="/admin" waiting={waiting} links={[
+      <DeskShell staff navigation={
+        <DeskNavigation label="Admin navigation" home="/admin" workspaceSections={{ collapseOnMobile: true, waiting }} links={[
           { href: '/admin', label: 'Dashboard', current: pathname === '/admin' },
           { href: '/admin/chats', label: 'Chats', current: isChats },
           { href: '/admin/leads', label: 'Leads', current: isLeads },
           { href: '/admin/sources', label: 'Sources', current: isSources },
           { href: '/admin/settings', label: 'Settings', current: isSettings },
         ]} actions={<>
-          <WorkspaceSwitcher fromDashboard={pathname === '/admin'} />
-          <ThemeToggle />
-          <PendingButton onClick={handleLogout} pending={loggingOut} pendingLabel="Signing out…" className="staff-button">
+          <WorkspaceSwitcher compact fromDashboard={pathname === '/admin'} />
+          <PendingButton onClick={handleLogout} pending={loggingOut} pendingLabel="Signing out…" className="staff-button admin-sign-out">
             Log out
           </PendingButton>
         </>} />

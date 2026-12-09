@@ -207,7 +207,7 @@ body {
 
 :where(button:not(.source-file-select),
   input:not([type="checkbox"], [type="radio"]), select, textarea,
-  .workspace-button, .desk-view-switch, .sidebar-session-action, .desk-section-menu-content nav a):focus-visible {
+  .workspace-button, .desk-view-switch, .sidebar-session-action):focus-visible {
   outline-offset: var(--border-focus-offset);
 }
 
@@ -1509,29 +1509,6 @@ dialog::backdrop {
 .chat-sidebar-mode[data-mode="ai"] { color: var(--accent); }
 .app-shell { flex-direction: column; }
 .desk-shell-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.desk-section-menu {
-  display: flex;
-  flex: 0 0 232px;
-  flex-direction: column;
-  width: 232px;
-  padding: 1.25rem 0.875rem;
-  border-right: 1px solid var(--border);
-  background: var(--bg-surface);
-  overflow-y: auto;
-}
-.desk-section-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0 0.5rem 1rem; }
-.desk-section-menu-title { font-size: 0.8125rem; font-weight: 650; color: var(--text-3); }
-.desk-section-menu-content { display: flex; flex: 1; flex-direction: column; gap: 1.5rem; }
-.desk-section-menu-content nav { display: grid; align-content: start; gap: 0.25rem; }
-.desk-section-menu-content nav a { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.625rem 0.75rem; border: 1px solid transparent; border-radius: 0.625rem; color: var(--text-2); font-size: 0.875rem; }
-.desk-section-menu-content nav a .staff-status { margin-inline-start: auto; }
-.desk-section-menu-content nav a:hover { background: var(--bg-card); color: var(--text); text-decoration: none; }
-.desk-section-menu-content nav a[aria-current] { background: var(--bg-card); border-color: var(--border); color: var(--text); }
-.desk-section-menu-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: auto; }
-.desk-section-menu-actions > .staff-button { min-height: var(--desk-nav-control-height); }
-.desk-section-menu-actions .desk-scope { flex-basis: 100%; --desk-field-height: var(--desk-nav-control-height); }
-.desk-section-menu-actions .desk-scope select { width: 100%; max-width: 100%; }
-.desk-section-menu .desk-menu-toggle { display: none; }
 .desk-nav {
   display: grid;
   grid-template-areas: "brand session navigation";
@@ -1693,11 +1670,6 @@ dialog::backdrop {
 }
 @media (width <= 52rem) {
   .desk-shell-body { flex-direction: column; }
-  .desk-section-menu { flex: 0 0 auto; width: 100%; max-height: 45dvh; padding: 0.5rem 0.75rem; border-right: 0; border-bottom: 1px solid var(--border); }
-  .desk-section-menu-heading { padding: 0; min-height: 40px; }
-  .desk-section-menu-content { padding-block: 0.75rem; }
-  .desk-section-menu[data-open='false'] .desk-section-menu-content { display: none; }
-  .desk-section-menu .desk-menu-toggle { display: inline-flex; }
   .desk-nav { display: flex; justify-content: space-between; }
   .desk-nav-actions { margin-inline-start: auto; }
   .desk-nav-session { flex: 1 1 100%; border-block-start: 1px solid var(--border); padding-block-start: 0.375rem; }

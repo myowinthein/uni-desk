@@ -15,6 +15,18 @@
   overflow: hidden;
 }
 
+.desk-scope-compact {
+  --desk-field-height: var(--desk-nav-control-height);
+  width: clamp(7rem, 19vw, 12rem);
+}
+
+.desk-scope-compact select { width: 100%; }
+
+.staff-button.admin-sign-out {
+  min-height: var(--desk-nav-control-height);
+  white-space: nowrap;
+}
+
 .staff-nav,
 .staff-brand,
 .staff-nav-links,
