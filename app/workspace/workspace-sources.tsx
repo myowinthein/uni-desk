@@ -202,7 +202,11 @@ function SourcePreview({ source, scope, previews, onClose }: {
   );
 }
 
-function SheetColumnHeading({ column }: { column: string }) {
+function SheetColumnHeading({ column, open, onOpenChange }: {
+  column: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const labelRef = useRef<HTMLSpanElement>(null);
   const [clipped, setClipped] = useState(false);
 
@@ -219,7 +223,8 @@ function SheetColumnHeading({ column }: { column: string }) {
   const text = <span ref={labelRef} className="workspace-sheet-heading-label">{column}</span>;
   return <th scope="col" aria-label={column}>
     {clipped ? <DeskNavDisclosure className="workspace-sheet-heading-details" label={text}
-      accessibleName={column} showChevron={false} align="start" showOnHover contentKey={column}>
+      accessibleName={column} showChevron={false} align="start" showOnHover contentKey={column}
+      open={open} onOpenChange={onOpenChange}>
       {() => column}
     </DeskNavDisclosure> : text}
   </th>;
@@ -227,6 +232,7 @@ function SheetColumnHeading({ column }: { column: string }) {
 
 function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   const [page, setPage] = useState(0);
+  const [openHeading, setOpenHeading] = useState<number | null>(null);
   const limit = 25;
   const start = page * limit;
   const columns = Math.max(sheet.headers.length, ...sheet.rows.map((row) => row.length));
@@ -236,7 +242,8 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
       <div className="workspace-table workspace-sheet-rows" role="region" aria-label="Source rows" tabIndex={0}>
         <table>
           <thead><tr><th scope="col">Data row</th>{headings.map((column, index) => (
-            <SheetColumnHeading key={index} column={column} />
+            <SheetColumnHeading key={index} column={column} open={openHeading === index}
+              onOpenChange={open => setOpenHeading(current => open ? index : current === index ? null : current)} />
           ))}</tr></thead>
           <tbody>{sheet.rows.slice(start, start + limit).map((row, index) => (
             <tr key={index}><th scope="row">{start + index + 1}</th>

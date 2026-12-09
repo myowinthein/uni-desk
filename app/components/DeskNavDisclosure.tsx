@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useAnchoredPopover } from './use-anchored-popover';
 
-export function DeskNavDisclosure({ className, label, accessibleName, contentKey, disabled = false, showChevron = true, align = 'end', showOnHover = false, children }: {
+export function DeskNavDisclosure({ className, label, accessibleName, contentKey, disabled = false, showChevron = true,
+  align = 'end', showOnHover = false, open: controlledOpen, onOpenChange, children }: {
   className?: string;
   label: ReactNode;
   accessibleName?: string;
@@ -12,9 +13,13 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
   showChevron?: boolean;
   align?: 'start' | 'end';
   showOnHover?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = onOpenChange ?? setLocalOpen;
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -40,7 +45,7 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
       document.removeEventListener('pointerdown', closeOutside);
       if (showOnHover) document.removeEventListener('keydown', closePreview);
     };
-  }, [open, showOnHover]);
+  }, [open, showOnHover, setOpen]);
 
   function showPreview() {
     if (disabled) return;
@@ -75,7 +80,7 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
         onFocus={showOnHover ? event => { if (event.currentTarget.matches(':focus-visible')) showPreview(); } : undefined}
         onClick={() => {
           if (showOnHover) showPreview();
-          else if (!disabled) setOpen(value => !value);
+          else if (!disabled) setOpen(!open);
         }}>
         {label}
         {showChevron && <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
