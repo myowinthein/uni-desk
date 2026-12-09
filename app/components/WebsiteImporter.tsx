@@ -549,14 +549,13 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
       <header className={`source-preview-heading${compactRefresh ? ' website-refresh-heading' : ''}${confirmingRefresh || checkedAt ? '' : ' source-dialog-heading'}`}>
         <h2 id={titleId}>{confirmingRefresh ? 'Check for updates?' : refresh ? 'Check for updates' : 'Import website'}</h2>
-        {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
-          {formatCredits(workspaceCredits)} left
+        {state && <span className="website-import-credits website-import-muted" role="status">
+          {workspaceCredits === undefined
+            ? `${sharedCredits.toLocaleString('en-US')} of ${WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month`
+            : `${formatCredits(workspaceCredits)} left`}
         </span>}
         {!confirmingRefresh && !checkedAt && <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />}
       </header>
-      {state && workspaceCredits === undefined && <p className="website-import-muted">
-        {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
-      </p>}
       {busy === 'load' && !confirmingRefresh && !checkedAt &&
         <RouteLoading>{pendingCheckSave ? 'Saving fetch date…' : refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
