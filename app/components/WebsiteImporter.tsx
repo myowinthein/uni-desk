@@ -681,15 +681,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         {!noPagesImported && draft.interrupted && <p role="status">
           {draft.interrupted === 'expired' ? 'The import expired.' : 'The import stopped early.'} You can still save the pages below.
         </p>}
-        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !failedUrlList && <p role="status">
-          {draft.failed} {draft.failed === 1 ? 'page couldn’t' : 'pages couldn’t'} be imported.
-        </p>}
-        {failedUrlList && (showFailedUrls
-          ? <div className="website-import-failures website-import-muted">{failedUrlList}</div>
-          : <details key={draft.id} className="website-import-failures website-import-muted">
-            <summary>Failed pages ({failedUrls.length})</summary>
-            {failedUrlList}
-          </details>)}
         {draft.pages.length > 0 && <ul className="website-import-checklist website-import-review-list" role="list">
           {draft.pages.map(page => {
             const alreadySaved = !draft.refresh && state.savedUrls.includes(page.url);
@@ -703,6 +694,15 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
               }} />;
           })}
         </ul>}
+        {!noPagesImported && !draft.interrupted && draft.failed > 0 && !failedUrlList && <p role="status">
+          {draft.failed} {draft.failed === 1 ? 'page couldn’t' : 'pages couldn’t'} be imported.
+        </p>}
+        {failedUrlList && (showFailedUrls
+          ? <div className="website-import-failures website-import-muted">{failedUrlList}</div>
+          : <details key={draft.id} className="website-import-failures website-import-muted">
+            <summary>Failed pages ({failedUrls.length})</summary>
+            {failedUrlList}
+          </details>)}
         <div className="source-preview-actions">
           {noPagesImported ? hasDiscoveredPages
             ? <button type="button" className="desk-primary" disabled={Boolean(busy)}
