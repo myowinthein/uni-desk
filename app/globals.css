@@ -1794,6 +1794,9 @@ dialog::backdrop {
 }
 .website-import-fetching .route-loading { min-height: 0; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
+.website-import-failures { margin-block: 0.5rem 1rem; font-size: 0.875rem; }
+.website-import-failures summary { width: fit-content; cursor: pointer; }
+.website-import-failures ul { margin-block: 0.5rem 0; padding-inline-start: 1rem; }
 .website-import-discovery-instruction { overflow-wrap: anywhere; }
 .website-import-step-heading {
   display: flex;

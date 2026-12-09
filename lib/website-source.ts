@@ -13,6 +13,9 @@ export type WebsiteReview = {
   failed: number;
   interrupted?: 'expired' | 'stopped';
   failedUrls?: string[];
+  retryInput?: { institution: string } & (
+    { mode: 'batch'; urls: string[] } | { mode: 'crawl'; url: string; limit: number }
+  );
   completed?: number;
   total?: number;
   refresh?: { id: string; fetchedAt: string };
@@ -26,6 +29,16 @@ export function unchangedWebsitePage(draft: WebsiteReview | null | undefined) {
 }
 
 export const WEBSITE_LIMIT = { adminJob: 20, demoJob: 5, workspaceCredits: 13, site: 1000 };
+
+export function splitWebsiteUrls(value: string) {
+  return value.split(/,\s*(?=https?:\/\/)|\r\n?|\n/i).map(url => url.trim()).filter(Boolean);
+}
+
+export function websiteBatchUrl(value: unknown) {
+  // The URL parser can treat another pasted address as part of the first path.
+  if (typeof value !== 'string' || /[\r\n]|[,\s]\s*https?:\/\//i.test(value.trim())) return null;
+  return websiteImportUrl(value);
+}
 
 export function publicHttpsUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048) return null;

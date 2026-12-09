@@ -98,6 +98,16 @@ describe('website sources', () => {
     expect(fetchProvider).not.toHaveBeenCalled();
   });
 
+  it('rejects multiple addresses in one batch entry before charging credits', async () => {
+    for (const combined of [`${url}, ${funding}`, `${url} ${funding}`, `${url}\n${funding}`]) {
+      const response = await POST(request({ action: 'start', mode: 'batch', urls: [outside, combined] }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: expect.stringContaining('URL 2') });
+    }
+    expect(reservation).not.toHaveBeenCalled();
+    expect(fetchProvider).not.toHaveBeenCalled();
+  });
+
   it('previews user-selected domains in both views, including .com and other country domains', async () => {
     activeWorkspace.mockResolvedValue({ id: 'workspace-a', email: '', expiresAt: new Date(Date.now() + 60_000) });
     const school = 'https://www.bradfordgrammar.com/admissions/';
@@ -416,5 +426,19 @@ describe('website sources', () => {
     provider({ robotsBlocked: [funding] });
     const reviewed = await (await POST(request({ action: 'poll', id: draft.id, response: 'progress' }))).json();
     expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, failedUrls: [funding], pages: [expect.objectContaining({ url })] });
+  });
+
+  it('keeps batch inputs available after reopening an unsuccessful import', async () => {
+    const urls = [url, `${funding}/programs,fees`];
+    provider({ id: 'batch-123' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', institution: 'Oxford', urls }))).json();
+    provider({ status: 'completed', completed: 2, total: 2, data: urls.map(address => page(address, 403)) });
+    await POST(request({ action: 'poll', id: draft.id, response: 'progress' }));
+
+    expect(await (await GET(request())).json()).toMatchObject({ draft: {
+      status: 'review', pages: [], failedUrls: urls,
+      retryInput: { mode: 'batch', institution: 'Oxford', urls },
+    } });
+    expect(reservation).toHaveBeenCalledWith(null, 2);
   });
 });

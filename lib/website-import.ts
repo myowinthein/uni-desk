@@ -4,7 +4,7 @@ import { firecrawlInterrupted, readWebsitePage, requestFirecrawl, requireWebsite
 import { listPlatformSources } from './source-catalog';
 import { savePlatformWebsite, updatePlatformWebsiteDate } from './source-catalog-admin';
 import { discardWebsiteDraft, readWebsiteDraft, reserveWebsiteImport, saveWebsiteDraft, websiteAllowance, withWebsiteImportLock, type ImportScope, type WebsiteDraft } from './website-import-state';
-import { unchangedWebsitePage, WEBSITE_LIMIT, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
+import { unchangedWebsitePage, WEBSITE_LIMIT, websiteBatchUrl, websiteImportUrl, type WebsitePage, type WebsiteReview, type WebsiteSource } from './website-source';
 import { workspaceTransaction } from './workspace/db';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSource } from './workspace/contracts';
 import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
@@ -67,7 +67,13 @@ function readUrls(value: unknown, limit: number) {
   if (!Array.isArray(value) || !value.length || value.length > limit) {
     throw new WorkspaceError(`Choose between 1 and ${limit} page URLs.`, 400);
   }
-  return [...new Set(value.map(value => requireWebsiteUrl(value).href))].map(value => new URL(value));
+  const urls = new Map<string, URL>();
+  for (const [index, entry] of value.entries()) {
+    const url = websiteBatchUrl(entry);
+    if (!url) throw new WorkspaceError(`URL ${index + 1} must be a public HTTPS page without query parameters.`, 400);
+    urls.set(url.href, url);
+  }
+  return [...urls.values()];
 }
 
 async function startFirecrawl(scope: ImportScope, path: string, body: object, credits: number) {
@@ -142,6 +148,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     const job = await startFirecrawl(scope, '/v2/batch/scrape', {
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
     }, starts.length);
+    if (!mapped) draft.retryInput = { mode: 'batch', urls: enteredUrls.map(url => url.href), institution };
     return attachProvider({ ...draft, total: starts.length }, job.id, 'batch/scrape', starts, starts.length);
   }
 
@@ -175,6 +182,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
       allowExternalLinks: false, allowSubdomains: false, ignoreQueryParameters: true, maxConcurrency: 2,
       scrapeOptions: websiteScrapeOptions,
     }, pages);
+    draft.retryInput = { mode: 'crawl', url: start.href, limit: pages, institution };
     return attachProvider(draft, job.id, 'crawl', [start], pages);
   }
   throw new WorkspaceError('Choose a website import mode.', 400);
