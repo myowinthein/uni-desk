@@ -337,7 +337,6 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
           </div>
         </>}
         {refresh && <p className="website-import-url">{refresh.url}</p>}
-        <p className="website-import-muted">Firecrawl receives the public URL. Review the extracted content before saving.</p>
         <p className="website-import-muted">Estimated maximum for this request: {estimate || 0} {estimate === 1 ? 'credit' : 'credits'}.
           {state.slots === 0 && !refresh && ' All five custom source slots are in use.'}
           {!hasAllowance && ' There is no remaining allowance for this action.'}
