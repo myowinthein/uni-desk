@@ -4,50 +4,74 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
+import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { PasskeyRequestError, passkeyRequest } from '../passkey-client';
+import { adminReadAborted, useAdminData } from '../admin-data';
 import { AccountDetails } from './account-details';
 
 type Account = { configured: boolean; keys: { id: string; createdAt: string }[] };
 type PasskeyDialog = { kind: 'add' } | { kind: 'remove'; id: string };
 
+function useAccountResource<T>(resource: 'account' | 'passkeys') {
+  const admin = useAdminData();
+  const [value, setValue] = useState(() => admin.get<T>(resource));
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let disposed = false;
+    void admin.read<T>(resource, attempt ? 0 : 30_000, async signal => {
+      const response = await admin.request(`/api/admin/${resource}`, { signal });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (resource === 'account' && typeof result?.username !== 'string') throw new Error();
+      return result;
+    }).then(result => {
+      if (disposed) return;
+      setValue(result);
+      setLoadError(false);
+    }).catch(failure => { if (!disposed && !adminReadAborted(failure)) setLoadError(true); });
+    return () => { disposed = true; };
+  }, [admin, attempt, resource]);
+
+  function update(next: T) {
+    admin.set(resource, next);
+    setValue(next);
+    setLoadError(false);
+  }
+
+  return { value, loadError, loading: value === undefined && !loadError, update, reload: () => setAttempt(value => value + 1) };
+}
+
 export function AccountSecurity() {
+  const details = useAccountResource<{ username: string }>('account');
+  const passkeys = useAccountResource<Account>('passkeys');
   return <section className="workspace-page-section workspace-card">
     <header>
       <h2>Account &amp; security</h2>
       <p>Manage your sign-in methods and active sessions.</p>
     </header>
-    <AccountDetails passkeys={<Passkeys />} />
+    {details.loading || passkeys.loading ? <RouteLoading>Loading account settings…</RouteLoading>
+      : <AccountDetails username={details.value?.username} loadError={details.loadError} onRetry={details.reload}
+        onSave={username => details.update({ username })} passkeys={<Passkeys account={passkeys.value}
+          loadError={passkeys.loadError} onReload={passkeys.reload} onChange={passkeys.update} />} />}
   </section>;
 }
 
-function Passkeys() {
+function Passkeys({ account, loadError, onReload, onChange }: {
+  account?: Account; loadError: boolean; onReload: () => void; onChange: (account: Account) => void;
+}) {
   const showToast = useToast();
-  const [account, setAccount] = useState<Account>();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState<PasskeyDialog>();
-  const [attempt, setAttempt] = useState(0);
   const passkeyHeading = useRef<HTMLHeadingElement>(null);
   const validation = useFieldValidation({ password: password ? undefined : 'Enter your current admin password.' });
   const remove = dialog?.kind === 'remove' ? dialog.id : undefined;
   const keyCount = account?.keys.length ?? 0;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadError(false);
-    fetch('/api/admin/passkeys', { signal: controller.signal, cache: 'no-store' })
-      .then(async response => {
-        if (!response.ok) throw new Error();
-        const account = await response.json();
-        if (!controller.signal.aborted) setAccount(account);
-      })
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); });
-    return () => controller.abort();
-  }, [attempt]);
 
   function closeDialog() {
     setDialog(undefined);
@@ -64,7 +88,7 @@ function Passkeys() {
     try {
       if (remove) {
         await passkeyRequest({ action: 'remove', id: remove, password });
-        setAccount(current => current && { ...current, keys: current.keys.filter(key => key.id !== remove) });
+        if (account) onChange({ ...account, keys: account.keys.filter(key => key.id !== remove) });
         showToast('Passkey removed.');
       } else {
         const { startRegistration, browserSupportsWebAuthn } = await import('@simplewebauthn/browser');
@@ -75,7 +99,7 @@ function Passkeys() {
         showToast('Passkey ready for your next sign-in.');
       }
       closeDialog();
-      setAttempt((current) => current + 1);
+      onReload();
     } catch (failure) {
       if (failure instanceof PasskeyRequestError && failure.field === 'password') {
         validation.showFieldError('password', failure.message);
@@ -89,14 +113,13 @@ function Passkeys() {
       <div>
         <h3 id="account-passkeys-title" ref={passkeyHeading} tabIndex={-1}>Passkeys</h3>
         {account?.configured ? <p role="status">{keyCount ? `${keyCount} ${keyCount === 1 ? 'passkey' : 'passkeys'} saved` : 'No passkeys added'}</p>
-          : account ? <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>
-            : !loadError && <p role="status">Loading passkeys…</p>}
+          : account && <p role="status">Configure <code>ADMIN_PASSKEY_ORIGIN</code> to use passkeys at this address.</p>}
       </div>
       {account?.configured && <button type="button" className="staff-button" aria-haspopup="dialog"
         disabled={busy} onClick={() => setDialog({ kind: 'add' })}>Add a passkey</button>}
     </div>
     {loadError && <p role="alert" className="workspace-error">Could not load passkeys.{' '}
-      <button type="button" className="staff-button" onClick={() => setAttempt(value => value + 1)}>Retry</button>
+      <button type="button" className="staff-button" onClick={onReload}>Retry</button>
     </p>}
     {account?.configured && keyCount > 0 && <ul className="workspace-source-list" aria-label="Saved passkeys">
       {account.keys.map(({ id, createdAt }) => <li key={id}>

@@ -6,9 +6,8 @@ import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
-import { RouteLoading } from '@/app/components/RouteLoading';
 import type { StaffSection } from '@/lib/workspace/staff-contracts';
-import type { WorkspaceSheet } from '@/lib/workspace/contracts';
+import type { WorkspaceLifetimeData, WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceChat, emptyChatState, type ChatState } from '../workspace-chat';
 import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceLeads } from '../workspace-leads';
@@ -18,10 +17,13 @@ import { WorkspacePage } from '../workspace-page';
 import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
 import { WorkspaceSources } from '../workspace-sources';
+import { StaffSectionLoading, WorkspaceChatLoading } from '../workspace-view-loading';
 import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
 
-export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: string; workspaceId?: string }) {
+export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: {
+  workspaceKey?: string; workspaceId?: string; verifiedLifetime?: WorkspaceLifetimeData;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const { chat: requested, chatParam, section } = staffWorkspaceLocation(params);
@@ -33,7 +35,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
   const readOnly = Boolean(workspaceId && !assist);
   const editsDisabled = readOnly || supportAction !== undefined;
   const scope = { workspaceKey, workspaceId, assistToken: assist?.token };
-  const staff = useStaffWorkspace(scope, section, requested ?? rememberedChat.current);
+  const staff = useStaffWorkspace(scope, section, requested ?? rememberedChat.current, verifiedLifetime);
   const { header, panels, row, thread } = staff;
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
   const drafts = useRef<Record<string, string>>({});
@@ -127,9 +129,13 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
     deadline.current = { expiresAt, serverNow, local: serverNow
       ? Date.now() + Math.max(0, Date.parse(expiresAt) - Date.parse(serverNow)) : Date.parse(expiresAt) };
   }
+  const sectionError = staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
+    <PendingButton className="workspace-button" pending={staff.refreshing} pendingLabel="Retrying…" onClick={staff.refresh}>Retry</PendingButton>
+  </p>;
+
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
-      loading={!inbox && !staff.error} staff onSwitchSession={switchConversation} />}
+      loading={!inbox} showLoadingStatus={false} staff onSwitchSession={switchConversation} />}
     navigation={<>
       {workspaceId && <div className="desk-workspace-status">
         <p role="status">{readOnly ? 'You’re viewing as super admin with read-only access.'
@@ -156,10 +162,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
           }} onUnconfirmed={() => void staff.loadHeader(true)} />} />
     </>}>
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
-    {staff.error && <p className="workspace-error" role="alert">{staff.error}{' '}
-      <PendingButton className="workspace-button" pending={staff.refreshing} pendingLabel="Retrying…" onClick={staff.refresh}>Retry</PendingButton>
-    </p>}
-    {!staff.error && !panels[section] && <RouteLoading>{header ? 'Loading this section…' : 'Opening Staff View…'}</RouteLoading>}
+    {panels[section] ? sectionError : <StaffSectionLoading section={section} error={sectionError || undefined} />}
     {section === 'chats' && inbox && <>
       {staff.threadError && <div className="workspace-error"><p role="alert">{staff.threadError}</p>
         <PendingButton className="workspace-button" pending={retryingThread} pendingLabel="Retrying…" onClick={retryThread}>Retry</PendingButton>
@@ -177,7 +180,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId }: { workspaceKey?: s
             if (next.conversation.mode !== row?.mode) void staff.loadHeader(true);
             staff.refreshDashboard();
           }} onMode={next => staff.applyMetadata(next, next.mode !== row?.mode)} />
-        : !staff.threadError && <RouteLoading>Loading conversation…</RouteLoading>}
+        : !staff.threadError && <WorkspaceChatLoading title={row.title}>Loading conversation…</WorkspaceChatLoading>}
     </>}
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard name={name} data={panels.dashboard}
       lifetime={header?.lifetime}

@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { RouteLoading } from '@/app/components/RouteLoading';
 import type { StudentWorkspaceSeed, WorkspaceLifetimeData } from '@/lib/workspace/contracts';
 import { workspaceApi, WorkspaceRequestError } from './client-api';
 import { studentRosterFreshMs, studentThreadFreshMs } from './student-read-cache';
 import { clearStudentSnapshot, restoreStudentSnapshot, snapshotFromSeed, type StudentWorkspaceSnapshot } from './student-snapshot';
 import { StudentEntryShell } from './student-entry-shell';
 import { WorkspacePortal } from './workspace-portal';
+import { StudentSectionLoading } from './workspace-view-loading';
+import { clearStaffSnapshot } from './staff/staff-snapshot';
 
 export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey: string; lifetime: WorkspaceLifetimeData }) {
   const params = useSearchParams();
@@ -50,6 +51,7 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
         if (controller.signal.aborted) return;
         if (failure instanceof WorkspaceRequestError && failure.status === 401) {
           clearStudentSnapshot(workspaceKey);
+          clearStaffSnapshot(workspaceKey);
           window.location.replace('/workspace/start?expired=1');
         } else setError('Could not load your workspace.');
       });
@@ -57,10 +59,10 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
   }, [attempt, lifetime, query, snapshot, verifiedAt, workspaceKey]);
 
   if (snapshot) return <WorkspacePortal studentSeed={snapshot.seed} studentSnapshot={snapshot} checkOnConnect={checkOnConnect} />;
-  return <StudentEntryShell profile={profile} student={params.get('student') ?? undefined} chat={params.get('chat')}>{error
-    ? <section className="workspace-card">
+  return <StudentEntryShell profile={profile} student={params.get('student') ?? undefined} chat={params.get('chat')}>
+    <StudentSectionLoading profile={profile} error={error ? <div>
       <p role="alert">{error}</p>
       <button type="button" className="workspace-button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
-    </section>
-    : <RouteLoading>Opening Student View…</RouteLoading>}</StudentEntryShell>;
+    </div> : undefined} />
+  </StudentEntryShell>;
 }

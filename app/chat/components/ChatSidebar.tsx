@@ -19,6 +19,7 @@ interface ChatSidebarProps {
   sessionId: string | null;
   name?: string | null;
   loading?: boolean;
+  showLoadingStatus?: boolean;
   newChatDisabled?: boolean;
   staff?: boolean;
   home?: string;
@@ -27,7 +28,7 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({
-  sessions, sessionId, name, loading = false, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
+  sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const matches = sessions.filter(({ title, preview, studentName }) =>
@@ -47,7 +48,7 @@ export function ChatSidebar({
             onChange={event => setQuery(event.target.value)} />}
         </div>
         <div className="chat-sidebar-scroll">
-          {loading && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading conversations…</p>}
+          {loading && showLoadingStatus && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading conversations…</p>}
           {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching conversations.' : staff ? 'No conversations yet.' : 'Your chats will appear here.'}</p>}
           <ul className="chat-sidebar-list">
             {matches.map(session => <li key={session.id}>

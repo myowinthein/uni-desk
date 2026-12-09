@@ -7,7 +7,6 @@ import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
-import { RouteLoading } from '@/app/components/RouteLoading';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { useEventSource } from '@/lib/use-event-source';
@@ -25,6 +24,9 @@ import { WorkspaceLifetime } from './workspace-lifetime';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceChat, emptyChatState, type ChatState } from './workspace-chat';
 import { staffWorkspaceHref, studentWorkspaceHref } from './workspace-navigation';
+import { StudentEntryShell } from './student-entry-shell';
+import { StudentSectionLoading, WorkspaceChatLoading } from './workspace-view-loading';
+import { clearStaffSnapshot } from './staff/staff-snapshot';
 
 type NewChatDraft = {
   conversation: WorkspaceConversation;
@@ -137,6 +139,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     studentCache.close();
     syncRequest.current?.abort();
     clearStudentSnapshot(studentWorkspaceKey);
+    clearStaffSnapshot(studentWorkspaceKey);
     setData(null);
     setThreads({});
     chatDrafts.current = {};
@@ -647,19 +650,20 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     workspaceKey={lifecycleKey} studentWorkspaceKey={studentWorkspaceKey} clientDeadline={clientDeadline} onExpire={studentWorkspaceKey ? expireStudentView : undefined}
     onEnded={studentWorkspaceKey ? endStudentView : undefined} onUnconfirmed={studentWorkspaceKey ? verifyStudentLifetime : undefined} />;
 
-  if (studentWorkspaceKey && (checkingLifetime || !studentCache.active())) return <RouteLoading fullPage>Checking your workspace…</RouteLoading>;
-  if (lifetimeCheckError) return <main className="workspace-gate">
-    <section className="workspace-card workspace-gate-card" aria-labelledby="workspace-check-title">
-      <h1 id="workspace-check-title">Could not verify your workspace</h1>
-      <button type="button" className="desk-primary" onClick={expireStudentView}>Try again</button>
-    </section>
-  </main>;
-  if (!data && !error) return <RouteLoading fullPage>Loading workspace…</RouteLoading>;
+  if (checkingLifetime || !studentCache.active() || lifetimeCheckError) {
+    const profile = section === 'profile';
+    return <StudentEntryShell profile={profile} student={studentParam ?? undefined} chat={chatId}>
+      <StudentSectionLoading profile={profile} checking error={lifetimeCheckError && !checkingLifetime ? <div>
+        <p role="alert">Could not verify your workspace.</p>
+        <button type="button" className="workspace-button" onClick={expireStudentView}>Try again</button>
+      </div> : undefined} />
+    </StudentEntryShell>;
+  }
 
   return (
     <DeskShell staff={false}
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={student?.name}
-        loading={(!data || !hasLoadedList) && !error} newChatDisabled={creating || !hasLoadedList}
+        loading={!data || !hasLoadedList} showLoadingStatus={false} newChatDisabled={creating || !hasLoadedList}
         onNewChat={() => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[
@@ -681,11 +685,11 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       {error && <p className="workspace-error" role="alert">{error} <PendingButton className="workspace-button"
         disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
         onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
-      {!data && !error && <RouteLoading>Loading workspace…</RouteLoading>}
+      {!data && !error && <StudentSectionLoading profile={section === 'profile'} />}
       {studentWorkspaceKey && section === 'chats' && displayedThread && threadError && <p className="workspace-error" role="alert">
         {threadError} <PendingButton className="workspace-button" pending={refreshAction === 'thread'} pendingLabel="Retrying…"
           onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></p>}
-      {data && section === 'chats' && (!hasLoadedList && !error ? <RouteLoading>Loading conversations…</RouteLoading> : !displayedId
+      {data && section === 'chats' && (!hasLoadedList && !error ? <WorkspaceChatLoading title="Chat" /> : !displayedId
         ? <p className="workspace-inbox-empty">Start a new chat for this student.</p>
         : displayedThread && displayedThread.conversation.id === displayedId
           ? <WorkspaceChat key={visibleDraft?.conversation.id ?? displayedId} thread={displayedThread} staff={false} starterQuestions={studentPrompts} readOnly={false}
@@ -703,7 +707,9 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
           ? <section className="workspace-card"><p role="alert">{threadError}</p>
             <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
               pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
-          : <RouteLoading>Loading conversation…</RouteLoading>)}
+          : <WorkspaceChatLoading title={conversations.find(item => item.id === displayedId)?.title ?? 'Chat'}>
+            Loading conversation…
+          </WorkspaceChatLoading>)}
       {data && student && section === 'profile' && <WorkspacePage title="Student profile" narrow>
         <WorkspaceStudentProfile student={student} studentWorkspaceKey={studentWorkspaceKey} onSave={acceptStudentProfile} />
       </WorkspacePage>}

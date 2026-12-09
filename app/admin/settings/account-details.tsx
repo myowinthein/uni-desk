@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
@@ -18,9 +18,10 @@ const actions = {
   sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out other sessions…' },
 };
 
-export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
+export function AccountDetails({ username, loadError, onRetry, onSave, passkeys }: {
+  username?: string; loadError: boolean; onRetry: () => void; onSave: (username: string) => void; passkeys: ReactNode;
+}) {
   const showToast = useToast();
-  const [username, setUsername] = useState<string>();
   const [draftUsername, setDraftUsername] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -28,8 +29,6 @@ export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
   const [editor, setEditor] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; expired?: boolean }>();
-  const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const opener = useRef<HTMLButtonElement | null>(null);
   const trimmedUsername = draftUsername.trim();
   const passwordLength = Array.from(newPassword).length;
@@ -46,20 +45,6 @@ export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
     confirmPassword: !confirmPassword ? 'Confirm your new password.'
       : newPassword !== confirmPassword ? 'The new passwords do not match.' : undefined,
   });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadError(false);
-    fetch('/api/admin/account', { signal: controller.signal, cache: 'no-store' })
-      .then(async response => {
-        const result = await response.json();
-        if (!response.ok || typeof result.username !== 'string') throw new Error();
-        setUsername(result.username);
-        setDraftUsername(result.username);
-      })
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); });
-    return () => controller.abort();
-  }, [attempt]);
 
   function clearSecrets() {
     setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
@@ -95,7 +80,7 @@ export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
         } else setError({ message, expired: response.status === 401 });
         return;
       }
-      setUsername(result.username);
+      onSave(result.username);
       setDraftUsername(result.username);
       clearSecrets(); setEditor(null);
       showToast(action === 'sessions' ? 'Other sessions signed out. You’re still signed in.'
@@ -117,7 +102,7 @@ export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
   const errorMessage = error && <>{error.message}{error.expired && <> <Link href="/admin/login">Sign in again</Link></>}</>;
 
   function renderAction(action: Action) {
-    if (username === undefined || loadError) return null;
+    if (username === undefined) return null;
     const { title, button, pending } = actions[action];
     return <section className="admin-account-section" aria-labelledby={`account-${action}-title`}>
       <div className="admin-account-heading">
@@ -178,9 +163,9 @@ export function AccountDetails({ passkeys }: { passkeys: ReactNode }) {
   }
 
   return <div className="admin-account-details">
-    {loadError ? <p role="alert" className="workspace-error">Could not load account details.{' '}
-      <button type="button" className="staff-button" onClick={() => setAttempt(value => value + 1)}>Retry</button>
-    </p> : username === undefined && <p role="status">Loading account details…</p>}
+    {loadError && <p role="alert" className="workspace-error">Could not load account details.{' '}
+      <button type="button" className="staff-button" onClick={onRetry}>Retry</button>
+    </p>}
     {renderAction('username')}
     {renderAction('password')}
     {passkeys}

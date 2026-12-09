@@ -99,5 +99,13 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
     return Object.fromEntries([...entries].flatMap(([key, entry]) => entry.readAt === undefined ? [] : [[key, entry.readAt]]));
   }
 
-  return { read, remember, isFresh, invalidate, invalidatePrefix, invalidatePending, fence, abortReads, close, timestamps, active: () => !closed };
+  function restoreTimestamps(savedTimes: Record<string, number>) {
+    if (closed) return;
+    for (const [key, time] of Object.entries(savedTimes)) {
+      if (Number.isFinite(time) && time <= now()) entryFor(key).readAt = time;
+    }
+  }
+
+  return { read, remember, isFresh, invalidate, invalidatePrefix, invalidatePending, fence, abortReads, close, timestamps,
+    restoreTimestamps, active: () => !closed };
 }

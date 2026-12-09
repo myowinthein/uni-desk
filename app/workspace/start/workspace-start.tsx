@@ -7,6 +7,7 @@ import type { StudentWorkspaceSeed } from '@/lib/workspace/contracts';
 import { workspaceApi } from '../client-api';
 import { clearStudentSnapshot, snapshotFromSeed, storeStudentSnapshot } from '../student-snapshot';
 import { announceWorkspaceLifecycle } from '../workspace-lifecycle';
+import { clearStaffSnapshot } from '../staff/staff-snapshot';
 
 export function WorkspaceStart({ configured, expired }: { configured: boolean; expired: boolean }) {
   const started = useRef(false);
@@ -20,6 +21,7 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
       const create = () => workspaceApi<{ seed?: StudentWorkspaceSeed }>('/temporary', { method: 'POST' });
       const result = await (navigator.locks ? navigator.locks.request('uni-desk-workspace', create) : create());
       if (result.seed) {
+        clearStaffSnapshot();
         storeStudentSnapshot({ ...snapshotFromSeed(result.seed), justCreated: true });
         announceWorkspaceLifecycle({ kind: 'started', workspaceKey: result.seed.workspaceKey, lifetime: result.seed.lifetime });
       }
@@ -31,7 +33,10 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
   }
 
   useEffect(() => {
-    if (expired) clearStudentSnapshot();
+    if (expired) {
+      clearStudentSnapshot();
+      clearStaffSnapshot();
+    }
     if (!configured || expired || started.current) return;
     started.current = true;
     void start();
