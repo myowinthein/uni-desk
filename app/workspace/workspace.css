@@ -542,14 +542,6 @@
   width: min(calc(100% - 1.5rem), 52rem);
   max-height: 80vh;
   padding: clamp(0.75rem, 3vw, 1.5rem);
-  border: 1px solid var(--border-md);
-  border-radius: 0.75rem;
-  background: var(--bg);
-  color: var(--text);
-}
-
-.workspace-dialog::backdrop {
-  background: rgb(0 0 0 / 50%);
 }
 
 .workspace-confirm-dialog,

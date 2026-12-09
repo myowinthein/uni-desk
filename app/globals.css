@@ -675,19 +675,21 @@ a:where(:hover) {
   }
 }
 
+dialog {
+  border: 1px solid var(--border-md);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
 .guest-info-dialog {
   width: min(420px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 18%);
-}
-
-.guest-info-dialog::backdrop {
-  background: rgb(0 0 0 / 40%);
 }
 
 .guest-info-content {
@@ -1720,13 +1722,8 @@ a:where(:hover) {
   width: min(42rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 1.25rem;
-  border: 1px solid var(--border-md);
-  border-radius: 1rem;
-  background: var(--bg-surface);
-  color: var(--text);
   overflow: auto;
 }
-.website-import-dialog::backdrop { background: rgb(0 0 0 / 52%); }
 .website-import-dialog h2, .website-import-dialog h3 { margin-block: 0 0.5rem; }
 .website-import-dialog .source-dialog-heading:has(.website-import-credits) {
   row-gap: 0.25rem;
