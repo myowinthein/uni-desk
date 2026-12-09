@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -135,14 +136,15 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>
         </div>
         <button type="button" className="staff-button" disabled={busy}
-          aria-expanded={editor === action}
-          aria-controls={editor === action ? action === 'sessions' ? sessionConfirmationId : `account-${action}-form` : undefined}
+          aria-haspopup={action === 'password' ? 'dialog' : undefined}
+          aria-expanded={action === 'password' ? undefined : editor === action}
+          aria-controls={confirmingSessions ? sessionConfirmationId : action === 'username' && editor === action ? 'account-username-form' : undefined}
           onClick={event => open(action, event.currentTarget)}>
-          {editor === action && action !== 'sessions' ? 'Cancel' : button}
+          {editor === action && action === 'username' ? 'Cancel' : button}
         </button>
       </div>
-      {editor === action && action !== 'sessions' && <form id={`account-${action}-form`} className="workspace-form admin-account-form" onSubmit={save} noValidate>
-        {action === 'username' && <div className="form-field">
+      {editor === action && action === 'username' && <form id="account-username-form" className="workspace-form admin-account-form" onSubmit={save} noValidate>
+        <div className="form-field">
           <label>New username
             <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
               placeholder={fieldExamples.username}
@@ -150,40 +152,43 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
           </label>
           <FieldError {...validation.fieldError('username')} />
           <span className="admin-account-hint" id="admin-username-hint">Up to {MAX_ADMIN_USERNAME_LENGTH} characters.</span>
-        </div>}
-        {action === 'password' && <>
-          <div className="form-field">
-            <label>Current password
-              <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
-                placeholder={fieldExamples.currentPassword}
-                {...validation.fieldProps('currentPassword', setCurrentPassword)} />
-            </label>
-            <FieldError {...validation.fieldError('currentPassword')} />
-          </div>
-          <div className="form-field">
-            <label>New password
-              <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
-                placeholder="Enter a new password"
-                {...validation.fieldProps('newPassword', setNewPassword, 'admin-password-hint')} />
-            </label>
-            <FieldError {...validation.fieldError('newPassword')} />
-            <span className="admin-account-hint" id="admin-password-hint">Use {MIN_ADMIN_PASSWORD_LENGTH}–{MAX_ADMIN_PASSWORD_LENGTH} characters. Spaces are welcome.</span>
-          </div>
-          <div className="form-field">
-            <label>Confirm new password
-              <input className="desk-key-field" type="password" autoComplete="new-password" value={confirmPassword} disabled={busy} required
-                placeholder="Re-enter the new password"
-                {...validation.fieldProps('confirmPassword', setConfirmPassword)} />
-            </label>
-            <FieldError {...validation.fieldError('confirmPassword')} />
-          </div>
-        </>}
+        </div>
         <p className="admin-account-hint">Saving will also sign out your other sessions.</p>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
-          {action === 'username' ? 'Save username' : 'Save password'}
+          Save username
         </PendingButton>
       </form>}
+      {editor === action && action === 'password' && <ConfirmationDialog title="Change password"
+        description="Saving a new password signs out your other sessions." confirmLabel="Save password" confirmTone="primary"
+        pendingLabel={pending} pending={busy} confirmDisabled={unchanged} error={errorMessage} fallbackFocus={opener}
+        onCancel={() => { clearSecrets(); setEditor(null); }} onConfirm={save}>
+        <div className="form-field">
+          <label>Current password
+            <input className="desk-key-field" type="password" autoComplete="current-password" value={currentPassword} disabled={busy} required
+              placeholder={fieldExamples.currentPassword}
+              {...validation.fieldProps('currentPassword', setCurrentPassword)} />
+          </label>
+          <FieldError {...validation.fieldError('currentPassword')} />
+        </div>
+        <div className="form-field">
+          <label>New password
+            <input className="desk-key-field" type="password" autoComplete="new-password" value={newPassword} disabled={busy} required
+              placeholder="Enter a new password"
+              {...validation.fieldProps('newPassword', setNewPassword, 'admin-password-hint')} />
+          </label>
+          <FieldError {...validation.fieldError('newPassword')} />
+          <span className="admin-account-hint" id="admin-password-hint">Use {MIN_ADMIN_PASSWORD_LENGTH}–{MAX_ADMIN_PASSWORD_LENGTH} characters. Spaces are welcome.</span>
+        </div>
+        <div className="form-field">
+          <label>Confirm new password
+            <input className="desk-key-field" type="password" autoComplete="new-password" value={confirmPassword} disabled={busy} required
+              placeholder="Re-enter the new password"
+              {...validation.fieldProps('confirmPassword', setConfirmPassword)} />
+          </label>
+          <FieldError {...validation.fieldError('confirmPassword')} />
+        </div>
+      </ConfirmationDialog>}
       {confirmingSessions && <form id={sessionConfirmationId} ref={sessionConfirmation} className="admin-session-popover"
         aria-labelledby={`${sessionConfirmationId}-title`} aria-describedby={`${sessionConfirmationId}-description`}
         onSubmit={save}>
