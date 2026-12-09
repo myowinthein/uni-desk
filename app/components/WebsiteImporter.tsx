@@ -458,7 +458,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
 
       {refresh && !showDraft && <>
         <p className="website-refresh-title"><WebsiteSourceTitle title={refresh.title} url={refresh.url} /></p>
-        <p id={refreshNoteId}>Each check uses 1 credit. You can review any changes before saving.</p>
+        <p id={refreshNoteId}>Checking uses 1 credit. You can review changes before replacing the saved page.</p>
         <form className="workspace-confirm-form" onSubmit={start} noValidate>
           {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
           <div className="workspace-actions">
