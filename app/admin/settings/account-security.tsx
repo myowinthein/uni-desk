@@ -7,6 +7,7 @@ import { fieldExamples } from '@/app/components/field-examples';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
+import { formatDate } from '@/lib/format';
 import { PasskeyRequestError, passkeyRequest } from '../passkey-client';
 import { adminReadAborted, useAdminData } from '../admin-data';
 import { AccountDetails } from './account-details';
@@ -121,9 +122,12 @@ function Passkeys({ account, loadError, onReload, onChange }: {
     {loadError && <p role="alert" className="workspace-error">Could not load passkeys.{' '}
       <button type="button" className="staff-button" onClick={onReload}>Retry</button>
     </p>}
-    {account?.configured && keyCount > 0 && <ul className="workspace-source-list" aria-label="Saved passkeys">
+    {account?.configured && keyCount > 0 && <ul className="admin-passkey-list" aria-label="Saved passkeys">
       {account.keys.map(({ id, createdAt }) => <li key={id}>
-        <span>Added {new Date(createdAt).toLocaleDateString()} · {id.slice(0, 8)}</span>
+        <span className="admin-passkey-details">
+          <span>Added <time dateTime={createdAt}>{formatDate(createdAt, { dateStyle: 'medium' })}</time></span>
+          <code>{id.slice(0, 8)}</code>
+        </span>
         <button type="button" className="staff-button" disabled={busy} aria-haspopup="dialog"
           aria-label={`Remove passkey ${id.slice(0, 8)}`} onClick={() => setDialog({ kind: 'remove', id })}>Remove</button>
       </li>)}
