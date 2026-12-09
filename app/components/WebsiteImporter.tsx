@@ -278,12 +278,13 @@ export function WebsiteImporter({ endpoint, assistToken, workspaceKey, workspace
       onCancel={event => { if (closeLocked) event.preventDefault(); }}>
       <header className="source-preview-heading source-dialog-heading">
         <h2 id={titleId}>{refresh ? 'Check for website updates' : 'Import website'}</h2>
+        {workspaceCredits !== undefined && <span className="website-import-credits website-import-muted" role="status">
+          {workspaceCredits} {workspaceCredits === 1 ? 'credit' : 'credits'} left
+        </span>}
         <SourceDialogClose autoFocus disabled={closeLocked} onClick={() => dialog.current?.close()} />
       </header>
-      {state && <p className="website-import-muted">
-        {workspaceCredits !== undefined
-          ? `${workspaceCredits} of ${WEBSITE_LIMIT.workspaceCredits} workspace credits left`
-          : `${sharedCredits.toLocaleString('en-US')} of ${WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month`}
+      {state && workspaceCredits === undefined && <p className="website-import-muted">
+        {sharedCredits.toLocaleString('en-US')} of {WEBSITE_LIMIT.site.toLocaleString('en-US')} shared credits left this month
       </p>}
       {busy === 'load' && <RouteLoading>Loading import…</RouteLoading>}
       {error && <p className="workspace-error" role="alert">
