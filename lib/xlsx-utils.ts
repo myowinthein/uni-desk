@@ -79,9 +79,10 @@ export function xlsxToCSV(XLSX: typeof import('xlsx'), workbook: import('xlsx').
   for (const name of workbook.SheetNames) {
     const rows = getRows(name);
     const nonEmptyRows = rows.filter((r) => countNonEmpty(r) > 0);
-    if (nonEmptyRows.length <= 2) continue;
+    if (nonEmptyRows.length < 2) continue;
 
-    const headerIdx = findHeaderIdx(rows);
+    // A sheet with only two populated rows has one header and one data row.
+    const headerIdx = nonEmptyRows.length === 2 ? rows.indexOf(nonEmptyRows[0]) : findHeaderIdx(rows);
     const dataStart = findDataStart(rows, headerIdx);
     const header = buildHeader(rows, headerIdx, dataStart);
 
@@ -99,4 +100,17 @@ export function xlsxToCSV(XLSX: typeof import('xlsx'), workbook: import('xlsx').
   }
 
   return sections.join('\n');
+}
+
+export async function readSpreadsheetAsCsv(file: File, { detectHeaders = false } = {}): Promise<string> {
+  if (file.name.toLowerCase().endsWith('.csv')) return file.text();
+
+  const XLSX = await import('xlsx');
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  if (detectHeaders) return xlsxToCSV(XLSX, workbook);
+
+  return workbook.SheetNames.map(name => {
+    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[name], { blankrows: false });
+    return `# Sheet: ${name}\n${csv}`;
+  }).join('\n');
 }

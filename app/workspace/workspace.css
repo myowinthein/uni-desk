@@ -536,7 +536,7 @@
   text-overflow: ellipsis;
 }
 
-:is(.desk-student-switch, .desk-scope-select, .desk-model-select)::after {
+:is(.desk-student-switch, .desk-scope-select, .desk-model-select, .website-import-select)::after {
   content: '';
   position: absolute;
   top: 50%;

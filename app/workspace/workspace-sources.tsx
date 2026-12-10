@@ -15,6 +15,7 @@ import {
 } from '@/lib/workspace/contracts';
 import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
+import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
 import { workspaceApi, workspaceUrl, WorkspaceRequestError } from './client-api';
 import { WorkspacePage } from './workspace-page';
 
@@ -94,14 +95,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       }
       if (!source && !pdf) {
         setPending('read');
-        let csv;
-        if (file.name.toLowerCase().endsWith('.csv')) {
-          csv = await file.text();
-        } else {
-          const XLSX = await import('xlsx');
-          const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-          csv = book.SheetNames.map((name) => `# Sheet: ${name}\n${XLSX.utils.sheet_to_csv(book.Sheets[name], { blankrows: false })}`).join('\n');
-        }
+        const csv = await readSpreadsheetAsCsv(file);
         setPending('upload');
         source = await workspaceApi<WorkspaceSource>('/sources', {
           ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as XLSX from 'xlsx'
-import { xlsxToCSV } from '@/lib/xlsx-utils'
+import { readSpreadsheetAsCsv, xlsxToCSV } from '@/lib/xlsx-utils'
 
 function makeWb(sheets: Record<string, unknown[][]>) {
   const wb = XLSX.utils.book_new()
@@ -11,7 +11,7 @@ function makeWb(sheets: Record<string, unknown[][]>) {
 }
 
 describe('xlsxToCSV — multi-sheet output', () => {
-  it('skips sheets with 2 or fewer non-empty rows', () => {
+  it('skips sheets with only a header row', () => {
     const wb = makeWb({
       Tiny:  [['Only Header']], // 1 row → skip
       Large: [['Name', 'Age'], ['Alice', '30'], ['Bob', '25']],
@@ -26,6 +26,14 @@ describe('xlsxToCSV — multi-sheet output', () => {
     const result = xlsxToCSV(XLSX, wb)
     expect(result).toContain('Alice,USA')
     expect(result).toContain('Bob,UK')
+  })
+
+  it('preserves a sheet with one data row in both upload fallbacks', async () => {
+    const wb = makeWb({ Admissions: [['Institution', 'Program'], [], ['Brackenford University', 'Computer Science']] })
+    const file = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'admissions.xlsx')
+    const expected = '# Sheet: Admissions\nInstitution,Program\nBrackenford University,Computer Science'
+    expect((await readSpreadsheetAsCsv(file)).trimEnd()).toBe(expected)
+    expect(await readSpreadsheetAsCsv(file, { detectHeaders: true })).toBe(expected)
   })
 })
 

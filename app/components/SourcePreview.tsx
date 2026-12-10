@@ -13,6 +13,7 @@ import { WebsiteSourceHeading, WebsiteSourceText } from './WebsiteSourcePreview'
 import { downloadSheetCsv } from '@/lib/csv-export';
 import { isWorkspacePdf, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
 import { DISCOVER_UNI_COURSE_COLUMN, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 
 export type SourcePreviewEntry = Pick<WorkspaceSource, 'id' | 'filename' | 'rowCount' | 'pageCount' | 'website'>;
 export type SourceSheetLoader = (id: string, key: string, signal: AbortSignal, refresh?: boolean) => Promise<WorkspaceSheet[]>;
@@ -102,6 +103,7 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
   const pdf = !source.website && isWorkspacePdf(source.filename);
   const [sheets, setSheets] = useState(initialSheets);
   const [error, setError] = useState('');
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState(0);
   const headingId = useId();
@@ -112,10 +114,14 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    setError('');
     loadSheets(source.id, key, controller.signal, attempt > 0)
-      .then(sheets => { if (!controller.signal.aborted) setSheets(sheets); })
-      .catch(() => { if (!controller.signal.aborted) setError('Could not load the source preview.'); });
+      .then(sheets => {
+        if (controller.signal.aborted) return;
+        setSheets(sheets);
+        setError('');
+      })
+      .catch(() => { if (!controller.signal.aborted) setError('Could not load the source preview.'); })
+      .finally(() => { if (!controller.signal.aborted) setRetrying(false); });
     return () => controller.abort();
   }, [source.id, key, attempt, loadSheets]);
 
@@ -128,9 +134,10 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
       {details}
-      {error && <p className="workspace-error" role="alert">{error}{' '}
-        <button type="button" className="workspace-button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
-      </p>}
+      {error && <WorkspaceRetryFeedback message={error} retrying={retrying} onRetry={() => {
+        setRetrying(true);
+        setAttempt(value => value + 1);
+      }} />}
       {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
       {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
         ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />

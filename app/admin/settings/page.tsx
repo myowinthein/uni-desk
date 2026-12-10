@@ -9,6 +9,7 @@ import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { DEFAULT_MODEL, type ModelId } from '@/app/chat/constants';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { geminiKeyError } from '@/lib/gemini-key-format';
 import { AccountSecurity } from './account-security';
@@ -27,6 +28,8 @@ export default function AdminSettingsPage() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const geminiHeading = useRef<HTMLHeadingElement>(null);
   const validation = useFieldValidation({ key: geminiKeyError(key) });
@@ -35,7 +38,7 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     let disposed = false;
-    setError('');
+    const previousModel = admin.get<Gemini>('gemini')?.model ?? DEFAULT_MODEL;
     void admin.read<Gemini>('gemini', attempt ? 0 : 30_000, async signal => {
       const response = await admin.request('/api/admin/gemini', { signal });
       if (!response.ok) throw new Error();
@@ -43,13 +46,16 @@ export default function AdminSettingsPage() {
     }).then(data => {
       if (disposed) return;
       setState(data);
-      setModel(data.model);
-    }).catch(failure => { if (!disposed && !adminReadAborted(failure)) setError('Could not load Gemini settings.'); });
+      setModel(current => current === previousModel ? data.model : current);
+      setLoadError(false);
+    }).catch(failure => {
+      if (!disposed && !adminReadAborted(failure)) setLoadError(true);
+    }).finally(() => { if (!disposed) setRetrying(false); });
     return () => { disposed = true; };
   }, [admin, attempt]);
 
   async function update(action: 'save' | 'test' | 'remove', form: HTMLFormElement | null = null) {
-    if (!state || busy || (action === 'save' && !changed) || (form && !validation.validateForm(form))) return;
+    if (!state || busy || retrying || (action === 'save' && !changed) || (form && !validation.validateForm(form))) return;
     const setActionError = action === 'remove' ? setRemoveError : setError;
     setActionError('');
     setBusy(action);
@@ -93,20 +99,21 @@ export default function AdminSettingsPage() {
           <ModelPicker label="Default model" value={model} onChange={(value) => { if (value) setModel(value); }} disabled={busy !== null} />
           {error && <p role="alert" className="workspace-error">{error}</p>}
           <div className="workspace-actions">
-            <PendingButton type="submit" className="desk-primary" disabled={busy !== null || !changed}
+            <PendingButton type="submit" className="desk-primary" disabled={busy !== null || retrying || !changed}
               pending={busy === 'save'} pendingLabel="Saving…">Save changes</PendingButton>
-            <PendingButton className="staff-button" disabled={busy !== null || (!hasNewKey && state.keySource === 'none')}
+            <PendingButton className="staff-button" disabled={busy !== null || retrying || (!hasNewKey && state.keySource === 'none')}
               pending={busy === 'test'} pendingLabel="Testing…" onClick={event => update('test', event.currentTarget.form)}>Test connection</PendingButton>
             {state.keySource === 'admin' && <button type="button" className="staff-button" aria-haspopup="dialog"
-              disabled={busy !== null} onClick={() => { setRemoveError(''); setConfirmRemove(true); }}>Remove saved key</button>}
+              disabled={busy !== null || retrying} onClick={() => { setRemoveError(''); setConfirmRemove(true); }}>Remove saved key</button>}
           </div>
         </form>}
         {confirmRemove && <ConfirmationDialog title="Remove the saved Gemini key?"
           description="AI replies will need an environment key after removal."
           confirmLabel="Remove saved key" pendingLabel="Removing…" pending={busy === 'remove'} error={removeError} fallbackFocus={geminiHeading}
           onCancel={() => setConfirmRemove(false)} onConfirm={() => update('remove')} />}
-        {!state && !error && <RouteLoading>Loading Gemini settings…</RouteLoading>}
-        {error && !state && <p role="alert" className="workspace-error">{error}{' '}<button type="button" className="staff-button" onClick={() => setAttempt((n) => n + 1)}>Retry</button></p>}
+        {!state && !loadError && <RouteLoading>Loading Gemini settings…</RouteLoading>}
+        {loadError && <WorkspaceRetryFeedback message="Could not load Gemini settings." retrying={retrying}
+          disabled={busy !== null} onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />}
       </section>
       <AccountSecurity />
     </div>

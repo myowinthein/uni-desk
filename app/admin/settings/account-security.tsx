@@ -8,6 +8,7 @@ import { fieldExamples } from '@/app/components/field-examples';
 import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { formatDate } from '@/lib/format';
 import { PasskeyRequestError, passkeyRequest } from '../passkey-client';
 import { adminReadAborted, useAdminData } from '../admin-data';
@@ -19,6 +20,7 @@ function useAccountResource<T>(resource: 'account' | 'passkeys') {
   const admin = useAdminData();
   const [value, setValue] = useState(() => admin.get<T>(resource));
   const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -33,7 +35,8 @@ function useAccountResource<T>(resource: 'account' | 'passkeys') {
       if (disposed) return;
       setValue(result);
       setLoadError(false);
-    }).catch(failure => { if (!disposed && !adminReadAborted(failure)) setLoadError(true); });
+    }).catch(failure => { if (!disposed && !adminReadAborted(failure)) setLoadError(true); })
+      .finally(() => { if (!disposed) setRetrying(false); });
     return () => { disposed = true; };
   }, [admin, attempt, resource]);
 
@@ -43,7 +46,12 @@ function useAccountResource<T>(resource: 'account' | 'passkeys') {
     setLoadError(false);
   }
 
-  return { value, loadError, loading: value === undefined && !loadError, update, reload: () => setAttempt(value => value + 1) };
+  function reload() {
+    setRetrying(true);
+    setAttempt(value => value + 1);
+  }
+
+  return { value, loadError, loading: value === undefined && !loadError, retrying, update, reload };
 }
 
 export function AccountSecurity() {
@@ -55,14 +63,14 @@ export function AccountSecurity() {
       <p>Manage your sign-in methods and active sessions.</p>
     </header>
     {details.loading || passkeys.loading ? <RouteLoading>Loading account settings…</RouteLoading>
-      : <AccountDetails username={details.value?.username} loadError={details.loadError} onRetry={details.reload}
+      : <AccountDetails username={details.value?.username} loadError={details.loadError} retrying={details.retrying} onRetry={details.reload}
         onSave={username => details.update({ username })} passkeys={<Passkeys account={passkeys.value}
-          loadError={passkeys.loadError} onReload={passkeys.reload} onChange={passkeys.update} />} />}
+          loadError={passkeys.loadError} retrying={passkeys.retrying} onReload={passkeys.reload} onChange={passkeys.update} />} />}
   </section>;
 }
 
-function Passkeys({ account, loadError, onReload, onChange }: {
-  account?: Account; loadError: boolean; onReload: () => void; onChange: (account: Account) => void;
+function Passkeys({ account, loadError, retrying, onReload, onChange }: {
+  account?: Account; loadError: boolean; retrying: boolean; onReload: () => void; onChange: (account: Account) => void;
 }) {
   const showToast = useToast();
   const [password, setPassword] = useState('');
@@ -160,9 +168,7 @@ function Passkeys({ account, loadError, onReload, onChange }: {
       {account?.configured && <button type="button" className="staff-button" aria-haspopup="dialog"
         disabled={Boolean(busy)} onClick={() => { resetRemoval(); setAdding(true); }}>Add a passkey</button>}
     </div>
-    {loadError && <p role="alert" className="workspace-error">Could not load passkeys.{' '}
-      <button type="button" className="staff-button" onClick={onReload}>Retry</button>
-    </p>}
+    {loadError && <WorkspaceRetryFeedback message="Could not load passkeys." retrying={retrying} onRetry={onReload} />}
     {account?.configured && keyCount > 0 && <ul id={listId} className="admin-passkey-list" aria-label="Saved passkeys" hidden={!expanded}>
       {account.keys.map(({ id, createdAt }) => <li key={id}>
         <span className="admin-passkey-details">

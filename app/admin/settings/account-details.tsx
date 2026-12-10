@@ -9,6 +9,7 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
 
 type Action = 'username' | 'password' | 'sessions';
@@ -19,8 +20,8 @@ const actions = {
   sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out…' },
 };
 
-export function AccountDetails({ username, loadError, onRetry, onSave, passkeys }: {
-  username?: string; loadError: boolean; onRetry: () => void; onSave: (username: string) => void; passkeys: ReactNode;
+export function AccountDetails({ username, loadError, retrying, onRetry, onSave, passkeys }: {
+  username?: string; loadError: boolean; retrying: boolean; onRetry: () => void; onSave: (username: string) => void; passkeys: ReactNode;
 }) {
   const showToast = useToast();
   const [draftUsername, setDraftUsername] = useState('');
@@ -201,9 +202,7 @@ export function AccountDetails({ username, loadError, onRetry, onSave, passkeys 
   }
 
   return <div className="admin-account-details">
-    {loadError && <p role="alert" className="workspace-error">Could not load account details.{' '}
-      <button type="button" className="staff-button" onClick={onRetry}>Retry</button>
-    </p>}
+    {loadError && <WorkspaceRetryFeedback message="Could not load account details." retrying={retrying} onRetry={onRetry} />}
     {renderAction('username')}
     {renderAction('password')}
     {passkeys}

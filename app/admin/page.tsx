@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
-import { WorkspaceFeedback } from '@/app/workspace/workspace-feedback';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { RouteLoading } from '@/app/components/RouteLoading';
-import { PendingButton } from '@/app/components/PendingButton';
 import type { PlatformWorkspaceActivity } from '@/lib/workspace/platform-activity';
 import { adminReadAborted, useAdminData } from './admin-data';
 import { PlatformDashboard } from './platform-dashboard';
@@ -74,10 +73,9 @@ export default function AdminDashboardPage() {
     setAttempt((n) => n + 1);
   }
 
-  const feedback = error && <WorkspaceFeedback message={activity?.workspaces
-    ? 'Couldn’t refresh. Showing the last loaded data.' : 'Could not load platform activity.'}>
-    <PendingButton className="workspace-button" onClick={retry} pending={retrying} pendingLabel="Retrying…">Retry</PendingButton>
-  </WorkspaceFeedback>;
+  const feedback = error && <WorkspaceRetryFeedback message={activity?.workspaces
+    ? 'Couldn’t refresh. Showing the last loaded data.' : 'Could not load platform activity.'}
+    retrying={retrying} onRetry={retry} />;
 
   return (
     <WorkspacePage title="Platform dashboard">

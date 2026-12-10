@@ -18,7 +18,7 @@ import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
 import { WorkspaceSources } from '../workspace-sources';
 import { StaffSectionLoading, WorkspaceChatLoading } from '../workspace-view-loading';
-import { WorkspaceFeedback } from '../workspace-feedback';
+import { WorkspaceFeedback, WorkspaceRetryFeedback } from '../workspace-feedback';
 import { StaffSettingsPage } from './staff-settings-page';
 import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
@@ -133,19 +133,16 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
   }
   function loadFailure(message: string, resource: 'workspace' | 'settings' | 'header') {
     if (!message) return;
-    return <WorkspaceFeedback message={message}>
-      <PendingButton className="workspace-button" disabled={Boolean(staff.refreshing)} pending={staff.refreshing === resource}
-        pendingLabel="Retrying…" onClick={() => void staff.refresh(resource)}>Retry</PendingButton>
-    </WorkspaceFeedback>;
+    return <WorkspaceRetryFeedback message={message} disabled={Boolean(staff.refreshing)}
+      retrying={staff.refreshing === resource} onRetry={() => void staff.refresh(resource)} />;
   }
   const staleData = 'Couldn’t refresh. Showing the last loaded data.';
   const sectionError = loadFailure(staff.error && panels[section] || staff.headerError && header
     ? staleData : staff.error || staff.headerError, 'workspace');
   const geminiError = section === 'settings' ? loadFailure(staff.error && panels.settings ? staleData : staff.error, 'settings') : undefined;
   const organizationError = section === 'settings' ? loadFailure(staff.headerError && header ? staleData : staff.headerError, 'header') : undefined;
-  const threadFeedback = staff.threadError ? <WorkspaceFeedback message={staff.threadError}>
-    <PendingButton className="workspace-button" pending={retryingThread} pendingLabel="Retrying…" onClick={retryThread}>Retry</PendingButton>
-  </WorkspaceFeedback> : undefined;
+  const threadFeedback = staff.threadError ? <WorkspaceRetryFeedback message={staff.threadError}
+    retrying={retryingThread} onRetry={retryThread} /> : undefined;
 
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
-import { PendingButton } from '@/app/components/PendingButton';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { useEventSource } from '@/lib/use-event-source';
@@ -26,7 +25,7 @@ import { WorkspaceChat, emptyChatState, type ChatState } from './workspace-chat'
 import { staffWorkspaceHref, studentWorkspaceHref } from './workspace-navigation';
 import { StudentEntryShell } from './student-entry-shell';
 import { StudentSectionLoading, WorkspaceChatLoading } from './workspace-view-loading';
-import { WorkspaceFeedback } from './workspace-feedback';
+import { WorkspaceFeedback, WorkspaceRetryFeedback } from './workspace-feedback';
 import { clearStaffSnapshot } from './staff/staff-snapshot';
 
 type NewChatDraft = {
@@ -680,18 +679,13 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     </StudentEntryShell>;
   }
 
-  const workspaceFeedback = error && <WorkspaceFeedback message={error}>
-    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
-      pending={refreshAction === 'workspace'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton>
-  </WorkspaceFeedback>;
-  const threadFeedback = threadError && <WorkspaceFeedback message={threadError}>
-    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
-      pending={refreshAction === 'thread'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton>
-  </WorkspaceFeedback>;
-  const chatListFeedback = section === 'chats' && studentId && failedChatLists.has(studentId) && <WorkspaceFeedback message="Could not refresh your chats.">
-    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
-      pending={refreshAction === 'chat-list'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('chat-list')}>Retry</PendingButton>
-  </WorkspaceFeedback>;
+  const workspaceFeedback = error && <WorkspaceRetryFeedback message={error} disabled={Boolean(refreshAction)}
+    retrying={refreshAction === 'workspace'} onRetry={() => void refreshFromButton('workspace')} />;
+  const threadFeedback = threadError && <WorkspaceRetryFeedback message={threadError} disabled={Boolean(refreshAction)}
+    retrying={refreshAction === 'thread'} onRetry={() => void refreshFromButton('thread')} />;
+  const chatListFeedback = section === 'chats' && studentId && failedChatLists.has(studentId) &&
+    <WorkspaceRetryFeedback message="Could not refresh your chats." disabled={Boolean(refreshAction)}
+      retrying={refreshAction === 'chat-list'} onRetry={() => void refreshFromButton('chat-list')} />;
   const viewFeedback = ((section === 'profile' || hasLoadedList) && workspaceFeedback) || chatListFeedback;
 
   return (

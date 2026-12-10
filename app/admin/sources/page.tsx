@@ -8,10 +8,11 @@ import { SourceLibrary, SourceUploadCard, type SourceUploadPhase } from '@/app/c
 import { SourcePreview, sourcePreviewKey, type SourceSheetLoader } from '@/app/components/SourcePreview';
 import { useToast } from '@/app/components/ToastProvider';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
+import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { readFileBase64 } from '@/lib/file-base64';
 import { formatDate } from '@/lib/format';
-import { xlsxToCSV } from '@/lib/xlsx-utils';
+import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import {
   isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet,
@@ -34,6 +35,7 @@ export default function SourcesPage() {
   const [updatingId, setUpdatingId] = useState<string>();
   const [sources, setSources] = useState<SourceEntry[]>(cachedCatalog?.sources ?? []);
   const [isLoadingSources, setIsLoadingSources] = useState(!cachedCatalog);
+  const [retryingSources, setRetryingSources] = useState(false);
   const [uploadPhase, setUploadPhase] = useState<SourceUploadPhase>();
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -60,7 +62,6 @@ export default function SourcesPage() {
 
   const loadSources = useCallback(async (force = false) => {
     setIsLoadingSources(!admin.get('sources'));
-    setLoadError(false);
     try {
       const catalog = await admin.read<Catalog>('sources', force ? 0 : 60_000, async signal => {
         const response = await admin.request('/api/sources', { signal });
@@ -78,6 +79,7 @@ export default function SourcesPage() {
         setSources(latest.sources);
         setLlamaAvailable(latest.llama);
         setWebsiteAvailable(latest.websites);
+        setLoadError(false);
       }
       return catalog.sources;
     } catch (failure) {
@@ -86,6 +88,12 @@ export default function SourcesPage() {
       if (active.current) setIsLoadingSources(false);
     }
   }, [admin]);
+
+  async function retrySources() {
+    setRetryingSources(true);
+    try { await loadSources(true); }
+    finally { if (active.current) setRetryingSources(false); }
+  }
 
   useEffect(() => {
     active.current = true;
@@ -143,14 +151,7 @@ export default function SourcesPage() {
       }
       if (!response) {
         setUploadPhase('read');
-        let csv: string;
-        if (file.name.toLowerCase().endsWith('.csv')) {
-          csv = await file.text();
-        } else {
-          const XLSX = await import('xlsx');
-          const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-          csv = xlsxToCSV(XLSX, workbook);
-        }
+        const csv = await readSpreadsheetAsCsv(file, { detectHeaders: true });
         setUploadPhase('upload');
         response = await submit('/api/sources', { csv });
       }
@@ -252,11 +253,10 @@ export default function SourcesPage() {
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
         description="New demo workspaces start with the enabled sources in this catalog."
         summary={isLoadingSources || loadError ? undefined : `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
-        loading={isLoadingSources} writeDisabled={isBusy || loadError} loadSheets={loadSheets} includeSingleSheetName
-        error={loadError && <div className="workspace-error" role="alert">
-          {admin.get<Catalog>('sources') ? 'Couldn’t refresh the catalog. Showing the last loaded sources.' : 'Could not load the source list.'}{' '}
-          <button type="button" className="workspace-button" onClick={() => void loadSources(true)}>Retry</button>
-        </div>}
+        loading={isLoadingSources && !loadError} writeDisabled={isBusy || loadError} loadSheets={loadSheets} includeSingleSheetName
+        error={loadError && <WorkspaceRetryFeedback message={admin.get<Catalog>('sources')
+          ? 'Couldn’t refresh the catalog. Showing the last loaded sources.' : 'Could not load the source list.'}
+          retrying={retryingSources} disabled={isLoadingSources} onRetry={retrySources} />}
         onPreview={source => { setToggleError(''); setPreviewId(source.id); }}
         onWebsiteRefresh={websiteAvailable ? setWebsiteImport : undefined}
         onRemove={source => { setRemoveError(''); setRemovalTarget(source); }} />
