@@ -441,6 +441,11 @@
   font-weight: 700;
 }
 
+.practiceSection li strong {
+  color: inherit;
+  font-weight: 600;
+}
+
 .reference {
   margin: 0;
 }

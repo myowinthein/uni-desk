@@ -51,7 +51,7 @@ export default function Home() {
         <SampleConversation />
       </section>
 
-      <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
+      <section className={`${styles.guideSection} ${styles.practiceSection}`} id="practice" aria-labelledby="practice-title">
         <h2 id="practice-title">Two views, one workspace</h2>
         <div className={`${styles.guideCopy} ${styles.guideGroups}`}>
           <div>
