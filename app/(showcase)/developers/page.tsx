@@ -239,6 +239,7 @@ export default function DeveloperGuide() {
                   <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the shared source catalog or a workspace library.</dd></div>
                   <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Use a secret of at least 32 characters to encrypt Gemini keys saved in Settings.</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
+                  <div><dt><code>CRON_SECRET</code></dt><dd>Set this in Vercel Production to authenticate the daily workspace cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
                 </dl>
               </div>
             </details>
@@ -248,7 +249,7 @@ export default function DeveloperGuide() {
             <h3>Where to set them</h3>
             <dl className={styles.reference}>
               <div><dt>Local development</dt><dd>Set the values for localhost in <code>.env.local</code>. Git ignores this file.</dd></div>
-              <div><dt>Production on Vercel</dt><dd>In your project, open <strong>Settings → Environment Variables</strong> and select <strong>Production</strong>. Set <code>CRON_SECRET</code> to authenticate the daily cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
+              <div><dt>Production on Vercel</dt><dd>In your project, open <strong>Settings → Environment Variables</strong> and select <strong>Production</strong>.</dd></div>
             </dl>
           </div>
         </div>
