@@ -15,6 +15,7 @@ import { splitWebsiteUrls, unchangedWebsitePage, websiteBatchUrl, websiteHostKey
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
+import { WorkspaceFeedback } from '@/app/workspace/workspace-feedback';
 
 type ImportState<Source> = {
   draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null; savedSources?: Source[];
@@ -573,15 +574,16 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const closeLocked = busy === 'start' || busy === 'save' || busy === 'discard';
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
   const retryLoad = !state || pendingCheckSave;
+  const retryMessage = error?.issue === 'busy' ? (retrySeconds
+    ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.') : '';
+  const errorMessage = error ? `${error.message}${retryMessage}` : '';
   const importFeedback = error && <div className="website-import-feedback">
-    <p className="workspace-error" role="alert">
-      {error.message}
-      {error.issue === 'busy' && (retrySeconds
-        ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
-    </p>
-    {state && error.checkStart && draft?.status !== 'running' &&
-      <PendingButton className="workspace-button" pending={busy === 'check-status'} pendingLabel="Checking status…"
-        disabled={Boolean(busy)} onClick={() => load({ kind: 'check-status', previousDraftId: draft?.id })}>Check import status</PendingButton>}
+    {state && error.checkStart && draft?.status !== 'running'
+      ? <WorkspaceFeedback message={errorMessage}>
+        <PendingButton className="workspace-button" pending={busy === 'check-status'} pendingLabel="Checking status…"
+          disabled={Boolean(busy)} onClick={() => load({ kind: 'check-status', previousDraftId: draft?.id })}>Check import status</PendingButton>
+      </WorkspaceFeedback>
+      : <p className="workspace-error" role="alert">{errorMessage}</p>}
     {retryLoad && <PendingButton className="workspace-button" pending={busy === 'retry'} pendingLabel="Retrying…"
       disabled={Boolean(busy)} onClick={() => load({ kind: 'retry' })}>Retry</PendingButton>}
   </div>;
