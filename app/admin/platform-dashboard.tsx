@@ -9,6 +9,7 @@ import type { PlatformWorkspaceActivity } from '@/lib/workspace/platform-activit
 
 const pageSize = 10;
 const byNewest = (a: string | null, b: string | null) => (b ?? '').localeCompare(a ?? '');
+const addedSourceCount = ({ sources }: PlatformWorkspaceActivity) => sources.total - sources.inherited;
 
 function compareWorkspaces(a: PlatformWorkspaceActivity, b: PlatformWorkspaceActivity) {
   return Number(b.chats.waiting > 0) - Number(a.chats.waiting > 0)
@@ -97,7 +98,7 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
       </DashboardTotal>
     </dl>
     <div className="platform-dashboard-charts">
-      <Breakdown id="platform-sources" title="Sources added" total={sum(row => row.sources.total) - inherited} items={sources}>
+      <Breakdown id="platform-sources" title="Sources added" total={sum(addedSourceCount)} items={sources}>
         <p className="workspace-dashboard-source-summary">
           <strong>{inherited.toLocaleString()}</strong> {inherited === 1 ? 'copy' : 'copies'} from the shared catalog
         </p>
@@ -140,7 +141,7 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
       </p> : <div className="workspace-table desk-dashboard-table platform-dashboard-table" role="region" aria-labelledby="active-workspaces-title" tabIndex={0}>
         <table>
           <thead><tr>
-            <th scope="col">Organization</th><th scope="col">Students</th><th scope="col">Sources</th>
+            <th scope="col">Organization</th><th scope="col">Students</th><th scope="col">Sources added</th>
             <th scope="col">Started chats</th><th scope="col">Messages</th><th scope="col">Waiting</th>
             <th scope="col">Last active</th><th scope="col">Expires in</th>
           </tr></thead>
@@ -148,7 +149,7 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
             <tr key={workspace.id}>
               <th scope="row"><Link href={staffWorkspaceHref('chats', { workspace: workspace.id })}>{workspace.name}</Link></th>
               <td>{workspace.students.total.toLocaleString()}</td>
-              <td>{workspace.sources.total.toLocaleString()}</td>
+              <td>{addedSourceCount(workspace).toLocaleString()}</td>
               <td>{workspace.chats.started.toLocaleString()}</td>
               <td>{workspace.messages.total.toLocaleString()}</td>
               <td>{workspace.chats.waiting > 0
