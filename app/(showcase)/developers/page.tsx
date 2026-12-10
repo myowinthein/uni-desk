@@ -71,10 +71,20 @@ export default function DeveloperGuide() {
       <section className={styles.guideSection} id="answer-pipeline" aria-labelledby="pipeline-title">
         <h2 id="pipeline-title">How an answer is built</h2>
         <div className={styles.guideCopy}>
-          <p>A staff member adds course information to the workspace library. LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel also have a built-in fallback. When staff add a public URL, Firecrawl fetches the page and returns its content as Markdown.</p>
-          <p>Uni Desk saves the imported content in Neon PostgreSQL and indexes excerpts in Upstash Vector. Vercel hosts the app, and Vercel Queues handle indexing retries and chat titles.</p>
-          <p>When a student asks about entry requirements, Uni Desk combines PostgreSQL keyword search with Vector’s semantic search. Gemini uses the matching excerpts to write a reply, with citations back to a spreadsheet row, PDF page, or website.</p>
-          <p>Uni Desk saves the conversation in PostgreSQL. Upstash Redis publishes live updates to the student and staff views, so staff can follow the chat and take over when needed.</p>
+          <ol className={styles.steps}>
+            <li>
+              <strong>Import sources.</strong> LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel have a built-in fallback, and Firecrawl fetches public pages as Markdown.
+            </li>
+            <li>
+              <strong>Index the content.</strong> Neon PostgreSQL stores the imported content, and Upstash Vector indexes excerpts. Vercel hosts the app, and Vercel Queues retry indexing jobs.
+            </li>
+            <li>
+              <strong>Answer with citations.</strong> Uni Desk combines keyword and semantic search, then gives Gemini the relevant excerpts for a cited reply.
+            </li>
+            <li>
+              <strong>Hand off to staff.</strong> Upstash Redis keeps the student and staff views in sync so staff can follow the chat and take over when needed.
+            </li>
+          </ol>
         </div>
       </section>
 
