@@ -36,6 +36,31 @@ it('coalesces live invalidations during a pending read and discards the older re
   expect(apply.mock.calls).toEqual([['recent reply']]);
 });
 
+it('rechecks inactive resources after a missed event window', async () => {
+  const cache = createStudentReadCache(['roster', 'list:primary', 'thread:previous']);
+  const load = vi.fn().mockResolvedValue('updated conversation');
+  const apply = vi.fn();
+
+  cache.invalidateAll();
+  cache.remember('roster');
+  await cache.read('thread:previous', studentThreadFreshMs, load, apply);
+
+  expect(apply).toHaveBeenCalledExactlyOnceWith('updated conversation');
+  expect(cache.isFresh('list:primary', studentThreadFreshMs)).toBe(false);
+  expect(cache.isFresh('roster', studentThreadFreshMs)).toBe(true);
+});
+
+it('refreshes saved data when the browser clock has moved behind its timestamp', async () => {
+  const key = 'thread:active';
+  const cache = createStudentReadCache([key], () => 1000, { [key]: 20_000 });
+  const apply = vi.fn();
+
+  await cache.read(key, studentThreadFreshMs, async () => 'current thread', apply);
+
+  expect(apply).toHaveBeenCalledExactlyOnceWith('current thread');
+  expect(cache.timestamps()).toEqual({ [key]: 1000 });
+});
+
 it('restarts an in-flight thread read after a metadata change and keeps idle threads fresh', async () => {
   let now = 1000;
   let finishOld!: (value: string) => void;

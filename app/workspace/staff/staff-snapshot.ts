@@ -8,7 +8,6 @@ type StaffSnapshot = {
   header: StaffWorkspaceHeader;
   panels: Partial<StaffPanels>;
   threads: Record<string, WorkspaceThread>;
-  readAt: Record<string, number>;
 };
 
 export function restoreStaffSnapshot(workspaceKey: string) {
@@ -16,22 +15,18 @@ export function restoreStaffSnapshot(workspaceKey: string) {
     const raw = sessionStorage.getItem(snapshotKey);
     if (!raw) return;
     const saved = JSON.parse(raw) as StaffSnapshot;
-    if (saved.header?.workspaceKey === workspaceKey && saved.panels && saved.threads && saved.readAt) return saved;
+    if (saved.header?.workspaceKey === workspaceKey && saved.panels && saved.threads) return saved;
     sessionStorage.removeItem(snapshotKey);
   } catch { /* The workspace can still load without storage. */ }
 }
 
 export function storeStaffSnapshot(snapshot: StaffSnapshot, selected?: string) {
   try {
-    const readAt = Object.fromEntries(Object.entries(snapshot.readAt)
-      .filter(([key]) => key === 'header' || Object.hasOwn(snapshot.panels, key)));
-    const withoutThread = { ...snapshot, threads: {}, readAt };
+    const withoutThread = { ...snapshot, threads: {} };
     const thread = selected ? snapshot.threads[selected] : undefined;
     if (thread) {
       const id = thread.conversation.id;
-      const resource = `thread:${id}`;
-      const value = JSON.stringify({ ...withoutThread, threads: { [id]: thread },
-        readAt: { ...readAt, [resource]: snapshot.readAt[resource] } });
+      const value = JSON.stringify({ ...withoutThread, threads: { [id]: thread } });
       if (value.length <= maxLength) { sessionStorage.setItem(snapshotKey, value); return; }
     }
     const fallback = JSON.stringify(withoutThread);

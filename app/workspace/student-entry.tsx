@@ -32,13 +32,17 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
     const knownChat = cached?.seed.chat?.conversations.find(item => item.id === chat);
     if (cached && (!student || cached.seed.roster.students.some(item => item.id === student)) && (!chat || knownChat)) {
       setSnapshot({ ...cached, seed: { ...cached.seed, lifetime } });
-      const age = (key: string) => Date.now() - (cached.readAt[key] ?? 0);
+      const now = Date.now();
+      const fresh = (key: string, limit: number) => {
+        const age = now - (cached.readAt[key] ?? 0);
+        return age >= 0 && age < limit;
+      };
       const visibleStudent = student ?? knownChat?.studentId ?? cached.seed.roster.student.id;
       const visibleChat = chat ?? cached.selectedChats[visibleStudent]
         ?? (cached.seed.studentId === visibleStudent ? cached.seed.chat?.conversations[0]?.id : undefined);
-      const visibleDataFresh = age('roster') < studentRosterFreshMs && (search.get('view') === 'profile' || (
-        age(`list:${visibleStudent}`) < studentThreadFreshMs && age('prompts') < studentRosterFreshMs
-        && (!visibleChat || age(`thread:${visibleChat}`) < studentThreadFreshMs)
+      const visibleDataFresh = fresh('roster', studentRosterFreshMs) && (search.get('view') === 'profile' || (
+        fresh(`list:${visibleStudent}`, studentThreadFreshMs) && fresh('prompts', studentRosterFreshMs)
+        && (!visibleChat || fresh(`thread:${visibleChat}`, studentThreadFreshMs))
       ));
       setCheckOnConnect(!cached.justCreated && visibleDataFresh);
       return;

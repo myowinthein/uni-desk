@@ -178,7 +178,13 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   useEffect(() => {
     if (!lifecycleKey) return;
     return watchWorkspaceLifecycle(notice => {
-      if (!notice || notice.workspaceKey !== lifecycleKey) return;
+      if (!notice) return;
+      if (notice.kind === 'started' && notice.workspaceKey !== lifecycleKey) {
+        closeStudentWorkspace(false);
+        window.location.replace('/workspace');
+        return;
+      }
+      if (notice.workspaceKey !== lifecycleKey) return;
       if (notice.kind === 'extended') acceptLifetime(notice.lifetime);
       if (notice.kind === 'ended') {
         if (studentWorkspaceKey) closeStudentWorkspace();
@@ -362,18 +368,13 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     return studentCache.read(`list:${id}`, studentThreadFreshMs, signal => {
       const query = new URLSearchParams({ resource: 'chat', workspaceKey: studentWorkspaceKey ?? '', student: id });
       if (preferredChat) query.set('chat', preferredChat);
-      if (!studentCache.isFresh('prompts', studentRosterFreshMs)) query.set('prompts', '1');
-      return workspaceApi<{ conversations: WorkspaceConversation[]; prompts?: string[]; thread?: WorkspaceThread }>(
+      return workspaceApi<{ conversations: WorkspaceConversation[]; thread?: WorkspaceThread }>(
         `/student-view?${query}`, { studentWorkspaceKey, signal });
     }, result => {
       acceptStudentList(id, result.conversations);
       if (result.thread) acceptThread(result.thread);
-      if (result.prompts) {
-        studentCache.remember('prompts');
-        acceptStudentPrompts(result.prompts);
-      }
     });
-  }, [acceptStudentList, acceptStudentPrompts, acceptThread, preferredChat, studentCache, studentWorkspaceKey]);
+  }, [acceptStudentList, acceptThread, preferredChat, studentCache, studentWorkspaceKey]);
 
   const refreshStudentView = useCallback(async (force = false) => {
     if (!studentWorkspaceKey || !studentCache.active()) return;
@@ -386,7 +387,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     try {
       const visibleChat = section === 'chats' && studentId;
       const neededChatList = visibleChat && !loadedStudentLists.has(visibleChat);
-      await Promise.all(neededChatList ? [loadStudentRoster(), loadStudentChatList(visibleChat)] : [
+      await Promise.all(neededChatList ? [loadStudentRoster(), loadStudentChatList(visibleChat), loadStudentPrompts()] : [
         loadStudentRoster(),
         visibleChat && loadStudentConversations(visibleChat),
         visibleChat && loadStudentPrompts(),
@@ -439,11 +440,8 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
 
   async function reconnectStudentView() {
     if (!studentWorkspaceKey || !data || !studentCache.active()) return;
-    if (document.hidden) {
-      studentCache.invalidate('roster'); studentCache.invalidate('prompts');
-      studentCache.invalidatePrefix('list:'); studentCache.invalidatePrefix('thread:');
-      return;
-    }
+    studentCache.invalidateAll();
+    if (document.hidden) return;
     syncRequest.current?.abort();
     const controller = new AbortController();
     syncRequest.current = controller;

@@ -14,7 +14,6 @@ const snapshot = {
   },
   panels: { chats: { conversations: [selected.conversation], studentNames: {} } },
   threads: { selected },
-  readAt: { header: 1000, chats: 1000, 'thread:selected': 1000, 'thread:dropped': 1000 },
 };
 
 beforeEach(() => {
@@ -28,22 +27,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it('restores the selected thread only for the verified workspace and clears it on end', () => {
-  storeStaffSnapshot(snapshot, 'selected');
+  const another = { ...selected, conversation: { ...selected.conversation, id: 'another' } };
+  storeStaffSnapshot({ ...snapshot, threads: { selected, another } }, 'selected');
   clearStaffSnapshot('another-workspace');
   const restored = restoreStaffSnapshot('workspace');
   expect(restored?.threads).toEqual({ selected });
-  expect(restored?.readAt).not.toHaveProperty('thread:dropped');
   expect(restoreStaffSnapshot('another-workspace')).toBeUndefined();
   storeStaffSnapshot(snapshot, 'selected');
   clearStaffSnapshot('workspace');
   expect(restoreStaffSnapshot('workspace')).toBeUndefined();
 });
 
-it('keeps the roster of conversations without marking an oversized thread as cached', () => {
+it('keeps the conversation list when its selected thread exceeds the snapshot limit', () => {
   const thread = { ...selected, messages: [{ id: 'large', role: 'guest' as const,
     text: 'a'.repeat(200_000), timestamp: selected.conversation.updatedAt }] };
   storeStaffSnapshot({ ...snapshot, threads: { selected: thread } }, 'selected');
-  expect(restoreStaffSnapshot('workspace')).toMatchObject({ panels: snapshot.panels, threads: {},
-    readAt: { header: 1000, chats: 1000 } });
-  expect(restoreStaffSnapshot('workspace')?.readAt).not.toHaveProperty('thread:selected');
+  expect(restoreStaffSnapshot('workspace')).toMatchObject({ panels: snapshot.panels, threads: {} });
 });

@@ -7,6 +7,7 @@ import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
 import { watchWorkspaceLifecycle } from '@/app/workspace/workspace-lifecycle';
 import { clearStudentSnapshot } from '@/app/workspace/student-snapshot';
+import { clearStaffSnapshot } from '@/app/workspace/staff/staff-snapshot';
 import styles from './showcase.module.css';
 
 const minuteMs = 60_000;
@@ -70,8 +71,11 @@ export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStat
     updateCountdown(Date.now() + timeLeft(initialStatus));
     whenVisible();
     const stopWatching = watchWorkspaceLifecycle(notice => {
+      if (notice?.kind === 'ended') {
+        clearStudentSnapshot(notice.workspaceKey);
+        clearStaffSnapshot(notice.workspaceKey);
+      }
       if (!notice || (notice.kind !== 'started' && notice.workspaceKey !== workspaceKey)) return;
-      if (notice.kind === 'ended') clearStudentSnapshot(notice.workspaceKey);
       request?.abort();
       window.clearTimeout(countdown);
       workspaceKey = notice.kind === 'ended' ? undefined : notice.workspaceKey;

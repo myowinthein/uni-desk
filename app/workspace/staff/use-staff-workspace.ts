@@ -8,6 +8,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import { workspaceApi, workspaceInvalidatedEvent, workspaceRequestOrigin, WorkspaceRequestError, workspaceUrl, type WorkspaceRequestScope } from '../client-api';
 import { createStudentReadCache } from '../student-read-cache';
 import { mergeConversationSnapshot, mergeWorkspaceThreadChanges, workspaceThreadCursor } from '../student-thread';
+import { clearStudentSnapshot } from '../student-snapshot';
 import { watchWorkspaceLifecycle } from '../workspace-lifecycle';
 import { clearStaffSnapshot, restoreStaffSnapshot, storeStaffSnapshot } from './staff-snapshot';
 
@@ -39,7 +40,10 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   const end = useCallback((navigate = true) => {
     if (!cache.active()) return;
     cache.close();
-    if (workspaceKey) clearStaffSnapshot(workspaceKey);
+    if (workspaceKey) {
+      clearStaffSnapshot(workspaceKey);
+      clearStudentSnapshot(workspaceKey);
+    }
     clearTimeout(dashboardTimer.current);
     setPanels({});
     setThreads({});
@@ -53,21 +57,18 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
     if (cacheStatus !== 'waiting' || !workspaceKey || !verifiedLifetime) return;
     const saved = restoreStaffSnapshot(workspaceKey);
     if (!saved) { setCacheStatus('ready'); return; }
-    cache.restoreTimestamps(saved.readAt);
-    // Updates can arrive while Staff View is closed. Recheck the visible records in the background.
-    cache.invalidate(section);
-    cache.invalidatePrefix('thread:');
+    // Show the saved view while fetching current data for each section as it opens.
     inboxRef.current = saved.panels.chats;
     threadRef.current = saved.threads;
     setHeader({ ...saved.header, lifetime: { ...saved.header.lifetime, ...verifiedLifetime } });
     setPanels(saved.panels);
     setThreads(saved.threads);
     setCacheStatus('restored');
-  }, [cache, cacheStatus, section, verifiedLifetime, workspaceKey]);
+  }, [cacheStatus, verifiedLifetime, workspaceKey]);
 
   useEffect(() => {
     if (!workspaceKey || !verifiedLifetime || !header || !cache.active()) return;
-    storeStaffSnapshot({ header, panels, threads, readAt: cache.timestamps() }, selected);
+    storeStaffSnapshot({ header, panels, threads }, selected);
   }, [cache, header, panels, selected, threads, verifiedLifetime, workspaceKey]);
 
   useEffect(() => {
@@ -134,11 +135,10 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   const needsInitial = !initialized && section !== 'settings';
   const loadSection = useCallback(async (force = false) => {
     if (!needsInitial) return loadPanel(section, force);
-    return cache.read(`initial:${section}`, 0, signal =>
+    if (force) cache.invalidate(section);
+    return cache.read(section, panelFreshMs[section], signal =>
       workspaceApi<StaffWorkspaceStart<typeof section>>(`/staff-view?resource=initial&view=${section}`, { workspaceKey, workspaceId, signal }),
     value => {
-      cache.remember('header');
-      cache.remember(section);
       setHeader(current => current ?? value.header);
       setHeaderError('');
       setPanel(section, value.panel);
@@ -329,7 +329,8 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   }
 
   async function reconcile(force: boolean) {
-    await Promise.all([loadHeader(force), loadPanel(section, force).catch(reportError)]);
+    if (force) cache.invalidateAll();
+    await Promise.all([loadHeader(), loadPanel(section).catch(reportError)]);
     if (!cache.active()) return;
     if (section !== 'chats' || !selected) return;
     const latest = inboxRef.current?.conversations.find(item => item.id === selected);

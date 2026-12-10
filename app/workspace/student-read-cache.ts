@@ -27,8 +27,8 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
     entry.readAt = undefined;
   }
 
-  function invalidatePrefix(prefix: string) {
-    for (const key of entries.keys()) if (key.startsWith(prefix)) invalidate(key);
+  function invalidateAll() {
+    for (const key of entries.keys()) invalidate(key);
   }
 
   function invalidatePending(key: string) {
@@ -42,7 +42,8 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
 
   function isFresh(key: string, freshMs: number) {
     const readAt = entries.get(key)?.readAt;
-    return readAt !== undefined && now() - readAt < freshMs;
+    const age = readAt === undefined ? Infinity : now() - readAt;
+    return age >= 0 && age < freshMs;
   }
 
   function read<T>(key: string, freshMs: number, load: (signal: AbortSignal) => Promise<T>, apply: (value: T) => void) {
@@ -99,13 +100,6 @@ export function createStudentReadCache(initial: readonly string[] = [], now = Da
     return Object.fromEntries([...entries].flatMap(([key, entry]) => entry.readAt === undefined ? [] : [[key, entry.readAt]]));
   }
 
-  function restoreTimestamps(savedTimes: Record<string, number>) {
-    if (closed) return;
-    for (const [key, time] of Object.entries(savedTimes)) {
-      if (Number.isFinite(time) && time <= now()) entryFor(key).readAt = time;
-    }
-  }
-
-  return { read, remember, isFresh, invalidate, invalidatePrefix, invalidatePending, fence, abortReads, close, timestamps,
-    restoreTimestamps, active: () => !closed };
+  return { read, remember, isFresh, invalidate, invalidateAll, invalidatePending, fence, abortReads, close, timestamps,
+    active: () => !closed };
 }
