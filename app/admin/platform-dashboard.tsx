@@ -65,7 +65,7 @@ function PlatformOverview({ workspaces, onShowWaiting }: {
   const chats = [
     { label: 'Active', color: 'var(--accent)', count: sum(row => row.chats.active) },
     { label: 'Ended', color: 'var(--text-3)', count: sum(row => row.chats.ended) },
-    { label: 'Empty', color: 'var(--border-md)', count: sum(row => row.chats.empty) },
+    { label: 'Empty', color: 'var(--field-border)', count: sum(row => row.chats.empty) },
   ];
   const messages = [
     { label: 'Student', color: 'var(--text-3)', count: sum(row => row.messages.student) },

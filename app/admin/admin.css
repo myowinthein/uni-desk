@@ -267,6 +267,7 @@
 
 .platform-dashboard-bar {
   display: flex;
+  gap: 1px;
   block-size: 0.625rem;
   overflow: hidden;
   border-radius: 0.375rem;
@@ -328,6 +329,8 @@
 .staff-login-card .admin-action-error {
   margin: 0;
 }
+
+.staff-login-card input::placeholder { color: var(--text-3); }
 
 .staff-login-card > .workspace-button { min-height: var(--desk-button-height); }
 

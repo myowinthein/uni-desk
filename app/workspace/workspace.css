@@ -973,6 +973,7 @@
 .workspace-dashboard-chart-bar {
   display: flex;
   flex-direction: column-reverse;
+  gap: 1px;
   inline-size: min(100%, 2.25rem);
   block-size: 100%;
   overflow: hidden;
@@ -991,7 +992,7 @@
   font-size: 0.8125rem;
   pointer-events: none;
 }
-.workspace-dashboard-chart-breakdown { display: flex; gap: 0.875rem; margin: 0.375rem 0 0; }
+.workspace-dashboard-chart-breakdown { display: flex; flex-wrap: wrap; gap: 0.375rem 0.875rem; margin: 0.375rem 0 0; }
 .workspace-dashboard-chart-breakdown dt { color: var(--text-3); }
 .workspace-dashboard-chart-breakdown dd { margin: 0; font-weight: 650; }
 @media (pointer: coarse) {
@@ -1020,8 +1021,19 @@
   .workspace-dashboard-chart-times[data-dense] { min-block-size: 2.5em; }
   .workspace-dashboard-chart-times[data-dense] [data-stagger] { top: 1.25em; }
 }
-@container activity-chart (width < 18rem) {
-  .workspace-dashboard-chart-times[data-dense] { font-size: 0.6875rem; }
+@container activity-chart (width < 44em) {
+  .workspace-dashboard-chart-times,
+  .workspace-dashboard-chart-times[data-dense] {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5em;
+    min-block-size: 0;
+  }
+  .workspace-dashboard-chart-times > span:not([data-position]) { display: none; }
+  .workspace-dashboard-chart-times > span[data-position] { position: static; transform: none; white-space: normal; }
+  .workspace-dashboard-chart-times [data-position='end'] { text-align: end; }
+  .workspace-dashboard-chart-times[data-dense] .workspace-dashboard-chart-time-full { display: inline; }
+  .workspace-dashboard-chart-times[data-dense] .workspace-dashboard-chart-time-short { display: none; }
 }
 
 @media (width > 55rem) {
