@@ -200,29 +200,48 @@ export default function DeveloperGuide() {
       </section>
 
       <section className={styles.guideSection} id="environment" aria-labelledby="environment-title">
-        <h2 id="environment-title">Environment files</h2>
-        <div className={styles.guideCopy}>
-          <p>Copy the placeholders from <code>.env.local.example</code> and fill in the Git-ignored <code>.env.local</code>. Use separate development services to keep local actions from affecting deployed accounts and workspace data.</p>
-          <dl className={styles.reference}>
-            <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
-            <div><dt><code>GEMINI_API_KEY</code></dt><dd>Access to the configured Gemini models. This key is used when there is no usable key saved in platform Settings.</dd></div>
-            <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
-            <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
-            <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and token for indexing and search.</dd></div>
-          </dl>
-          <p>Supply the Redis REST and Vector credentials for the production build as well as runtime.</p>
-          <details className={styles.disclosure}>
-            <summary>Settings for integrations and scheduled cleanup</summary>
-            <div className={styles.detailBody}>
-              <dl className={styles.reference}>
-                <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters for encrypting Gemini keys saved in platform Settings.</dd></div>
-                <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
-                <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Server-side key for LlamaParse in both Sources views. CSV and Excel can be imported without it.</dd></div>
-                <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Server-side key for importing public websites into the platform catalog or a workspace library.</dd></div>
-                <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
-              </dl>
-            </div>
-          </details>
+        <h2 id="environment-title">Environment variables</h2>
+        <div className={`${styles.guideCopy} ${styles.guideGroups}`}>
+          <div>
+            <h3>Core variables</h3>
+            <dl className={styles.reference}>
+              <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
+              <div><dt><code>GEMINI_API_KEY</code></dt><dd>Authenticates Gemini requests when there is no usable key saved in platform Settings.</dd></div>
+              <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis REST endpoint and authentication token for data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
+              <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
+              <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
+            </dl>
+            <details className={styles.disclosure}>
+              <summary>Optional features and one-time setup</summary>
+              <div className={styles.detailBody}>
+                <dl className={styles.reference}>
+                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters for encrypting Gemini keys saved in platform Settings.</dd></div>
+                  <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
+                  <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse in both Sources views and is required for PDF uploads. CSV and Excel can use the built-in importer.</dd></div>
+                  <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
+                  <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
+                  <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>Temporary username and SHA-256 password hash for the one-time Super Admin setup or migration.</dd></div>
+                </dl>
+              </div>
+            </details>
+          </div>
+
+          <div>
+            <h3>Where to set them</h3>
+            <dl className={styles.reference}>
+              <div><dt>Local development</dt><dd>Copy <code>.env.local.example</code> to <code>.env.local</code> and fill in the values for localhost. Git ignores <code>.env.local</code>.</dd></div>
+              <div><dt>Production on Vercel</dt><dd>Open your Vercel project, go to <strong>Settings → Environment Variables</strong>, and select <strong>Production</strong> for these entries. Redis REST and Vector credentials are needed at build time and runtime.</dd></div>
+            </dl>
+          </div>
+
+          <div>
+            <h3>Separate credentials</h3>
+            <p>
+              Use separate credentials for local development and production when the provider supports it. Some free plans limit the resources you can create. For example, the{' '}
+              <a className={styles.technologyLink} href="https://upstash.com/pricing/redis">Upstash Redis free plan <ExternalReferenceIcon /></a> allows one database per account.
+            </p>
+            <p>Uni Desk uses separate pooled credentials for local and production access to one Neon database. Local changes can affect production data when both environments share a database.</p>
+          </div>
         </div>
       </section>
 
