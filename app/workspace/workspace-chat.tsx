@@ -21,21 +21,12 @@ import type { SessionMode } from '@/lib/types';
 import type { WorkspaceConversationUpdate, WorkspaceMessage, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { workspaceThreadCursor } from './student-thread';
+import type { ChatAction, ChatState } from './workspace-chat-state';
 import { WorkspaceFeedback } from './workspace-feedback';
 
 const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
-
-type ChatAction = 'request' | 'join' | 'leave' | 'end' | 'resume';
-export type ChatState = {
-  draft: string;
-  outgoing?: WorkspaceMessage;
-  retry?: { requestId: string; text: string };
-  busy?: 'message' | 'retry-reply' | 'summary' | 'model' | ChatAction;
-  error: string;
-};
-export const emptyChatState: ChatState = { draft: '', error: '' };
 
 export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, lock, onThread, onMode, openingChat, refreshFeedback }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;

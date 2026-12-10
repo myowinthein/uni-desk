@@ -19,7 +19,7 @@ export function DeskViewSwitch({ href, label, accessibleLabel }: { href: string;
     startSwitching(() => router.push(href));
   }
 
-  return <Link href={href} className="desk-view-switch" onClick={switchView}
+  return <Link href={href} prefetch={false} className="desk-view-switch" onClick={switchView}
     aria-label={switching ? 'Switching…' : accessibleLabel} aria-busy={switching || undefined} aria-disabled={switching || undefined}>
     <span className="desk-view-switch-label" aria-hidden={switching}>
       <span className="desk-view-switch-symbol" aria-hidden="true">⇄</span>

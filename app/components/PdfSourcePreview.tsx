@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
-import { ReferenceMarkdown } from './ReferenceMarkdown';
+import { SourcePreviewMarkdown } from './SourcePreviewMarkdown';
 
 export function PdfSourcePreview({ sheets, buttonClassName }: { sheets: WorkspaceSheet[]; buttonClassName: string }) {
   const [page, setPage] = useState(0);
@@ -19,7 +19,7 @@ export function PdfSourcePreview({ sheets, buttonClassName }: { sheets: Workspac
         <button type="button" className={buttonClassName} disabled={page + 1 === sheets.length} onClick={() => setPage(page + 1)}>Next</button>
       </div>
       <div className="source-pdf-text md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
-        {text ? <ReferenceMarkdown sourcePreview>{text}</ReferenceMarkdown> : <p>No text was extracted from this page.</p>}
+        {text ? <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown> : <p>No text was extracted from this page.</p>}
       </div>
     </>
   );

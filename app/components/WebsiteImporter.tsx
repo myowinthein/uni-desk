@@ -5,9 +5,9 @@ import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { FieldError } from './FieldError';
 import { fieldExamples } from './field-examples';
 import { PendingButton } from './PendingButton';
-import { ReferenceMarkdown } from './ReferenceMarkdown';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
+import { SourcePreviewMarkdown } from './SourcePreviewMarkdown';
 import { useFieldValidation } from './use-field-validation';
 import { WebsiteOriginalPageLink } from './WebsiteSourcePreview';
 import { formatDate } from '@/lib/format';
@@ -166,7 +166,7 @@ function WebsiteReviewRow({ page, disambiguate, saved, selection }: {
       </svg>
     </button>
     <div id={id} className="website-import-review-content md-body" role="region" aria-label={`Extracted content from ${name}`} tabIndex={0} hidden={!expanded}>
-      {expanded && <ReferenceMarkdown sourcePreview>{page.markdown}</ReferenceMarkdown>}
+      {expanded && <SourcePreviewMarkdown>{page.markdown}</SourcePreviewMarkdown>}
     </div>
   </li>;
 }

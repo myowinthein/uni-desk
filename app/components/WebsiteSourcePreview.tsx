@@ -1,7 +1,7 @@
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { formatDate } from '@/lib/format';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
-import { ReferenceMarkdown } from './ReferenceMarkdown';
+import { SourcePreviewMarkdown } from './SourcePreviewMarkdown';
 
 export function WebsiteOriginalPageLink({ url }: { url: string }) {
   return <a className="website-import-open-page website-import-open-page-inline" href={url}
@@ -39,6 +39,6 @@ export function WebsiteSourceMetadata({ fetchedAt }: { fetchedAt: string }) {
 export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   const text = sheets.flatMap(sheet => sheet.rows.map(row => row[sheet.headers.indexOf('Content')] ?? '')).join('\n\n');
   return <div className="website-source-text md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
-    <ReferenceMarkdown sourcePreview>{text}</ReferenceMarkdown>
+    <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown>
   </div>;
 }

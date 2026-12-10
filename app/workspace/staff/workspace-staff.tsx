@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
@@ -9,19 +9,21 @@ import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { StaffSection } from '@/lib/workspace/staff-contracts';
 import type { WorkspaceLifetimeData, WorkspaceSheet } from '@/lib/workspace/contracts';
-import { WorkspaceChat, emptyChatState, type ChatState } from '../workspace-chat';
+import { emptyChatState, type ChatState } from '../workspace-chat-state';
 import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceStudents } from '../workspace-students';
 import { WorkspaceLifetime } from '../workspace-lifetime';
 import { staffWorkspaceHref, staffWorkspaceLocation, studentWorkspaceHref } from '../workspace-navigation';
 import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
-import { WorkspaceSources } from '../workspace-sources';
 import { StaffSectionLoading, WorkspaceChatLoading } from '../workspace-view-loading';
 import { WorkspaceFeedback, WorkspaceRetryFeedback } from '../workspace-feedback';
 import { StaffSettingsPage } from './staff-settings-page';
 import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
+
+const WorkspaceChat = lazy(() => import('../workspace-chat').then(module => ({ default: module.WorkspaceChat })));
+const WorkspaceSources = lazy(() => import('../workspace-sources').then(module => ({ default: module.WorkspaceSources })));
 
 export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: {
   workspaceKey?: string; workspaceId?: string; verifiedLifetime?: WorkspaceLifetimeData;
@@ -178,7 +180,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
     {section !== 'settings' && (panels[section]
       ? sectionError && <div className="workspace-view-feedback">{sectionError}</div>
       : <StaffSectionLoading section={section} error={sectionError} />)}
-    {section === 'chats' && inbox && <>
+    {section === 'chats' && inbox && <Suspense fallback={<WorkspaceChatLoading title={row?.title}>Loading chat…</WorkspaceChatLoading>}>
       {!selected ? <p className="workspace-inbox-empty">Student messages and staff requests will appear here.</p>
         : thread ? <WorkspaceChat key={selected} thread={thread} staff starterQuestions={[]} workspaceId={workspaceId}
           requestWorkspaceKey={workspaceKey} assistToken={assist?.token} readOnly={editsDisabled} staffHref=""
@@ -194,15 +196,17 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
             staff.refreshDashboard();
           }} onMode={next => staff.applyMetadata(next, next.mode !== row?.mode)} />
         : <WorkspaceChatLoading title={row.title} error={threadFeedback}>Loading chat…</WorkspaceChatLoading>}
-    </>}
+    </Suspense>}
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard data={panels.dashboard}
       lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
     {section === 'students' && panels.students && <WorkspaceStudents students={panels.students.students}
       studentLimit={panels.students.studentLimit} scope={scope} readOnly={editsDisabled}
       onChange={staff.applyChange} onReload={async () => { await staff.loadPanel('students', true); }} />}
-    {section === 'sources' && panels.sources && <WorkspaceSources {...panels.sources} {...scope} readOnly={editsDisabled}
-      previews={previews.current} onChange={staff.applyChange} onUpdate={() => staff.loadPanel('sources', true)} />}
+    {section === 'sources' && panels.sources && <Suspense fallback={<StaffSectionLoading section="sources" />}>
+      <WorkspaceSources {...panels.sources} {...scope} readOnly={editsDisabled}
+        previews={previews.current} onChange={staff.applyChange} onUpdate={() => staff.loadPanel('sources', true)} />
+    </Suspense>}
     {section === 'settings' && <StaffSettingsPage geminiError={geminiError} organizationError={organizationError}
       gemini={panels.settings && <WorkspaceSettings key={panels.settings.model.preferred ?? ''} saved={panels.settings.model}
         scope={scope} readOnly={editsDisabled} loadError={geminiError} onSave={state => staff.applyChange({ kind: 'model', state })} />}
