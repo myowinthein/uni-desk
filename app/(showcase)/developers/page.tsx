@@ -163,9 +163,9 @@ export default function DeveloperGuide() {
           <div>
             <h3>Using Vercel</h3>
             <p>
-              The Vercel Marketplace offers <a className={styles.technologyLink} href="https://vercel.com/marketplace/neon">Neon PostgreSQL <ExternalReferenceIcon /></a> and{' '}
-              <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a>.
-              Get the Gemini, LlamaParse, and Firecrawl API keys from the providers you use and add them to your Vercel project’s environment variables.
+              If you host Uni Desk on Vercel, you can install{' '}
+              <a className={styles.technologyLink} href="https://vercel.com/marketplace/neon">Neon PostgreSQL <ExternalReferenceIcon /></a> and{' '}
+              <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a> from the Vercel Marketplace.
             </p>
           </div>
         </div>
