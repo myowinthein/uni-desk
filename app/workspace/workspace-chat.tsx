@@ -310,7 +310,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
             label={summarizing ? 'Summarizing…' : 'Summarize chat'}>
             <ChatActionGlyph action="summary" />
           </ChatActionIcon>}
-          {mode !== 'ended' && <ChatMoreActions key={String(readOnly)} directEnd disabled={actionsDisabled} ending={busy === 'end'}
+          {mode !== 'ended' && <ChatMoreActions key={String(readOnly)} disabled={actionsDisabled} ending={busy === 'end'}
             onEnd={() => void changeMode('end')} />}
         </div>
       </header>

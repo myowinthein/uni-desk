@@ -44,7 +44,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summar
         label={summarizing ? 'Summarizing…' : 'Summarize chat'}>
         <ChatActionGlyph action="summary" />
       </ChatActionIcon>}
-      {mode !== 'ended' && <ChatMoreActions directEnd disabled={busy} ending={ending} onEnd={onEnd} />}
+      {mode !== 'ended' && <ChatMoreActions disabled={busy} ending={ending} onEnd={onEnd} />}
     </div>}
   </header>;
 }
