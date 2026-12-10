@@ -54,22 +54,24 @@ export default function Home() {
       <section className={`${styles.guideSection} ${styles.practiceSection}`} id="practice" aria-labelledby="practice-title">
         <h2 id="practice-title">Two views, one workspace</h2>
         <div className={`${styles.guideCopy} ${styles.guideGroups}`}>
-          <div>
-            <h3>Student view</h3>
-            <ul className={styles.guideList}>
-              <li>Ask about courses or compare universities using the workspace’s sources.</li>
-              <li>Open <strong>Sources</strong> under an AI reply to check the evidence. Choose <strong>Ask for staff</strong> to request help in the same chat.</li>
-              <li>Start a new chat or edit your demo profile under <strong>Profile</strong>.</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Staff view</h3>
-            <ul className={styles.guideList}>
-              <li><strong>Sources.</strong> Preview the sample library, upload CSV or Excel files, and add PDFs or public web pages when those options are available.</li>
-              <li><strong>Chats.</strong> Review conversations, take over a waiting chat, and return it to AI when you’re done.</li>
-              <li>Manage demo profiles under <strong>Students</strong> and choose the default AI model under <strong>Settings</strong>.</li>
-              <li>Use <strong>Dashboard</strong> to see message activity, chats, student participation, and sources.</li>
-            </ul>
+          <div className={`${styles.guideGroups} ${styles.practiceViews}`}>
+            <div>
+              <h3>Student view</h3>
+              <ul className={styles.guideList}>
+                <li>Ask about courses or compare universities using the workspace’s sources.</li>
+                <li>Open <strong>Sources</strong> under an AI reply to check the evidence. Choose <strong>Ask for staff</strong> to request help in the same chat.</li>
+                <li>Start a new chat or edit your demo profile under <strong>Profile</strong>.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Staff view</h3>
+              <ul className={styles.guideList}>
+                <li><strong>Sources.</strong> Preview the sample library, upload CSV or Excel files, and add PDFs or public web pages when those options are available.</li>
+                <li><strong>Chats.</strong> Review conversations, take over a waiting chat, and return it to AI when you’re done.</li>
+                <li>Manage demo profiles under <strong>Students</strong> and choose the default AI model under <strong>Settings</strong>.</li>
+                <li>Use <strong>Dashboard</strong> to see message activity, chats, student participation, and sources.</li>
+              </ul>
+            </div>
           </div>
           <div>
             <h3>Quick demo walkthrough</h3>
