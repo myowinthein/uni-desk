@@ -58,6 +58,27 @@ it('restarts an in-flight thread read after a metadata change and keeps idle thr
   expect(apply.mock.calls).toEqual([['reply with updated title']]);
 });
 
+it('discards a slow read after a confirmed update and can still refresh the thread', async () => {
+  const key = 'thread:active';
+  const cache = createStudentReadCache([key]);
+  let finishOld!: (value: string) => void;
+  const prior = new Promise<string>(resolve => { finishOld = resolve; });
+  const load = vi.fn().mockReturnValueOnce(prior).mockResolvedValueOnce('fresh reply');
+  const apply = vi.fn();
+  const pending = cache.read(key, 0, load, apply);
+
+  cache.fence(key);
+  finishOld('reply from before the update');
+  await pending;
+
+  expect(apply).not.toHaveBeenCalled();
+  expect(load).toHaveBeenCalledOnce();
+
+  await cache.read(key, 0, load, apply);
+  expect(apply).toHaveBeenCalledExactlyOnceWith('fresh reply');
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
 it('prevents a late response from repopulating an ended workspace', async () => {
   let finishRead!: (value: string) => void;
   const prior = new Promise<string>(resolve => { finishRead = resolve; });
