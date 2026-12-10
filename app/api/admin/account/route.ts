@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { adminSessionAccount, verifyAdminToken } from '@/lib/admin-auth';
 import { issueAdminSession } from '@/lib/admin-login';
 import { hashAdminPassword, isCommonAdminPassword, verifyAdminPasswordHash } from '@/lib/admin-password';
-import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy';
+import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
 import type { SuperAdmin } from '@/lib/super-admin';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { WorkspaceDatabaseError } from '@/lib/workspace/database-error.mjs';

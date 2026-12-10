@@ -176,26 +176,19 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Install from a clean checkout.</strong>
+              <strong>Clone and configure.</strong>
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
+              <p>Fill in <code>.env.local</code> using the <a href="#environment">Environment variables</a> section below.</p>
             </li>
-            <li><strong>Configure services and prepare PostgreSQL.</strong> Set the <a href="#environment">environment variables</a>. Using the direct database owner connection, apply workspace migrations <code>001</code> through <code>006</code>, then <code>009</code> and <code>010</code> from <code>db/</code>. On an existing database, apply only outstanding migrations.</li>
-            <li><strong>Set up the Super Admin.</strong> For a fresh setup or a move from environment-based admin sign-in, use the bootstrap instructions below. On a database with an existing Super Admin, apply only the outstanding admin schema migrations.</li>
-            <li><strong>Start the app and add sample sources.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Sign in at <code>/admin/login</code> and upload the CSV files from <code>public/samples/</code> under <strong>Sources</strong> before opening a new demo workspace.</li>
+            <li>
+              <strong>Set up PostgreSQL and Super Admin.</strong>
+              <pre className={styles.codeBlock}><code>npm run db:setup</code></pre>
+              <p>Use the direct PostgreSQL owner URL. The command previews pending migrations and prompts for a username and password if no Super Admin exists. See the <a href="https://github.com/myowinthein/uni-desk#postgresql-setup">database setup notes <ExternalReferenceIcon /></a> for existing installs and legacy imports.</p>
+            </li>
+            <li>
+              <strong>Start Uni Desk.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. For Super Admin, open <code>http://localhost:3000/admin</code>.
+            </li>
           </ol>
-          <details className={styles.disclosure}>
-            <summary>Bootstrap or migrate the Super Admin</summary>
-            <div className={styles.detailBody}>
-              <p>Temporarily set <code>ADMIN_USERNAME</code> and a SHA-256 <code>ADMIN_PASSWORD_HASH</code> in <code>.env.local</code>. Save the direct owner <code>WORKSPACE_DATABASE_URL</code> in a private file outside the checkout. Substitute its path below and preview the operation.</p>
-              <pre className={styles.codeBlock}><code>node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs</code></pre>
-              <p>Review the preview and confirm the owner environment file points to the intended database before applying the migration.</p>
-              <pre className={styles.codeBlock}><code>node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs --apply</code></pre>
-              <p>The script applies admin migrations <code>007</code> and <code>008</code> and copies the account and any existing passkeys. For passkeys, supply their original <code>ADMIN_PASSKEY_ORIGIN</code> or repeat <code>--passkey-origin &lt;origin&gt;</code> for each address. Password sign-in upgrades the migrated hash to salted Argon2id. After verifying sign-in, remove the bootstrap values from the local environment.</p>
-              <p>If you use a separate PostgreSQL runtime role, grant it the required privileges on new tables and sequences. The dashboard migration adds <code>workspace_gemini_usage</code>, which needs <code>SELECT</code> and <code>INSERT</code>.</p>
-            </div>
-          </details>
-          <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
-          <p>Uni Desk is available under the <a href="https://github.com/myowinthein/uni-desk/blob/main/LICENSE">MIT License <ExternalReferenceIcon /></a>.</p>
         </div>
       </section>
 

@@ -1,20 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { argon2id, hash, verify } from 'argon2';
-import { commonAdminPasswordHashes } from '@/lib/admin-common-password-hashes';
+import { verify } from 'argon2';
+import { hashAdminPassword } from '@/lib/admin-credentials.mjs';
 import { workspacePool } from '@/lib/workspace/db';
 import type { SuperAdmin } from '@/lib/super-admin';
 
 type AdminPassword = SuperAdmin & { password_hash: string };
 
-export function hashAdminPassword(password: string) {
-  return hash(password, { type: argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
-}
-
-export function isCommonAdminPassword(password: string, username: string) {
-  const candidate = password.trim().toLowerCase();
-  return !candidate || candidate === username.toLowerCase()
-    || commonAdminPasswordHashes.has(createHash('sha256').update(candidate).digest('hex'));
-}
+export { hashAdminPassword, isCommonAdminPassword } from '@/lib/admin-credentials.mjs';
 
 export async function verifyAdminPasswordHash(stored: string, password: string) {
   if (/^[a-f0-9]{64}$/.test(stored)) {

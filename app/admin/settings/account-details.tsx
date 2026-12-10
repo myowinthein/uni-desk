@@ -9,7 +9,7 @@ import { PendingButton } from '@/app/components/PendingButton';
 import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
-import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy';
+import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
 
 type Action = 'username' | 'password' | 'sessions';
 type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';

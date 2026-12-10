@@ -30,7 +30,7 @@ The demo uses Next.js 14, React 18, and TypeScript. PostgreSQL stores workspace 
 From a local checkout:
 
 ```sh
-npm install
+npm ci
 cp .env.local.example .env.local
 ```
 
@@ -46,22 +46,38 @@ Fill in `.env.local` using the keys in [the environment template](.env.local.exa
 | `UPSTASH_VECTOR_REST_URL` | Vector index endpoint |
 | `UPSTASH_VECTOR_REST_TOKEN` | Vector index authentication |
 
-The Redis REST client also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` instead of the corresponding `KV_*` keys. Redis and Vector credentials are required when their modules load, including during a production build.
+The Redis REST client also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` instead of the corresponding `KV_*` keys.
 
 Keep credential values in the local environment file. The Redis REST connection publishes events; the TCP connection subscribes to them, so both must target the same database.
 
 Uni Desk's Neon setup uses one database with separate pooled runtime credentials in `.env.local` and Vercel Production. Local actions can affect live data while the database is shared.
 
-For a new database, apply workspace migrations `001` through `006`, then `009` through `011`, from `db/` in order. Use the direct database owner connection for migrations. To bootstrap or migrate the admin account, temporarily supply `ADMIN_USERNAME` and the SHA-256 `ADMIN_PASSWORD_HASH` in the private environment file. For the migration commands, put the owner `WORKSPACE_DATABASE_URL` in a private environment file outside the checkout and load it after `.env.local`:
+### PostgreSQL setup
+
+Run setup from an interactive terminal and enter the direct PostgreSQL owner URL when prompted.
 
 ```sh
-node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs
-node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs --apply
+npm run db:setup
 ```
 
-The first command previews the operation. The second applies admin migrations `007` and `008`, copies the credentials into PostgreSQL, and preserves existing Redis sessions. Existing passkeys are copied with their original user handles. Supply their original `ADMIN_PASSKEY_ORIGIN`, or repeat `--passkey-origin <origin>` for multiple addresses. The migration refuses to overwrite a different existing account. Databases with an existing admin account need only unapplied schema migrations, including `008-super-admin-sessions.sql`. When migrations add tables or sequences, grant the runtime roles the privileges the app needs on those objects.
+Review the database and migration plan before confirming. Setup discovers numbered SQL files in `db/`, applies pending migrations in order, and records their checksums in `uni_desk_migrations`. It recognizes known schema from before the migration history and stops for review if that schema is partial or out of order. Setup prompts for a username and password only when there is no Super Admin account.
 
-After verifying sign-in, remove the bootstrap username and password hash from the environment. Remove production copies only after deploying the migrated code. Runtime authentication reads PostgreSQL, and the next successful password login upgrades the migrated SHA-256 hash to salted Argon2id. Local and production share the admin account when they connect to the same database.
+To review the plan without making changes, put the direct owner `WORKSPACE_DATABASE_URL` in a private file outside the checkout and run the preview. Keep the app's runtime connection in `.env.local`. When migrations add tables or sequences, grant the runtime role the privileges it needs if it differs from the owner.
+
+```sh
+npm run db:setup -- --preview --owner-env /path/to/owner.env
+```
+
+#### Import a legacy Super Admin
+
+To migrate from environment-based admin sign-in, add the legacy `ADMIN_USERNAME` and SHA-256 `ADMIN_PASSWORD_HASH` to the private owner file for this operation. Set the legacy Redis REST credentials in `.env.local` or the owner file. Supply the original `ADMIN_PASSKEY_ORIGIN` or repeat `--passkey-origin <origin>` for each additional address.
+
+```sh
+npm run db:setup -- --preview --import-legacy-admin --owner-env /path/to/owner.env
+npm run db:setup -- --import-legacy-admin --owner-env /path/to/owner.env
+```
+
+The import copies passkeys with their original user handles and preserves Redis sessions. It refuses to overwrite a different existing account. After deploying PostgreSQL-backed authentication and verifying sign-in, remove the legacy admin credentials. The first successful password login upgrades the imported SHA-256 hash to Argon2id.
 
 ## Usage
 
@@ -73,7 +89,7 @@ npm run dev
 
 Workspace chat titles use Vercel Queues. To test title retries locally, run `vercel dev` with Vercel CLI 59.26.0 or later for its local queue broker. The deployed worker uses Vercel's built-in authentication.
 
-Open [admin login](http://localhost:3000/admin/login) and sign in with the account migrated into PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
+Open [Super Admin](http://localhost:3000/admin) and sign in with the account set up in PostgreSQL. Admin sessions expire after 24 hours and remain stored in Redis.
 
 Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your username keeps your sessions active. Changing your password requires your current password and signs out other sessions. To sign out other sessions directly, confirm the action.
 
@@ -124,7 +140,7 @@ Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
 Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional education organization and copies the enabled Super Admin source catalog, lasts one hour, and can be extended to a maximum of four hours. End workspace hard-deletes its records and vector namespace. The confirmation also offers the option to open a new workspace.
 
-Apply workspace migrations `001` through `006`, then `009` through `011`, from `db/` in order. Existing databases need only unapplied migrations. The admin migration command applies `007` and `008` separately. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
+Use [PostgreSQL setup](#postgresql-setup) to apply pending migrations. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
 
 The staff dashboard reads workspace activity from PostgreSQL. Migration `010-workspace-dashboard.sql` starts recording the model that answered, Gemini request and token usage, original upload sizes, and extension times. Grant the runtime role `SELECT` and `INSERT` on `workspace_gemini_usage` if it differs from the migration owner. Earlier activity still contributes to counts, with unavailable details shown separately.
 
