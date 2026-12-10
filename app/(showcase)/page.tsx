@@ -79,18 +79,6 @@ export default function Home() {
               <li><strong>Add a source and try again.</strong> Upload a public or sample dataset in Staff view, or choose <strong>Import website</strong> to fetch a public university page when available. Switch back to Student view and ask about what you added.</li>
               <li><strong>Review overall activity.</strong> Open <strong>Dashboard</strong> in Staff view to see how your test shows up in messages, chats, and sources.</li>
             </ol>
-            <details className={styles.disclosure}>
-              <summary>How do I try a staff handoff?</summary>
-              <div className={styles.detailBody}>
-                <p>Choose <strong>Ask for staff</strong> in Student view. In Staff view, open the waiting chat under <strong>Chats</strong> and choose <strong>Accept &amp; join</strong> to reply.</p>
-              </div>
-            </details>
-            <details className={styles.disclosure}>
-              <summary>How long does the demo last?</summary>
-              <div className={styles.detailBody}>
-                <p>Return in the same browser within one hour, or extend the demo up to four hours total. Use fictional details and public or sample sources. Choose <strong>End workspace</strong> to delete the demo early. Expired workspaces are removed during cleanup.</p>
-              </div>
-            </details>
           </div>
         </div>
       </section>
