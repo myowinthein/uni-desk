@@ -456,11 +456,11 @@
 .walkthroughShot {
   display: block;
   inline-size: 100%;
-  padding: 0;
+  padding: 0.25rem;
   overflow: hidden;
   border: 1px solid var(--border-md);
   border-radius: 0.625rem;
-  background: var(--bg-card);
+  background: var(--bg-surface);
 }
 
 .walkthrough .walkthroughShot:enabled {
@@ -472,6 +472,10 @@
   display: block;
   inline-size: 100%;
   block-size: auto;
+}
+
+.walkthroughShot img {
+  border-radius: 0.3125rem;
 }
 
 .walkthroughViewer {
