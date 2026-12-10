@@ -574,8 +574,35 @@
         ],
         "invariant": "Preserve trimming at callers, accepted characters and code-point length, validation order, field names, status and each caller's message. Preserve legacy import behavior."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "f5955f2c8faeb2b5fbe51ffa28cf19b01c1bf724",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "The Account form, account API, and database setup call isValidAdminUsername after their existing normalization. The empty-field form message and setup-specific error wording are retained."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/admin/account.test.ts tests/api/admin/login.test.ts tests/lib/admin-auth.test.ts tests/scripts/db-migrations.test.ts --silent=passed-only",
+            "scope": "Super Admin account and sign-in APIs, authentication helpers, migration runner",
+            "outcome": "54 tests passed across 4 files."
+          },
+          {
+            "command": "node --check scripts/db-setup.mjs",
+            "scope": "Database setup syntax",
+            "outcome": "Passed."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-49609ff1-5767-41b5-884f-638f4fba3f1f",
