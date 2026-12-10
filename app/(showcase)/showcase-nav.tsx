@@ -14,7 +14,7 @@ export function ShowcaseNav() {
 
   return <div className={styles.headerMenu} data-open={open}>
     <button type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
-      aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Close menu' : 'Menu'}</button>
+      aria-expanded={open} onClick={() => setOpen(value => !value)}>Menu</button>
     <nav id={menuId} className={styles.headerNav} aria-label="Showcase">
       {links.map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
         onClick={() => setOpen(false)}>{label}</Link>)}

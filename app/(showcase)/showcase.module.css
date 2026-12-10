@@ -669,8 +669,9 @@
 .headerNav a:hover { text-decoration: none; }
 .headerMenu .menuToggle { display: none; min-height: var(--desk-button-height); }
 @media (max-width: 52rem) {
-  .header { position: relative; flex-wrap: nowrap; }
-  .headerActions { gap: 0.5rem; }
+  .header { position: relative; column-gap: 0.75rem; }
+  .brand { flex: none; }
+  .headerActions { justify-content: flex-end; gap: 0.5rem; margin-inline-start: auto; }
   .headerTools { gap: 0.5rem; }
   .headerMenu .menuToggle { display: inline-flex; }
   .headerMenu[data-open='false'] .headerNav { display: none; }

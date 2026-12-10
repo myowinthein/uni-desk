@@ -25,6 +25,11 @@ interface ChatInputProps {
   onSend: () => void;
 }
 
+function resizeDraft(textarea: HTMLTextAreaElement) {
+  textarea.style.height = 'auto';
+  textarea.style.height = `${textarea.scrollHeight}px`;
+}
+
 export function ChatInput({
   inputText,
   isLoading,
@@ -49,10 +54,28 @@ export function ChatInput({
 
   useEffect(() => {
     const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    if (textarea) resizeDraft(textarea);
   }, [inputText, placeholder, unavailable, textareaRef]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    let width = textarea.offsetWidth;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (textarea.offsetWidth === width) return;
+      width = textarea.offsetWidth;
+      cancelAnimationFrame(frame);
+      // Defer the height change until after this resize notification.
+      frame = requestAnimationFrame(() => resizeDraft(textarea));
+    });
+    observer.observe(textarea);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [textareaRef]);
 
   const send = () => {
     if (unavailable || isLoading || sendDisabled) return;

@@ -511,7 +511,7 @@ a:where(:hover) {
 
   .conversation-sidebar-body {
     flex: 0 1 auto;
-    max-height: min(32dvh, 260px);
+    max-height: var(--compact-chat-list-height);
     border-bottom: 1px solid var(--border);
   }
 }
@@ -1259,6 +1259,8 @@ dialog::backdrop {
 .chat-sidebar-mode[data-mode="ai"] { color: var(--accent); }
 .app-shell { flex-direction: column; }
 .desk-shell-body { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.app-shell:has(.desk-composer) { overflow-y: auto; }
+.desk-shell-body:has(.desk-composer) { min-block-size: calc(24rem + var(--expanded-chat-list-height, 0px)); }
 .desk-nav {
   display: grid;
   grid-template-areas: "brand session navigation";
@@ -1427,7 +1429,10 @@ dialog::backdrop {
   .desk-nav-sections-menu { display: block; }
 }
 @media (width <= 52rem) {
-  .desk-shell-body { flex-direction: column; }
+  .desk-shell-body { --compact-chat-list-height: min(32dvh, 260px); flex-direction: column; }
+  .desk-shell-body:has(.conversation-sidebar[data-compact-open='true']) {
+    --expanded-chat-list-height: var(--compact-chat-list-height);
+  }
   .desk-nav { display: flex; justify-content: space-between; }
   .desk-nav-actions { margin-inline-start: auto; }
   .desk-nav-session { flex: 1 1 100%; border-block-start: 1px solid var(--border); padding-block-start: 0.375rem; }
@@ -1446,6 +1451,12 @@ dialog::backdrop {
 }
 @media (width <= 26rem) {
   .desk-workspace-nav .desk-view-switch { padding-inline: .375rem; font-size: .8125rem; }
+}
+
+@media (width <= 25rem) {
+  .desk-composer-input { flex-direction: column; align-items: stretch; }
+  .desk-composer-input textarea { flex: none; }
+  .desk-composer-actions { align-self: flex-end; }
 }
 
 .source-pdf-pages {
