@@ -415,8 +415,31 @@
         ],
         "invariant": "Preserve the class identity, status codes, messages, throw sites and HTTP re-export."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "d0e5f4e6c8522dc39eef490703e0cd9f4b8433ae",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "Only the WorkspaceError import changed in the three workspace persistence modules. HTTP still re-exports the same class.",
+          "The focused API and persistence tests exercised existing error handling with synthetic dependencies."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/lib/workspace-conversations.test.ts tests/lib/workspace-ai-budget-recovery.test.ts tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts tests/api/workspace-student-view.test.ts tests/api/workspace-staff-view.test.ts tests/api/workspace-support-actions.test.ts --silent=passed-only",
+            "scope": "Workspace persistence and API contracts, synthetic services.",
+            "outcome": "40 tests passed across seven files."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-afcbf745-6525-4ea6-85a2-e6ef564b6d33",
