@@ -77,6 +77,13 @@ function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
 }
 
+function workspaceVectorRecord(sourceId: string, { id, excerpt, institution }: Pick<Evidence, 'id' | 'excerpt' | 'institution'>) {
+  return {
+    id, data: excerpt.slice(0, 800),
+    metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
+  };
+}
+
 export async function indexCurrentWorkspaceRows(client: WorkspaceQuery, workspaceId: string, sourceId: string, ids: string[]) {
   const source = await client.query(
     'SELECT id FROM workspace_source WHERE workspace_id = $1 AND id = $2 FOR SHARE', [workspaceId, sourceId],
@@ -95,10 +102,7 @@ export async function indexCurrentWorkspaceRows(client: WorkspaceQuery, workspac
   if (!rows.length) return;
   const vector = workspaceVectorIndex(2500)?.namespace(workspaceVectorNamespace(workspaceId));
   if (!vector) throw new VectorServiceError('configuration');
-  await vector.upsert(rows.map(({ id, excerpt, institution }) => ({
-    id, data: excerpt.slice(0, 800),
-    metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
-  })));
+  await vector.upsert(rows.map(row => workspaceVectorRecord(sourceId, row)));
 }
 
 function sourceRows(sheets: WorkspaceSheet[]) {
@@ -206,10 +210,7 @@ export async function indexWorkspaceSource(workspaceId: string, sourceId: string
       const entries = rows.filter(row => existing.has(row.id));
       if (!entries.length) return;
       for (let index = 0; index < entries.length; index += 100) {
-        await vector.upsert(entries.slice(index, index + 100).map(({ id, excerpt, institution }) => ({
-          id, data: excerpt.slice(0, 800),
-          metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
-        })));
+        await vector.upsert(entries.slice(index, index + 100).map(row => workspaceVectorRecord(sourceId, row)));
       }
       // Removal or a website refresh can replace these rows during indexing.
       const remaining = await readExistingRows();
