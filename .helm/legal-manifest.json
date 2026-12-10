@@ -3,14 +3,14 @@
   "documents": [
     {
       "file": "legal/privacy-policy.md",
-      "generated_at": "2026-11-15",
-      "generated_at_commit": "c24d6c10ae71ce37e324744875c9191cf9059aac",
+      "generated_at": "2026-12-10",
+      "generated_at_commit": "7dfe05c7e28254ac5de1618352ea42b073c4979c",
       "html_route": "/legal/privacy"
     },
     {
       "file": "legal/disclaimer.md",
-      "generated_at": "2026-11-15",
-      "generated_at_commit": "c24d6c10ae71ce37e324744875c9191cf9059aac",
+      "generated_at": "2026-12-10",
+      "generated_at_commit": "7dfe05c7e28254ac5de1618352ea42b073c4979c",
       "html_route": "/legal/disclaimer"
     }
   ]
