@@ -231,7 +231,7 @@ export default function DeveloperGuide() {
       </section>
 
       <section className={styles.guideSection} id="commands" aria-labelledby="commands-title">
-        <h2 id="commands-title">Command reference</h2>
+        <h2 id="commands-title">Commands</h2>
         <dl className={styles.reference}>
           {commands.map(([command, purpose]) => (
             <div key={command}><dt><code>{command}</code></dt><dd>{purpose}</dd></div>
