@@ -685,8 +685,30 @@
         ],
         "invariant": "Preserve model selection, mode and revision checks, acknowledgment and title timing, publication order and origin, and each error response."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "9c36514029c153b9a776d7931c7e9e3d3a0023f9",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "Immediate and deferred replies share answer generation, persistence, and failure activity SQL. Model selection, revision and mode guards, title scheduling, acknowledgments, and each path's publication order remain at their original call sites."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/workspace-conversation-model.test.ts tests/api/workspace-conversations.test.ts tests/lib/workspace-conversations.test.ts tests/lib/workspace-ai-budget-recovery.test.ts tests/lib/workspace-answer.test.ts --silent=passed-only",
+            "scope": "Workspace conversation routes, persistence, answer generation, and budget recovery",
+            "outcome": "35 tests passed across 5 files."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-6860f105-ebab-4c90-876b-d86ec3bd7826",
