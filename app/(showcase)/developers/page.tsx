@@ -4,12 +4,13 @@ import styles from '../showcase.module.css';
 
 export const metadata: Metadata = {
   title: 'Developer guide | Uni Desk',
-  description: 'Run Uni Desk locally and explore its source retrieval, Gemini answers, and live staff handoff.',
+  description: 'Run Uni Desk locally and trace how workspace sources become cited Gemini answers, with live handoff to staff.',
   alternates: { canonical: '/developers' },
 };
 
 const commands = [
   ['npm run dev', 'Start the development server on port 3000.'],
+  ['vercel dev', 'Run with the local Vercel queue broker to test chat title retries. Use Vercel CLI 59.26.0 or later.'],
   ['npm run build', 'Create and type-check the production build.'],
   ['npm start', 'Serve the production build locally after building.'],
   ['npm test', 'Run the Vitest suite with mocked integrations.'],
@@ -26,7 +27,7 @@ export default function DeveloperGuide() {
       <section className={styles.developerIntro} aria-labelledby="developer-title">
         <h1 id="developer-title">Inside Uni Desk</h1>
         <p className={styles.lede}>
-          Follow a question from spreadsheet retrieval to a Gemini answer, then see how a live chat moves between AI and staff.
+          Run Uni Desk locally and follow a student question from source retrieval to a cited answer. See how Student and Staff views share the same chat when a person takes over.
         </p>
         <nav className={styles.contents} aria-label="Developer guide sections">
           <a href="#answer-pipeline">AI pipeline</a>
@@ -42,17 +43,13 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Retrieve evidence.</strong> Uni Desk uses LlamaParse by default for CSV, Excel and PDF uploads. If LlamaParse cannot parse a spreadsheet, the built-in importer takes over. PDF imports require LlamaParse.
-              Each workspace searches its own source excerpts using a workspace-specific vector namespace and PostgreSQL text search. Named institutions are searched separately for comparisons. PostgreSQL text search still runs if vector retrieval fails.
+              <strong>Import sources.</strong> A new workspace copies the enabled platform catalog. Staff can add sources to that workspace’s library. CSV and Excel use LlamaParse by default when configured, with a built-in importer as a fallback. PDFs require LlamaParse, and Firecrawl imports public web pages.
             </li>
             <li>
-              <strong>Generate and cite.</strong> Related follow-up questions can use an earlier university or program to find relevant evidence.
-              Source references are checked against the retrieved excerpts. Workspace citations identify the file and its PDF page or spreadsheet sheet and row when available.
-              New Education Workspaces copy the enabled platform sources. Each workspace then uses its own library.
+              <strong>Retrieve, answer, and cite.</strong> Uni Desk searches the workspace library using Upstash Vector and PostgreSQL text search. Text search still runs if vector retrieval fails. Comparisons can search named institutions separately, and follow-ups can use earlier messages to resolve a university or program. Gemini answers from the retrieved evidence. Uni Desk checks the references and shows the spreadsheet sheet and row, PDF page, or web page where available.
             </li>
             <li>
-              <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
-              Redis publishes updates and server-sent events deliver them to the views. Returning the chat to AI resumes generation for new questions.
+              <strong>Hand off the chat.</strong> While the student is waiting for staff or staff has joined, Uni Desk saves student messages without generating AI replies. Redis and server-sent events keep both views up to date. Returning the chat to AI resumes generation for new questions.
             </li>
           </ol>
           <details className={styles.disclosure}>
@@ -61,6 +58,7 @@ export default function DeveloperGuide() {
               <p><code>app/api/workspace/conversations/[id]/route.ts</code> handles student and staff messages. It uses a client message ID to recognize a retry of a saved turn.</p>
               <p><code>lib/workspace/sources.ts</code> and <code>lib/workspace/answer.ts</code> handle the workspace’s retrieval and citations.</p>
               <p><code>app/workspace/(authenticated)/layout.tsx</code> shares the signed-in view across the Student and Staff routes, keeping the chat data and live connection in place when switching.</p>
+              <p><code>lib/workspace/database-error.mjs</code> classifies PostgreSQL failures and retries eligible reads. <code>lib/workspace/llama-parse.ts</code> retries transient failures while polling an existing import job.</p>
             </div>
           </details>
         </div>
@@ -71,8 +69,8 @@ export default function DeveloperGuide() {
         <dl className={styles.reference}>
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
           <div><dt>Answers and sources</dt><dd>Gemini, Upstash Vector, LlamaParse, Firecrawl, and SheetJS for fallback Excel imports.</dd></div>
-          <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
-          <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini chat titles until they are saved or the workspace expires.</dd></div>
+          <div><dt>Storage and live updates</dt><dd>PostgreSQL stores workspace chats, source excerpts, dashboard activity, and Super Admin accounts and passkeys. Production uses Neon. Upstash Redis stores admin sessions and the shared source catalog and publishes events. ioredis subscribes over TCP.</dd></div>
+          <div><dt>Background jobs</dt><dd>Vercel Queues runs Gemini chat title generation in the background and retries failed jobs while the workspace is active.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>
@@ -82,15 +80,27 @@ export default function DeveloperGuide() {
         <h2 id="setup-title">Run it locally</h2>
         <div className={styles.guideCopy}>
           <h3>Requirements</h3>
-          <p>Use Node.js 22.12 or newer in the 22.x series and npm. You’ll need a Gemini API key, an Upstash Vector index with text embeddings, and Redis REST and TCP access to the same database.</p>
+          <p>Use Node.js 22.12 or later in the 22.x series and npm. You’ll need PostgreSQL, a Gemini API key, an Upstash Vector index with text embeddings, and Redis REST and TCP access to the same Redis database.</p>
           <ol className={styles.steps}>
             <li>
               <strong>Install from a clean checkout.</strong>
               <pre className={styles.codeBlock}><code>{'git clone https://github.com/myowinthein/uni-desk.git\ncd uni-desk\nnpm ci\ncp .env.local.example .env.local'}</code></pre>
             </li>
-            <li><strong>Configure the core services.</strong> Fill in the <a href="#environment">environment variables</a>. PostgreSQL stores the Super Admin account and temporary Education Workspaces.</li>
-            <li><strong>Start the app.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Start a demo workspace from the homepage, or sign in at <code>/admin/login</code> to upload a sample source.</li>
+            <li><strong>Configure services and prepare PostgreSQL.</strong> Set the <a href="#environment">environment variables</a>. Using the direct database owner connection, apply workspace migrations <code>001</code> through <code>006</code>, then <code>009</code> and <code>010</code> from <code>db/</code>. On an existing database, apply only outstanding migrations.</li>
+            <li><strong>Set up the Super Admin.</strong> For a fresh setup or a move from environment-based admin sign-in, use the bootstrap instructions below. On a database with an existing Super Admin, apply only the outstanding admin schema migrations.</li>
+            <li><strong>Start the app and add sample sources.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. Sign in at <code>/admin/login</code> and upload the CSV files from <code>public/samples/</code> under <strong>Sources</strong> before opening a new demo workspace.</li>
           </ol>
+          <details className={styles.disclosure}>
+            <summary>Bootstrap or migrate the Super Admin</summary>
+            <div className={styles.detailBody}>
+              <p>Temporarily set <code>ADMIN_USERNAME</code> and a SHA-256 <code>ADMIN_PASSWORD_HASH</code> in <code>.env.local</code>. Save the direct owner <code>WORKSPACE_DATABASE_URL</code> in a private file outside the checkout. Substitute its path below and preview the operation.</p>
+              <pre className={styles.codeBlock}><code>node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs</code></pre>
+              <p>Review the preview and confirm the owner environment file points to the intended database before applying the migration.</p>
+              <pre className={styles.codeBlock}><code>node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs --apply</code></pre>
+              <p>The script applies admin migrations <code>007</code> and <code>008</code> and copies the account and any existing passkeys. For passkeys, supply their original <code>ADMIN_PASSKEY_ORIGIN</code> or repeat <code>--passkey-origin &lt;origin&gt;</code> for each address. Password sign-in upgrades the migrated hash to salted Argon2id. After verifying sign-in, remove the bootstrap values from the local environment.</p>
+              <p>If you use a separate PostgreSQL runtime role, grant it the required privileges on new tables and sequences. The dashboard migration adds <code>workspace_gemini_usage</code>, which needs <code>SELECT</code> and <code>INSERT</code>.</p>
+            </div>
+          </details>
           <p>On Vercel, set the variables in the project environment. For production-style testing locally, run <code>npm run build</code>, then <code>npm start</code>.</p>
           <p>Uni Desk is available under the <a href="https://github.com/myowinthein/uni-desk/blob/main/LICENSE">MIT License <ExternalReferenceIcon /></a>.</p>
         </div>
@@ -99,33 +109,23 @@ export default function DeveloperGuide() {
       <section className={styles.guideSection} id="environment" aria-labelledby="environment-title">
         <h2 id="environment-title">Environment files</h2>
         <div className={styles.guideCopy}>
-          <p><code>.env.local.example</code> lists variable names and placeholders. Put real values in the Git-ignored <code>.env.local</code>. Use development service credentials if you want to keep test data separate from production.</p>
+          <p>Copy the placeholders from <code>.env.local.example</code> and fill in the Git-ignored <code>.env.local</code>. Use separate development services to keep local actions from affecting deployed accounts and workspace data.</p>
+          <dl className={styles.reference}>
+            <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
+            <div><dt><code>GEMINI_API_KEY</code></dt><dd>Access to the configured Gemini models. This key is used when there is no usable key saved in platform Settings.</dd></div>
+            <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
+            <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
+            <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and token for indexing and search.</dd></div>
+          </dl>
+          <p>Supply the Redis REST and Vector credentials for the production build as well as runtime.</p>
           <details className={styles.disclosure}>
-            <summary>Core variables</summary>
+            <summary>Settings for integrations and scheduled cleanup</summary>
             <div className={styles.detailBody}>
               <dl className={styles.reference}>
-                <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL stores the Super Admin account, passkeys, and temporary workspace data. Login sessions and short-lived passkey challenges use Redis.</dd></div>
-                <div><dt><code>GEMINI_API_KEY</code></dt><dd>Fallback access to the Gemini models in <code>app/chat/constants.ts</code>.</dd></div>
-                <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Optional. Encrypts API keys saved in platform Settings.</dd></div>
-                <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>Optional. The exact site origin used for admin passkey enrollment and sign-in.</dd></div>
-                <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> names also work.</dd></div>
-                <div><dt><code>REDIS_URL</code></dt><dd>The TCP URL for subscribers. It must point to the same Redis database as the REST credentials.</dd></div>
-                <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>The vector index endpoint and token for indexing and search.</dd></div>
-              </dl>
-              <p>Supply Redis REST and Vector credentials for the production build as well as runtime.</p>
-            </div>
-          </details>
-          <details className={styles.disclosure}>
-            <summary>Database and Education Workspace setup</summary>
-            <div className={styles.detailBody}>
-              <p>Apply workspace migrations <code>001</code> through <code>006</code> in <code>db/</code> in order. The one-time admin migration below applies migrations <code>007</code> and <code>008</code> and copies the existing admin account and any enrolled passkeys. Existing admin accounts need only unapplied schema migrations.</p>
-              <p>For bootstrap or migration, temporarily supply <code>ADMIN_USERNAME</code> and a SHA-256 <code>ADMIN_PASSWORD_HASH</code> in the private environment file. Preview the migration, then apply it:</p>
-              <pre className={styles.codeBlock}><code>{'node --env-file=.env.local scripts/migrate-super-admin.mjs\nnode --env-file=.env.local scripts/migrate-super-admin.mjs --apply'}</code></pre>
-              <p>For existing passkeys, supply their original <code>ADMIN_PASSKEY_ORIGIN</code> or repeat <code>--passkey-origin &lt;origin&gt;</code> for each address. After verifying sign-in, remove the bootstrap username and password hash from the environment. Password login upgrades the migrated hash to salted Argon2id. Local and production use the same account when they share PostgreSQL.</p>
-              <p>Super Admin Settings lets you change your username or password and sign out other sessions. A username change keeps active sessions. Changing your password requires your current password and signs out other sessions. You can also confirm sign-out directly. Revoked sessions lose access to private live updates.</p>
-              <dl className={styles.reference}>
-                <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>The PostgreSQL connection URL.</dd></div>
+                <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters for encrypting Gemini keys saved in platform Settings.</dd></div>
+                <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
                 <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Server-side key for LlamaParse in both Sources views. CSV and Excel can be imported without it.</dd></div>
+                <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Server-side key for importing public websites into the platform catalog or a workspace library.</dd></div>
                 <div><dt><code>CRON_SECRET</code></dt><dd>A private random value authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
               </dl>
             </div>

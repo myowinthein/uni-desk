@@ -7,7 +7,7 @@ import { WorkspaceLink } from './workspace-link';
 import styles from './showcase.module.css';
 
 const title = 'Uni Desk | AI university Q&A demo';
-const description = 'Try a university Q&A workspace with sample sources, Gemini answers, and live handoff to staff.';
+const description = 'Ask university questions with sample data, check the sources behind Gemini’s answers, and try a live handoff to staff.';
 const shareImage = {
   url: '/uni-desk-social.png',
   width: 1200,
@@ -36,7 +36,7 @@ export default function Home() {
           <p className={styles.demoLabel}>Demo with UK and U.S. university data</p>
           <h1 id="guide-title">University questions, answered in chat.</h1>
           <p className={styles.lede}>
-            Explore a temporary education workspace with sample university data, a student chat, and a staff console.
+            Ask about a course, check the sources behind the answer, and see how staff can step into the same chat. Try both views in a temporary Education Workspace.
           </p>
           <div className={styles.actions}>
             <Suspense fallback={
@@ -61,23 +61,24 @@ export default function Home() {
         <h2 id="practice-title">Explore an education workspace</h2>
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
-            <li><strong>Open a temporary workspace.</strong> Start with a fictional education organization and the shared source catalog, including Discover Uni and U.S. College Scorecard. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
-            <li><strong>Add something to ask about.</strong> Upload a source in Staff View to make it available in student chat. Assign a file to one institution or use the Institution column in a spreadsheet to cover several.</li>
-            <li><strong>Try the student side.</strong> Ask about a course or compare institutions, then review the sources cited in the answer.</li>
-            <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. Both views show the same chat.</li>
+            <li><strong>Open a temporary workspace.</strong> The demo starts in Student view with a fictional student and sample sources from Discover Uni and the U.S. College Scorecard. Return in the same browser within one hour, or extend the workspace by an hour at a time up to four hours total.</li>
+            <li><strong>Ask a question and check the evidence.</strong> Ask about a course or compare institutions. Expand <strong>Sources</strong> under the answer to see excerpts from the spreadsheet rows, PDF pages, or web pages it cites.</li>
+            <li><strong>Try a staff handoff.</strong> Choose <strong>Ask for staff</strong> in the student chat, then switch to Staff view and open the waiting chat under <strong>Chats</strong>. Choose <strong>Accept &amp; join</strong>, send a reply, then choose <strong>Return to AI</strong>.</li>
+            <li><strong>Add to the source library.</strong> Under <strong>Sources</strong> in Staff view, upload a sample CSV or Excel file. You can also add a PDF or import a public web page when those options are available. The student chat searches the whole library automatically. Use the Institution column to label rows for different institutions in one spreadsheet.</li>
           </ol>
-          <p>Use sample spreadsheets and fictional details. Expired workspace data is hard-deleted during daily cleanup and when encountered during new visits. Choose End workspace to delete your workspace immediately. Staff can review or export the demo profile under Students, and choose a default Gemini model under Settings.</p>
+          <p>In Staff view, use <strong>Dashboard</strong> to review activity, <strong>Students</strong> to manage or export demo profiles, and <strong>Settings</strong> to choose the workspace’s default Gemini model.</p>
+          <p>Use fictional student details and public or sample sources. Access ends when the workspace expires. Expired data is deleted during daily cleanup or when encountered on a later visit. To delete the demo sooner, choose <strong>End workspace</strong>.</p>
         </div>
       </section>
 
       <section className={styles.guideSection} id="admin" aria-labelledby="admin-title">
         <h2 id="admin-title">Admin console</h2>
         <div className={styles.guideCopy}>
-          <p>The private console requires a separate admin login. The dashboard lists active workspaces. The owner can open a workspace and choose to assist as staff.</p>
+          <p>The platform console requires a Super Admin sign-in. Its dashboard shows active workspaces, student participation, and chats waiting for staff.</p>
           <ul className={styles.guideList}>
-            <li>Find and triage chats, take over from Gemini, and hand them back when ready.</li>
-            <li>Manage the shared source catalog used by new demo workspaces.</li>
-            <li>Set the shared Gemini key and default model, and manage passkey sign-in.</li>
+            <li>Open an active workspace to review its activity. Choose <strong>Assist as staff</strong> to reply in that workspace.</li>
+            <li>Manage the shared source catalog. New workspaces get a copy of the enabled sources when they start.</li>
+            <li>Set the platform Gemini key and default model, manage passkeys, and sign out other admin sessions in <strong>Settings</strong>.</li>
           </ul>
         </div>
       </section>
