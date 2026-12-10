@@ -155,7 +155,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Optional imports</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/general/api_key/">An API key for PDF uploads. CSV and Excel can use the built-in importer.</TechnologyRow>
+              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/general/api_key/">An API key for CSV, Excel, and PDF parsing. Spreadsheets have a built-in fallback.</TechnologyRow>
               <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">An API key for importing public web pages.</TechnologyRow>
             </dl>
           </div>
@@ -217,7 +217,7 @@ export default function DeveloperGuide() {
                 <dl className={styles.reference}>
                   <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters that enables the Gemini API key field in Super Admin Settings and encrypts saved keys. A usable saved key takes priority over <code>GEMINI_API_KEY</code>.</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
-                  <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse in both Sources views and is required for PDF uploads. CSV and Excel can use the built-in importer.</dd></div>
+                  <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse for CSV, Excel, and PDF imports. PDF uploads require this key. CSV and Excel use LlamaParse by default when configured and can fall back to the built-in importer.</dd></div>
                   <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
                   <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
                   <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>Temporary username and SHA-256 password hash for the one-time Super Admin setup or migration.</dd></div>
