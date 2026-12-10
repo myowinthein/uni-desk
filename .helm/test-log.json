@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
-  "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-  "full_scan_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+  "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+  "full_scan_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
   "cases": [
     {
       "id": "g-0d512b8e-925e-43ce-94db-633e657b6b3f",
@@ -36,6 +36,23 @@
       }
     },
     {
+      "id": "g-1e9f5140-714f-44d9-8fd9-7054f055d35e",
+      "expected": "Adopted migrations record the original checksum without running SQL. Pending migrations run and record in order, stopping before history writes for a failed migration.",
+      "basis": [
+        "scripts/db-migrations.mjs:153",
+        "docs/development.md#postgresql-setup"
+      ],
+      "paths": [
+        "scripts/db-migrations.mjs",
+        "tests/scripts/db-migrations.test.ts"
+      ],
+      "reason": "Planning tests do not protect changes to how the reviewed plan is applied.",
+      "priority": "high",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
       "id": "g-1f213deb-4a87-4e50-8570-5b10c6829d00",
       "expected": "Initial click/Cancel never clears; Confirm targets chosen synthetic resource only; disabled/pending guards prevent duplicate action; success refreshes count. No live clear endpoint; DOM setup needed.",
       "basis": [
@@ -48,11 +65,18 @@
       "reason": "The clear APIs cannot prove settings requires the intended selected-resource confirmation and cancellation/duplicate guards.",
       "action": "add",
       "layer": "component/integration",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "execution",
-        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
     },
     {
@@ -88,6 +112,23 @@
       }
     },
     {
+      "id": "g-262a41ad-e358-4ab1-9e14-f8927a8b3ae9",
+      "expected": "Mode changes preserve reply permissions and avoid duplicate transitions. Student replies in requested or human mode skip Gemini and ended chats reject new turns.",
+      "basis": [
+        "lib/workspace/conversations.ts:151",
+        "legal/disclaimer.md#human-takeover-and-external-sources"
+      ],
+      "paths": [
+        "lib/workspace/conversations.ts",
+        "app/api/workspace/conversations/[id]/route.ts"
+      ],
+      "reason": "Route tests stub the persistence decisions and static composer tests cannot verify them.",
+      "priority": "high",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
       "id": "g-2759c00e-6fa3-4425-aaaa-f3962c731b59",
       "expected": "Clarify invalid/null JSON and field-type responses, server phone/intake acceptance, and whether deviceInfo is restricted from overwriting guestId/title/createdAt. Current code can throw or accept unintended shapes; do not write tests declaring that correct.",
       "basis": [
@@ -104,12 +145,35 @@
       "reason": "Accepted request shapes and metadata authority are not fully specified; asserting current throws/overwrites would endorse a possible boundary defect.",
       "action": "manual",
       "layer": "contract/manual",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "clarification",
-        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
+    },
+    {
+      "id": "g-2a82dda1-bf96-4ca1-ba96-96cfa0774ce8",
+      "expected": "A Firecrawl continuation preserves and deduplicates reviewed pages, remains pending while there is another page, and permits saving after the final page.",
+      "basis": [
+        "lib/website-import.ts:244"
+      ],
+      "paths": [
+        "lib/website-import.ts",
+        "tests/api/website-import.test.ts"
+      ],
+      "reason": "The partial completion tests do not return a continuation cursor.",
+      "priority": "medium",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-2d7367eb-586b-4c6e-a97e-8ffa4fdea357",
@@ -130,6 +194,24 @@
         "kind": "execution",
         "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
       }
+    },
+    {
+      "id": "g-31f8f3a3-a391-4ea9-bc64-cdada235981e",
+      "expected": "Do not append a stale AI reply after handoff or expiry. On provider failure preserve the saved question, store retry feedback and notify the current conversation.",
+      "basis": [
+        "lib/workspace/conversations.ts:277",
+        "app/api/workspace/conversations/[id]/route.ts:41"
+      ],
+      "paths": [
+        "lib/workspace/conversations.ts",
+        "app/api/workspace/conversations/[id]/route.ts",
+        "tests/api/workspace-conversation-model.test.ts"
+      ],
+      "reason": "Generation success and Redis deferral are covered. Late writes and Gemini failure after acknowledgment are unprotected.",
+      "priority": "high",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-34a354f4-854a-41f3-8b21-536f61a1391a",
@@ -174,12 +256,37 @@
       "reason": "Data-consistency and recovery requirements across partially failed/concurrent operations are unknown; current destructive sequencing is not an agreed guarantee.",
       "action": "manual",
       "layer": "contract/manual",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "clarification",
-        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
+    },
+    {
+      "id": "g-443391e1-a5db-423f-badd-42403ddec41b",
+      "expected": "Extracted PDF and website previews display readable text without creating remote image requests, external anchors or raw HTML.",
+      "basis": [
+        "app/components/ReferenceMarkdown.tsx",
+        "app/components/WebsiteSourcePreview.tsx"
+      ],
+      "paths": [
+        "app/components/ReferenceMarkdown.tsx",
+        "app/components/PdfSourcePreview.tsx",
+        "tests/reference-links.test.ts"
+      ],
+      "reason": "Citation tests exercise normal chat rendering, not extracted-source preview mode.",
+      "priority": "medium",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-48a9fced-7ec1-4eb8-82fa-f26be684c2d1",
@@ -202,6 +309,56 @@
       }
     },
     {
+      "id": "g-4cb4ac50-46a2-4f16-9a48-ad506c113e93",
+      "expected": "A lost Redis response after catalog ADD preserves the saved source and canonical sheet data without a duplicate catalog write.",
+      "basis": [
+        "lib/source-catalog-admin.ts:123"
+      ],
+      "paths": [
+        "lib/source-catalog-admin.ts",
+        "app/api/sources/route.ts",
+        "tests/api/sources.test.ts"
+      ],
+      "reason": "The existing outage case fails before catalog insertion and cannot catch loss of committed preview data.",
+      "priority": "high",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-65fd58c6-b335-4b92-882b-2b76a69c5c38",
+      "expected": "Gemini settings verify before saving, store the key encrypted, never expose it in settings responses, and preserve the configured environment fallback.",
+      "basis": [
+        "app/api/admin/gemini/route.ts:17",
+        "lib/gemini-settings.ts:39"
+      ],
+      "paths": [
+        "app/api/admin/gemini/route.ts",
+        "lib/gemini-settings.ts"
+      ],
+      "reason": "Workspace answer tests stub the configured client and cannot protect credential persistence or fallback.",
+      "priority": "high",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-6957843e-ba6f-473d-bc13-c2738162b431",
+      "expected": "Multi-sheet LlamaParse uploads retain distinct worksheet names and contents. A missing or mismatched sheet triggers fallback before saving.",
+      "basis": [
+        "lib/workspace/llama-spreadsheet.ts:74"
+      ],
+      "paths": [
+        "lib/workspace/llama-spreadsheet.ts",
+        "tests/lib/workspace-spreadsheet.test.ts"
+      ],
+      "reason": "Single-sheet fixtures cannot establish the cross-sheet mapping.",
+      "priority": "medium",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
       "id": "g-6abd7eca-83d5-489b-8654-96d2bccf4e24",
       "expected": "Strengthen existing non-ISO assertion with an exact expected eight-column dated row and two distinct rows in order; retain comma/quote protection. No new CSV dependency.",
       "basis": [
@@ -216,32 +373,55 @@
       "reason": "Excluding the raw ISO date permits empty/unrelated dates and incomplete rows; existing quoting tests already cover escaping.",
       "action": "improve",
       "layer": "unit/route-contract",
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
+    },
+    {
+      "id": "g-6c137d4e-89f8-430e-8227-bf1ab6269025",
+      "expected": "Successful PDF upload keeps the pages and size, releases its reservation, and expiry during parse prevents persistence.",
+      "basis": [
+        "app/api/workspace/sources/pdf/route.ts:42"
+      ],
+      "paths": [
+        "app/api/workspace/sources/pdf/route.ts",
+        "tests/api/workspace-source-upload.test.ts"
+      ],
+      "reason": "The current route test covers provider credit failure but not the successful write boundary.",
+      "priority": "medium",
+      "action": "improve",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-6c4840ef-7b19-48a1-9b25-25fb40d92421",
-      "expected": "Missing/wrong-type/empty/whitespace filename/csv returns the declared400 before indexing/write; auth denial receives exact request and causes no storage/Vector access. Keep public GET and existing cases; malformed/null JSON excluded pending contract.",
+      "expected": "Unauthorized catalog writes and preview reads perform no storage or provider operations. Invalid filename or empty or invalid spreadsheet content returns 400 before writes. Public metadata remains available.",
       "basis": [
-        "app/api/sources/route.ts:12",
-        "app/api/sources/[id]/route.ts:11",
-        "app/api/sources/[id]/rows/route.ts:31",
-        "AGENTS.md#hard-safety-rules"
+        "app/api/sources/route.ts:13",
+        "app/api/sources/[id]/rows/route.ts:30"
       ],
       "paths": [
-        "app/api/sources/[id]/route.ts",
-        "app/api/sources/[id]/rows/route.ts",
         "app/api/sources/route.ts",
-        "tests/api/sources-id.test.ts",
-        "tests/api/sources-rows.test.ts",
-        "tests/api/sources.test.ts"
+        "app/api/sources/[id]/rows/route.ts",
+        "tests/api/sources.test.ts",
+        "tests/api/sources-rows.test.ts"
       ],
       "priority": "medium",
-      "reason": "Status-only source-denial tests do not prove storage/index isolation; explicit upload-field validation branches lack boundary tests.",
+      "reason": "The current tests cover public metadata and basic statuses without asserting that all relevant dependencies remain untouched.",
       "action": "improve",
       "layer": "unit/route-contract",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-767f5854-9a20-4fe0-a214-3760498ed677",
@@ -280,12 +460,33 @@
       }
     },
     {
-      "id": "g-7bad559e-84e5-4503-8ebb-feba571b3f58",
-      "expected": "Clarify direct CSV multiline records, all-text rows before numeric rows and data beneath blank headers; tests must follow accepted data-preservation or explicit-rejection policy.",
+      "id": "g-7728c358-70a5-40ad-818b-8a78cd0be502",
+      "expected": "Browser keyboard navigation selects the right Guide tab. Zoom retains the page URL and Escape restores focus to the thumbnail.",
       "basis": [
-        "lib/vector.ts",
-        "lib/xlsx-utils.ts",
-        "app/api/sources/[id]/rows/route.ts"
+        "app/(showcase)/guide-walkthrough.tsx:63",
+        "app/components/Tabs.tsx:13"
+      ],
+      "paths": [
+        "app/(showcase)/guide-walkthrough.tsx",
+        "app/components/Tabs.tsx"
+      ],
+      "reason": "The screenshot capture and static renderer do not exercise the public viewer's keyboard flow.",
+      "priority": "medium",
+      "action": "manual",
+      "blocker": {
+        "kind": "execution",
+        "note": "Requires a separately reviewed local browser interaction plan."
+      },
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-7bad559e-84e5-4503-8ebb-feba571b3f58",
+      "expected": "Confirm Super Admin heuristic behavior for all-text data before a numeric row and populated cells below blank headers. Decide whether to support multiline values in legacy previews.",
+      "basis": [
+        "lib/xlsx-utils.ts:35",
+        "app/api/sources/[id]/rows/route.ts:62",
+        "tests/lib/workspace-spreadsheet.test.ts:6"
       ],
       "paths": [
         "app/api/sources/[id]/rows/route.ts",
@@ -293,11 +494,11 @@
         "lib/xlsx-utils.ts"
       ],
       "priority": "unknown",
-      "reason": "Accepted multiline CSV and ambiguous workbook layout policies are unknown, so intended preservation versus rejection cannot be inferred safely.",
+      "reason": "Current workspace CSV tests protect quoted multiline fields. Legacy preview and Super Admin header heuristics have distinct supported shapes.",
       "action": "manual",
       "layer": "contract/manual",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
       "blocker": {
         "kind": "clarification",
         "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
@@ -323,6 +524,24 @@
       "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
     },
     {
+      "id": "g-82246aec-ae88-4242-9979-204e85670375",
+      "expected": "Authenticated Super Admin enrollment creates a one-time challenge after password verification and saves one passkey for the configured origin.",
+      "basis": [
+        "app/api/admin/passkeys/route.ts:104",
+        "docs/development.md#operate-the-demo"
+      ],
+      "paths": [
+        "app/api/admin/passkeys/route.ts",
+        "lib/super-admin-passkeys.ts",
+        "tests/api/admin/passkeys.test.ts"
+      ],
+      "reason": "Authentication, removal and failed enrollment have assertions, but enrollment success is uncovered.",
+      "priority": "medium",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
       "id": "g-8c092a09-bbfa-4140-afaa-86354bd3f0b4",
       "expected": "Denied ownership/auth calls make no mode write or publications; requested/human/ended request-human no-ops publish nothing; permitted transition publishes complete messages and requested mode.",
       "basis": [
@@ -342,8 +561,19 @@
       "reason": "Status-only rejection tests permit state mutations or publications before a denial/no-op response.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-9300f86f-63a2-459f-b318-1cdb77e53b2d",
@@ -358,12 +588,64 @@
       "reason": "No mounted test protects request ordering or the multi-page export loop; stale rows/incomplete exports can mislead administrators.",
       "action": "add",
       "layer": "component/integration",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
+    },
+    {
+      "id": "g-95767564-02d4-48cd-8753-ab2945e2ae2c",
+      "expected": "Dashboard SQL scopes data by workspace, excludes summaries from reply metrics, preserves empty activity buckets and works on the supported pre-analytics schema.",
+      "basis": [
+        "lib/workspace/staff-dashboard.ts:16",
+        "lib/workspace/dashboard-sql.ts",
+        "tests/api/workspace-staff-view.test.ts:80"
+      ],
+      "paths": [
+        "lib/workspace/staff-dashboard.ts",
+        "lib/workspace/dashboard-sql.ts",
+        "lib/workspace/metrics.ts"
+      ],
+      "reason": "The DTO test receives precomputed groups and cannot detect SQL aggregation errors.",
+      "priority": "medium",
+      "action": "add",
       "blocker": {
         "kind": "execution",
-        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
-      }
+        "note": "Requires a separately reviewed disposable PostgreSQL fixture."
+      },
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-96735ab7-aed9-4aa9-aa48-ac90964ec91f",
+      "expected": "A repeated expiry extension returns the confirmed expiry without granting another hour, and extensions stop at the four-hour limit.",
+      "basis": [
+        "lib/workspace/temporary.ts:82",
+        "docs/development.md#operate-the-demo"
+      ],
+      "paths": [
+        "lib/workspace/temporary.ts",
+        "db/002-temporary-workspaces.sql",
+        "tests/api/workspace-support-actions.test.ts"
+      ],
+      "reason": "The route tests supply an already-extended result rather than exercise the persistence guard.",
+      "priority": "medium",
+      "action": "add",
+      "blocker": {
+        "kind": "execution",
+        "note": "Requires a separately reviewed disposable PostgreSQL fixture."
+      },
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-9869c69b-dbca-419f-b864-548e6e5a25b4",
@@ -380,8 +662,19 @@
       "reason": "Three fixture leads cannot detect removal of the maximum100 cap; combined operation ordering is not distinguished.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-999a87aa-ecd8-4c19-af09-250e29d86943",
@@ -398,11 +691,18 @@
       "reason": "The UI presents sortable headers outside the server allowlist; the promised behavior is unresolved.",
       "action": "manual",
       "layer": "contract/manual",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "clarification",
-        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
     },
     {
@@ -421,8 +721,19 @@
       "reason": "Existing list checks permit wrong guest scope, hardcoded AI mode and incorrect chronological/default fields.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-9a8f98ff-396a-4db1-b0f0-ee8e1ace93b1",
@@ -438,8 +749,57 @@
       "reason": "Browser-local identity controls continuity of guest records/history; reuse and storage-failure fallback lack tests.",
       "action": "add",
       "layer": "unit",
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
+    },
+    {
+      "id": "g-9b18079f-1ba4-4090-9fae-d0db35eda6e8",
+      "expected": "Session invalidation targets the matching workspace. Confirmed Student, Staff and admin cache updates survive late reads, including during cache clearance.",
+      "basis": [
+        "app/workspace/client-api.ts:31",
+        "app/workspace/student-read-cache.ts:38",
+        "app/admin/admin-data.tsx:15"
+      ],
+      "paths": [
+        "app/workspace/client-api.ts",
+        "app/workspace/student-read-cache.ts",
+        "app/admin/admin-data.tsx",
+        "tests/lib/student-read-cache.test.ts",
+        "tests/lib/workspace-database-recovery.test.ts"
+      ],
+      "reason": "Existing recovery assertions cover other stale paths but do not prove scoped invalidation or superseding a pending read.",
+      "priority": "medium",
+      "action": "improve",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-9fee9094-84c1-4649-a547-85d55eea8520",
+      "expected": "Only a known rollback conflict retries when opted in. An uncertain commit reports uncertainty, discards its connection and does not reapply the work.",
+      "basis": [
+        "lib/workspace/db.ts:52"
+      ],
+      "paths": [
+        "lib/workspace/db.ts",
+        "lib/workspace/database-error.mjs",
+        "tests/lib/workspace-database-recovery.test.ts"
+      ],
+      "reason": "The classification tests and mocked account writes do not cover the transaction wrapper's retry decision.",
+      "priority": "high",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-a289d3ed-08e0-45da-b35b-f034e4996b8d",
@@ -456,8 +816,19 @@
       "reason": "Redis expiry and other cookie attributes are already covered; browser lifetime and binding to the stored token remain unasserted.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "equivalent-protection",
+        "refs": [
+          "tests/api/admin/login.test.ts:100",
+          "tests/api/admin/account.test.ts:144",
+          "lib/admin-login.ts:6"
+        ],
+        "method": "static",
+        "outcome": "Login asserts Max-Age and exact stored identity with a 24-hour lifetime. Account tests exercise the same session issuer and verify that the returned cookie authenticates the updated account.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-a40a60ec-6249-4775-af29-38b13f7f6eed",
@@ -474,8 +845,35 @@
       "reason": "No route test protects positional enrichment of different sessions/guests, defaults and chronological ordering used by the admin sidebar.",
       "action": "add",
       "layer": "unit/route-contract",
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
+    },
+    {
+      "id": "g-a96855ae-3304-4737-ac10-fb371c98c014",
+      "expected": "Durable Vector retirement touches only superseded rows, removal retries transient errors, and an expired owner never receives vector writes.",
+      "basis": [
+        "lib/workspace/vector-jobs.ts:21"
+      ],
+      "paths": [
+        "lib/workspace/vector-jobs.ts",
+        "tests/lib/workspace-vector-jobs.test.ts"
+      ],
+      "reason": "Current worker tests exercise indexing retries but not the cleanup branches or workspace expiry.",
+      "priority": "high",
+      "action": "improve",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-ab8b7acf-32a3-48c4-88d9-787aa483879e",
@@ -500,6 +898,22 @@
         "kind": "execution",
         "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
       }
+    },
+    {
+      "id": "g-abd0e25a-11cb-453a-9e9d-c74a4b56bd79",
+      "expected": "An identical request ID and message replay consumes one AI reservation and persists one turn. A different body with the same ID returns 409.",
+      "basis": [
+        "lib/workspace/conversations.ts:181"
+      ],
+      "paths": [
+        "lib/workspace/conversations.ts",
+        "tests/lib/workspace-ai-budget-recovery.test.ts"
+      ],
+      "reason": "Budget deferral is covered, but a replay could double-save or double-charge.",
+      "priority": "high",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-abe6d825-0e0f-4074-ac1a-75e3424fa5a0",
@@ -537,6 +951,25 @@
         "command": "npm run test:coverage",
         "scope": "Full Node/Vitest suite of 35 files plus listed assertions; synthetic fixtures and mocked external services. No live-service or mounted-browser verification."
       }
+    },
+    {
+      "id": "g-ac32913e-a89f-42aa-8a1a-357a72ee9905",
+      "expected": "A changed website preview leaves the old source intact. Save replaces it once, retires old rows and indexes current ones, and retries do not duplicate the replacement.",
+      "basis": [
+        "lib/website-import.ts:332",
+        "lib/workspace/sources.ts"
+      ],
+      "paths": [
+        "lib/website-import.ts",
+        "lib/workspace/sources.ts",
+        "tests/api/website-import.test.ts",
+        "tests/lib/workspace-source-indexing.test.ts"
+      ],
+      "reason": "Failed, stale and unchanged refresh tests do not exercise a successful replacement.",
+      "priority": "high",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-b05d69d2-0d71-406b-90b1-6e19756843cf",
@@ -627,12 +1060,78 @@
       "reason": "A later export-page failure currently permits a partial download, but whether this is acceptable is unconfirmed.",
       "action": "manual",
       "layer": "contract/manual",
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
+    },
+    {
+      "id": "g-c386c61a-0ecc-4ef3-b8e6-516a2de820df",
+      "expected": "Student slots enforce the workspace cap and preserve the primary profile. Deleting an additional student cascades only that student's scoped chats.",
+      "basis": [
+        "lib/workspace/students.ts:47",
+        "db/005-workspace-students.sql"
+      ],
+      "paths": [
+        "lib/workspace/students.ts",
+        "db/005-workspace-students.sql"
+      ],
+      "reason": "The selected-student route fixtures stub the persistence and schema rules.",
+      "priority": "medium",
+      "action": "add",
+      "blocker": {
+        "kind": "execution",
+        "note": "Requires a separately reviewed disposable PostgreSQL fixture."
+      },
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-c9e47133-0d9f-46fa-88fa-256e64c7ad75",
+      "expected": "Establish whether bulk source cleanup should preserve retry targets after a partial storage failure, or retire the currently unused bulk operation.",
+      "basis": [
+        "app/api/admin/sources/clear/route.ts:16",
+        "lib/source-catalog-admin.ts:151"
+      ],
+      "paths": [
+        "app/api/admin/sources/clear/route.ts",
+        "tests/api/admin/sources-clear.test.ts"
+      ],
+      "reason": "The bulk route deletes the list concurrently with cleanup, while individual removal retains targets for retry.",
+      "priority": "unknown",
+      "action": "manual",
       "blocker": {
         "kind": "clarification",
-        "note": "The intended accepted outcome is not established; do not encode current defects or invent production requirements."
-      }
+        "note": "No current app caller or documented partial bulk-cleanup guarantee."
+      },
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-db106093-fc3b-41d0-b09f-7b095ac3ac80",
+      "expected": "Fresh demo creation returns the seed and scoped session cookie, an active demo is reused, and a quota rejection creates no workspace.",
+      "basis": [
+        "app/api/workspace/temporary/route.ts:25",
+        "docs/development.md#operate-the-demo"
+      ],
+      "paths": [
+        "app/api/workspace/temporary/route.ts",
+        "lib/workspace/temporary.ts"
+      ],
+      "reason": "Existing support and cookie tests do not exercise normal creation and quota handling.",
+      "priority": "high",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-db7f759d-04d6-466d-a9de-05d4a5095807",
@@ -714,8 +1213,19 @@
       "reason": "Write counts and one returned name do not distinguish wrong guest keys, incomplete normalized records or wrong index membership.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-e417f9ed-2e98-404c-b97c-c3e67157df21",
@@ -766,8 +1276,19 @@
       "reason": "Existing positive cases do not protect the education gate from contact words or out-of-window/non-guest topic evidence.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      }
     },
     {
       "id": "g-fa09b0e3-9807-46ba-a739-07038df6808a",
@@ -786,31 +1307,56 @@
       "reason": "Field validators and API tests do not prove the shared form serializes inputs, advances only on success or preserves editable data after failure.",
       "action": "add",
       "layer": "component/integration",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "execution",
-        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
     },
     {
-      "id": "g-feaf4748-6434-4208-9942-68dfaaf02e8d",
-      "expected": "Denied requests open no stream; authorized global/detail routes forward exact channels and request; both retain Node runtime. Preserve existing unauthorized body formats.",
+      "id": "g-fcba062c-79d6-49d7-9cfa-0c1118ee137b",
+      "expected": "New demo workspaces copy their own nonempty enabled parsed catalog sheets and preserve website metadata, excluding paused and legacy Vector-only sources.",
       "basis": [
-        "app/api/admin/sessions/stream/route.ts",
-        "app/api/admin/sessions/[id]/stream/route.ts",
-        "AGENTS.md#hard-safety-rules"
+        "lib/workspace/starter-source.ts:5",
+        "docs/development.md#source-catalog-and-sample-data"
       ],
       "paths": [
-        "app/api/admin/sessions/[id]/stream/route.ts",
-        "app/api/admin/sessions/stream/route.ts"
+        "lib/workspace/starter-source.ts",
+        "lib/workspace/temporary.ts"
+      ],
+      "reason": "Existing startup tests do not exercise the source copy operation.",
+      "priority": "medium",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-feaf4748-6434-4208-9942-68dfaaf02e8d",
+      "expected": "The workspace stream uses the verified workspace channel and deadline, opens no subscription for stale scope, and rechecks Super Admin access in support view.",
+      "basis": [
+        "app/api/workspace/stream/route.ts:9",
+        "lib/workspace/http.ts:60",
+        "tests/lib/sse.test.ts:37"
+      ],
+      "paths": [
+        "app/api/workspace/stream/route.ts",
+        "lib/sse.ts",
+        "lib/workspace/http.ts"
       ],
       "priority": "medium",
-      "reason": "Generic stream tests do not prove protected admin routes authorize the request or subscribe to the intended channel.",
+      "reason": "The old session-specific streams were replaced by scoped workspace SSE. Transport tests do not verify route wiring.",
       "action": "add",
       "layer": "unit/route-contract",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
       "id": "g-fed2b7f1-439e-42e0-831b-a8bb5a97d9d0",
@@ -825,11 +1371,18 @@
       "reason": "Helper/API tests do not establish sidebar event handling, deduplicated notifications, accepted-request navigation and unread state.",
       "action": "add",
       "layer": "component/integration",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "execution",
-        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      "state": "obsolete",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "obsolete",
+        "refs": [
+          "docs/development.md#operate-the-demo",
+          "lib/workspace/contracts.ts",
+          "app/admin/admin-shell.tsx"
+        ],
+        "method": "static",
+        "outcome": "The standalone guest, lead and admin-session systems and old reindex procedure were retired in e0b1d9c. The current workspace contracts replace the old workflow; retained guarantees are evaluated in the workspace, chat and catalog cases.",
+        "commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
       }
     }
   ]
