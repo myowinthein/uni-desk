@@ -21,11 +21,16 @@ const commands = [
   ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
 ];
 
-function TechnologyLink({ href, children }: { href: string; children: string }) {
+function TechnologyRow({ name, href, children }: { name: string; href: string; children: string }) {
   return (
-    <a className={styles.technologyLink} href={href}>
-      {children}{'\u00a0'}<ExternalReferenceIcon />
-    </a>
+    <div>
+      <dt>
+        <a className={styles.technologyLink} href={href}>
+          {name}{'\u00a0'}<ExternalReferenceIcon />
+        </a>
+      </dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
@@ -75,52 +80,53 @@ export default function DeveloperGuide() {
 
       <section className={styles.guideSection} id="stack" aria-labelledby="stack-title">
         <h2 id="stack-title">Tech stack</h2>
-        <dl className={styles.reference}>
+        <div className={styles.technologyGroups}>
           <div>
-            <dt>App and hosting</dt>
-            <dd>
-              <TechnologyLink href="https://nextjs.org/docs/14/app">Next.js 14 App Router</TechnologyLink> handles pages and API routes.{' '}
-              <TechnologyLink href="https://18.react.dev/">React 18</TechnologyLink> renders the interface,{' '}
-              <TechnologyLink href="https://www.typescriptlang.org/docs/">TypeScript</TechnologyLink> checks types, and{' '}
-              <TechnologyLink href="https://vercel.com/docs">Vercel</TechnologyLink> hosts the app.
-            </dd>
+            <h3>App and hosting</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="Next.js 14 App Router" href="https://nextjs.org/docs/14/app">Handles pages and API routes.</TechnologyRow>
+              <TechnologyRow name="React 18" href="https://18.react.dev/">Renders the interface.</TechnologyRow>
+              <TechnologyRow name="TypeScript" href="https://www.typescriptlang.org/docs/">Checks types.</TechnologyRow>
+              <TechnologyRow name="Vercel" href="https://vercel.com/docs">Hosts the app.</TechnologyRow>
+            </dl>
           </div>
           <div>
-            <dt>Retrieval and answers</dt>
-            <dd>
-              <TechnologyLink href="https://upstash.com/docs/vector/overall/getstarted">Upstash Vector</TechnologyLink> finds similar excerpts and{' '}
-              <TechnologyLink href="https://www.postgresql.org/docs/">PostgreSQL</TechnologyLink> searches their text.{' '}
-              <TechnologyLink href="https://aistudio.google.com/docs">Gemini</TechnologyLink> generates answers using the retrieved evidence.
-            </dd>
+            <h3>Retrieval and answers</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">Finds excerpts with similar meaning to the question.</TechnologyRow>
+              <TechnologyRow name="Gemini" href="https://aistudio.google.com/docs">Generates answers from the retrieved evidence.</TechnologyRow>
+            </dl>
           </div>
           <div>
-            <dt>Source imports</dt>
-            <dd>
-              <TechnologyLink href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">LlamaParse</TechnologyLink> parses spreadsheets and PDFs.{' '}
-              <TechnologyLink href="https://docs.sheetjs.com/">SheetJS</TechnologyLink> reads Excel files when the built-in importer is used.{' '}
-              <TechnologyLink href="https://docs.firecrawl.dev/introduction">Firecrawl</TechnologyLink> imports public web pages.
-            </dd>
+            <h3>Source imports</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">Parses spreadsheets and PDFs.</TechnologyRow>
+              <TechnologyRow name="SheetJS" href="https://docs.sheetjs.com/">Reads Excel files in the built-in importer.</TechnologyRow>
+              <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">Imports public web pages.</TechnologyRow>
+            </dl>
           </div>
           <div>
-            <dt>Storage and live updates</dt>
-            <dd>
-              PostgreSQL stores workspace chats, source excerpts, dashboard activity, and Super Admin accounts and passkeys. Production uses{' '}
-              <TechnologyLink href="https://neon.com/docs/postgres/overview">Neon</TechnologyLink>.{' '}
-              <TechnologyLink href="https://upstash.com/docs/redis/overall/getstarted">Upstash Redis</TechnologyLink> stores admin sessions and the shared source catalog and publishes events.{' '}
-              <TechnologyLink href="https://github.com/redis/ioredis">ioredis</TechnologyLink> subscribes over TCP.
-            </dd>
+            <h3>Storage and live updates</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="PostgreSQL" href="https://www.postgresql.org/docs/">Stores workspace data and Super Admin accounts and passkeys. Searches source text.</TechnologyRow>
+              <TechnologyRow name="Neon" href="https://neon.com/docs/postgres/overview">Hosts PostgreSQL in production.</TechnologyRow>
+              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions and the shared source catalog. Publishes live events.</TechnologyRow>
+              <TechnologyRow name="ioredis" href="https://github.com/redis/ioredis">Subscribes to live events over TCP.</TechnologyRow>
+            </dl>
           </div>
           <div>
-            <dt>Background jobs</dt>
-            <dd>
-              <TechnologyLink href="https://vercel.com/docs/queues">Vercel Queues</TechnologyLink> runs Gemini chat title generation in the background and retries failed jobs while the workspace is active.
-            </dd>
+            <h3>Background jobs</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="Vercel Queues" href="https://vercel.com/docs/queues">Runs and retries Gemini chat title jobs while the workspace is active.</TechnologyRow>
+            </dl>
           </div>
           <div>
-            <dt>Testing</dt>
-            <dd><TechnologyLink href="https://vitest.dev/guide/">Vitest</TechnologyLink> with mocked external integrations.</dd>
+            <h3>Testing</h3>
+            <dl className={styles.technologyList}>
+              <TechnologyRow name="Vitest" href="https://vitest.dev/guide/">Runs tests with mocked external integrations.</TechnologyRow>
+            </dl>
           </div>
-        </dl>
+        </div>
       </section>
 
       <section className={styles.guideSection} id="local-setup" aria-labelledby="setup-title">
