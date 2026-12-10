@@ -53,10 +53,7 @@ export default function Home() {
       </section>
 
       <section className={`${styles.guideSection} ${styles.practiceSection}`} id="practice" aria-labelledby="practice-title">
-        <div>
-          <h2 id="practice-title">Quick demo walkthrough</h2>
-          <p>Ask questions in Student view. Manage sources, help students, and review activity in Staff view.</p>
-        </div>
+        <h2 id="practice-title">Quick demo walkthrough</h2>
         <GuideWalkthrough />
       </section>
     </>

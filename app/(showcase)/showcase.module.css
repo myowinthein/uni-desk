@@ -375,11 +375,6 @@
   text-wrap: pretty;
 }
 
-.guideSection h2 + p {
-  margin-block: 0.5rem 0;
-  color: var(--text-3);
-}
-
 .guideCopy,
 .reference,
 .guideGroups {
