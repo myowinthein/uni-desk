@@ -26,36 +26,17 @@ function expiresIn(expiresAt: string, now: number) {
 
 type BreakdownItem = { label: string; color: string; count: number };
 
-function ChatDonut({ items, total }: { items: BreakdownItem[]; total: number }) {
-  let position = 0;
-  const stops = total ? items.map(({ color, count }) => {
-    const start = position / total * 100;
-    position += count;
-    return `${color} ${start}% ${position / total * 100}%`;
-  }) : [];
-
-  return <div className="workspace-dashboard-donut platform-dashboard-chat-donut"
-    data-empty={!total || undefined} style={{ backgroundImage: total ? `conic-gradient(${stops.join(', ')})` : undefined }}>
-    <div className="workspace-dashboard-donut-total">
-      <strong>{total.toLocaleString()}</strong>
-      <span>Total</span>
-    </div>
-  </div>;
-}
-
-function Breakdown({ id, title, total, items, donut = false }: {
-  id: string; title: string; total: number; items: BreakdownItem[]; donut?: boolean;
+function Breakdown({ id, title, total, items }: {
+  id: string; title: string; total: number; items: BreakdownItem[];
 }) {
   return <article className="workspace-card platform-dashboard-chart" aria-labelledby={id}>
     <h2 id={id}>{title}</h2>
-    <div className={donut ? 'platform-dashboard-chart-mix' : 'platform-dashboard-chart-body'}>
-      {donut ? <ChatDonut items={items} total={total} /> : <>
-        <strong className="platform-dashboard-chart-total">{total.toLocaleString()}</strong>
-        <div className="platform-dashboard-bar" aria-hidden="true">
-          {items.filter(item => item.count > 0).map(item =>
-            <span key={item.label} style={{ flexGrow: item.count, backgroundColor: item.color }} />)}
-        </div>
-      </>}
+    <div className="platform-dashboard-chart-body">
+      <strong className="platform-dashboard-chart-total">{total.toLocaleString()}</strong>
+      <div className="platform-dashboard-bar" aria-hidden="true">
+        {items.filter(item => item.count > 0).map(item =>
+          <span key={item.label} style={{ flexGrow: item.count, backgroundColor: item.color }} />)}
+      </div>
       <dl className="platform-dashboard-legend">
         {items.map(item => <div key={item.label}>
           <dt><span className="workspace-dashboard-file-swatch" style={{ backgroundColor: item.color }} aria-hidden="true" />{item.label}</dt>
@@ -97,7 +78,7 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
     </dl>
     <div className="platform-dashboard-charts">
       <Breakdown id="platform-sources" title="Sources added" total={sum(addedSourceCount)} items={sources} />
-      <Breakdown id="platform-chats" title="Chats" total={sum(row => row.chats.total)} items={chats} donut />
+      <Breakdown id="platform-chats" title="Chats" total={sum(row => row.chats.total)} items={chats} />
       <Breakdown id="platform-messages" title="Messages" total={sum(row => row.messages.total)} items={messages} />
     </div>
   </section>;

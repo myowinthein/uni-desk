@@ -250,21 +250,11 @@
 }
 
 .platform-dashboard-chart-body { display: grid; gap: 0.625rem; }
-.platform-dashboard-chart-mix {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
 
 .platform-dashboard-chart-total {
   font: 500 1.75rem / 1 var(--desk-display);
   font-variant-numeric: tabular-nums;
 }
-
-.platform-dashboard-chart-mix .platform-dashboard-chat-donut { flex: 0 0 auto; inline-size: 6rem; }
-.platform-dashboard-chart-mix .platform-dashboard-chat-donut[data-empty] { background-color: var(--bg-surface); border: 1px solid var(--border-md); }
-.platform-dashboard-chart-mix .platform-dashboard-legend { flex: 1 1 6rem; }
 
 .platform-dashboard-bar {
   display: flex;
