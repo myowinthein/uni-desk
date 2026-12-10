@@ -1,4 +1,4 @@
-# <img src="./app/icon.png" width="32" height="32" alt=""> Uni Desk
+# Uni Desk
 
 AI chatbot for university Q&A with source citations and live staff handoff.
 
@@ -8,7 +8,9 @@ AI chatbot for university Q&A with source citations and live staff handoff.
 
 ## Why I built this
 
-I built Uni Desk to explore how a university chatbot can answer from university data and bring a staff member into the same conversation when a student needs help.
+A friend was building a platform where universities could upload their datasets and students could ask questions about them in an AI chat. I built the first version of Uni Desk as a prototype to show him which technologies could support the idea and what the experience could look like.
+
+I later opened the demo to anyone who wanted to try it. Visitors can start a temporary workspace and switch between Student and Staff views to explore the workflow. A separate Super Admin console lets me maintain the shared source catalog and monitor activity across workspaces.
 
 ## Try the demo
 
@@ -20,15 +22,11 @@ Start a one-hour workspace in one click. No account or subscription is needed.
 
 [Follow the screenshot walkthrough](https://uni-desk.myowin.dev/#practice)
 
-## Local development
-
-Install dependencies with `npm ci` and configure `.env.local` before running `npm run db:setup` and `npm run dev`. [Follow the setup guide](https://uni-desk.myowin.dev/developers#local-setup).
-
-For migration previews, legacy Super Admin imports, sample data, and screenshot capture, see the [developer notes](docs/development.md).
-
 ## Contributing
 
 If something behaves unexpectedly or you have an idea for Uni Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose). Use fictional student details and public or sample sources when sharing examples.
+
+For migration previews, legacy Super Admin imports, sample data, and screenshot capture, see the [developer notes](docs/development.md).
 
 ## License
 
