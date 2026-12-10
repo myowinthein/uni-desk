@@ -132,6 +132,17 @@ Project boundaries and implementation contracts are documented in [AGENTS.md](AG
 
 Use the repository's [issue chooser](https://github.com/myowinthein/uni-desk/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private chats and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
 
+### Capture the Guide screenshots
+
+On macOS or Linux, have `initdb`, `postgres`, `redis-server`, and `cwebp` on your path. Install Chromium for Playwright once, then run the capture command.
+
+```sh
+npx playwright-core install chromium
+npm run capture:guide
+```
+
+To use an existing Chrome installation, set `GUIDE_CHROME_PATH` to its executable. The command opens the real Student and Staff views in a temporary local workspace with the sample datasets and a fixed example reply. It refreshes the light and dark WebP screenshots in `public/guide/` after all steps complete. Capture uses an isolated PostgreSQL database and Redis instance, with no cloud credentials.
+
 ## License
 
 Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.

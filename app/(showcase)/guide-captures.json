@@ -1,0 +1,72 @@
+{
+  "source-library": {
+    "light": {
+      "width": 1090,
+      "height": 355
+    },
+    "dark": {
+      "width": 1090,
+      "height": 355
+    }
+  },
+  "source-preview": {
+    "light": {
+      "width": 832,
+      "height": 440
+    },
+    "dark": {
+      "width": 832,
+      "height": 440
+    }
+  },
+  "student-question": {
+    "light": {
+      "width": 880,
+      "height": 90
+    },
+    "dark": {
+      "width": 880,
+      "height": 90
+    }
+  },
+  "student-answer": {
+    "light": {
+      "width": 560,
+      "height": 210
+    },
+    "dark": {
+      "width": 560,
+      "height": 210
+    }
+  },
+  "add-source": {
+    "light": {
+      "width": 600,
+      "height": 248
+    },
+    "dark": {
+      "width": 600,
+      "height": 248
+    }
+  },
+  "import-website": {
+    "light": {
+      "width": 672,
+      "height": 385
+    },
+    "dark": {
+      "width": 672,
+      "height": 385
+    }
+  },
+  "workspace-dashboard": {
+    "light": {
+      "width": 1160,
+      "height": 608
+    },
+    "dark": {
+      "width": 1160,
+      "height": 608
+    }
+  }
+}

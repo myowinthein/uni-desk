@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "db:setup": "node scripts/db-setup.mjs",
+    "capture:guide": "node scripts/capture-guide.mjs",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
@@ -41,6 +42,7 @@
     "@vitest/coverage-v8": "^4.1.10",
     "eslint": "^8",
     "eslint-config-next": "^14",
+    "playwright-core": "^1.65.2",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }
