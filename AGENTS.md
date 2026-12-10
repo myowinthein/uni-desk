@@ -10,7 +10,7 @@ Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector
 - ship-method: direct
 - git-auto-commit: true
 - git-merge-strategy: squash
-- readme-style: standard
+- readme-style: custom
 
 ## Dev Commands
 
