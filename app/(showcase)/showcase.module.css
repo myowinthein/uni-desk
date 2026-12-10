@@ -143,6 +143,7 @@
 
 .intro h1,
 .developerIntro h1,
+.guideViews h2,
 .guideSection h2 {
   margin: 0;
   color: var(--text);
@@ -168,6 +169,24 @@
   color: var(--text-2);
   font-size: clamp(1.0625rem, 0.9rem + 0.5vw, 1.1875rem);
   line-height: 1.55;
+}
+
+.guideViews {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-md);
+  border-radius: 0.875rem;
+  background: var(--bg-surface);
+}
+
+.guideViews h2 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+
+.guideViews .reference > div:last-child {
+  padding-bottom: 0;
 }
 
 .formNote {
@@ -227,13 +246,15 @@
   to { opacity: 1; }
 }
 
-.workspaceLink {
+.workspaceLink:global(.desk-primary) {
   display: inline-grid;
   place-items: center;
-  min-height: var(--desk-button-height);
-  font-size: 0.9375rem;
-  font-weight: 650;
-  line-height: 1.35;
+}
+
+.workspaceLink:global(.desk-primary)[aria-disabled='true'] {
+  cursor: progress;
+  background: var(--bg-surface);
+  color: var(--text-3);
 }
 
 .workspaceLinkLabel,
@@ -245,13 +266,11 @@
   visibility: hidden;
 }
 
-.workspaceLink,
 .contents a,
 .guideCopy a {
   color: var(--accent);
 }
 
-.workspaceLink:hover,
 .contents a:hover,
 .guideCopy a:hover {
   text-decoration-thickness: 0.14em;
@@ -430,14 +449,12 @@
   margin-top: 0;
 }
 
-.steps,
-.guideList {
+.steps {
   margin: 0 0 0.875rem;
   padding-inline-start: 1.5rem;
 }
 
-.steps li + li,
-.guideList li + li {
+.steps li + li {
   margin-top: 0.625rem;
 }
 
@@ -571,12 +588,7 @@
   .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.demoLabel { display: inline-flex; width: fit-content; margin: 0 0 1.5rem; padding: 0.25rem 0.625rem; border: 1px solid var(--accent-br); border-radius: 999px; background: var(--accent-bg); color: var(--accent-hover); font-size: 0.75rem; font-weight: 650; }
 .workspaceAction { flex: 1 1 14rem; }
-.workspaceLink { justify-content: center; padding: 0.625rem 1rem; border: 1px solid var(--border-md); border-radius: 0.625rem; background: var(--bg-card); color: var(--text); font-size: 0.875rem; }
-.workspaceLink:focus-visible { outline-offset: var(--border-focus-offset); }
-.workspaceLink:hover { background: var(--bg-surface); color: var(--text); text-decoration: none; }
-.workspaceLink[aria-disabled='true'] { cursor: progress; background: var(--bg-surface); color: var(--text-3); }
 .workspaceAction[data-resuming='true'] .formNote { margin-block-start: 0.375rem; }
 .exampleSources { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-block-start: 0.75rem; }
 .transcript .exampleSources span { padding: 0.25rem 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--bg-surface); color: var(--text-2); font-size: 0.75rem; font-weight: 600; }

@@ -101,10 +101,10 @@ export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStat
 
   return (
     <div className={styles.workspaceAction} data-resuming={minutesLeft > 0}>
-      <Link href="/workspace" onClick={openWorkspace} className={styles.workspaceLink}
+      <Link href="/workspace" onClick={openWorkspace} className={`desk-primary ${styles.workspaceLink}`}
         aria-describedby="guide-workspace-note" aria-disabled={isOpening || undefined} aria-busy={isOpening || undefined}>
         <span className={styles.workspaceLinkLabel}>
-          {minutesLeft ? 'Resume education workspace' : 'Open an education workspace'}
+          {minutesLeft ? 'Resume workspace' : 'Try the demo'}
         </span>
         {isOpening && <span className={`button-progress ${styles.workspaceProgress}`}><SpinnerIcon />Opening workspace…</span>}
       </Link>
@@ -118,7 +118,7 @@ export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStat
             </svg>
             {`${minutesLeft} min left`}
           </span>
-        ) : 'Education Workspace opens without an email address. Try it for one hour, extendable up to four.'}
+        ) : 'No account needed. The demo lasts one hour.'}
       </p>
     </div>
   );

@@ -33,10 +33,9 @@ export default function Home() {
     <>
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
-          <p className={styles.demoLabel}>Demo with UK and U.S. university data</p>
           <h1 id="guide-title">University questions, answered in chat.</h1>
           <p className={styles.lede}>
-            Ask about a course, check the sources behind the answer, and see how staff can step into the same chat. Try both views in a temporary Education Workspace.
+            Ask about courses or compare universities using sample data. Check the sources behind AI answers, then switch views to try replying as staff.
           </p>
           <div className={styles.actions}>
             <Suspense fallback={
@@ -49,37 +48,39 @@ export default function Home() {
             </Suspense>
           </div>
         </div>
-        <SampleConversation />
+        <section className={styles.guideViews} aria-labelledby="views-title">
+          <h2 id="views-title">Two views, one workspace</h2>
+          <dl className={styles.reference}>
+            <div><dt>Student view</dt><dd>Ask course questions, check sources, and request help from staff.</dd></div>
+            <div><dt>Staff view</dt><dd>Manage the workspace’s sources and student profiles, and reply to waiting chats.</dd></div>
+          </dl>
+        </section>
       </section>
-
-      <nav className={styles.contents} aria-label="User guide sections">
-        <a href="#practice">Education Workspace</a>
-        <a href="#admin">Admin console</a>
-      </nav>
 
       <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
-        <h2 id="practice-title">Explore an education workspace</h2>
+        <h2 id="practice-title">Try both views</h2>
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
-            <li><strong>Open a temporary workspace.</strong> The demo starts in Student view with a fictional student and sample sources from Discover Uni and the U.S. College Scorecard. Return in the same browser within one hour, or extend the workspace by an hour at a time up to four hours total.</li>
-            <li><strong>Ask a question and check the evidence.</strong> Ask about a course or compare institutions. Expand <strong>Sources</strong> under the answer to see excerpts from the spreadsheet rows, PDF pages, or web pages it cites.</li>
-            <li><strong>Try a staff handoff.</strong> Choose <strong>Ask for staff</strong> in the student chat, then switch to Staff view and open the waiting chat under <strong>Chats</strong>. Choose <strong>Accept &amp; join</strong>, send a reply, then choose <strong>Return to AI</strong>.</li>
-            <li><strong>Add to the source library.</strong> Under <strong>Sources</strong> in Staff view, upload a sample CSV or Excel file. You can also add a PDF or import a public web page when those options are available. The student chat searches the whole library automatically. Use the Institution column to label rows for different institutions in one spreadsheet.</li>
+            <li>Open the demo and ask about a course in <strong>Student view</strong>.</li>
+            <li>Check <strong>Sources</strong> under the answer, then select <strong>Ask for staff</strong>.</li>
+            <li>Switch to <strong>Staff view</strong>, open the waiting chat under <strong>Chats</strong>, and select <strong>Accept &amp; join</strong> to reply.</li>
           </ol>
-          <p>In Staff view, use <strong>Dashboard</strong> to review activity, <strong>Students</strong> to manage or export demo profiles, and <strong>Settings</strong> to choose the workspace’s default Gemini model.</p>
-          <p>Use fictional student details and public or sample sources. Access ends when the workspace expires. Expired data is deleted during daily cleanup or when encountered on a later visit. To delete the demo sooner, choose <strong>End workspace</strong>.</p>
-        </div>
-      </section>
-
-      <section className={styles.guideSection} id="admin" aria-labelledby="admin-title">
-        <h2 id="admin-title">Admin console</h2>
-        <div className={styles.guideCopy}>
-          <p>The platform console requires a Super Admin sign-in. Its dashboard shows active workspaces, student participation, and chats waiting for staff.</p>
-          <ul className={styles.guideList}>
-            <li>Open an active workspace to review its activity. Choose <strong>Assist as staff</strong> to reply in that workspace.</li>
-            <li>Manage the shared source catalog. New workspaces get a copy of the enabled sources when they start.</li>
-            <li>Set the default Gemini model, manage passkeys, and sign out other admin sessions in <strong>Settings</strong>.</li>
-          </ul>
+          <details className={styles.disclosure}>
+            <summary>See a sample chat</summary>
+            <div className={styles.detailBody}><SampleConversation /></div>
+          </details>
+          <details className={styles.disclosure}>
+            <summary>What else can I try?</summary>
+            <div className={styles.detailBody}>
+              <p>Ask about courses from the Discover Uni or U.S. College Scorecard samples. In Staff view, add a sample spreadsheet under <strong>Sources</strong>, review activity in <strong>Dashboard</strong>, or create another demo profile under <strong>Students</strong>.</p>
+            </div>
+          </details>
+          <details className={styles.disclosure}>
+            <summary>How long does the demo last?</summary>
+            <div className={styles.detailBody}>
+              <p>Return in the same browser within one hour, or extend the demo up to four hours total. Use fictional details and public or sample sources. Choose <strong>End workspace</strong> to delete the demo early. Expired workspaces are removed during cleanup.</p>
+            </div>
+          </details>
         </div>
       </section>
     </>
