@@ -115,12 +115,12 @@ describe('platform source uploads', () => {
     expect(list).toHaveLength(0);
   });
 
-  it('offers the standard importer before any writes when LlamaParse reaches its limit', async () => {
+  it.each([[401, 503], [402, 429], [429, 429]])('offers the standard importer without saving when LlamaParse returns %i', async (providerStatus, status) => {
     vi.stubEnv('LLAMA_CLOUD_API_KEY', 'test-only');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: providerStatus })));
     const response = await POST(upload(spreadsheet));
 
-    expect(response.status).toBe(429);
+    expect(response.status).toBe(status);
     expect(await response.json()).toMatchObject({ spreadsheetFallback: true });
     expect(set).not.toHaveBeenCalled();
 

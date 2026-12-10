@@ -51,3 +51,66 @@ it('rejects partial imports and removes the temporary provider artifacts', async
   expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/api\/v2\/parse\/job$/), expect.objectContaining({ method: 'DELETE' }));
   expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/files\/file$/), expect.objectContaining({ method: 'DELETE' }));
 });
+
+it('recovers from a temporary status error on the same parse job', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockRejectedValueOnce(new Error('Connection reset'))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, markdown: { pages: [
+      { page_number: 1, success: true, markdown: 'Application deadline' },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1)).resolves.toEqual([
+    { name: 'Page 1', headers: ['Content'], rows: [['Application deadline']] },
+  ]);
+  const requests = fetch.mock.calls.map(([url, init]) => ({ path: new URL(url).pathname, method: init.method ?? 'GET' }));
+  expect(requests.filter(({ method }) => method === 'POST').map(({ path }) => path))
+    .toEqual(['/api/v1/beta/files', '/api/v2/parse']);
+  expect(requests.filter(({ method, path }) => method === 'GET' && path === '/api/v2/parse/job')).toHaveLength(3);
+});
+
+it('does not replay an unconfirmed create and cleans up the uploaded file', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockRejectedValueOnce(new Error('Connection reset'))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1)).rejects.toMatchObject({ status: 503 });
+  expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['POST', 'POST', 'DELETE']);
+});
+
+it('respects a provider wait beyond the deadline and retries cleanup after cancellation', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '50' } }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1))
+    .rejects.toMatchObject({ status: 429, message: 'File processing is busy. Try again in 50 seconds.' });
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('?expand=markdown'))).toHaveLength(1);
+  expect(fetch.mock.calls[3][0]).toMatch(/\/parse\/job\/cancel$/);
+  expect(fetch.mock.calls.filter(([url, init]) => url.endsWith('/parse/job') && init.method === 'DELETE')).toHaveLength(2);
+});
+
+it('reports a terminal failed job as unreadable without exposing provider details', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'FAILED', error_message: 'Private provider diagnostics' } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1))
+    .rejects.toMatchObject({ status: 422, message: 'Couldn’t read this PDF. Try another copy.' });
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(false);
+});

@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { utils, write } from 'xlsx';
 import { POST } from '@/app/api/workspace/sources/route';
+import { POST as postPdf } from '@/app/api/workspace/sources/pdf/route';
 import { WorkspaceError } from '@/lib/workspace/error';
 
-const { checkSlot, save, index, reserve, provider } = vi.hoisted(() => ({
-  checkSlot: vi.fn(), save: vi.fn(), index: vi.fn(), reserve: vi.fn(), provider: vi.fn(),
+const { checkSlot, save, index, reserve, provider, reservePdf, releasePdf } = vi.hoisted(() => ({
+  checkSlot: vi.fn(), save: vi.fn(), index: vi.fn(), reserve: vi.fn(), provider: vi.fn(), reservePdf: vi.fn(), releasePdf: vi.fn(),
 }));
 const ownerId = '550e8400-e29b-41d4-a716-446655440000';
 const expiresAt = new Date('2029-01-01');
@@ -19,6 +21,7 @@ vi.mock('@/lib/workspace/source-upload', () => ({
 vi.mock('@/lib/workspace/sources', () => ({ indexWorkspaceSource: index }));
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: vi.fn(), workspaceEventOrigin: vi.fn() }));
 vi.mock('@/lib/workspace/spreadsheet-budget', () => ({ reserveSpreadsheetCredits: reserve }));
+vi.mock('@/lib/workspace/pdf-budget', () => ({ reservePdfPages: reservePdf, releasePdfImport: releasePdf }));
 
 function upload(body: object) {
   return POST(new NextRequest('http://localhost/api/workspace/sources', {
@@ -84,4 +87,24 @@ it('rejects duplicate workspace uploads before spending credits or offering fall
   expect(reserve).not.toHaveBeenCalled();
   expect(provider).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
+});
+
+it('ends a PDF upload cleanly when provider credits are unavailable', async () => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  reservePdf.mockResolvedValue('ok');
+  releasePdf.mockResolvedValue(1);
+  provider.mockResolvedValueOnce(new Response(null, { status: 402 }));
+
+  const response = await postPdf(new NextRequest('http://localhost/api/workspace/sources/pdf', {
+    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId },
+    body: JSON.stringify({ filename: 'guide.pdf', file: Buffer.from(await pdf.save()).toString('base64') }),
+  }));
+
+  expect(response.status).toBe(429);
+  expect(await response.json()).toEqual({ error: 'File processing credits are unavailable. Try again later.' });
+  expect(provider).toHaveBeenCalledOnce();
+  expect(save).not.toHaveBeenCalled();
+  expect(index).not.toHaveBeenCalled();
+  expect(releasePdf).toHaveBeenCalledWith(ownerId, reservePdf.mock.calls[0][1]);
 });

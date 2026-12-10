@@ -115,7 +115,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     } catch (error) {
       await onUpdate().catch(() => {});
       const message = error instanceof Error ? error.message : 'Could not upload the file.';
-      setError(pdf ? `PDF import failed. ${message}` : message);
+      setError(message);
     } finally {
       setPending(undefined);
     }
