@@ -2,8 +2,8 @@
 
 ## Project Identity
 
-Uni Desk (`uni-desk`) is an internal university-information chatbot with guest lead capture, Gemini answers using uploaded CSV/Excel data and web grounding, and an admin panel for human takeover.
-Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector, ioredis, Vitest and Vercel. Guests have browser-local UUIDs rather than accounts.
+Uni Desk (`uni-desk`) is a university Q&A demo. Visitors open a temporary workspace and switch between Student and Staff views to ask source-backed questions, import data, and hand chats over to staff. Super Admin manages the shared catalog and monitors workspace activity.
+Stack: Next.js 14 App Router, React 18, TypeScript, PostgreSQL, Gemini, Upstash Redis/Vector, ioredis, LlamaParse, Firecrawl, Vitest, and Vercel.
 
 ## Project Config
 
@@ -14,66 +14,50 @@ Stack: Next.js 14 App Router, React 18, TypeScript, Gemini, Upstash Redis/Vector
 
 ## Dev Commands
 
-- Setup: `npm install`; copy `.env.local.example` to `.env.local` and supply the required values.
-- Run: `npm run dev` (port 3000). Production: `npm run build`, then `npm start`.
-- Tests: `npm test`; focused chat tests: `npm test -- tests/api/chat.test.ts`. Watch and coverage: `npm run test:watch`, `npm run test:coverage`.
-- Types: `npm run type-check`.
-- `npm run lint` invokes Next's interactive setup because no ESLint configuration exists; configure lint before running it unattended.
-- Required keys: `GEMINI_API_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, Redis REST URL/token (`KV_REST_API_URL`/`KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`), `REDIS_URL`, and `UPSTASH_VECTOR_REST_URL`/`UPSTASH_VECTOR_REST_TOKEN`.
-- Redis and Vector modules throw at import without their REST credentials. Tests use dummy environment values from `vitest.setup.ts` and mocked integrations.
+- Setup: `npm ci`, copy `.env.local.example` to `.env.local`, then fill the runtime credentials. Run `npm run db:setup` with the direct PostgreSQL owner URL to review and apply migrations. Use [developer notes](docs/development.md) for preview, grants, and legacy Super Admin import.
+- Run: `npm run dev` (port 3000). Production build: `npm run build`, then `npm start`. Use `vercel dev` to test local queue delivery.
+- Tests: `npm test`. Focused chat API tests: `npm test -- tests/api/workspace-conversation`. Types: `npm run type-check`. `npm run lint` opens interactive Next.js setup because no ESLint configuration is checked in.
+- Configure `WORKSPACE_DATABASE_URL`, Gemini, Redis REST and TCP, and Upstash Vector from `.env.local.example`. The template also lists keys for LlamaParse, Firecrawl, passkeys, Gemini key storage, and cron.
+- Run `npm run capture:guide` to regenerate Guide screenshots after workspace UI changes that affect the walkthrough. It starts isolated local PostgreSQL and Redis and uses a fixed example reply. See [capture prerequisites](docs/development.md#capture-the-guide-screenshots).
 
 ## Architecture Pointers
 
-- `lib/types.ts` owns session, message, source and lead contracts; `lib/redis.ts` owns storage keys.
-- Two Redis transports are intentional: Upstash REST handles storage/publishing, while `lib/pubsub.ts` creates ioredis TCP subscribers. Both must reach the same Redis instance.
-- `lib/sse.ts` wraps subscribers; `lib/use-event-source.ts` reconnects after three seconds. Session events carry full message arrays and mode; global events trigger list refetches.
-- `app/api/chat/route.ts` persists the guest turn, queries vector context, selects grounding/prompts/models, calls Gemini and publishes the result.
-- `lib/prompts.ts` owns chat prompts, displayed read-only in admin Settings. The summary route has its own inline prompt.
-- `lib/vector.ts` chunks, indexes and queries sources. Admin source UI converts Excel through `lib/xlsx-utils.ts` before upload; row previews reconstruct content from vector metadata.
-- `app/(user-area)/UserAreaContext.tsx` shares guest identity, lead status, sessions and `pendingSession` across chat/profile. Layout sends selections through it; the chat initialization ref prevents repeated resets.
-- `app/chat/components/use-lead-form.ts` and `lead-form-data.ts` serve lead capture/profile editing; `app/(user-area)/profile/parsers.ts` depends on stored phone/intake formats.
-- `app/admin/layout.tsx` owns global SSE, unread state and notifications. Session details own takeover, replies, typing and summaries.
-- `lib/session-actions.ts` implements join/leave mode writes and both publications; other transition routes also write mode directly.
-- `lib/message-limits.ts` owns the shared message limit; `MessageLengthHint.tsx` supplies composer feedback. `lib/ui-styles.ts`, `lib/use-theme.ts`, root layout and CSS variables coordinate shared UI.
+- `app/(showcase)/` owns the public Guide, Developers page, and legal pages. `app/workspace/` owns the demo. `app/admin/` owns the platform console and reuses Staff view when inspecting a workspace.
+- `lib/workspace/http.ts` resolves the active workspace and support scope. `temporary.ts` owns the cookie, lifecycle, and starter data. `db.ts` wraps PostgreSQL reads and transactions.
+- `app/api/workspace/conversations/[id]/route.ts` coordinates messages and transitions. `lib/workspace/conversations.ts` owns persistence, request IDs, and revisions. `answer.ts` and `sources.ts` retrieve evidence and validate Gemini answers. `lib/prompts.ts` holds shared prompts.
+- `lib/source-catalog*.ts` owns the shared Redis catalog. Workspace sources and rows live in PostgreSQL. `lib/website-import.ts` shares the Firecrawl import and review flow between the catalog and workspace sources.
+- Redis REST handles storage and publishing. ioredis TCP handles subscriptions and must point to the same Redis instance. Workspace SSE events tell clients what to refresh. PostgreSQL remains the source of truth for workspace state.
+- `vercel.json` configures the title and Vector queues and the daily cleanup job. Durable Vector work is recorded in `workspace_vector_job` alongside source changes. Keep [developer notes](docs/development.md) aligned with runtime privileges when adding migrations.
 
 ## Domain Rules
 
-- Modes are `ai | requested | human | ended`. Request-human changes only missing/AI mode to requested; admin join/leave/switch-ai force their target modes.
-- In every non-AI mode, chat stores/publishes the guest message and returns `{ waiting: true }` without calling Gemini.
-- Grounding requires education context from the current message and latest four guest turns, plus either no relevant vector chunks or a contact query. Standalone `uni` counts; contact keywords do not bypass the education gate.
-- Excel conversion emits `# Sheet: <name>` CSV sections; vector chunks use `Sheet: <name>`. Preserve this ingestion/display contract.
-- Vector chunks contain five non-overlapping data rows plus a repeated header. Queries default to six results and include scores `>= 0.4`. Deletion uses deterministic chunk IDs and stored `chunkCount`.
-- Allowed/default model IDs live in `app/chat/constants.ts`. Unknown client models use the default. Chat and summary each try the selected model, then every other allowed model once, without exposing fallback.
-- `sessionModelKey` stores the initially resolved chat model, not the fallback winner; summary reuses it when valid. Gemini history includes only the last 20 guest/AI messages, excluding admin messages.
-- Message limits are 4,000 UTF-16 code units. Composers validate trimmed drafts; APIs measure the submitted string directly. Emoji may consume two units.
-- The lead form is a UI gate. Client phone validation checks 6-15 digit-stripped characters; the server separately validates the combined country code/number.
-- Phone is stored as `country-code number`; intake is `Month Year`. Lead email is lowercased and selected string fields are trimmed.
-- Lead sort keys are allowlisted; invalid keys fall back to `submittedAt`. Filtering/sorting/pagination happen after loading all indexed leads.
+- The temporary cookie authorizes both demo views. PostgreSQL stores its token hash and rejects expired access. Workspaces start at one hour and extend in one-hour increments up to four hours. Keep the expected-expiry check so retrying an extension does not grant another hour.
+- The primary student uses the profile and a null conversation student ID. Additional students have their own chat lists. `lib/workspace/contracts.ts` defines the three-student, five-added-source, and 40-chat workspace limits.
+- Only student messages in `ai` mode generate an answer. Staff replies require `human` mode. Ended chats reject new messages until explicitly resumed. Keep the 4,000 UTF-16-unit limit in the composer and API.
+- Save the student question before generating an answer. The request ID deduplicates sends. Save an answer only while the workspace is active and its chat is still in AI mode at the same revision. Changing the conversation model must not invalidate an in-flight answer.
+- Use workspace evidence for answers. Vector matches are resolved against current PostgreSQL source rows, with keyword retrieval available during a Vector outage. Firecrawl imports pages into the library. It does not perform live search for an answer.
+- Enabled catalog entries with parsed sheets seed new workspaces. Catalog edits do not change existing copies. LlamaParse is the default when configured. CSV and Excel can fall back to the built-in importer, and PDFs require LlamaParse.
+
+## Behavior Rules
+
+- Keep the public Guide focused on trying the demo from Student and Staff views. Put Super Admin setup and operational detail in the Developer guide or developer notes.
 
 ## Hard Safety Rules
 
-- Never print or commit real credentials, including `ADMIN_PASSWORD_HASH`, credential-bearing `REDIS_URL`, Redis REST tokens or Vector tokens.
-- Every protected admin handler must call `verifyAdminToken`; middleware cookie presence is insufficient. Keep token checks on logout, switch-ai, source mutations and source row reads, and preserve existing guest-ID mismatch checks.
-- Preserve SHA-256 admin-password verification and the 24-hour Redis-token and cookie lifetimes.
-- SSE handlers must export `runtime = 'nodejs'`; their ioredis subscribers require Node.
-- Preserve the global HTTP security headers in `next.config.js`.
-- Do not run clear-data endpoints or `scripts/reindex-sources.mjs` as setup or verification. They delete data in configured Redis/Vector services; reindex removes existing vectors before reading replacement workbooks.
+- Never print or commit real credentials, password hashes, tokens, or credential-bearing connection URLs. Local and production can share a PostgreSQL database. Check the target before any migration or data-changing operation.
+- Keep handler-level verification for protected admin and catalog routes. Middleware only checks cookie presence. Use `withWorkspace` for workspace scope and same-origin checks. Super Admin support writes require an active workspace and a short-lived assist grant bound to the admin session and workspace.
+- Preserve the 24-hour admin session and cookie lifetime, PostgreSQL session-version checks, and passkey origin and single-use challenge checks. Legacy SHA-256 hashes are accepted for migration and upgraded to Argon2id on successful sign-in.
+- Preserve Node.js runtime for ioredis-backed SSE and the global HTTP security headers in `next.config.js`.
+- Do not run catalog clear, workspace cleanup, or account deletion as setup or verification. Workspace deletion and Vector jobs share an owner lock. Verify namespace removal for workspaces that uploaded sources before deleting PostgreSQL records.
 
 ## Known Traps
 
-- Guest UUIDs are identifiers, not account authentication. Guest reads rely on UUID knowledge; chat writes do not verify stored guest ownership.
-- Request-human/end compare ownership only when both supplied and stored guest IDs exist. Omitting `guestId` skips the comparison; the guest End chat caller currently omits it.
-- Guest UI offers Switch to AI, but its endpoint requires admin authentication, so ordinary guests receive 401.
-- Guest UI blocks AI chat without uploaded sources, although the API can ground education queries without vector matches. Middleware redirects `/sources` to `/admin/sources`.
-- Admin UI enables replies only in human mode, but the message API preserves an existing mode. Ended is not enforced as terminal by every route.
-- Message and source lists use whole-array read/modify/write operations; concurrent writes can race. Redis conversations grow without automatic trimming.
-- Chat quota and generic Gemini failures both return 503 with different text; summary failures return 500.
-- Session clearing removes messages/mode/meta and guest indexes but leaves per-session model keys.
-- Source filename deduplication is enforced by admin UI, not the upload API. Source-list GET is public; row reads require admin authentication.
-- Theme state starts light until its effect runs; root layout applies stored dark mode before hydration. Preserve both pieces.
-- Optimistic sidebar sessions need `mode`; guest/admin mode labels and colors are duplicated.
-- Test the private Excel header helpers through `xlsxToCSV`. Reindex uses the same workbook converter and CSV chunker as the app. It needs a `sources/` directory with workbooks and Node support for importing TypeScript.
-- Vercel config declares Next.js; provider deployment triggers/protection and environment isolation were not inspected. No repository CI workflow or active Git hook was found in this scan.
+- `app/chat/` holds shared chat components and model constants. The standalone guest chat, lead form, and leads API have been retired.
+- Distinguish data-store outages from expired sessions. Retry marked database reads and bounded Redis reads, and reconcile an uncertain write before repeating it.
+- Student and Staff snapshots are scoped to a server-verified workspace. Preserve cache invalidation on expiry and workspace changes, and prevent an older read from overwriting a newer event or write.
+- The platform source list GET is public. Mutations and row previews require admin verification. Legacy Vector-only catalog entries still use deterministic chunk IDs and the `Sheet:` preview format. Built-in Excel conversion still emits `# Sheet:` markers.
+- Keep the pre-hydration theme initializer and the shared `useTheme` store aligned. The Guide selects light and dark captures from that same theme.
+- No GitHub Actions workflow is checked in. Tests use dummy environment values in `vitest.setup.ts` and mock integrations. Check provider deployment settings separately when publishing.
 
 ## Rules
 
@@ -89,4 +73,4 @@ This project follows the rules shipped in agent-helm:
 
 At the start of every session, read the rule files at the paths above and follow them.
 
-<!-- last-reviewed: 712f98eb8348d325a2a96cca415d7c7fcb316858 -->
+<!-- last-reviewed: d1ab29ee12722044b42e2b2e0ea174f328cf21af -->
