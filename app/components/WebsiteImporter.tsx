@@ -203,7 +203,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [selectedRefresh, setSelectedRefresh] = useState<WebsiteRefreshTarget>();
   const refresh = initialRefresh ?? selectedRefresh;
   const [checkedAt, setCheckedAt] = useState<string>();
-  const [busy, setBusy] = useState<'load' | 'start' | 'save' | 'discard' | null>('load');
+  const [busy, setBusy] = useState<'load' | 'check-status' | 'start' | 'save' | 'discard' | null>('load');
   const [mode, setMode] = useState<WebsiteMode>('scrape');
   const [url, setUrl] = useState('');
   const [urls, setUrls] = useState('');
@@ -304,12 +304,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
 
   const load = useCallback((checkStart?: { previousDraftId?: string }) => {
     const controller = new AbortController();
-    setBusy('load');
-    setError(null);
+    setBusy(checkStart ? 'check-status' : 'load');
+    if (!checkStart) setError(null);
     void send(undefined, controller.signal).then(async result => {
       if (controller.signal.aborted) return;
       const unchanged = result.draft?.refresh?.id === refreshId ? unchangedWebsitePage(result.draft) : null;
       if (unchanged && result.draft) {
+        setError(null);
+        setBusy('load');
         setState(result);
         const completed = await send({ action: 'save', id: result.draft.id, urls: [unchanged.url] }, controller.signal);
         if (controller.signal.aborted) return;
@@ -324,6 +326,8 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       setState(result);
       if (checkStart && (!result.draft || result.draft.id === checkStart.previousDraftId)) {
         setError(new ImportRequestError('There’s no new import to review. You can try again.'));
+      } else {
+        setError(null);
       }
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -550,7 +554,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
   const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved && !error?.checkStart;
-  const closeLocked = Boolean(busy && busy !== 'load');
+  const closeLocked = Boolean(busy && busy !== 'load' && busy !== 'check-status');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
   const importFeedback = error && <div className="website-import-feedback">
     <p className="workspace-error" role="alert">
@@ -558,8 +562,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {error.issue === 'busy' && (retrySeconds
         ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
     </p>
-    {state && error.checkStart && draft?.status !== 'running' && !busy &&
-      <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
+    {state && error.checkStart && draft?.status !== 'running' &&
+      <PendingButton className="staff-button" pending={busy === 'check-status'} pendingLabel="Checking status…"
+        disabled={Boolean(busy)} onClick={() => load({ previousDraftId: draft?.id })}>Check import status</PendingButton>}
   </div>;
   const errorAtActions = confirmingRefresh || (state && !showDraft && !refresh) || runningFetch || showDiscovery || reviewing;
 
@@ -579,7 +584,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {!errorAtActions && importFeedback}
       {!state && error && <button type="button" className="staff-button" onClick={() => load()}>Retry</button>}
       {pendingCheckSave && error && !busy && <div className="workspace-confirm-form">
-        <div className="workspace-actions"><button type="button" className="workspace-button" onClick={() => load({})}>Retry saving date</button></div>
+        <div className="workspace-actions"><button type="button" className="workspace-button" onClick={() => load()}>Retry saving date</button></div>
       </div>}
 
       {refresh && confirmingRefresh && <>
