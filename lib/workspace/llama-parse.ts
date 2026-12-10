@@ -8,6 +8,7 @@ const parseTimeoutMs = 40_000;
 const cleanupTimeoutMs = 6_000;
 
 type ParsePhase = 'upload' | 'start' | 'poll';
+type ParseJob = { status?: string; error_message?: unknown };
 
 class LlamaRequestError extends WorkspaceError {
   constructor(message: string, status: number, readonly retryable = false, readonly retryAfterMs?: number) {
@@ -33,22 +34,58 @@ function readFailure(format: string) {
   return new LlamaRequestError(`Couldn’t read this ${format}. Try another copy.`, 422);
 }
 
-function requestFailure(response: Response, phase: ParsePhase, format: string) {
+function processingTimeout(format: string) {
+  return new LlamaRequestError(`Processing this ${format} took too long. Try a smaller file.`, 504);
+}
+
+function fileTooLarge(format: string) {
+  return new LlamaRequestError(`This ${format} is too large to process. Try a smaller file.`, 422);
+}
+
+function jobFailure(job: ParseJob, format: string) {
+  const reason = typeof job.error_message === 'string' ? job.error_message : '';
+  if (job.status === 'CANCELLED' || /\b(?:JOB_CANCELLED|INPUT_FILE_NOT_FOUND)\b/.test(reason)) return interrupted(format);
+  if (/\b(?:TIMEOUT|JOB_EXPIRE|DOCUMENT_CONVERSION_TIMEOUT)\b/.test(reason)) return processingTimeout(format);
+  if (/\b(?:DOCUMENT_TOO_LARGE|PROCESSING_SIZE_LIMIT_EXCEEDED|TOO_MANY_PAGES)\b/.test(reason)) return fileTooLarge(format);
+  if (/\bPDF_IS_PROTECTED\b/.test(reason)) {
+    return new LlamaRequestError(`This ${format} is protected. Upload an unlocked copy.`, 422);
+  }
+  if (/\b(?:FILE_IS_EMPTY|NO_DATA_FOUND_IN_FILE)\b/.test(reason)) {
+    return new LlamaRequestError(`No readable content was found in this ${format}. Check the file and try again.`, 422);
+  }
+  if (/\b(?:UNSUPPORTED_FILE_TYPE|PDF_IS_BROKEN|OFFICE_FILE_IS_BROKEN|SPREADSHEET_PROCESSING_ERROR|FILE_IS_CORRUPT)\b/.test(reason)) {
+    return readFailure(format);
+  }
+  return serviceUnavailable();
+}
+
+async function requestFailure(response: Response, phase: ParsePhase, format: string) {
   const { status } = response;
   console.warn('LlamaParse request failed', { phase, status });
-  if (status === 402) return new LlamaRequestError('File processing credits are unavailable. Try again later.', 429);
+  let detail = '';
+  if ([400, 402, 404, 429].includes(status)) {
+    const body = await response.json().catch(() => null);
+    if (typeof body?.detail === 'string') detail = body.detail;
+  } else {
+    void response.body?.cancel().catch(() => {});
+  }
+  if (status === 402) {
+    if (/(?:stored-file limit|storage limit|number of files)/i.test(detail)) return serviceUnavailable();
+    return new LlamaRequestError('File processing credits are unavailable. Try again later.', 429);
+  }
   if (status === 429) {
+    if (/already reached the maximum number of/i.test(detail)) return serviceUnavailable();
     const wait = retryAfterMs(response.headers.get('Retry-After'));
     const seconds = Math.ceil((wait ?? 0) / 1000);
     const guidance = seconds > 0 && seconds <= 60 ? `Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.` : 'Try again later.';
     return new LlamaRequestError(`File processing is busy. ${guidance}`, 429, true, wait);
   }
   if (phase === 'poll' && [404, 410].includes(status)) {
+    if (status === 404 && /^result not found\. check job status/i.test(detail)) return interrupted(format);
     return new LlamaRequestError(`This ${format} processing job is no longer available. Upload the file again.`, 503);
   }
-  if (phase !== 'poll' && ([413, 415].includes(status) || phase === 'upload' && [400, 422].includes(status))) {
-    return readFailure(format);
-  }
+  if (phase !== 'poll' && (status === 413 || status === 400 && /^file size .*exceeds the maximum/i.test(detail))) return fileTooLarge(format);
+  if (phase !== 'poll' && (status === 415 || phase === 'upload' && /^(?:uploaded file is empty|unsupported file type)/i.test(detail))) return readFailure(format);
   if (status === 408 || status >= 500 || phase === 'poll' && status === 409) {
     return interrupted(format, retryAfterMs(response.headers.get('Retry-After')));
   }
@@ -66,10 +103,7 @@ async function llamaRequest<T>(apiKey: string, path: string, init: RequestInit, 
     console.warn('LlamaParse connection interrupted', { phase });
     throw interrupted(format);
   }
-  if (!response.ok) {
-    void response.body?.cancel().catch(() => {});
-    throw requestFailure(response, phase, format);
-  }
+  if (!response.ok) throw await requestFailure(response, phase, format);
   try {
     return await response.json() as T;
   } catch {
@@ -106,7 +140,7 @@ async function disposeParse(apiKey: string, file: string, job: string | undefine
   if (removed.includes(false)) console.warn('LlamaParse did not confirm cleanup of a temporary source import.');
 }
 
-export async function parseWithLlama<T extends { job?: { status?: string } }, R>(
+export async function parseWithLlama<T extends { job?: ParseJob }, R>(
   apiKey: string, bytes: Uint8Array, filename: string, mime: string, format: string,
   expand: 'markdown' | 'items', options: Record<string, unknown>, readResult: (result: T) => R,
 ) {
@@ -142,7 +176,7 @@ export async function parseWithLlama<T extends { job?: { status?: string } }, R>
         }
       } catch (error) {
         if (!(error instanceof LlamaRequestError) || !error.retryable || failures >= 2) throw error;
-        const wait = Math.max(600 * 2 ** failures, error.retryAfterMs ?? 0);
+        const wait = Math.max(600 * 2 ** failures + Math.random() * 150, error.retryAfterMs ?? 0);
         if (Date.now() + wait >= deadline) throw error;
         failures++;
         await delay(wait, undefined, { signal });
@@ -157,13 +191,13 @@ export async function parseWithLlama<T extends { job?: { status?: string } }, R>
       if (status === 'FAILED' || status === 'CANCELLED') {
         finished = true;
         console.warn('LlamaParse processing ended', { status });
-        throw status === 'FAILED' ? readFailure(format) : interrupted(format);
+        throw jobFailure(result.job!, format);
       }
       await delay(1000, undefined, { signal });
     }
   } catch (error) {
     if (error instanceof WorkspaceError) throw error;
-    if (signal.aborted) throw new WorkspaceError(`Processing this ${format} took too long. Try a smaller file.`, 504);
+    if (signal.aborted) throw processingTimeout(format);
     throw serviceUnavailable();
   } finally {
     if (file) await disposeParse(apiKey, file, job, finished);

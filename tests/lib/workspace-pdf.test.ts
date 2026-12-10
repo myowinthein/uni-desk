@@ -102,15 +102,49 @@ it('respects a provider wait beyond the deadline and retries cleanup after cance
   expect(fetch.mock.calls.filter(([url, init]) => url.endsWith('/parse/job') && init.method === 'DELETE')).toHaveLength(2);
 });
 
-it('reports a terminal failed job as unreadable without exposing provider details', async () => {
+it.each([
+  ['PDF_IS_BROKEN', 422, 'Couldn’t read this PDF. Try another copy.'],
+  ['PDF_IS_PROTECTED', 422, 'This PDF is protected. Upload an unlocked copy.'],
+  ['NO_DATA_FOUND_IN_FILE', 422, 'No readable content was found in this PDF. Check the file and try again.'],
+  ['DOCUMENT_TOO_LARGE', 422, 'This PDF is too large to process. Try a smaller file.'],
+  ['TIMEOUT', 504, 'Processing this PDF took too long. Try a smaller file.'],
+  ['UNKNOWN', 503, 'File processing is temporarily unavailable. Try again later.'],
+])('reports a failed job with %s without exposing provider details', async (reason, status, message) => {
   const fetch = vi.fn()
     .mockResolvedValueOnce(Response.json({ id: 'file' }))
     .mockResolvedValueOnce(Response.json({ id: 'job' }))
-    .mockResolvedValueOnce(Response.json({ job: { status: 'FAILED', error_message: 'Private provider diagnostics' } }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'FAILED', error_message: `${reason}: Private provider diagnostics` } }))
     .mockImplementation(async () => new Response(null, { status: 204 }));
   vi.stubGlobal('fetch', fetch);
 
   await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1))
-    .rejects.toMatchObject({ status: 422, message: 'Couldn’t read this PDF. Try another copy.' });
+    .rejects.toMatchObject({ status, message });
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(false);
+});
+
+it('checks the same job again when its result is not ready yet', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ detail: 'Result not found. Check job status to see if it has completed.' }, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, markdown: { pages: [
+      { page_number: 1, success: true, markdown: 'Application deadline' },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1)).resolves.toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/parse/job?expand=markdown'))).toHaveLength(2);
+  expect(fetch.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(2);
+});
+
+it('reports a storage cap as service unavailability and stops the upload', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ detail: 'This project has reached its stored-file limit.' }, { status: 402 }));
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(parseWorkspacePdf('test-token', Uint8Array.of(1), 1)).rejects.toMatchObject({
+    status: 503,
+    message: 'File processing is temporarily unavailable. Try again later.',
+  });
+  expect(fetch).toHaveBeenCalledOnce();
 });
