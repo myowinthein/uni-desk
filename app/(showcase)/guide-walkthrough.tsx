@@ -26,7 +26,7 @@ const steps = [
   },
   {
     label: 'Add a source',
-    instruction: 'In Staff view, upload a sample spreadsheet. If Import website is available, you can use it to add a public university page. In Student view, ask about a detail in the source you added. Check that the reply cites the source and matches what it says.',
+    instruction: 'In Staff view, upload a sample spreadsheet or use Import website if available. In Student view, ask about it and check the reply against the cited source.',
     shots: [
       { id: 'add-source', alt: 'Staff Sources shows the newly uploaded Campus services sample in the source library.' },
       { id: 'import-website', alt: 'The Import website dialog shows where to enter a public university page URL.' },
