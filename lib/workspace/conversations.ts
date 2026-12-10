@@ -6,7 +6,7 @@ import { RedisServiceError } from '@/lib/redis-error';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
-import { WorkspaceError } from './http';
+import { WorkspaceError } from './error';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
 import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 

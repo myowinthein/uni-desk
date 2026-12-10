@@ -1,5 +1,5 @@
 import { workspacePool, workspaceTransaction } from './db';
-import { WorkspaceError } from './http';
+import { WorkspaceError } from './error';
 import { listWorkspaceSources } from './sources';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation, type WorkspaceRoster } from './contracts';

@@ -3,7 +3,7 @@ import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { UUID_RE } from '@/lib/uuid';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, WORKSPACE_MAX_STUDENTS, type WorkspaceStudent } from './contracts';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
-import { WorkspaceError } from './http';
+import { WorkspaceError } from './error';
 
 // A primary student uses the existing profile and null conversation owner FK.
 export const conversationStudentId = `COALESCE(to_jsonb(c)->>'student_id', '${PRIMARY_STUDENT_ID}')`;
