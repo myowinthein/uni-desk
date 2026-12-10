@@ -466,6 +466,9 @@
   border: 1px solid var(--border-md);
   border-radius: 0.625rem;
   background: var(--bg-card);
+}
+
+.walkthrough .walkthroughShot:enabled {
   cursor: zoom-in;
 }
 
