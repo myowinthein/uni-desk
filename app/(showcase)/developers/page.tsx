@@ -229,7 +229,7 @@ export default function DeveloperGuide() {
             <h3>Where to set them</h3>
             <dl className={styles.reference}>
               <div><dt>Local development</dt><dd>Copy <code>.env.local.example</code> to <code>.env.local</code> and fill in the values for localhost. Git ignores <code>.env.local</code>.</dd></div>
-              <div><dt>Production on Vercel</dt><dd>Open your Vercel project, go to <strong>Settings → Environment Variables</strong>, and select <strong>Production</strong> for these entries. Redis REST and Vector credentials are needed at build time and runtime.</dd></div>
+              <div><dt>Production on Vercel</dt><dd>Open your Vercel project, go to <strong>Settings → Environment Variables</strong>, and select <strong>Production</strong> for these entries.</dd></div>
             </dl>
           </div>
 
