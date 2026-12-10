@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "assessed_commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
-  "full_scan_commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
+  "assessed_commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+  "full_scan_commit": "625110bed800b7c0b5c5d36120245b72f703e799",
   "findings": [
     {
       "id": "r-b16a6e79-dcc1-48c7-a605-60626231b4c8",
@@ -262,20 +262,30 @@
       },
       "assessment": {
         "origin": "native",
-        "commit": "8033597ffaf305072aa57346a8e2ceae11043e8f",
-        "date": "2026-11-15",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
         "priority": "low",
         "risk": "needs-review",
-        "reason": "Sharing the existing literal through a small lib/uuid.ts module removes nine copies of one confirmed input-format rule. This offers a small consistency benefit at the cost of an additional module/import per caller; it does not justify stricter validation or a validation framework.",
+        "reason": "All nine callers named in the original finding were retired. Current routes already import the shared validator.",
         "evidence": [
-          "The nine listed routes declare the same hexadecimal UUID shape with the same case-insensitive flag.",
-          "Callers use the expression at different points and differ in required, optional and falsy argument handling. Those distinctions are observable and must remain local.",
-          "The expression has neither global nor sticky state. Sharing only the literal preserves its current .test behavior and coercion rather than introducing a typed predicate or library."
+          "Commit e0b1d9c removed the standalone guest, lead and session routes.",
+          "lib/uuid.ts now owns the shared hexadecimal UUID shape for current routes."
         ],
-        "invariant": "Preserve the exact regex source and flags, .test call expressions, coercion, optional/falsy handling, validation order, error text and statuses in all nine callers. Do not add validation to other routes or add UUID-version restrictions."
+        "invariant": "Preserve the current workspace validation rules and each caller's identifier handling."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "obsolete",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "kind": "no-longer-applicable",
+        "method": "static",
+        "evidence": [
+          "The original nine handlers are absent after retirement of standalone guest and session flows.",
+          "The surviving workspace and Super Admin paths use the current shared UUID_RE from lib/uuid.ts."
+        ]
+      }
     },
     {
       "id": "r-7be049af-c4e8-4047-be17-48c890157c1a",
@@ -375,6 +385,308 @@
           "The corrected comments match useGrounding = eduRelated && (relevantChunks.length === 0 || isContactQuery), including recent education context. Closure is based on static source proof for the comments-only remedy."
         ]
       }
+    },
+    {
+      "id": "r-18630e1d-58b8-4c8a-95ff-0aba7a5c9fe7",
+      "category": "Architecture",
+      "summary": "Workspace persistence modules import the HTTP layer just to use WorkspaceError.",
+      "paths": [
+        "lib/workspace/conversations.ts",
+        "lib/workspace/data.ts",
+        "lib/workspace/students.ts",
+        "lib/workspace/error.ts",
+        "lib/workspace/http.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "safe",
+        "reason": "Import the defining module to remove the route authentication and temporary-session dependency from these persistence modules.",
+        "evidence": [
+          "lib/workspace/http.ts re-exports the exact WorkspaceError class defined in lib/workspace/error.ts.",
+          "Workspace source and student-view modules already import from the defining module."
+        ],
+        "invariant": "Preserve the class identity, status codes, messages, throw sites and HTTP re-export."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-afcbf745-6525-4ea6-85a2-e6ef564b6d33",
+      "category": "Consistency",
+      "summary": "Spreadsheet and website catalog saves duplicate reconciliation of an uncertain Redis write.",
+      "paths": [
+        "lib/source-catalog-admin.ts",
+        "tests/api/sources.test.ts",
+        "tests/api/website-import.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "The shared staging and reconciliation sequence must stay aligned to avoid erasing sheets after a committed or unknown write.",
+        "evidence": [
+          "Both save paths stage canonical sheets, try a catalog mutation, read by generated ID after an error, and delete staged sheets only after a successful read confirms absence.",
+          "Website replacement performs superseded sheet and Vector cleanup after the new catalog publication is confirmed."
+        ],
+        "invariant": "Keep the original error, Redis ordering, generated ID and reader-confirmed entry. Do not remove sheets when the read fails or confirms the ID. Preserve website-only replacement cleanup and return contracts."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-5aec4987-570f-44b9-8f24-05231cc9fd2c",
+      "category": "Consistency",
+      "summary": "Both workspace Vector indexers implement the same record projection independently.",
+      "paths": [
+        "lib/workspace/sources.ts",
+        "tests/lib/workspace-source-indexing.test.ts",
+        "tests/lib/workspace-vector-jobs.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "One private projection keeps durable and legacy indexing consistent when metadata or string handling changes.",
+        "evidence": [
+          "indexCurrentWorkspaceRows and indexWorkspaceSource each project the row ID, first 800 characters, source ID, and optional hashed institution metadata."
+        ],
+        "invariant": "The Vector record bytes, metadata, row selection, locks, batches, error paths and cleanup remain the same."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-121ecbe0-a1f8-4106-8a08-38f0a2254dab",
+      "category": "Consistency",
+      "summary": "The Settings form, account API, and database setup CLI repeat the same Super Admin username checks.",
+      "paths": [
+        "lib/admin-account-policy.mjs",
+        "app/api/admin/account/route.ts",
+        "app/admin/settings/account-details.tsx",
+        "scripts/db-setup.mjs"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Reusing a pure predicate in the existing account policy module keeps all three entry points aligned.",
+        "evidence": [
+          "All active entry points trim input, count Unicode code points and reject the same ASCII control characters.",
+          "The Settings form and CLI use distinct invalid-input messages."
+        ],
+        "invariant": "Preserve trimming at callers, accepted characters and code-point length, validation order, field names, status and each caller's message. Preserve legacy import behavior."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-49609ff1-5767-41b5-884f-638f4fba3f1f",
+      "category": "Code Quality",
+      "summary": "ChatMoreActions retains an unused overflow menu and a second summary action path.",
+      "paths": [
+        "app/chat/components/ChatMoreActions.tsx",
+        "app/chat/components/ChatHeader.tsx",
+        "app/workspace/workspace-chat.tsx",
+        "app/globals.css",
+        "tests/chat-layout.test.tsx"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Both live callers use a direct End chat button. Keeping two modes burdens review of focus, disabled and busy behavior.",
+        "evidence": [
+          "Both JSX callers use directEnd and supply onEnd. Summary has its own toolbar icon.",
+          "The static chat layout checks cover the live confirmation panel and toolbar order."
+        ],
+        "invariant": "Preserve live toolbar markup, panel class, conditional disabled and pending states, outside click, blur, Escape, focus restoration, and staff read-only remount behavior."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-ca9e9385-792c-42e1-ab28-939e1be30be8",
+      "category": "Consistency",
+      "summary": "Immediate and deferred chat replies duplicate Gemini generation, guarded persistence and failure activity recording.",
+      "paths": [
+        "app/api/workspace/conversations/[id]/route.ts",
+        "tests/api/workspace-conversation-model.test.ts",
+        "tests/lib/workspace-conversations.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "A shared generation and save operation removes duplicate persistence plumbing while leaving each response path in control.",
+        "evidence": [
+          "Both paths generate from the saved transcript and persist the returned model, evidence and text only through saveWorkspaceAnswer.",
+          "The immediate path handles its caller's model selection and synchronous failure response. The deferred path acknowledges before generation, queues the title and publishes later."
+        ],
+        "invariant": "Preserve model selection, mode and revision checks, acknowledgment and title timing, publication order and origin, and each error response."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-6860f105-ebab-4c90-876b-d86ec3bd7826",
+      "category": "Architecture",
+      "summary": "Firecrawl status polling and provider result accounting live inside the website import action and storage module.",
+      "paths": [
+        "lib/website-import.ts",
+        "tests/api/website-import.test.ts",
+        "tests/lib/website-import-redis-recovery.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Move the existing polling operation as a unit so provider cursor and status policy can be reviewed independently of routes and draft persistence.",
+        "evidence": [
+          "pollWebsiteImport consumes a draft and returns its next state. Persisting the result and aliases happens at the action call site."
+        ],
+        "invariant": "Keep the same provider calls, request concurrency, page order, deduplication, aliases, totals, error behavior and draft transitions."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-fe5cfa1e-4cdc-40d4-a2d1-1ddfeb6a1f7a",
+      "category": "Performance",
+      "summary": "A follow-up rebuilds and sorts the same institution alias map for the current query, combined query and prior messages.",
+      "paths": [
+        "lib/workspace/institutions.ts",
+        "tests/lib/workspace-spreadsheet.test.ts",
+        "tests/lib/workspace-answer.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Compile aliases once in each retrieval and reuse the matcher to avoid repeated allocation and sorting.",
+        "evidence": [
+          "workspaceSearchQuery calls workspaceInstitutionQuery up to six times with identical names. Prior messages use an eager map before selecting the first qualifying scope."
+        ],
+        "invariant": "Keep exact text normalization, alias ordering and collisions, keyword filtering, scope precedence, and ambiguity handling. No speed result is claimed."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-5d119555-a607-4787-9bab-307b100b7f43",
+      "category": "Consistency",
+      "summary": "Manual and scheduled workspace removal duplicate the same deletion dependencies and budget cleanup.",
+      "paths": [
+        "lib/workspace/temporary.ts",
+        "lib/workspace/delete-account.mjs",
+        "tests/api/workspace-cleanup.test.ts",
+        "tests/lib/workspace-deletion.test.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Share the per-workspace operation while keeping the expired-only policy explicit. Verify both choices through fake storage and Vector dependencies.",
+        "evidence": [
+          "Both paths use workspaceTransaction, a five-second Vector adapter and the same three budget cleanups after an applied result.",
+          "Scheduled cleanup additionally checks expiry under lock, counts failures and enforces a batch deadline."
+        ],
+        "invariant": "Keep both deletion flags, storage verification, under-lock expiry checks, applied-only budget cleanup, deadline, counts and the independent CLI contract."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-83a19d72-0827-44cb-a8bc-7e4a61627b9a",
+      "category": "Code Quality",
+      "summary": "The global stylesheet and unused UI styles module retain rules from retired enrollment, profile and source-preview screens.",
+      "paths": [
+        "app/globals.css",
+        "lib/ui-styles.ts"
+      ],
+      "found": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10"
+      },
+      "assessment": {
+        "origin": "native",
+        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+        "date": "2026-12-10",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Remove verified unused declarations to reduce misleading shared style definitions.",
+        "evidence": [
+          "Current tracked JSX, HTML, script and configuration consumers no longer use the retired enrollment, profile link, settings retry, standalone source-preview and pulse rules.",
+          "The active source-preview heading and actions, workspace welcome typography and active animations share nearby rules and remain in use."
+        ],
+        "invariant": "Remove only proved retired selectors and the unused module. Preserve active grouped selectors, markup, animation and asset paths."
+      },
+      "state": "open",
+      "depends_on": []
     }
   ]
 }
