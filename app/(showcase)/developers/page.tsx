@@ -40,7 +40,7 @@ export default function DeveloperGuide() {
       <section className={styles.developerIntro} aria-labelledby="developer-title">
         <h1 id="developer-title">Inside Uni Desk</h1>
         <p className={styles.lede}>
-          Run Uni Desk locally and follow a student question from source retrieval to a cited answer. See how Student and Staff views share the same chat when a person takes over.
+          Set up Uni Desk locally and see how it creates temporary workspaces, imports sources, and connects student chat to the staff console.
         </p>
         <nav className={styles.contents} aria-label="Developer guide sections">
           <a href="#answer-pipeline">AI pipeline</a>
