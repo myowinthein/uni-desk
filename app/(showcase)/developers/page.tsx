@@ -183,10 +183,12 @@ export default function DeveloperGuide() {
             <li>
               <strong>Set up PostgreSQL and Super Admin.</strong>
               <pre className={styles.codeBlock}><code>npm run db:setup</code></pre>
-              <p>Use the direct PostgreSQL owner URL. The command previews pending migrations and prompts for a username and password if no Super Admin exists. See the <a href="https://github.com/myowinthein/uni-desk#postgresql-setup">database setup notes <ExternalReferenceIcon /></a> for existing installs and legacy imports.</p>
+              <p>Enter the direct PostgreSQL owner URL and follow the prompts.</p>
             </li>
             <li>
-              <strong>Start Uni Desk.</strong> Run <code>npm run dev</code> and open <code>http://localhost:3000</code>. For Super Admin, open <code>http://localhost:3000/admin</code>.
+              <strong>Start Uni Desk.</strong>
+              <pre className={styles.codeBlock}><code>npm run dev</code></pre>
+              <p>Open <code>http://localhost:3000</code> for the landing page or <code>http://localhost:3000/admin</code> for Super Admin.</p>
             </li>
           </ol>
         </div>
