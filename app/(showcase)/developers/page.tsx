@@ -210,6 +210,8 @@ export default function DeveloperGuide() {
               <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis REST endpoint and authentication token for data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
               <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
               <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
+              <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse for CSV, Excel, and PDF imports. PDF uploads require this key. CSV and Excel use LlamaParse by default when configured and can fall back to the built-in importer.</dd></div>
+              <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
             </dl>
             <details className={styles.disclosure}>
               <summary>Optional variables</summary>
@@ -217,8 +219,6 @@ export default function DeveloperGuide() {
                 <dl className={styles.reference}>
                   <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters that enables the Gemini API key field in Super Admin Settings and encrypts saved keys. A usable saved key takes priority over <code>GEMINI_API_KEY</code>.</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
-                  <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse for CSV, Excel, and PDF imports. PDF uploads require this key. CSV and Excel use LlamaParse by default when configured and can fall back to the built-in importer.</dd></div>
-                  <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
                   <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
                 </dl>
               </div>
