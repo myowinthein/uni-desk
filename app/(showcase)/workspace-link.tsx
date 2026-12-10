@@ -99,27 +99,28 @@ export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStat
     startOpening(() => router.push('/workspace'));
   }
 
+  const isResuming = minutesLeft > 0;
+
   return (
-    <div className={styles.workspaceAction} data-resuming={minutesLeft > 0}>
+    <div className={styles.workspaceAction} data-resuming={isResuming}>
       <Link href="/workspace" onClick={openWorkspace} className={`desk-primary ${styles.workspaceLink}`}
-        aria-describedby="guide-workspace-note" aria-disabled={isOpening || undefined} aria-busy={isOpening || undefined}>
+        aria-describedby={isResuming ? 'guide-workspace-note' : undefined}
+        aria-disabled={isOpening || undefined} aria-busy={isOpening || undefined}>
         <span className={styles.workspaceLinkLabel}>
           {minutesLeft ? 'Resume workspace' : 'Try the demo'}
         </span>
         {isOpening && <span className={`button-progress ${styles.workspaceProgress}`}><SpinnerIcon />Opening workspace…</span>}
       </Link>
-      <p className={styles.formNote} id="guide-workspace-note">
-        {minutesLeft ? (
-          <span className={styles.workspaceCountdown}>
-            <svg className={styles.workspaceClock} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5h5" />
-            </svg>
-            {`${minutesLeft} min left`}
-          </span>
-        ) : 'No account needed. The demo lasts one hour.'}
-      </p>
+      {isResuming && (
+        <p className={styles.workspaceCountdown} id="guide-workspace-note">
+          <svg className={styles.workspaceClock} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5h5" />
+          </svg>
+          {`${minutesLeft} min left`}
+        </p>
+      )}
     </div>
   );
 }

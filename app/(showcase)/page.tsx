@@ -33,9 +33,9 @@ export default function Home() {
     <>
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
-          <h1 id="guide-title">University questions, answered in chat.</h1>
+          <h1 id="guide-title">University answers in chat</h1>
           <p className={styles.lede}>
-            Ask about courses or compare universities using sample data. Check the sources behind AI answers, then switch views to try replying as staff.
+            Start a one-hour demo workspace in one click. No account or subscription needed. All workspace data is deleted after it expires.
           </p>
           <div className={styles.actions}>
             <Suspense fallback={
@@ -48,27 +48,22 @@ export default function Home() {
             </Suspense>
           </div>
         </div>
-        <section className={styles.guideViews} aria-labelledby="views-title">
-          <h2 id="views-title">Two views, one workspace</h2>
+        <SampleConversation />
+      </section>
+
+      <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
+        <h2 id="practice-title">Two views, one workspace</h2>
+        <div className={styles.guideCopy}>
           <dl className={styles.reference}>
             <div><dt>Student view</dt><dd>Ask course questions, check sources, and request help from staff.</dd></div>
             <div><dt>Staff view</dt><dd>Manage the workspace’s sources and student profiles, and reply to waiting chats.</dd></div>
           </dl>
-        </section>
-      </section>
-
-      <section className={styles.guideSection} id="practice" aria-labelledby="practice-title">
-        <h2 id="practice-title">Try both views</h2>
-        <div className={styles.guideCopy}>
+          <h3>Try both views</h3>
           <ol className={styles.steps}>
             <li>Open the demo and ask about a course in <strong>Student view</strong>.</li>
             <li>Check <strong>Sources</strong> under the answer, then select <strong>Ask for staff</strong>.</li>
             <li>Switch to <strong>Staff view</strong>, open the waiting chat under <strong>Chats</strong>, and select <strong>Accept &amp; join</strong> to reply.</li>
           </ol>
-          <details className={styles.disclosure}>
-            <summary>See a sample chat</summary>
-            <div className={styles.detailBody}><SampleConversation /></div>
-          </details>
           <details className={styles.disclosure}>
             <summary>What else can I try?</summary>
             <div className={styles.detailBody}>
