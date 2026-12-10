@@ -84,40 +84,40 @@ export default function DeveloperGuide() {
           <div>
             <h3>App and hosting</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="Next.js 14 App Router" href="https://nextjs.org/docs/14/app">Handles pages and API routes.</TechnologyRow>
-              <TechnologyRow name="React 18" href="https://18.react.dev/">Renders the interface.</TechnologyRow>
-              <TechnologyRow name="TypeScript" href="https://www.typescriptlang.org/docs/">Checks types.</TechnologyRow>
-              <TechnologyRow name="Vercel" href="https://vercel.com/docs">Hosts the app.</TechnologyRow>
+              <TechnologyRow name="Next.js 14 App Router" href="https://nextjs.org/docs/14/app">Handles page routing and server-side API requests.</TechnologyRow>
+              <TechnologyRow name="React 18" href="https://18.react.dev/">Renders the student, staff, and admin interfaces.</TechnologyRow>
+              <TechnologyRow name="TypeScript" href="https://www.typescriptlang.org/docs/">Checks types in UI components and API routes.</TechnologyRow>
+              <TechnologyRow name="Vercel" href="https://vercel.com/docs">Builds and hosts the Next.js app in production.</TechnologyRow>
             </dl>
           </div>
           <div>
             <h3>Retrieval and answers</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">Finds excerpts with similar meaning to the question.</TechnologyRow>
+              <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">Finds source excerpts by semantic similarity.</TechnologyRow>
               <TechnologyRow name="Gemini" href="https://aistudio.google.com/docs">Generates answers from the retrieved evidence.</TechnologyRow>
             </dl>
           </div>
           <div>
             <h3>Source imports</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">Parses spreadsheets and PDFs.</TechnologyRow>
-              <TechnologyRow name="SheetJS" href="https://docs.sheetjs.com/">Reads Excel files in the built-in importer.</TechnologyRow>
-              <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">Imports public web pages.</TechnologyRow>
+              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">Extracts content from spreadsheets and PDFs.</TechnologyRow>
+              <TechnologyRow name="SheetJS" href="https://docs.sheetjs.com/">Converts Excel sheets to CSV in the built-in importer.</TechnologyRow>
+              <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">Fetches public web pages for the source library.</TechnologyRow>
             </dl>
           </div>
           <div>
             <h3>Storage and live updates</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="PostgreSQL" href="https://www.postgresql.org/docs/">Stores workspace data and Super Admin accounts and passkeys. Searches source text.</TechnologyRow>
-              <TechnologyRow name="Neon" href="https://neon.com/docs/postgres/overview">Hosts PostgreSQL in production.</TechnologyRow>
-              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions and the shared source catalog. Publishes live events.</TechnologyRow>
-              <TechnologyRow name="ioredis" href="https://github.com/redis/ioredis">Subscribes to live events over TCP.</TechnologyRow>
+              <TechnologyRow name="PostgreSQL" href="https://www.postgresql.org/docs/">Stores workspace and admin data. Runs text search.</TechnologyRow>
+              <TechnologyRow name="Neon" href="https://neon.com/docs/postgres/overview">Runs the production PostgreSQL database.</TechnologyRow>
+              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions and sources. Publishes events.</TechnologyRow>
+              <TechnologyRow name="ioredis" href="https://github.com/redis/ioredis">Receives Redis events over TCP for live updates.</TechnologyRow>
             </dl>
           </div>
           <div>
             <h3>Background jobs</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="Vercel Queues" href="https://vercel.com/docs/queues">Runs and retries Gemini chat title jobs while the workspace is active.</TechnologyRow>
+              <TechnologyRow name="Vercel Queues" href="https://vercel.com/docs/queues">Runs and retries background jobs for chat titles.</TechnologyRow>
             </dl>
           </div>
           <div>
