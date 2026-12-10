@@ -520,8 +520,31 @@
         ],
         "invariant": "The Vector record bytes, metadata, row selection, locks, batches, error paths and cleanup remain the same."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "2d65a88f07a949d9360b4cb9fa7db925d6b9109b",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "The current-row and legacy indexers now call the same Vector record projection.",
+          "The diff retains the same 800-character slice, source ID, institution hash, locks, batching and retirement. Existing stale-row, retry, removal and provider-transport assertions passed."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/lib/workspace-source-indexing.test.ts tests/lib/workspace-vector-jobs.test.ts tests/lib/vector-transport.test.ts tests/api/workspace-source-upload.test.ts tests/api/workspace-source-removal.test.ts tests/api/website-import.test.ts --silent=passed-only",
+            "scope": "Workspace source uploads, indexing and removal with synthetic services.",
+            "outcome": "56 tests passed across six files."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-121ecbe0-a1f8-4106-8a08-38f0a2254dab",
