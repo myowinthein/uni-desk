@@ -20,6 +20,7 @@ type ImportState<Source> = {
   draft: WebsiteReview | null; allowance: WebsiteAllowance; savedUrls: string[]; slots: number | null; savedSources?: Source[];
   refreshableWebsiteIds?: Record<string, string>;
 };
+type ImportLoadAction = { kind: 'retry' } | { kind: 'check-status'; previousDraftId?: string };
 
 class ImportRequestError extends Error {
   constructor(message: string, readonly issue?: WebsiteImportIssue, readonly retryAt?: number, readonly checkStart = false) { super(message); }
@@ -196,6 +197,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const startedDraftId = useRef<string>();
   const editingUrls = useRef(false);
+  const retryProgress = useRef<(() => void) | null>(null);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
   const titleId = useId();
@@ -203,7 +205,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [selectedRefresh, setSelectedRefresh] = useState<WebsiteRefreshTarget>();
   const refresh = initialRefresh ?? selectedRefresh;
   const [checkedAt, setCheckedAt] = useState<string>();
-  const [busy, setBusy] = useState<'load' | 'check-status' | 'start' | 'save' | 'discard' | null>('load');
+  const [busy, setBusy] = useState<'load' | ImportLoadAction['kind'] | 'retry-progress' | 'start' | 'save' | 'discard' | null>('load');
   const [mode, setMode] = useState<WebsiteMode>('scrape');
   const [url, setUrl] = useState('');
   const [urls, setUrls] = useState('');
@@ -214,7 +216,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [reviewSelection, setReviewSelection] = useState<string[]>([]);
   const [discoveryDraftId, setDiscoveryDraftId] = useState<string | null>(null);
   const [error, setError] = useState<ImportRequestError | null>(null);
-  const [pollAgain, setPollAgain] = useState(0);
   const draft = state?.draft;
   const appliedReviewUrls = new Set(draft?.savedPageUrls);
   const reviewPages = draft?.pages.filter(page => draft.refresh || appliedReviewUrls.has(page.url) || !state?.savedUrls.includes(page.url)) ?? [];
@@ -302,29 +303,33 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     setCheckedAt(result.draft.checkedAt);
   }, [refreshId]);
 
-  const load = useCallback((checkStart?: { previousDraftId?: string }) => {
+  const load = useCallback((action?: ImportLoadAction) => {
     const controller = new AbortController();
-    setBusy(checkStart ? 'check-status' : 'load');
-    if (!checkStart) setError(null);
+    const checkStart = action?.kind === 'check-status';
+    setBusy(action?.kind ?? 'load');
+    if (!action) setError(null);
     void send(undefined, controller.signal).then(async result => {
       if (controller.signal.aborted) return;
       const unchanged = result.draft?.refresh?.id === refreshId ? unchangedWebsitePage(result.draft) : null;
       if (unchanged && result.draft) {
-        setError(null);
-        setBusy('load');
+        if (checkStart) {
+          setError(null);
+          setBusy('load');
+        }
         setState(result);
         const completed = await send({ action: 'save', id: result.draft.id, urls: [unchanged.url] }, controller.signal);
         if (controller.signal.aborted) return;
         await showCheckedDate(completed);
         setState(completed);
+        setError(null);
         return;
       }
-      if (checkStart && result.draft?.id !== checkStart.previousDraftId) {
+      if (checkStart && result.draft?.id !== action.previousDraftId) {
         startedDraftId.current = result.draft?.id;
         await showCheckedDate(result);
       }
       setState(result);
-      if (checkStart && (!result.draft || result.draft.id === checkStart.previousDraftId)) {
+      if (checkStart && (!result.draft || result.draft.id === action.previousDraftId)) {
         setError(new ImportRequestError('There’s no new import to review. You can try again.'));
       } else {
         setError(null);
@@ -380,9 +385,19 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         }
       } finally {
         polling = false;
+        if (!controller.signal.aborted) setBusy(current => current === 'retry-progress' ? null : current);
         schedule();
       }
     }
+    retryProgress.current = () => {
+      setBusy('retry-progress');
+      failures = 0;
+      if (polling) return;
+      clearTimeout(timer);
+      timer = undefined;
+      nextPollAt = Date.now();
+      schedule();
+    };
     const onVisible = () => {
       if (!document.hidden) schedule();
       else { clearTimeout(timer); timer = undefined; }
@@ -390,11 +405,12 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     schedule();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      retryProgress.current = null;
       controller.abort();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [jobId, send, pollAgain]);
+  }, [jobId, send]);
 
   async function run(kind: 'start' | 'discard', body: Record<string, unknown>) {
     if (busy || kind === 'start' && (error?.retryAt || error?.checkStart)) return;
@@ -554,8 +570,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
   const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved && !error?.checkStart;
-  const closeLocked = Boolean(busy && busy !== 'load' && busy !== 'check-status');
+  const closeLocked = busy === 'start' || busy === 'save' || busy === 'discard';
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
+  const retryLoad = !state || pendingCheckSave;
   const importFeedback = error && <div className="website-import-feedback">
     <p className="workspace-error" role="alert">
       {error.message}
@@ -563,8 +580,10 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
     </p>
     {state && error.checkStart && draft?.status !== 'running' &&
-      <PendingButton className="staff-button" pending={busy === 'check-status'} pendingLabel="Checking status…"
-        disabled={Boolean(busy)} onClick={() => load({ previousDraftId: draft?.id })}>Check import status</PendingButton>}
+      <PendingButton className="workspace-button" pending={busy === 'check-status'} pendingLabel="Checking status…"
+        disabled={Boolean(busy)} onClick={() => load({ kind: 'check-status', previousDraftId: draft?.id })}>Check import status</PendingButton>}
+    {retryLoad && <PendingButton className="workspace-button" pending={busy === 'retry'} pendingLabel="Retrying…"
+      disabled={Boolean(busy)} onClick={() => load({ kind: 'retry' })}>Retry</PendingButton>}
   </div>;
   const errorAtActions = confirmingRefresh || (state && !showDraft && !refresh) || runningFetch || showDiscovery || reviewing;
 
@@ -582,10 +601,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {busy === 'load' && !confirmingRefresh && !checkedAt &&
         <RouteLoading>{pendingCheckSave ? 'Saving fetch date…' : refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
       {!errorAtActions && importFeedback}
-      {!state && error && <button type="button" className="staff-button" onClick={() => load()}>Retry</button>}
-      {pendingCheckSave && error && !busy && <div className="workspace-confirm-form">
-        <div className="workspace-actions"><button type="button" className="workspace-button" onClick={() => load()}>Retry saving date</button></div>
-      </div>}
 
       {refresh && confirmingRefresh && <>
         <p id={refreshUrlId} className="website-import-url website-refresh-url">
@@ -689,11 +704,12 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       </div>}
       {runningFetch && error && <>{importFeedback}<div className="source-preview-actions">
         {error.issue === 'preview'
-          ? <button type="button" className="staff-button" disabled={Boolean(busy)} onClick={() => load()}>Reload preview</button>
+          ? <PendingButton className="workspace-button" pending={busy === 'retry'} pendingLabel="Retrying…"
+            disabled={Boolean(busy)} onClick={() => load({ kind: 'retry' })}>Retry</PendingButton>
           : error.issue !== 'credits' && error.issue !== 'unavailable' &&
-            <button type="button" className="staff-button" disabled={Boolean(busy || error.retryAt)}
-              onClick={() => { setError(null); setPollAgain(value => value + 1); }}>Retry progress check</button>}
-        <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
+            <PendingButton className="workspace-button" pending={busy === 'retry-progress'} pendingLabel="Retrying…"
+              disabled={Boolean(busy || error.retryAt)} onClick={() => retryProgress.current?.()}>Retry</PendingButton>}
+        <PendingButton className="workspace-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
           onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
       </div></>}
 

@@ -402,6 +402,10 @@
   font-weight: 650;
 }
 
+.workspace-form > .workspace-error {
+  margin: 0;
+}
+
 .workspace-form .desk-primary {
   justify-self: start;
 }
