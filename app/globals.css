@@ -574,6 +574,7 @@ a:where(:hover) {
   position: fixed;
   overflow: auto;
   visibility: hidden;
+  max-width: var(--anchored-popover-width, calc(100vw - 1rem));
 }
 
 :is(.chat-more-actions-panel, .admin-session-popover) {
@@ -589,8 +590,8 @@ a:where(:hover) {
 
 .chat-more-actions-panel {
   width: max-content;
-  min-width: min(10rem, calc(100vw - 2rem));
-  max-width: min(16rem, calc(100vw - 2rem));
+  min-width: min(10rem, var(--anchored-popover-width, calc(100vw - 2rem)));
+  max-width: min(16rem, var(--anchored-popover-width, calc(100vw - 2rem)));
 }
 
 .workspace-button.chat-end-button {
@@ -786,7 +787,7 @@ dialog::backdrop {
 
 /* Markdown rendered in AI chat messages */
 .md-body { min-width: 0; overflow-wrap: anywhere; }
-.md-body a { text-underline-offset: 0.18em; }
+.md-body a, .desk-banner a { text-decoration-line: underline; text-underline-offset: 0.18em; }
 .md-body pre, .md-table-scroll { max-width: 100%; overflow-x: auto; }
 .md-table-scroll:focus-visible { outline-offset: -2px; }
 .md-body p { margin: 0 0 8px; }

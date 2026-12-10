@@ -248,6 +248,8 @@
   color: var(--accent);
 }
 
+.guideCopy a { text-decoration-line: underline; }
+
 .contents a:hover,
 .guideCopy a:hover {
   text-decoration-thickness: 0.14em;

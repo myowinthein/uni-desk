@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useAnchoredPopover } from './use-anchored-popover';
 
 export function DeskNavDisclosure({ className, label, accessibleName, contentKey, disabled = false, showChevron = true,
@@ -25,18 +25,31 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useAnchoredPopover<HTMLDivElement>(trigger, open, align, contentKey);
   const hoverClose = useRef<ReturnType<typeof setTimeout>>();
+  const pinned = useRef(false);
+
+  const hide = useCallback(() => {
+    clearTimeout(hoverClose.current);
+    pinned.current = false;
+    setOpen(false);
+  }, [setOpen]);
 
   useEffect(() => () => clearTimeout(hoverClose.current), []);
+  useEffect(() => {
+    if (!open) {
+      clearTimeout(hoverClose.current);
+      pinned.current = false;
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
+      if (!container.current?.contains(event.target as Node)) hide();
     };
     const closePreview = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault();
-        setOpen(false);
+        hide();
       }
     };
     document.addEventListener('pointerdown', closeOutside);
@@ -45,7 +58,7 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
       document.removeEventListener('pointerdown', closeOutside);
       if (showOnHover) document.removeEventListener('keydown', closePreview);
     };
-  }, [open, showOnHover, setOpen]);
+  }, [hide, open, showOnHover]);
 
   function showPreview() {
     if (disabled) return;
@@ -55,19 +68,19 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
 
   function close() {
     if (container.current?.contains(document.activeElement)) trigger.current?.focus();
-    setOpen(false);
+    hide();
   }
 
   return (
     <div ref={container} className={className}
       onPointerEnter={showOnHover ? event => { if (event.pointerType === 'mouse') showPreview(); } : undefined}
       onPointerLeave={showOnHover ? event => {
-        if (event.pointerType !== 'mouse' || trigger.current?.matches(':focus-visible')) return;
+        if (event.pointerType !== 'mouse' || pinned.current || container.current?.querySelector(':focus-visible')) return;
         clearTimeout(hoverClose.current);
-        hoverClose.current = setTimeout(() => setOpen(false), 150);
+        hoverClose.current = setTimeout(hide, 150);
       } : undefined}
       onBlur={event => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) hide();
       }}
       onKeyDown={event => {
         if (open && event.key === 'Escape') {
@@ -79,8 +92,10 @@ export function DeskNavDisclosure({ className, label, accessibleName, contentKey
         aria-controls={id} aria-expanded={open} aria-disabled={disabled || undefined}
         onFocus={showOnHover ? event => { if (event.currentTarget.matches(':focus-visible')) showPreview(); } : undefined}
         onClick={() => {
-          if (showOnHover) showPreview();
-          else if (!disabled) setOpen(!open);
+          if (disabled) return;
+          if (open && (!showOnHover || pinned.current)) { hide(); return; }
+          pinned.current = showOnHover;
+          showPreview();
         }}>
         {label}
         {showChevron && <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!toast || hovered || focused) return;
+    if (!toast || toast.tone === 'error' || hovered || focused) return;
     const timer = window.setTimeout(() => {
       setToast((current) => current?.id === toast.id ? undefined : current);
     }, 6000);

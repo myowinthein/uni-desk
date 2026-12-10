@@ -232,7 +232,7 @@
   content: '';
 }
 
-.platform-dashboard-waiting-link:hover { text-decoration: underline; }
+.platform-dashboard-waiting-link { text-decoration-line: underline; }
 
 .platform-dashboard-waiting-link:focus-visible::after {
   outline: 2px solid var(--accent);
