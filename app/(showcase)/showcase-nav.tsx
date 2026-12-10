@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import styles from './showcase.module.css';
@@ -12,6 +12,22 @@ export function ShowcaseNav() {
   const toggle = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const links = [['/', 'Guide'], ['/developers', 'Developers']];
+
+  useEffect(() => {
+    const header = toggle.current?.closest('header');
+    if (!header) return;
+
+    const root = document.documentElement;
+    const updateHeaderHeight = () => root.style.setProperty('--showcase-header-height', `${header.offsetHeight}px`);
+
+    updateHeaderHeight();
+    const observer = new ResizeObserver(updateHeaderHeight);
+    observer.observe(header, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--showcase-header-height');
+    };
+  }, []);
 
   return <div className={styles.headerMenu} data-open={open}
     onBlur={event => {

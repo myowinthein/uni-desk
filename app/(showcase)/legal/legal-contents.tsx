@@ -15,10 +15,11 @@ export function LegalContents({ sections, mobile = false }: { sections: Section[
 
     function update() {
       frame = 0;
+      const scrollPadding = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0;
       let current = sections[0]?.id;
       for (const section of sections) {
         const heading = document.getElementById(section.id);
-        if (heading && heading.getBoundingClientRect().top <= 48) current = section.id;
+        if (heading && heading.getBoundingClientRect().top <= scrollPadding + 48) current = section.id;
         else break;
       }
       if (window.scrollY > 0 && Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight) {
