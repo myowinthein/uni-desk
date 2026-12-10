@@ -51,7 +51,7 @@ export function unreadableWebsitePage() {
 
 export function firecrawlInterrupted(starting: boolean) {
   const message = starting
-    ? 'We couldn’t confirm the import started. Check its status before trying again.'
+    ? 'Couldn’t confirm the import started.'
     : 'Couldn’t check import progress. Try again shortly.';
   return new WebsiteImportError(message, 503, 'temporary');
 }

@@ -22,6 +22,7 @@
 .desk-scope-compact[data-selected-workspace] { width: min(12rem, 48vw); }
 
 .desk-scope-compact .desk-scope-select { width: 100%; }
+.desk-scope-compact .desk-scope-retry { min-height: var(--desk-nav-control-height); }
 
 .desk-nav-actions:has(> .desk-scope-compact) { gap: .625rem; }
 

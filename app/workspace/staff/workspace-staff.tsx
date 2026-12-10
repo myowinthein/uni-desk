@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
+import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { StaffSection } from '@/lib/workspace/staff-contracts';
@@ -161,7 +162,9 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
           <PendingButton className="staff-button" disabled={supportAction === 'assist'} pending={supportAction === 'exit'}
             pendingLabel="Returning…" onClick={() => void changeSupportAccess('exit')}>Back to Platform</PendingButton>
         </div>
-        <span className={reconnecting ? undefined : 'sr-only'} role="status">{reconnecting ? 'Reconnecting…' : null}</span>
+        <span className={reconnecting ? 'button-progress' : 'sr-only'} role="status">
+          {reconnecting && <><SpinnerIcon />Reconnecting…</>}
+        </span>
       </div>}
       <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
         workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} loading={!header && !sectionError} onNavigate={navigate}
@@ -174,7 +177,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
             if (workspaceId) void changeSupportAccess('exit');
           }} onUnconfirmed={() => void staff.loadHeader(true)} />} />
     </>}>
-    {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
+    {assistError && <div className="workspace-view-feedback"><WorkspaceFeedback message={assistError} /></div>}
     {section !== 'settings' && (panels[section]
       ? sectionError && <div className="workspace-view-feedback">{sectionError}</div>
       : <StaffSectionLoading section={section} error={sectionError} />)}

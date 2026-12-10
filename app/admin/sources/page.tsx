@@ -230,7 +230,7 @@ export default function SourcesPage() {
     } catch {
       const latest = await loadSources(true);
       setRemoveError(latest && !latest.some(entry => entry.id === id)
-        ? 'The source is no longer listed. Uni Desk couldn’t confirm removal of its indexed rows.'
+        ? 'Source removed from the list. Indexed rows may remain.'
         : 'Couldn’t confirm removal. Check the source list.');
     } finally {
       setRemovingId(null);

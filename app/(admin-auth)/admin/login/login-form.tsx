@@ -52,7 +52,7 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
       }
       window.location.replace('/admin');
     } catch {
-      setError('Could not connect to sign in. Check your connection and try again.');
+      setError('Couldn’t connect. Check your connection.');
     } finally {
       setLoading(false);
     }
