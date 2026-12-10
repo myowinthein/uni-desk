@@ -688,17 +688,16 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
       pending={refreshAction === 'thread'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton>
   </WorkspaceFeedback>;
-  const chatListFeedback = studentId && failedChatLists.has(studentId) && <WorkspaceFeedback message="Could not refresh your chats.">
+  const chatListFeedback = section === 'chats' && studentId && failedChatLists.has(studentId) && <WorkspaceFeedback message="Could not refresh your chats.">
     <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
       pending={refreshAction === 'chat-list'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('chat-list')}>Retry</PendingButton>
   </WorkspaceFeedback>;
-  const showWorkspaceFeedback = section === 'profile' || hasLoadedList;
+  const viewFeedback = ((section === 'profile' || hasLoadedList) && workspaceFeedback) || chatListFeedback;
 
   return (
     <DeskShell staff={false}
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={student?.name}
         loading={!data || !hasLoadedList} showLoadingStatus={false} newChatDisabled={creating || !hasLoadedList}
-        feedback={chatListFeedback}
         onNewChat={() => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[
@@ -717,7 +716,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
           </label>
         )} />}
     >
-      {data && showWorkspaceFeedback && workspaceFeedback && <div className="workspace-view-feedback">{workspaceFeedback}</div>}
+      {data && viewFeedback && <div className="workspace-view-feedback">{viewFeedback}</div>}
       {!data && <StudentSectionLoading profile={section === 'profile'} error={workspaceFeedback || undefined} />}
       {data && section === 'chats' && (!hasLoadedList ? <WorkspaceChatLoading title="Chat" error={workspaceFeedback || undefined} /> : !displayedId
         ? <p className="workspace-inbox-empty">Start a new chat for this student.</p>

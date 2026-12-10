@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { displayChatTitle, UNTITLED_CHAT } from '@/lib/chat-title';
 import { formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
@@ -24,13 +24,12 @@ interface ChatSidebarProps {
   newChatDisabled?: boolean;
   staff?: boolean;
   home?: string;
-  feedback?: ReactNode;
   onNewChat?: () => void;
   onSwitchSession: (id: string) => void;
 }
 
 export function ChatSidebar({
-  sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false, home, feedback, onNewChat, onSwitchSession,
+  sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const matches = sessions.map(session => ({ ...session, title: displayChatTitle(session.title || UNTITLED_CHAT) }))
@@ -49,7 +48,6 @@ export function ChatSidebar({
           {(sessions.length > 0 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
             onChange={event => setQuery(event.target.value)} />}
-          {feedback}
         </div>
         <div className="chat-sidebar-scroll">
           {loading && showLoadingStatus && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading chats…</p>}
