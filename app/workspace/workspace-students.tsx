@@ -127,7 +127,7 @@ export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onC
             <h2 id="workspace-student-records" ref={sectionHeading} tabIndex={-1}>Student records</h2>
             {studentLimit > 1 && <span className="workspace-muted">{students.length} of {studentLimit} students</span>}
           </div>
-          <p>These profiles are available in the workspace’s Student View.</p>
+          <p>Each profile has its own chat list in Student view.</p>
         </header>
         <label className="desk-model-picker">Search students
           <input type="search" value={search} disabled={removing} placeholder={fieldExamples.studentName}

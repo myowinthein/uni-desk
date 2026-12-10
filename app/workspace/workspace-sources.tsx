@@ -71,8 +71,8 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
     const pdf = isWorkspacePdf(file.name);
     const llamaSpreadsheet = !pdf && pdfUploadsEnabled;
     const invalidFile = pdf && !pdfUploadsEnabled ? 'PDF uploads are unavailable. Choose a spreadsheet.'
-      : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.'
-        : !pdf && file.size > WORKSPACE_MAX_UPLOAD_BYTES ? 'Choose a spreadsheet under 256 KB.' : undefined;
+      : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF that is 2 MB or smaller.'
+        : !pdf && file.size > WORKSPACE_MAX_UPLOAD_BYTES ? 'Choose a spreadsheet that is 256 KB or smaller.' : undefined;
     setFileError(invalidFile ?? '');
     if (invalidFile) return;
     setPending(pdf ? 'pdf' : llamaSpreadsheet ? 'spreadsheet' : 'read');

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   return withWorkspace(request, async (ownerId, _email, _expiresAt, support) => {
     if (!support && request.headers.get('x-uni-desk-workspace') !== ownerId) {
-      throw new WorkspaceError('Open the current workspace before loading Staff View.', 401);
+      throw new WorkspaceError('Open the current workspace, then switch to Staff view.', 401);
     }
     const query = request.nextUrl.searchParams;
     const resource = query.get('resource');

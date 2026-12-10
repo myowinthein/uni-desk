@@ -11,7 +11,7 @@ export async function readWorkspacePdf(file: unknown) {
     throw new WorkspaceError('Choose a valid PDF file.', 400);
   }
   const bytes = Buffer.from(file, 'base64');
-  if (bytes.length > WORKSPACE_MAX_PDF_BYTES) throw new WorkspaceError('Choose a PDF under 2 MB.', 413);
+  if (bytes.length > WORKSPACE_MAX_PDF_BYTES) throw new WorkspaceError('Choose a PDF that is 2 MB or smaller.', 413);
   if (!bytes.subarray(0, 8).toString('ascii').startsWith('%PDF-')) throw new WorkspaceError('Choose a valid PDF file.', 400);
   let pageCount: number;
   try {

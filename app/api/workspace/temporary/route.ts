@@ -15,7 +15,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (rootWorkspaceId(request) !== null) return workspaceJson({ error: 'Use Staff View to read this workspace.' }, 403);
+  if (rootWorkspaceId(request) !== null) return workspaceJson({ error: 'Open Staff view to see this workspace.' }, 403);
   try {
     const status = await temporaryWorkspaceStatus(request.headers);
     return workspaceJson({ status, expiresInMs: status ? Math.max(0, Date.parse(status.lifetime.expiresAt) - Date.now()) : 0 });
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       [`limit:{temporary-workspace}:${identity}:${hour}`, `limit:{temporary-workspace}:site:${hour}`, `limit:{temporary-workspace}:site-day:${day}`],
       [5, 3600, 50, 3600, 200, 86400],
     );
-    if (Number(limited)) return workspaceJson({ error: 'The demo has reached its workspace creation limit. Please try again later.' }, 429);
+    if (Number(limited)) return workspaceJson({ error: 'The demo has reached its limit for new workspaces. Try again later.' }, 429);
     const { token, seed } = await createTemporaryWorkspace();
     // Keep opportunistic cleanup between scheduled runs off the creation path.
     waitUntil(cleanupTemporaryWorkspaces(3).catch(() => {}));

@@ -122,7 +122,7 @@ export default function SourcesPage() {
     const invalidFile = sources.some((source) => source.filename === file.name)
       ? `"${file.name}" is already in your sources. Remove it first or rename the file.`
       : pdf && !llamaAvailable ? 'PDF uploads are unavailable. Choose a spreadsheet.'
-        : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF under 2 MB.' : undefined;
+        : pdf && file.size > WORKSPACE_MAX_PDF_BYTES ? 'Choose a PDF that is 2 MB or smaller.' : undefined;
     if (invalidFile) {
       setFileError(invalidFile);
       return;
@@ -195,7 +195,7 @@ export default function SourcesPage() {
       if (!response.ok) throw new Error('Could not update source');
       const changed = await response.json() as { id: string; enabled: boolean };
       updateCatalog(current => current.map(entry => entry.id === changed.id ? { ...entry, enabled: changed.enabled } : entry));
-      showToast(enabled ? 'Source enabled for AI answers.' : 'Source paused for AI answers.');
+      showToast(changed.enabled ? 'Source enabled for new workspaces.' : 'Source paused for new workspaces.');
     } catch {
       setToggleError('Could not confirm the source setting. Try again.');
       await loadSources(true);
@@ -251,7 +251,7 @@ export default function SourcesPage() {
           <li><strong>Data handling.</strong> {llamaAvailable && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
         </>} />
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
-        description="New demo workspaces start with the enabled sources in this catalog."
+        description="Catalog changes affect new workspaces. Existing workspaces keep their own copies."
         summary={isLoadingSources || loadError ? undefined : `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
         loading={isLoadingSources && !loadError} writeDisabled={isBusy || loadError} loadSheets={loadSheets} includeSingleSheetName
         error={loadError && <WorkspaceRetryFeedback message={admin.get<Catalog>('sources')
@@ -268,9 +268,9 @@ export default function SourcesPage() {
               Added {formatDate(previewSource.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
             </time>}
             <PendingButton className="workspace-button" disabled={isBusy || loadError || previewSource.removing}
-              aria-label="Use this source in AI answers" aria-pressed={previewSource.enabled !== false}
+              aria-label="Include in new workspaces" aria-pressed={previewSource.enabled !== false}
               pending={updatingId === previewSource.id} pendingLabel="Saving…" onClick={() => toggleSource(previewSource)}>
-              {previewSource.enabled === false ? 'AI off' : 'AI on'}
+              <span>Include in new workspaces <span aria-hidden="true">({previewSource.enabled === false ? 'off' : 'on'})</span></span>
             </PendingButton>
           </div>
           {toggleError && <p className="workspace-error" role="alert">{toggleError}</p>}

@@ -43,7 +43,7 @@ export const MessageList = memo(function MessageList({
       {mode === 'requested' && (
         <div className="desk-banner" data-tone="requested">
           {staffHref
-            ? <><Link href={staffHref}>Open Staff View</Link> to accept this request.</>
+            ? <><Link href={staffHref}>Open Staff view</Link> to accept this request.</>
             : 'Waiting for staff to join…'}
         </div>
       )}

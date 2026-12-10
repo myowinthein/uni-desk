@@ -20,7 +20,7 @@ export function readLlamaSpreadsheet(filename: string, file: unknown) {
     throw new WorkspaceError('Choose a CSV or Excel file.', 400);
   }
   const bytes = Buffer.from(file, 'base64');
-  if (bytes.length > WORKSPACE_MAX_UPLOAD_BYTES) throw new LlamaSpreadsheetLimitError('Choose a spreadsheet under 256 KB.', 413);
+  if (bytes.length > WORKSPACE_MAX_UPLOAD_BYTES) throw new LlamaSpreadsheetLimitError('Choose a spreadsheet that is 256 KB or smaller.', 413);
   const extension = filename.split('.').at(-1)!.toLowerCase() as keyof typeof mimeTypes;
   const mime = mimeTypes[extension];
   let workbook;

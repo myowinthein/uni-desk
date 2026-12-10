@@ -128,7 +128,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   const reportError = useCallback((failure: unknown) => {
     if (!cache.active()) return;
     if (failure instanceof WorkspaceRequestError && [401, 404].includes(failure.status)) end();
-    else setError(failure instanceof Error ? failure.message : 'Couldn’t load Staff View.');
+    else setError(failure instanceof Error ? failure.message : 'Couldn’t load Staff view.');
   }, [cache, end]);
 
   const initialized = Boolean(header);
