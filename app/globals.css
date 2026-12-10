@@ -234,7 +234,7 @@ body {
 :where(input, select, textarea, .source-upload-action)[aria-invalid="true"]:focus-visible {
   outline-color: var(--danger);
   outline-width: 3px;
-  outline-offset: var(--border-focus-offset);
+  outline-offset: 1px;
 }
 
 :is(input, select, textarea)[aria-invalid='true'][aria-describedby]:not(.desk-composer-input textarea) {
@@ -979,7 +979,10 @@ dialog::backdrop {
   min-height: 0;
   overflow-y: auto;
   padding: clamp(0.875rem, 3vw, 1.5rem);
+  scroll-padding-block: 0.25rem;
 }
+
+.desk-history:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .desk-welcome {
   width: min(100%, 39rem);
@@ -1406,7 +1409,7 @@ dialog::backdrop {
 .desk-composer-input[data-unavailable] { background: var(--bg); border-color: var(--border); }
 .desk-composer-input:has(textarea:focus-visible) { outline: 2px solid var(--accent); outline-offset: var(--border-focus-offset); }
 .desk-composer-input:has(textarea[aria-invalid="true"]) { border-color: var(--danger); }
-.desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-width: 3px; }
+.desk-composer-input:has(textarea[aria-invalid="true"]:focus-visible) { outline-color: var(--danger); outline-width: 3px; outline-offset: 1px; }
 .desk-composer-input textarea {
   flex: 1;
   min-width: 0;

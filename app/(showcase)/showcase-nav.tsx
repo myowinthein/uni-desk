@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import styles from './showcase.module.css';
@@ -9,15 +9,28 @@ import styles from './showcase.module.css';
 export function ShowcaseNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const links = [['/', 'Guide'], ['/developers', 'Developers']];
 
-  return <div className={styles.headerMenu} data-open={open}>
-    <button type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
+  return <div className={styles.headerMenu} data-open={open}
+    onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}
+    onKeyDown={event => {
+      if (!open || event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
+    <button ref={toggle} type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
       aria-expanded={open} onClick={() => setOpen(value => !value)}>Menu</button>
     <nav id={menuId} className={styles.headerNav} aria-label="Showcase">
       {links.map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
-        onClick={() => setOpen(false)}>{label}</Link>)}
+        onClick={() => {
+          if (open && pathname === href) toggle.current?.focus();
+          setOpen(false);
+        }}>{label}</Link>)}
     </nav>
   </div>;
 }

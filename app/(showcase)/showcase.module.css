@@ -522,9 +522,7 @@
   cursor: pointer;
 }
 
-.walkthroughShot:focus-visible,
 .walkthroughViewer button:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -582,6 +580,7 @@
 
 .technologyLink {
   font-weight: 500;
+  scroll-margin-block: 0.25rem;
 }
 
 .technologyLink:hover {

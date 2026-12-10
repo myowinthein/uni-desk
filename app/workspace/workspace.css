@@ -664,7 +664,10 @@
   max-height: 50vh;
   margin-top: 0.75rem;
   overflow: auto;
+  scroll-padding-block: 0.25rem;
 }
+
+:is(.workspace-table, .workspace-history):focus-visible { outline-offset: -2px; }
 
 .workspace-table table {
   width: 100%;
