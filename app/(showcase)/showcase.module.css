@@ -466,6 +466,14 @@
   margin: 0;
 }
 
+.technologyLink {
+  text-decoration-line: underline;
+}
+
+.technologyLink:hover {
+  text-decoration-thickness: 0.14em;
+}
+
 .codeBlock {
   margin: 0.625rem 0 0.875rem;
   padding: 0.875rem 1rem;

@@ -21,6 +21,14 @@ const commands = [
   ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
 ];
 
+function TechnologyLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a className={styles.technologyLink} href={href}>
+      {children}{'\u00a0'}<ExternalReferenceIcon />
+    </a>
+  );
+}
+
 export default function DeveloperGuide() {
   return (
     <div className={styles.developerGuide}>
@@ -68,12 +76,50 @@ export default function DeveloperGuide() {
       <section className={styles.guideSection} id="stack" aria-labelledby="stack-title">
         <h2 id="stack-title">Tech stack</h2>
         <dl className={styles.reference}>
-          <div><dt>App and hosting</dt><dd>Next.js 14 App Router handles pages and API routes. React 18 renders the interface, TypeScript checks types, and Vercel hosts the app.</dd></div>
-          <div><dt>Retrieval and answers</dt><dd>Upstash Vector finds similar excerpts and PostgreSQL searches their text. Gemini generates answers using the retrieved evidence.</dd></div>
-          <div><dt>Source imports</dt><dd>LlamaParse parses spreadsheets and PDFs. SheetJS reads Excel files when the built-in importer is used. Firecrawl imports public web pages.</dd></div>
-          <div><dt>Storage and live updates</dt><dd>PostgreSQL stores workspace chats, source excerpts, dashboard activity, and Super Admin accounts and passkeys. Production uses Neon. Upstash Redis stores admin sessions and the shared source catalog and publishes events. ioredis subscribes over TCP.</dd></div>
-          <div><dt>Background jobs</dt><dd>Vercel Queues runs Gemini chat title generation in the background and retries failed jobs while the workspace is active.</dd></div>
-          <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
+          <div>
+            <dt>App and hosting</dt>
+            <dd>
+              <TechnologyLink href="https://nextjs.org/docs/14/app">Next.js 14 App Router</TechnologyLink> handles pages and API routes.{' '}
+              <TechnologyLink href="https://18.react.dev/">React 18</TechnologyLink> renders the interface,{' '}
+              <TechnologyLink href="https://www.typescriptlang.org/docs/">TypeScript</TechnologyLink> checks types, and{' '}
+              <TechnologyLink href="https://vercel.com/docs">Vercel</TechnologyLink> hosts the app.
+            </dd>
+          </div>
+          <div>
+            <dt>Retrieval and answers</dt>
+            <dd>
+              <TechnologyLink href="https://upstash.com/docs/vector/overall/getstarted">Upstash Vector</TechnologyLink> finds similar excerpts and{' '}
+              <TechnologyLink href="https://www.postgresql.org/docs/">PostgreSQL</TechnologyLink> searches their text.{' '}
+              <TechnologyLink href="https://aistudio.google.com/docs">Gemini</TechnologyLink> generates answers using the retrieved evidence.
+            </dd>
+          </div>
+          <div>
+            <dt>Source imports</dt>
+            <dd>
+              <TechnologyLink href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">LlamaParse</TechnologyLink> parses spreadsheets and PDFs.{' '}
+              <TechnologyLink href="https://docs.sheetjs.com/">SheetJS</TechnologyLink> reads Excel files when the built-in importer is used.{' '}
+              <TechnologyLink href="https://docs.firecrawl.dev/introduction">Firecrawl</TechnologyLink> imports public web pages.
+            </dd>
+          </div>
+          <div>
+            <dt>Storage and live updates</dt>
+            <dd>
+              PostgreSQL stores workspace chats, source excerpts, dashboard activity, and Super Admin accounts and passkeys. Production uses{' '}
+              <TechnologyLink href="https://neon.com/docs/postgres/overview">Neon</TechnologyLink>.{' '}
+              <TechnologyLink href="https://upstash.com/docs/redis/overall/getstarted">Upstash Redis</TechnologyLink> stores admin sessions and the shared source catalog and publishes events.{' '}
+              <TechnologyLink href="https://github.com/redis/ioredis">ioredis</TechnologyLink> subscribes over TCP.
+            </dd>
+          </div>
+          <div>
+            <dt>Background jobs</dt>
+            <dd>
+              <TechnologyLink href="https://vercel.com/docs/queues">Vercel Queues</TechnologyLink> runs Gemini chat title generation in the background and retries failed jobs while the workspace is active.
+            </dd>
+          </div>
+          <div>
+            <dt>Testing</dt>
+            <dd><TechnologyLink href="https://vitest.dev/guide/">Vitest</TechnologyLink> with mocked external integrations.</dd>
+          </div>
         </dl>
       </section>
 
