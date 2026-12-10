@@ -1,27 +1,20 @@
-import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Suspense } from 'react';
+import { publicPageMetadata, siteName, siteUrl } from '@/lib/public-site';
 import { temporaryWorkspaceStatus } from '@/lib/workspace/temporary';
 import { GuideWalkthrough } from './guide-walkthrough';
 import { SampleConversation } from './sample-conversation';
 import { WorkspaceLink } from './workspace-link';
 import styles from './showcase.module.css';
 
-const title = 'Uni Desk | AI university Q&A demo';
-const description = 'Ask university questions with sample data, check the sources behind Gemini’s answers, and try a live handoff to staff.';
-const shareImage = {
-  url: '/uni-desk-social.png',
-  width: 1200,
-  height: 630,
-  alt: 'Uni Desk, an AI university Q&A demo with live staff handoff',
-};
+export const metadata = publicPageMetadata('/', 'Uni Desk | AI university Q&A demo',
+  'Ask university questions with sample data, check the sources behind Gemini’s answers, and try a live handoff to staff.');
 
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: '/' },
-  openGraph: { type: 'website', siteName: 'Uni Desk', title, description, url: '/', images: [shareImage] },
-  twitter: { card: 'summary_large_image', title, description, images: [shareImage] },
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: siteName,
+  url: siteUrl,
 };
 
 async function HomeWorkspaceLink() {
@@ -32,6 +25,7 @@ async function HomeWorkspaceLink() {
 export default function Home() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, '\\u003c') }} />
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
           <h1 id="guide-title">AI chatbot for university Q&amp;A</h1>

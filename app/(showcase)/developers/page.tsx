@@ -1,13 +1,10 @@
-import type { Metadata } from 'next';
 import Image from 'next/image';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { publicPageMetadata } from '@/lib/public-site';
 import styles from '../showcase.module.css';
 
-export const metadata: Metadata = {
-  title: 'Developer guide | Uni Desk',
-  description: 'Run Uni Desk locally and trace how workspace sources become cited Gemini answers, with live handoff to staff.',
-  alternates: { canonical: '/developers' },
-};
+export const metadata = publicPageMetadata('/developers', 'Developer guide | Uni Desk',
+  'Run Uni Desk locally and trace how workspace sources become cited Gemini answers, with live handoff to staff.');
 
 const commandGroups = [
   {

@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import packageInfo from '@/package.json';
 import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
+import { siteUrl } from '@/lib/public-site';
 import { ShowcaseFooterNav, ShowcaseNav } from './showcase-nav';
 import styles from './showcase.module.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://uni-desk.myowin.dev'),
+  metadataBase: new URL(siteUrl),
 };
 
 const repository = 'https://github.com/myowinthein/uni-desk';
