@@ -162,7 +162,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         update({
           retry: undefined,
           ...(latest ? { outgoing: undefined } : {}),
-          error: failure instanceof WorkspaceRequestError ? failure.message : 'Message saved, but the connection dropped before the reply arrived.',
+          error: failure instanceof WorkspaceRequestError ? failure.message : 'Message saved. Connection lost before the reply.',
         });
       } else {
         update({

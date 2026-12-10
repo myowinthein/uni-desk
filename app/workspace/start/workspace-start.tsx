@@ -61,7 +61,7 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
           </p>
         )}
         {!configured && (
-          <p role="status">Workspace setup is temporarily unavailable. Try again later.</p>
+          <p role="status">Workspace setup is unavailable right now.</p>
         )}
         <WorkspaceFeedback message={error} />
         {configured && (

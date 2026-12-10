@@ -54,7 +54,25 @@ button[aria-disabled="true"] {
 
 .action-toast-icon { flex: none; color: var(--success-text); }
 .action-toast[data-tone="error"] { border-color: var(--danger); }
-.action-toast[data-tone="error"] .action-toast-icon { color: var(--danger); }
+.action-toast-error-icon { flex: none; width: 18px; height: 18px; color: var(--danger); }
+
+:root {
+  --error-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4m0 4h.01'/%3E%3C/svg%3E");
+}
+
+.action-toast-error-icon,
+:is(.admin-action-error, .workspace-error:not(.workspace-feedback), .workspace-error.workspace-feedback > p)::before {
+  background: currentColor;
+  mask: var(--error-icon) center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .action-toast-error-icon,
+  :is(.admin-action-error, .workspace-error:not(.workspace-feedback), .workspace-error.workspace-feedback > p)::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
 
 .action-toast-dismiss {
   display: grid;
@@ -345,6 +363,32 @@ a:where(:hover) {
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
+}
+
+:is(.admin-action-error, .workspace-error:not(.workspace-feedback), .workspace-error.workspace-feedback > p) {
+  position: relative;
+}
+
+:is(.admin-action-error, .workspace-error:not(.workspace-feedback)) {
+  padding-inline-start: 2.25rem;
+}
+
+:is(.admin-action-error, .workspace-error:not(.workspace-feedback), .workspace-error.workspace-feedback > p)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(0.5rem + (1lh - 1rem) / 2);
+  inset-inline-start: 0.75rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.workspace-error.workspace-feedback > p {
+  padding-inline-start: 1.5rem;
+}
+
+.workspace-error.workspace-feedback > p::before {
+  inset-block-start: calc((1lh - 1rem) / 2);
+  inset-inline-start: 0;
 }
 
 .conversation-sidebar {

@@ -99,8 +99,9 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   const displayedId = displayedThread?.conversation.id ?? selected;
   const [error, setError] = useState('');
   const [threadError, setThreadError] = useState('');
+  const [failedChatLists, setFailedChatLists] = useState<Set<string>>(() => new Set());
   const [creating, setCreating] = useState(false);
-  const [refreshAction, setRefreshAction] = useState<'workspace' | 'thread'>();
+  const [refreshAction, setRefreshAction] = useState<'workspace' | 'thread' | 'chat-list'>();
   const newChatLock = useRef(false);
   const [connection, setConnection] = useState<'live' | 'reconnecting' | 'connecting'>('connecting');
   const lifetime = data?.lifetime;
@@ -227,6 +228,16 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     signal => readStudentResource<WorkspaceRoster>('roster', signal), acceptStudentRoster,
   ), [acceptStudentRoster, readStudentResource, studentCache]);
 
+  const markChatListFailure = useCallback((id: string, failed: boolean) => {
+    setFailedChatLists(current => {
+      if (current.has(id) === failed) return current;
+      const next = new Set(current);
+      if (failed) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const acceptStudentList = useCallback((id: string, list: WorkspaceConversation[]) => {
     changeVersion.current++;
     const ids = new Set(list.map(conversation => conversation.id));
@@ -239,12 +250,14 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     setThreads(current => Object.fromEntries(Object.entries(current).filter(([chatId, thread]) =>
       thread.conversation.studentId !== id || ids.has(chatId))));
     setLoadedStudentLists(current => new Set(current).add(id));
-  }, []);
+    markChatListFailure(id, false);
+  }, [markChatListFailure]);
 
   const loadStudentConversations = useCallback((id: string) => {
     return studentCache.read(`list:${id}`, studentThreadFreshMs,
-      signal => readStudentResource<WorkspaceConversation[]>('conversations', signal, id), list => acceptStudentList(id, list));
-  }, [acceptStudentList, readStudentResource, studentCache]);
+      signal => readStudentResource<WorkspaceConversation[]>('conversations', signal, id), list => acceptStudentList(id, list))
+      .catch(() => { if (studentCache.active()) markChatListFailure(id, true); });
+  }, [acceptStudentList, markChatListFailure, readStudentResource, studentCache]);
 
   const acceptStudentPrompts = useCallback((prompts: string[]) => {
     changeVersion.current++;
@@ -338,7 +351,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       if (failure instanceof WorkspaceRequestError && failure.status === 404 && studentId) {
         setThreads(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== selected)));
         studentCache.invalidate(`list:${studentId}`);
-        void loadStudentConversations(studentId).catch(() => setError('Could not refresh your chats.'));
+        void loadStudentConversations(studentId);
       }
       setThreadError(threadsRef.current[selected] ? 'Couldn’t refresh the chat. Showing the last loaded messages.'
         : failure instanceof Error ? failure.message : 'Could not load the chat.');
@@ -412,8 +425,13 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     if (refreshAction) return;
     setRefreshAction(action);
     try {
-      if (studentWorkspaceKey && action === 'thread' && selected) studentCache.invalidate(`thread:${selected}`);
-      await (action === 'thread' ? loadThread() : refreshStudentView(true));
+      if (action === 'chat-list' && studentId) {
+        studentCache.invalidate(`list:${studentId}`);
+        await loadStudentConversations(studentId);
+      } else if (action === 'thread') {
+        if (selected) studentCache.invalidate(`thread:${selected}`);
+        await loadThread();
+      } else if (action === 'workspace') await refreshStudentView(true);
     } finally {
       setRefreshAction(undefined);
     }
@@ -450,6 +468,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
         studentCache.remember(`list:${visibleStudent}`);
         studentCache.remember('prompts');
         if (result.conversations) acceptStudentList(visibleStudent, result.conversations);
+        else markChatListFailure(visibleStudent, false);
         if (result.prompts) acceptStudentPrompts(result.prompts);
       }
       const known = selected ? threadsRef.current[selected]?.conversation : undefined;
@@ -487,7 +506,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
           const owner = allConversations.find(item => item.id === change.id)?.studentId;
           if (owner) {
             studentCache.invalidate(`list:${owner}`);
-            if (visible && section === 'chats' && studentId === owner) void loadStudentConversations(owner).catch(reportStudentRefreshFailure);
+            if (visible && section === 'chats' && studentId === owner) void loadStudentConversations(owner);
           }
         }
         break;
@@ -669,12 +688,17 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
       pending={refreshAction === 'thread'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton>
   </WorkspaceFeedback>;
+  const chatListFeedback = studentId && failedChatLists.has(studentId) && <WorkspaceFeedback message="Could not refresh your chats.">
+    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
+      pending={refreshAction === 'chat-list'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('chat-list')}>Retry</PendingButton>
+  </WorkspaceFeedback>;
   const showWorkspaceFeedback = section === 'profile' || hasLoadedList;
 
   return (
     <DeskShell staff={false}
       sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={student?.name}
         loading={!data || !hasLoadedList} showLoadingStatus={false} newChatDisabled={creating || !hasLoadedList}
+        feedback={chatListFeedback}
         onNewChat={() => void newConversation()} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[

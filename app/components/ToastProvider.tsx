@@ -61,11 +61,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         onFocus={() => setFocused(true)} onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
         }}>
-        {toast && <svg aria-hidden="true" className="action-toast-icon" width="18" height="18"
+        {toast?.tone === 'error' && <span aria-hidden="true" className="action-toast-error-icon" />}
+        {toast?.tone === 'success' && <svg aria-hidden="true" className="action-toast-icon" width="18" height="18"
           viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          {toast.tone === 'error'
-            ? <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4m0 4h.01" />
-            : <path d="m5 12 4 4L19 6" />}
+          <path d="m5 12 4 4L19 6" />
         </svg>}
         <div>
           <div role="status" aria-atomic="true">

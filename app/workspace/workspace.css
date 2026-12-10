@@ -369,6 +369,7 @@
 
 .workspace-feedback .workspace-button {
   flex: none;
+  white-space: nowrap;
 }
 
 .workspace-view-feedback {
