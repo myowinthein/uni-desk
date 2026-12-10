@@ -10,6 +10,19 @@ const countFormat = new Intl.NumberFormat();
 
 type ChartHint = { start: string; anchor: HTMLButtonElement; mode: 'hover' | 'focus' | 'pinned' };
 
+function activityScale(peak: number) {
+  const target = Math.max(2, Math.ceil(peak * 1.1));
+  const stepSize = Math.max(1, target / 4);
+  const magnitude = 10 ** Math.floor(Math.log10(stepSize));
+  const step = magnitude * ([1, 2, 5].find(value => value * magnitude >= stepSize) ?? 10);
+  const steps = Math.ceil(target / step);
+  return { steps, maximum: steps * step, ticks: Array.from({ length: steps + 1 }, (_, index) => (steps - index) * step) };
+}
+
+function shortTime(timestamp: number) {
+  return timeFormat.formatToParts(timestamp).filter(part => part.type !== 'dayPeriod').map(part => part.value).join('').trim();
+}
+
 export function WorkspaceDashboardActivity({ activity, activityWindow, observedAt }: Pick<StaffDashboardData, 'activity' | 'activityWindow' | 'observedAt'>) {
   const [hint, setHint] = useState<ChartHint | null>(null);
   const cursor = useRef({ x: 0, y: 0 });
@@ -19,12 +32,12 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
     ...bucket, label: timeFormat.formatRange(Date.parse(bucket.start), Date.parse(bucket.end)),
   })) : [];
   const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0);
-  const highest = Math.max(2, Math.ceil(Math.max(...buckets.map(bucket => bucket.total)) / 2) * 2);
+  const scale = activityScale(buckets.reduce((peak, bucket) => Math.max(peak, bucket.total), 0));
   const elapsedMinutes = activityWindow ? (Date.parse(observedAt) - Date.parse(activityWindow.startedAt)) / 60_000 : 0;
   const rate = rateFormat.format(total / Math.max(1, elapsedMinutes));
   const rateUnit = rate === rateFormat.format(1) ? 'message' : 'messages';
-  const midpoint = Math.floor(buckets.length / 2);
-  const firstThird = Math.round(buckets.length / 3);
+  const axisTimes = [...buckets.map(bucket => bucket.start), observedAt];
+  const endLabel = timeFormat.format(Date.parse(observedAt));
   const currentBucket = buckets.find(bucket => bucket.start === hint?.start && bucket.total > 0);
 
   const placeHint = useCallback(() => {
@@ -86,17 +99,15 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
   return <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-activity">
     <header>
       <h2 id="dashboard-activity">Message activity</h2>
-      {activityWindow && total > 0 ? <div className="workspace-dashboard-activity-context">
-        <p>{rate} {rateUnit} per minute in {activityWindow.intervalMinutes}-minute intervals.</p>
-        <ul className="workspace-dashboard-chart-legend" aria-label="Message roles">
-          {roles.map(([role, label]) => <li key={role}><span data-role={role} aria-hidden="true" />{label}</li>)}
-        </ul>
-      </div> : <p>{activityWindow ? 'No messages yet.' : 'Message activity is unavailable.'}</p>}
+      <p>{!activityWindow ? 'Message activity is unavailable.' : total === 0 ? 'No messages yet.'
+        : `${rate} ${rateUnit} per minute in ${activityWindow.intervalMinutes}-minute intervals.`}</p>
     </header>
     {activityWindow && total > 0 && <>
       <div className="workspace-dashboard-chart" role="group" aria-label="Message counts by interval"
-        style={{ '--activity-bucket-count': buckets.length } as CSSProperties}>
-        <div className="workspace-dashboard-chart-scale" aria-hidden="true"><span>{highest}</span><span>{highest / 2}</span><span>0</span></div>
+        style={{ '--activity-bucket-count': buckets.length, '--activity-scale-steps': scale.steps } as CSSProperties}>
+        <div className="workspace-dashboard-chart-scale" aria-hidden="true">
+          {scale.ticks.map(tick => <span key={tick}>{countFormat.format(tick)}</span>)}
+        </div>
         <div className="workspace-dashboard-chart-plot">
           {buckets.map(bucket => {
             const count = countFormat.format(bucket.total);
@@ -106,7 +117,7 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
             return <div className="workspace-dashboard-chart-bucket" key={bucket.start}>
               {bucket.total > 0 && <button type="button" className="workspace-dashboard-chart-trigger" aria-label={description}
                 aria-expanded={open} aria-controls={open ? hintId : undefined}
-                style={{ '--activity-bar-height': `${bucket.total / highest * 100}%` } as CSSProperties}
+                style={{ '--activity-bar-height': `${bucket.total / scale.maximum * 100}%` } as CSSProperties}
                 onPointerMove={event => followPointer(bucket.start, event)}
                 onPointerLeave={() => setHint(current => current?.start === bucket.start && current.mode === 'hover' ? null : current)}
                 onFocus={event => {
@@ -127,18 +138,24 @@ export function WorkspaceDashboardActivity({ activity, activityWindow, observedA
             </div>;
           })}
         </div>
-        <div className="workspace-dashboard-chart-times" aria-hidden="true">
-          <span data-position="start">{timeFormat.format(Date.parse(activityWindow.startedAt))}</span>
-          {buckets.length > 1 && <span data-position="middle" style={{ gridColumn: midpoint + 1 }}>
-            {timeFormat.format(Date.parse(buckets[midpoint].start))}
-          </span>}
-          {buckets.length >= 5 && [firstThird, buckets.length - firstThird].map(index =>
-            <span key={buckets[index].start} data-position="third" style={{ gridColumn: index + 1 }}>
-              {timeFormat.format(Date.parse(buckets[index].start))}
-            </span>)}
-          <span data-position="end">{timeFormat.format(Date.parse(observedAt))}</span>
+        <div className="workspace-dashboard-chart-times" aria-hidden="true" data-dense={buckets.length > 4 || undefined}>
+          {axisTimes.map((time, index) => {
+            const first = index === 0;
+            const last = index === buckets.length;
+            const timestamp = Date.parse(time);
+            if (!first && !last && index === buckets.length - 1 && timeFormat.format(timestamp) === endLabel) return null;
+            if (last && buckets.length === 1 && timeFormat.format(Date.parse(buckets[0].start)) === endLabel) return null;
+            return <span key={time} data-position={first ? 'start' : last ? 'end' : undefined}
+              data-stagger={index % 2 === 1 || undefined} style={{ left: `${index / buckets.length * 100}%` }}>
+              {(first || last) && <span className="workspace-dashboard-chart-time-full">{timeFormat.format(timestamp)}</span>}
+              <span className={first || last ? 'workspace-dashboard-chart-time-short' : undefined}>{shortTime(timestamp)}</span>
+            </span>;
+          })}
         </div>
       </div>
+      <ul className="workspace-dashboard-chart-legend" aria-label="Message roles">
+        {roles.map(([role, label]) => <li key={role}><span data-role={role} aria-hidden="true" />{label}</li>)}
+      </ul>
       {currentBucket && <div className="desk-nav-disclosure-panel workspace-dashboard-chart-tooltip" id={hintId} ref={tooltip}>
         <strong>{currentBucket.label}</strong>
         <dl className="workspace-dashboard-chart-breakdown">
