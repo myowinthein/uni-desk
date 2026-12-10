@@ -9,7 +9,8 @@ vi.mock('@/lib/workspace/db', () => ({
   workspacePool: () => ({ query: storage.read }),
   workspaceTransaction: async (work: (client: { query: typeof storage.query }) => unknown) => work({ query: storage.query }),
 }));
-vi.mock('@/lib/workspace/vector-index.mjs', () => ({
+vi.mock('@/lib/workspace/vector-index.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/workspace/vector-index.mjs')>(),
   workspaceVectorIndex: () => ({ namespace: () => ({ query: storage.match, upsert: storage.upsert, delete: storage.remove }) }),
   workspaceVectorNamespace: (id: string) => id,
 }));
@@ -33,6 +34,17 @@ it('removes only vectors from the old website import if its rows are replaced wh
   expect(storage.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: retired })]);
   expect(storage.remove).toHaveBeenCalledWith([retired]);
   expect([...indexed]).toEqual([replacement]);
+});
+
+it('searches the saved rows by keyword and marks Vector unavailable after an outage', async () => {
+  const saved = { id: 'row', title: 'Admissions.csv', excerpt: 'Computing', page: false };
+  storage.read.mockReset().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [saved] });
+  storage.match.mockRejectedValueOnce(new Error('Connection reset'));
+
+  const result = await searchWorkspaceRows('workspace', 'Which Computing courses are available?');
+
+  expect(result).toMatchObject({ rows: [saved], vectorLimited: true });
+  expect(storage.read.mock.calls[1][1][2]).toEqual([]);
 });
 
 it('includes legacy paused sources in institution-scoped chat searches', async () => {

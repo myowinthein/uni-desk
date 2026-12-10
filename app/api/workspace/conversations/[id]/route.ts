@@ -12,6 +12,7 @@ import { workspacePool } from '@/lib/workspace/db';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
 import { enqueueWorkspaceTitle } from '@/lib/workspace/title-queue';
+import { WorkspaceSourceSearchError } from '@/lib/workspace/error';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -38,6 +39,7 @@ function queueSavedQuestionTitle(ownerId: string, thread: Promise<WorkspaceThrea
 }
 
 function answerFailureText(error: unknown) {
+  if (error instanceof WorkspaceSourceSearchError) return `Your question was saved. ${error.message}`;
   return isGeminiRateLimit(error)
     ? 'Your question was saved. The AI reached its request limit. Wait a moment or request staff.'
     : 'Your question was saved. The AI couldn’t answer right now. Retry the answer or request staff.';

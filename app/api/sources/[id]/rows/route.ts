@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, SOURCES_KEY } from '@/lib/redis';
-import { vectorIndex, chunkVectorId } from '@/lib/vector';
+import { fetchSourceVectors } from '@/lib/vector';
+import { VectorServiceError } from '@/lib/workspace/vector-index.mjs';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { readPlatformSource } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
@@ -33,7 +34,13 @@ export async function GET(
   const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
   if (authorization) return authorization;
   try { return await sourceRows(params.id); }
-  catch (error) { return workspaceFailure(error); }
+  catch (error) {
+    if (error instanceof VectorServiceError) {
+      console.warn('Catalog Vector preview failed', { issue: error.issue, status: error.status });
+      return NextResponse.json({ error: 'This source preview is temporarily unavailable. Try again.' }, { status: 503 });
+    }
+    return workspaceFailure(error);
+  }
 }
 
 async function sourceRows(id: string) {
@@ -46,8 +53,7 @@ async function sourceRows(id: string) {
     return NextResponse.json({ type: 'multi-sheet', sheets });
   }
 
-  const ids = Array.from({ length: source.chunkCount }, (_, i) => chunkVectorId(id, i));
-  const fetched = await vectorIndex.fetch(ids, { includeMetadata: true });
+  const fetched = await fetchSourceVectors(id, source.chunkCount);
 
   // Collect per-sheet data. Key = sheet name (empty string = flat CSV).
   const sheetMap = new Map<string, { headers: string[]; rows: string[][] }>();

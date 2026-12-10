@@ -5,7 +5,7 @@ import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow } from './spreadsheet';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet, type WorkspaceSource } from './contracts';
 import { WorkspaceError } from './error';
-import { workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
+import { VectorServiceError, workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
 
 type Evidence = { id: string; title: string; excerpt: string; institution: string | null; page: boolean; sourceUrl?: string };
 const website = "s.sheets->0->'website'";
@@ -75,6 +75,30 @@ export async function addWorkspaceWebsiteAliases(client: WorkspaceQuery, workspa
 
 function workspaceVector(workspaceId: string) {
   return workspaceVectorIndex()?.namespace(workspaceVectorNamespace(workspaceId));
+}
+
+export async function indexCurrentWorkspaceRows(client: WorkspaceQuery, workspaceId: string, sourceId: string, ids: string[]) {
+  const source = await client.query(
+    'SELECT id FROM workspace_source WHERE workspace_id = $1 AND id = $2 FOR SHARE', [workspaceId, sourceId],
+  );
+  if (!source.rowCount) return;
+  const { rows } = await client.query<{ id: string; excerpt: string; institution: string | null }>(
+    `WITH labels AS (
+       SELECT label.sheet, label.row_number, min(label.institution) AS institution
+         FROM workspace_source s CROSS JOIN LATERAL (${institutionRows}) label
+         WHERE s.workspace_id = $1 AND s.id = $2 GROUP BY label.sheet, label.row_number HAVING count(*) = 1
+     )
+     SELECT r.id, r.excerpt, labels.institution FROM workspace_source_row r
+       LEFT JOIN labels ON (labels.sheet, labels.row_number) = (r.sheet, r.row_number)
+       WHERE r.workspace_id = $1 AND r.source_id = $2 AND r.id = ANY($3::uuid[])`, [workspaceId, sourceId, ids],
+  );
+  if (!rows.length) return;
+  const vector = workspaceVectorIndex(2500)?.namespace(workspaceVectorNamespace(workspaceId));
+  if (!vector) throw new VectorServiceError('configuration');
+  await vector.upsert(rows.map(({ id, excerpt, institution }) => ({
+    id, data: excerpt.slice(0, 800),
+    metadata: institution ? { sourceId, institution: institutionKey(institution) } : { sourceId },
+  })));
 }
 
 function sourceRows(sheets: WorkspaceSheet[]) {
@@ -211,9 +235,11 @@ async function vectorMatches(workspaceId: string, question: string, institution?
       data: question, topK: 6,
       ...(institution ? { filter: `institution = '${institutionKey(institution)}'` } : {}),
     });
-    return result?.filter(({ score }) => score >= 0.4).map(({ id }) => String(id)) ?? [];
-  } catch {
-    return [];
+    return { ids: result?.filter(({ score }) => score >= 0.4).map(({ id }) => String(id)) ?? [], unavailable: false };
+  } catch (error) {
+    const missing = error instanceof VectorServiceError && error.issue === 'missing';
+    if (!missing) console.warn('Workspace source search fell back to keywords', { issue: error instanceof VectorServiceError ? error.issue : 'unknown' });
+    return { ids: [], unavailable: !missing };
   }
 }
 
@@ -237,9 +263,9 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
   const scoped = selected.slice(0, 5);
   const omittedInstitutions = selected.slice(scoped.length);
   if (needsClarification) return { rows: [], institutions: scoped, omittedInstitutions, needsClarification };
-  const vectorIds = scoped.length && keywords
-    ? (await Promise.all(scoped.map((name) => vectorMatches(workspaceId, keywords, name)))).flat()
-    : scoped.length ? [] : await vectorMatches(workspaceId, query);
+  const matches = scoped.length && keywords ? await Promise.all(scoped.map(name => vectorMatches(workspaceId, keywords, name)))
+    : scoped.length ? [] : [await vectorMatches(workspaceId, query)];
+  const vectorIds = matches.flatMap(match => match.ids);
 
   const { rows } = await pool.query<Evidence>(
     `WITH row_labels AS (
@@ -275,7 +301,7 @@ export async function searchWorkspaceRows(workspaceId: string, question: string,
     LIMIT $5`,
     [workspaceId, scoped.length ? keywords : query, vectorIds, scoped.map((name) => name.toLowerCase()), discovery ? 12 : 6],
   );
-  return { rows, institutions: scoped, omittedInstitutions, followUp };
+  return { rows, institutions: scoped, omittedInstitutions, followUp, vectorLimited: matches.some(match => match.unavailable) };
 }
 
 function discoveryResearchTerms(text: string) {

@@ -3,3 +3,9 @@ export class WorkspaceError extends Error {
     super(message);
   }
 }
+
+export class WorkspaceSourceSearchError extends Error {
+  constructor() {
+    super('Source search is temporarily limited. Retry the answer or ask for staff.');
+  }
+}

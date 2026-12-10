@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL, MODELS } from '@/app/chat/constants';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
+import { WorkspaceSourceSearchError } from '@/lib/workspace/error';
 import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
 import { recordWorkspaceGeneration } from '@/lib/workspace/gemini-usage';
 import type { WorkspaceMessage } from '@/lib/workspace/contracts';
@@ -41,6 +42,13 @@ it('retrieves both institutions from the preceding question and supports an ambi
 
   expect(searchRows).toHaveBeenCalledExactlyOnceWith(owner, question, [messages[0]], false);
   expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [], replyModel: DEFAULT_MODEL });
+});
+
+it('asks the student to retry a saved question when keyword search has no evidence during a Vector outage', async () => {
+  searchRows.mockResolvedValueOnce({ rows: [], institutions: ['York University'], omittedInstitutions: [], vectorLimited: true });
+
+  await expect(generateWorkspaceAnswer(owner, question, messages)).rejects.toBeInstanceOf(WorkspaceSourceSearchError);
+  expect(generate).not.toHaveBeenCalled();
 });
 
 it('keeps sourced figures and identifies the missing institution in a partial comparison', async () => {

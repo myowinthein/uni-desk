@@ -2,8 +2,10 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/workspace/cleanup/route';
 import { cleanupTemporaryWorkspaces } from '@/lib/workspace/temporary';
+import { recoverWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 vi.mock('@/lib/workspace/temporary', () => ({ cleanupTemporaryWorkspaces: vi.fn() }));
+vi.mock('@/lib/workspace/vector-jobs', () => ({ recoverWorkspaceVectorJobs: vi.fn().mockResolvedValue(undefined) }));
 
 const request = (secret = 'cron-fixture') => new NextRequest('http://localhost/api/workspace/cleanup', {
   headers: { authorization: `Bearer ${secret}` },
@@ -31,6 +33,7 @@ it('rejects unauthorized invocations before making storage calls', async () => {
   expect((await GET(request('wrong-secret'))).status).toBe(401);
   expect(fetchVector).not.toHaveBeenCalled();
   expect(cleanupTemporaryWorkspaces).not.toHaveBeenCalled();
+  expect(recoverWorkspaceVectorJobs).not.toHaveBeenCalled();
 });
 
 it('reads at most one Vector record even when there is nothing to clean up', async () => {
@@ -40,6 +43,7 @@ it('reads at most one Vector record even when there is nothing to clean up', asy
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ removed: 0, failed: 0, more: false });
   expect(fetchVector).toHaveBeenCalledTimes(1);
+  expect(recoverWorkspaceVectorJobs).toHaveBeenCalledOnce();
   const [url, options] = fetchVector.mock.calls[0];
   expect(String(url)).toBe('https://test-vector.upstash.io/range');
   expect(JSON.parse(String(options?.body))).toMatchObject({

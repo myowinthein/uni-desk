@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/workspace/staff-view/route';
 import { PUT } from '@/app/api/workspace/students/route';
+import { recoverWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 const backend = vi.hoisted(() => ({
   session: vi.fn(), support: vi.fn(), query: vi.fn(), roster: vi.fn(), saveStudent: vi.fn(), sources: vi.fn(), all: vi.fn(), list: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/lib/workspace/support', () => ({
   canViewWorkspace: backend.support,
 }));
 vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: backend.query }) }));
+vi.mock('@/lib/workspace/vector-jobs', () => ({ recoverWorkspaceVectorJobs: vi.fn() }));
 vi.mock('@/lib/workspace/data', () => ({ getWorkspaceData: backend.all, getWorkspaceRoster: backend.roster, listWorkspaceConversations: backend.list }));
 vi.mock('@/lib/workspace/sources', () => ({ listWorkspaceSources: backend.sources }));
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: vi.fn(), workspaceEventOrigin: vi.fn() }));
@@ -36,6 +38,7 @@ beforeEach(() => {
   backend.session.mockResolvedValue({ id: owner, email: '', expiresAt, maxExpiresAt });
   backend.query.mockResolvedValue({ rows: [{ displayName: 'Demo advising', expiresAt, maxExpiresAt, waiting: 2 }] });
   backend.sources.mockResolvedValue([]);
+  vi.mocked(recoverWorkspaceVectorJobs).mockResolvedValue(undefined);
 });
 
 it('opens Sources with the waiting badge and keeps inbox and student data off the initial request', async () => {
@@ -46,6 +49,7 @@ it('opens Sources with the waiting badge and keeps inbox and student data off th
   expect(backend.roster).not.toHaveBeenCalled();
   expect(backend.list).not.toHaveBeenCalled();
   expect(backend.query).toHaveBeenCalledTimes(1);
+  expect(recoverWorkspaceVectorJobs).toHaveBeenCalledWith(owner);
 });
 
 it('does not read or write replacement workspace data for a stale staff tab', async () => {
@@ -57,6 +61,7 @@ it('does not read or write replacement workspace data for a stale staff tab', as
   expect(response.status).toBe(401);
   expect(write.status).toBe(401);
   expect(backend.roster).not.toHaveBeenCalled();
+  expect(recoverWorkspaceVectorJobs).not.toHaveBeenCalled();
   expect(backend.saveStudent).not.toHaveBeenCalled();
 });
 

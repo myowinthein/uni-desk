@@ -11,6 +11,8 @@ import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
 import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
 import { lockActiveWorkspace } from './workspace/source-upload';
+import { recordWorkspaceVectorJobs } from './workspace/vector-job-store';
+import { startWorkspaceVectorJobs } from './workspace/vector-jobs';
 import { addWorkspaceWebsiteAliases, indexWorkspaceSource, listWorkspaceWebsiteSources, retireWorkspaceWebsiteVectors, saveWorkspaceWebsite, updateWorkspaceWebsiteDate } from './workspace/sources';
 import type { NextRequest } from 'next/server';
 
@@ -367,10 +369,14 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
     await lockActiveWorkspace(client, scope.ownerId);
     const saved = await saveWorkspaceWebsite(client, scope.ownerId, page.title, sheets, draft.refresh);
     await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'upload')", [scope.ownerId]);
-    return saved;
+    const vectorJobs = await recordWorkspaceVectorJobs(client, scope.ownerId, [
+      { kind: 'retire', sourceId: saved.source.id, rowIds: saved.retired },
+      { kind: 'index', sourceId: saved.source.id, rowIds: saved.rows.map(row => row.id) },
+    ]);
+    return { ...saved, vectorJobs };
   });
   waitUntil(Promise.all([
-    retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired)
+    saved.vectorJobs ? startWorkspaceVectorJobs(saved.vectorJobs) : retireWorkspaceWebsiteVectors(scope.ownerId, saved.retired)
       .then(() => indexWorkspaceSource(scope.ownerId, saved.source.id, saved.rows)),
     publishWorkspace(scope.ownerId, { kind: 'sources', sourceId: saved.source.id, origin }),
   ]));

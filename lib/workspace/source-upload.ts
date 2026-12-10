@@ -3,6 +3,7 @@ import { workspaceAnalyticsSchema } from './analytics-schema';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet } from './contracts';
 import { WorkspaceError } from './error';
 import { storeWorkspaceSource } from './sources';
+import { recordWorkspaceVectorJobs } from './vector-job-store';
 
 export async function lockActiveWorkspace(client: WorkspaceQuery, ownerId: string) {
   const { rows: [session] } = await client.query<{ maxExpiresAt: Date }>(
@@ -30,5 +31,8 @@ export async function saveWorkspaceUpload(client: WorkspaceQuery, workspaceId: s
       [workspaceId, saved.source.id, originalBytes]);
   }
   await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'upload')", [workspaceId]);
-  return saved;
+  const vectorJobs = await recordWorkspaceVectorJobs(client, workspaceId, [
+    { kind: 'index', sourceId: saved.source.id, rowIds: saved.rows.map(row => row.id) },
+  ]);
+  return { ...saved, vectorJobs };
 }

@@ -10,6 +10,7 @@ import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
 import { releasePdfImport, reservePdfPages } from '@/lib/workspace/pdf-budget';
 import { checkWorkspaceSourceSlot, lockActiveWorkspace, saveWorkspaceUpload } from '@/lib/workspace/source-upload';
 import { indexWorkspaceSource } from '@/lib/workspace/sources';
+import { startWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 export const maxDuration = 60;
 
@@ -40,13 +41,13 @@ export async function POST(request: NextRequest) {
 
     try {
       const sheets = labelWorkspaceSheets(await parseWorkspacePdf(apiKey, bytes, pageCount), institution);
-      const { source, rows } = await workspaceTransaction(async client => {
+      const { source, rows, vectorJobs } = await workspaceTransaction(async client => {
         await lockActiveWorkspace(client, ownerId);
         return saveWorkspaceUpload(client, ownerId, filename, sheets, bytes.length);
       });
       const saved = { ...source, pageCount };
       waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source: saved, origin: workspaceEventOrigin(request) }),
-        indexWorkspaceSource(ownerId, source.id, rows)]));
+        vectorJobs ? startWorkspaceVectorJobs(vectorJobs) : indexWorkspaceSource(ownerId, source.id, rows)]));
       return workspaceJson(saved, 201);
     } finally {
       await releasePdfImport(ownerId, operation).catch(() => {});

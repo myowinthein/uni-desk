@@ -1,13 +1,10 @@
-import { Index } from '@upstash/vector';
+import { VectorServiceError, workspaceVectorIndex } from './workspace/vector-index.mjs';
 
-if (!process.env.UPSTASH_VECTOR_REST_URL || !process.env.UPSTASH_VECTOR_REST_TOKEN) {
-  throw new Error('UPSTASH_VECTOR_REST_URL and UPSTASH_VECTOR_REST_TOKEN must be set');
+function catalogVector() {
+  const index = workspaceVectorIndex(2500);
+  if (!index) throw new VectorServiceError('configuration');
+  return index;
 }
-
-export const vectorIndex = new Index({
-  url: process.env.UPSTASH_VECTOR_REST_URL,
-  token: process.env.UPSTASH_VECTOR_REST_TOKEN,
-});
 
 // The platform catalog can still contain sources stored in the original vector format.
 export function chunkVectorId(sourceId: string, chunkIndex: number) {
@@ -15,8 +12,20 @@ export function chunkVectorId(sourceId: string, chunkIndex: number) {
 }
 
 export async function deleteSourceVectors(sourceId: string, chunkCount: number) {
-  const ids = Array.from({ length: chunkCount }, (_, i) => chunkVectorId(sourceId, i));
-  for (let index = 0; index < ids.length; index += 1000) {
-    await vectorIndex.delete(ids.slice(index, index + 1000));
+  if (!chunkCount) return;
+  const vector = catalogVector();
+  for (let offset = 0; offset < chunkCount; offset += 500) {
+    await vector.delete(Array.from({ length: Math.min(500, chunkCount - offset) }, (_, index) => chunkVectorId(sourceId, offset + index)));
   }
+}
+
+export async function fetchSourceVectors(sourceId: string, chunkCount: number) {
+  if (!chunkCount) return [];
+  const vector = catalogVector();
+  const chunks = [];
+  for (let offset = 0; offset < chunkCount; offset += 500) {
+    const ids = Array.from({ length: Math.min(500, chunkCount - offset) }, (_, index) => chunkVectorId(sourceId, offset + index));
+    chunks.push(...await vector.fetch(ids, { includeMetadata: true }));
+  }
+  return chunks;
 }

@@ -42,6 +42,7 @@ export default function SourcesPage() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removalTarget, setRemovalTarget] = useState<SourceEntry | null>(null);
   const [removeError, setRemoveError] = useState('');
+  const [retryRemoval, setRetryRemoval] = useState(false);
   const [previewId, setPreviewId] = useState<string>();
 
   const active = useRef(false);
@@ -207,10 +208,21 @@ export default function SourcesPage() {
     const { id, filename } = source;
     setRemovingId(id);
     setRemoveError('');
+    setRetryRemoval(false);
     try {
       const resp = await admin.request(`/api/sources/${id}?response=changes`, { method: 'DELETE' });
       if (resp.status === 401) { router.replace('/admin/login'); return; }
-      if (!resp.ok) throw new Error('Could not confirm removal');
+      if (!resp.ok) {
+        if ((await resp.json().catch(() => null))?.code === 'VECTOR_REMOVAL_UNCONFIRMED') {
+          const latest = await loadSources(true);
+          if (latest?.some(entry => entry.id === id && entry.removing)) {
+            setRemoveError('Couldn’t confirm removal of the indexed rows. Try again.');
+            setRetryRemoval(true);
+            return;
+          }
+        }
+        throw new Error('Could not confirm removal');
+      }
       admin.invalidate(`sources-preview:${id}:`, true);
       updateCatalog(current => current.filter(entry => entry.id !== id));
       showToast(`Removed ${filename}.`);
@@ -267,7 +279,7 @@ export default function SourcesPage() {
       {removalTarget && <ConfirmationDialog title={`Remove ${removalTarget.filename}?`}
         description="This deletes the source from the shared catalog. Existing workspaces keep their copies."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={removingId !== null}
-        confirmDisabled={isBusy || loadError || Boolean(removeError) || !sources.some(source => source.id === removalTarget.id)}
+        confirmDisabled={isBusy || loadError || (Boolean(removeError) && !retryRemoval) || !sources.some(source => source.id === removalTarget.id)}
         error={removeError} fallbackFocus={sourceListHeading} onCancel={() => setRemovalTarget(null)} onConfirm={() => handleRemove(removalTarget)} />}
       {websiteImport && <WebsiteImporter<SourceEntry> endpoint="/api/sources/website" refresh={websiteImport === 'new' ? undefined : websiteImport}
         onClose={() => setWebsiteImport(undefined)} onSaved={async (count, saved, action) => {

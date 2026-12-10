@@ -1,9 +1,11 @@
 import type { NextRequest } from 'next/server';
+import { waitUntil } from '@vercel/functions';
 import { UUID_RE } from '@/lib/uuid';
 import { listWorkspaceConversations } from '@/lib/workspace/data';
 import { withWorkspace, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
 import { isStaffSection } from '@/lib/workspace/staff-contracts';
 import { getStaffWorkspaceHeader, staffPanelReaders } from '@/lib/workspace/staff-view';
+import { recoverWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +25,9 @@ export async function GET(request: NextRequest) {
     }
     const section = query.get('view');
     if (!isStaffSection(section)) throw new WorkspaceError('Choose a staff section.', 400);
+    if (section === 'sources' && (resource === 'initial' || resource === 'panel')) {
+      waitUntil(recoverWorkspaceVectorJobs(ownerId).catch(() => console.warn('Could not recover queued workspace Vector jobs')));
+    }
     if (resource === 'initial') {
       const [header, panel] = await Promise.all([getStaffWorkspaceHeader(ownerId), staffPanelReaders[section](ownerId)]);
       return workspaceJson({ header, panel });

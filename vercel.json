@@ -3,6 +3,9 @@
   "functions": {
     "app/api/queues/workspace-title/route.ts": {
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "workspace-conversation-title" }]
+    },
+    "app/api/queues/workspace-vector/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "workspace-vector-job" }]
     }
   },
   "crons": [{ "path": "/api/workspace/cleanup", "schedule": "0 0 * * *" }]

@@ -52,7 +52,7 @@ Keep credential values in the local environment file. The Redis REST connection 
 
 Uni Desk's Neon setup uses one database with separate pooled runtime credentials in `.env.local` and Vercel Production. Local actions can affect live data while the database is shared.
 
-For a new database, apply workspace migrations `001` through `006`, then `009` and `010`, from `db/` in order. Use the direct database owner connection for migrations. To bootstrap or migrate the admin account, temporarily supply `ADMIN_USERNAME` and the SHA-256 `ADMIN_PASSWORD_HASH` in the private environment file. For the migration commands, put the owner `WORKSPACE_DATABASE_URL` in a private environment file outside the checkout and load it after `.env.local`:
+For a new database, apply workspace migrations `001` through `006`, then `009` through `011`, from `db/` in order. Use the direct database owner connection for migrations. To bootstrap or migrate the admin account, temporarily supply `ADMIN_USERNAME` and the SHA-256 `ADMIN_PASSWORD_HASH` in the private environment file. For the migration commands, put the owner `WORKSPACE_DATABASE_URL` in a private environment file outside the checkout and load it after `.env.local`:
 
 ```sh
 node --env-file=.env.local --env-file=/path/to/owner.env scripts/migrate-super-admin.mjs
@@ -124,9 +124,11 @@ Uni Desk is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
 Open /workspace to try Student View and the staff console without email registration. Each browser receives an HttpOnly token, with only its SHA-256 hash stored in PostgreSQL. A workspace starts with a fictional education organization and copies the enabled Super Admin source catalog, lasts one hour, and can be extended to a maximum of four hours. End workspace hard-deletes its records and vector namespace. The confirmation also offers the option to open a new workspace.
 
-Apply workspace migrations `001` through `006`, then `009` and `010`, from `db/` in order. Existing databases need only unapplied migrations. The admin migration command applies `007` and `008` separately. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
+Apply workspace migrations `001` through `006`, then `009` through `011`, from `db/` in order. Existing databases need only unapplied migrations. The admin migration command applies `007` and `008` separately. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired access is rejected immediately. Physical deletion runs daily and during new visits. Cleanup retries safely when Vector is unavailable. The previous email sign-in URL redirects to the temporary flow.
 
 The staff dashboard reads workspace activity from PostgreSQL. Migration `010-workspace-dashboard.sql` starts recording the model that answered, Gemini request and token usage, original upload sizes, and extension times. Grant the runtime role `SELECT` and `INSERT` on `workspace_gemini_usage` if it differs from the migration owner. Earlier activity still contributes to counts, with unavailable details shown separately.
+
+Migration `011-workspace-vector-jobs.sql` enables durable indexing and Vector cleanup for new source changes. Grant the runtime roles `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `workspace_vector_job`. PostgreSQL keyword search remains available while Vector jobs retry. The worker logs the job ID and failure category when a job needs operator attention.
 
 
 For a fresh installation, upload [Discover Uni](public/samples/discover-uni.csv) and [U.S. College Scorecard](public/samples/college-scorecard.csv) in Super Admin → Sources.

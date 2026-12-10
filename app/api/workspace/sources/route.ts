@@ -10,6 +10,7 @@ import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 import { isSpreadsheetFilename, LlamaSpreadsheetLimitError, parseLlamaSpreadsheet, readLlamaSpreadsheet } from '@/lib/workspace/llama-spreadsheet';
 import { reserveSpreadsheetCredits } from '@/lib/workspace/spreadsheet-budget';
+import { startWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 export const maxDuration = 60;
 
@@ -59,12 +60,12 @@ export async function POST(request: NextRequest) {
       catch (error) { throw new WorkspaceError(error instanceof Error ? error.message : 'Could not label the spreadsheet.', 400); }
     }
 
-    const { source, rows } = await workspaceTransaction(async client => {
+    const { source, rows, vectorJobs } = await workspaceTransaction(async client => {
       await lockActiveWorkspace(client, ownerId);
       return saveWorkspaceUpload(client, ownerId, filename, sheets, originalBytes);
     });
     waitUntil(Promise.all([publishWorkspace(ownerId, { kind: 'sources', source, origin: workspaceEventOrigin(request) }),
-      indexWorkspaceSource(ownerId, source.id, rows)]));
+      vectorJobs ? startWorkspaceVectorJobs(vectorJobs) : indexWorkspaceSource(ownerId, source.id, rows)]));
     return workspaceJson(source, 201);
   });
 }

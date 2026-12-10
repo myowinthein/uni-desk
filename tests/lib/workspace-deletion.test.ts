@@ -36,3 +36,18 @@ it('requires Vector verification after an upload even when its source is gone', 
 
   expect(fixture.exists()).toBe(true);
 });
+
+it.each([true, false])('checks a namespace after losing the delete response (%s remains)', async remaining => {
+  const fixture = workspaceFixture(false);
+  fixture.vectorIndex.listNamespaces.mockReset()
+    .mockResolvedValueOnce(['workspace-workspace-id'])
+    .mockResolvedValueOnce(remaining ? ['workspace-workspace-id'] : []);
+  fixture.vectorIndex.deleteNamespace.mockRejectedValueOnce(new Error('Connection dropped'));
+
+  const result = deleteWorkspaceAccount('owner@temporary.invalid', { ...fixture, apply: true, temporaryOnly: true });
+  if (remaining) await expect(result).rejects.toBeInstanceOf(WorkspaceVectorDeletionError);
+  else await expect(result).resolves.toMatchObject({ applied: true, hadVectorNamespace: true });
+  expect(fixture.exists()).toBe(remaining);
+  expect(fixture.vectorIndex.deleteNamespace).toHaveBeenCalledOnce();
+  expect(fixture.vectorIndex.listNamespaces).toHaveBeenCalledTimes(2);
+});

@@ -23,7 +23,7 @@ const { drafts, catalog, workspaceCatalog, reservation, release, store, workspac
 
 vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
 vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: activeWorkspace }));
-vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({ query: vi.fn() }) }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({ query: vi.fn().mockResolvedValue({ rows: [] }) }) }));
 vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ maxExpiresAt: new Date(Date.now() + 60_000) }) }));
 vi.mock('@/lib/workspace/sources', () => ({
   listWorkspaceWebsiteSources: (id: string) => workspaceCatalog.get(id) ?? [],

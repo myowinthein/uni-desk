@@ -15,15 +15,19 @@ import { workspaceModel } from './model';
 import { searchWorkspaceRows } from './sources';
 import { publicHttpsUrl } from '@/lib/website-source';
 import { recordWorkspaceGeneration } from './gemini-usage';
+import { WorkspaceSourceSearchError } from './error';
 
 export async function generateWorkspaceAnswer(ownerId: string, question: string, messages: WorkspaceMessage[], preference?: unknown) {
   const latest = messages.at(-1);
   const prior = latest?.role === 'guest' && latest.text === question ? messages.slice(0, -1) : messages;
   const discovery = isCourseDiscovery(question, prior);
-  const [{ rows: matches, institutions, omittedInstitutions, followUp, needsClarification }, { client: generativeAI, model: fallback }, workspaceDefault] = await Promise.all([
+  const [{ rows: matches, institutions, omittedInstitutions, followUp, needsClarification, vectorLimited }, { client: generativeAI, model: fallback }, workspaceDefault] = await Promise.all([
     searchWorkspaceRows(ownerId, question, prior, discovery), platformGemini(), workspaceModel(ownerId),
   ]);
   if (needsClarification) return { text: CLARIFY_PROGRAM, sources: [], replyModel: 'local' as const };
+  if (vectorLimited && !matches.length && (discovery || institutions.length || isEducationQuestion(question) || isEducationFollowUp(question))) {
+    throw new WorkspaceSourceSearchError();
+  }
   const sources = matches.map(({ title, excerpt, institution, page, sourceUrl }, index) => {
     const website = publicHttpsUrl(sourceUrl);
     if (website) return { kind: 'website' as const, id: `S${index + 1}`, title, excerpt, institution, sourceUrl: website.href };

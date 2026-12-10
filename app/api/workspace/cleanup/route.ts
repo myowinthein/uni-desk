@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { cleanupTemporaryWorkspaces } from '@/lib/workspace/temporary';
 import { workspaceFailure, workspaceJson } from '@/lib/workspace/http';
 import { workspaceVectorIndex } from '@/lib/workspace/vector-index.mjs';
+import { recoverWorkspaceVectorJobs } from '@/lib/workspace/vector-jobs';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
     const [cleanup] = await Promise.allSettled([
       process.env.WORKSPACE_DATABASE_URL ? cleanupTemporaryWorkspaces(100) : { removed: 0, failed: 0, more: false },
       checkVectorIndex(),
+      process.env.WORKSPACE_DATABASE_URL && recoverWorkspaceVectorJobs().catch(() => console.warn('Could not recover queued workspace Vector jobs')),
     ]);
     if (cleanup.status === 'rejected') throw cleanup.reason;
     const result = cleanup.value;
