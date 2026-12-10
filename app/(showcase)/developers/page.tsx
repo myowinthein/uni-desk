@@ -163,9 +163,9 @@ export default function DeveloperGuide() {
           <div>
             <h3>Hosting on Vercel</h3>
             <p>
-              Add{' '}
+              Set up{' '}
               <a className={styles.technologyLink} href="https://vercel.com/marketplace/neon">Neon PostgreSQL <ExternalReferenceIcon /></a> and{' '}
-              <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a> from the Vercel Marketplace.
+              <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a> via the Marketplace or their own consoles.
             </p>
           </div>
         </div>
