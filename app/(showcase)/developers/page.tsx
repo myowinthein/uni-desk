@@ -8,17 +8,33 @@ export const metadata: Metadata = {
   alternates: { canonical: '/developers' },
 };
 
-const commands = [
-  ['npm run dev', 'Start the development server on port 3000.'],
-  ['vercel dev', 'Run with the local Vercel queue broker to test chat title retries. Use Vercel CLI 59.26.0 or later.'],
-  ['npm run build', 'Create and type-check the production build.'],
-  ['npm start', 'Serve the production build locally after building.'],
-  ['npm test', 'Run the Vitest suite with mocked integrations.'],
-  ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace chat API tests.'],
-  ['npm run test:watch', 'Rerun tests as files change.'],
-  ['npm run test:coverage', 'Generate a coverage report.'],
-  ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
-  ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
+const commandGroups = [
+  {
+    title: 'Setup and development',
+    commands: [
+      ['npm run db:setup', 'Apply pending PostgreSQL migrations and create a Super Admin if needed.'],
+      ['npm run dev', 'Start the development server on port 3000.'],
+      ['vercel dev', 'Run with the local Vercel queue broker to test chat title retries. Use Vercel CLI 59.26.0 or later.'],
+    ],
+  },
+  {
+    title: 'Production build',
+    commands: [
+      ['npm run build', 'Create and type-check the production build.'],
+      ['npm start', 'Serve the production build locally after building.'],
+    ],
+  },
+  {
+    title: 'Tests and checks',
+    commands: [
+      ['npm test', 'Run the Vitest suite with mocked integrations.'],
+      ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace chat API tests.'],
+      ['npm run test:watch', 'Rerun tests as files change.'],
+      ['npm run test:coverage', 'Generate a coverage report.'],
+      ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
+      ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
+    ],
+  },
 ];
 
 function TechnologyRow({ name, href, children }: { name: string; href: string; children: string }) {
@@ -232,11 +248,18 @@ export default function DeveloperGuide() {
 
       <section className={styles.guideSection} id="commands" aria-labelledby="commands-title">
         <h2 id="commands-title">Commands</h2>
-        <dl className={styles.reference}>
-          {commands.map(([command, purpose]) => (
-            <div key={command}><dt><code>{command}</code></dt><dd>{purpose}</dd></div>
+        <div className={styles.guideGroups}>
+          {commandGroups.map(({ title, commands }) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <dl className={styles.reference}>
+                {commands.map(([command, purpose]) => (
+                  <div key={command}><dt><code>{command}</code></dt><dd>{purpose}</dd></div>
+                ))}
+              </dl>
+            </div>
           ))}
-        </dl>
+        </div>
       </section>
     </div>
   );

@@ -460,19 +460,10 @@
   display: grid;
   gap: 0.125rem;
   padding-block: 0.625rem;
-  border-bottom: 1px solid var(--border);
 }
 
 .reference > div:first-child {
   padding-top: 0;
-}
-
-.reference > div:last-child {
-  border-bottom: 0;
-}
-
-.environmentSection .reference > div {
-  border-bottom: 0;
 }
 
 .reference dd {
