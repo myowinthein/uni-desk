@@ -76,7 +76,7 @@ export default function Home() {
             <ol className={styles.steps}>
               <li><strong>Pick a sample dataset.</strong> In Staff view, open <strong>Sources</strong> and preview either <strong>Discover Uni</strong> or <strong>U.S. College Scorecard</strong>.</li>
               <li><strong>Check an answer.</strong> In Student view, ask about a fact from that dataset and check whether the answer matches.</li>
-              <li><strong>Test a new source.</strong> Upload a file or import a page, then ask about it.</li>
+              <li><strong>Test a new source.</strong> Add a file or page in Staff view, then ask again.</li>
               <li><strong>Review overall activity.</strong> Open <strong>Dashboard</strong> in Staff view to see how your test shows up in messages, chats, and sources.</li>
             </ol>
           </div>
