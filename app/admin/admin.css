@@ -285,7 +285,6 @@
 .platform-dashboard-legend > div { justify-content: space-between; }
 .platform-dashboard-legend dt { color: var(--text-2); font-size: 0.875rem; }
 .platform-dashboard-legend dd { margin: 0; font-variant-numeric: tabular-nums; }
-.platform-dashboard-chart .workspace-dashboard-source-summary { margin: 0; display: block; }
 
 .workspace-table.platform-dashboard-table { max-block-size: none; }
 .desk-dashboard-table.platform-dashboard-table th:first-child { min-inline-size: 10rem; }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { DashboardTotal } from '@/app/workspace/dashboard-total';
 import { staffWorkspaceHref } from '@/app/workspace/workspace-navigation';
@@ -43,8 +43,8 @@ function ChatDonut({ items, total }: { items: BreakdownItem[]; total: number }) 
   </div>;
 }
 
-function Breakdown({ id, title, total, items, donut = false, children }: {
-  id: string; title: string; total: number; items: BreakdownItem[]; donut?: boolean; children?: ReactNode;
+function Breakdown({ id, title, total, items, donut = false }: {
+  id: string; title: string; total: number; items: BreakdownItem[]; donut?: boolean;
 }) {
   return <article className="workspace-card platform-dashboard-chart" aria-labelledby={id}>
     <h2 id={id}>{title}</h2>
@@ -63,14 +63,12 @@ function Breakdown({ id, title, total, items, donut = false, children }: {
         </div>)}
       </dl>
     </div>
-    {children}
   </article>;
 }
 
 function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivity[] }) {
   const sum = (select: (workspace: PlatformWorkspaceActivity) => number) =>
     workspaces.reduce((total, workspace) => total + select(workspace), 0);
-  const inherited = sum(row => row.sources.inherited);
   const other = sum(row => row.sources.other);
   const sources = [
     { label: 'CSV', color: 'var(--accent)', count: sum(row => row.sources.csv) },
@@ -98,11 +96,7 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
       </DashboardTotal>
     </dl>
     <div className="platform-dashboard-charts">
-      <Breakdown id="platform-sources" title="Sources added" total={sum(addedSourceCount)} items={sources}>
-        <p className="workspace-dashboard-source-summary">
-          <strong>{inherited.toLocaleString()}</strong> {inherited === 1 ? 'copy' : 'copies'} from the shared catalog
-        </p>
-      </Breakdown>
+      <Breakdown id="platform-sources" title="Sources added" total={sum(addedSourceCount)} items={sources} />
       <Breakdown id="platform-chats" title="Chats" total={sum(row => row.chats.total)} items={chats} donut />
       <Breakdown id="platform-messages" title="Messages" total={sum(row => row.messages.total)} items={messages} />
     </div>
