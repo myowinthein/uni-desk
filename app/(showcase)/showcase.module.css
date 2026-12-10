@@ -474,6 +474,11 @@
   block-size: auto;
 }
 
+:global(html.dark) .walkthrough img[data-capture-theme='light'],
+:global(html:not(.dark)) .walkthrough img[data-capture-theme='dark'] {
+  display: none;
+}
+
 .walkthroughShot img {
   border-radius: 0.3125rem;
 }

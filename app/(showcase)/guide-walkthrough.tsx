@@ -3,7 +3,6 @@
 import Image from 'next/image';
 import { useId, useRef, useState } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
-import { useTheme } from '@/lib/use-theme';
 import captures from './guide-captures.json';
 import styles from './showcase.module.css';
 
@@ -44,19 +43,20 @@ const steps = [
 const labels = steps.map(step => step.label);
 type Shot = (typeof steps)[number]['shots'][number];
 
+function screenshots(shot: Shot) {
+  return (['light', 'dark'] as const).map(theme => {
+    const { width, height } = captures[shot.id][theme];
+    return <Image key={theme} data-capture-theme={theme} src={`/guide/${shot.id}-${theme}.webp`}
+      alt={shot.alt} width={width} height={height} loading="lazy" unoptimized />;
+  });
+}
+
 export function GuideWalkthrough() {
   const id = useId();
   const [selected, setSelected] = useState(0);
   const [enlarged, setEnlarged] = useState<Shot>();
   const viewer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const { dark } = useTheme();
-  const theme = dark ? 'dark' : 'light';
-
-  function screenshot(shot: Shot, loading?: 'eager') {
-    const { width, height } = captures[shot.id][theme];
-    return <Image src={`/guide/${shot.id}-${theme}.webp`} alt={shot.alt} width={width} height={height} loading={loading} unoptimized />;
-  }
 
   return (
     <div className={styles.walkthrough}>
@@ -74,7 +74,7 @@ export function GuideWalkthrough() {
                       setEnlarged(shot);
                       viewer.current?.showModal();
                     }}>
-                    {screenshot(shot)}
+                    {screenshots(shot)}
                   </button>
                 ))}
               </div>
@@ -92,7 +92,7 @@ export function GuideWalkthrough() {
         <header>
           <button type="button" autoFocus onClick={() => viewer.current?.close()}>Close</button>
         </header>
-        {enlarged && screenshot(enlarged, 'eager')}
+        {enlarged && screenshots(enlarged)}
       </dialog>
     </div>
   );

@@ -6,12 +6,12 @@ const listeners = new Set<() => void>();
 let preference: ThemePreference;
 let stopListening: (() => void) | undefined;
 
-function readPreference(): ThemePreference {
+function readPreference(): ThemePreference | undefined {
   try {
     const value = localStorage.getItem(THEME_KEY);
     return value === 'dark' || value === 'light' ? value : null;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -32,7 +32,9 @@ function subscribe(notify: () => void) {
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== THEME_KEY && event.key !== null) return;
       try {
-        if (event.storageArea === window.localStorage) applyPreference(readPreference());
+        if (event.storageArea !== window.localStorage) return;
+        const saved = readPreference();
+        if (saved !== undefined) applyPreference(saved);
       } catch {
         // Keep the current appearance if storage becomes unavailable.
       }
@@ -43,7 +45,7 @@ function subscribe(notify: () => void) {
       system?.removeEventListener?.('change', handleSystem);
       window.removeEventListener('storage', handleStorage);
     };
-    applyPreference(readPreference());
+    applyPreference(readPreference() ?? null);
   }
 
   return () => {
