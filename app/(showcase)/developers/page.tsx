@@ -135,22 +135,23 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <h3>Local tools</h3>
           <p>
-            Install <a className={styles.technologyLink} href="https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/">Node.js and npm <ExternalReferenceIcon /></a> for the app and{' '}
+            Use <a className={styles.technologyLink} href="https://nodejs.org/en/download">Node.js <ExternalReferenceIcon /></a> and{' '}
+            <a className={styles.technologyLink} href="https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/">npm <ExternalReferenceIcon /></a> to run the app, and{' '}
             <a className={styles.technologyLink} href="https://git-scm.com/install/">Git <ExternalReferenceIcon /></a> to clone the repository.
           </p>
 
           <h3>Required services</h3>
           <dl className={styles.technologyList}>
-            <div><dt><strong>Gemini</strong></dt><dd>An API key for AI answers, summaries, and chat titles.</dd></div>
-            <div><dt><strong>Neon (PostgreSQL)</strong></dt><dd>A database and a connection URL for the app.</dd></div>
-            <div><dt><strong>Upstash Vector</strong></dt><dd>A vector index with text embeddings.</dd></div>
-            <div><dt><strong>Upstash Redis</strong></dt><dd>REST credentials and a TCP connection URL for the same Redis database.</dd></div>
+            <TechnologyRow name="Gemini" href="https://aistudio.google.com/docs/api-key">An API key for AI answers, summaries, and chat titles.</TechnologyRow>
+            <TechnologyRow name="Neon (PostgreSQL)" href="https://neon.com/docs/connect/connect-from-any-app">A database and a connection URL for the app.</TechnologyRow>
+            <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">A vector index with text embeddings.</TechnologyRow>
+            <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">REST credentials and a TCP connection URL for the same Redis database.</TechnologyRow>
           </dl>
 
           <h3>Optional imports</h3>
           <dl className={styles.technologyList}>
-            <div><dt><strong>LlamaParse</strong></dt><dd>An API key for PDF uploads. CSV and Excel can use the built-in importer.</dd></div>
-            <div><dt><strong>Firecrawl</strong></dt><dd>An API key for importing public web pages.</dd></div>
+            <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/general/api_key/">An API key for PDF uploads. CSV and Excel can use the built-in importer.</TechnologyRow>
+            <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">An API key for importing public web pages.</TechnologyRow>
           </dl>
 
           <h3>Using Vercel</h3>
