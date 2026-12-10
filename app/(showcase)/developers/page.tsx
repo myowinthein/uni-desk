@@ -212,7 +212,7 @@ export default function DeveloperGuide() {
               <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
             </dl>
             <details className={styles.disclosure}>
-              <summary>Optional features and one-time setup</summary>
+              <summary>Optional variables</summary>
               <div className={styles.detailBody}>
                 <dl className={styles.reference}>
                   <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters that enables the Gemini API key field in Super Admin Settings and encrypts saved keys. A usable saved key takes priority over <code>GEMINI_API_KEY</code>.</dd></div>
@@ -220,7 +220,6 @@ export default function DeveloperGuide() {
                   <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse for CSV, Excel, and PDF imports. PDF uploads require this key. CSV and Excel use LlamaParse by default when configured and can fall back to the built-in importer.</dd></div>
                   <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
                   <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
-                  <div><dt><code>ADMIN_USERNAME</code> and <code>ADMIN_PASSWORD_HASH</code></dt><dd>Temporary username and SHA-256 password hash for the one-time Super Admin setup or migration.</dd></div>
                 </dl>
               </div>
             </details>
