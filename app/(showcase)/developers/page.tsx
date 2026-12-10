@@ -58,6 +58,7 @@ export default function DeveloperGuide() {
               <p><code>app/api/workspace/conversations/[id]/route.ts</code> handles student and staff messages. It uses a client message ID to recognize a retry of a saved turn.</p>
               <p><code>lib/workspace/sources.ts</code> and <code>lib/workspace/answer.ts</code> handle the workspace’s retrieval and citations.</p>
               <p><code>app/workspace/(authenticated)/layout.tsx</code> shares the signed-in view across the Student and Staff routes, keeping the chat data and live connection in place when switching.</p>
+              <p>Both views use the same temporary workspace session. The browser stores its token in an HttpOnly cookie. <code>lib/workspace/temporary.ts</code> looks up the token’s hash in PostgreSQL and checks whether the workspace has expired.</p>
               <p><code>lib/workspace/database-error.mjs</code> classifies PostgreSQL failures and retries eligible reads. <code>lib/workspace/llama-parse.ts</code> retries transient failures while polling an existing import job.</p>
             </div>
           </details>
@@ -67,11 +68,11 @@ export default function DeveloperGuide() {
       <section className={styles.guideSection} id="stack" aria-labelledby="stack-title">
         <h2 id="stack-title">Tech stack</h2>
         <dl className={styles.reference}>
-          <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
-          <div><dt>Answers and sources</dt><dd>Gemini, Upstash Vector, LlamaParse, Firecrawl, and SheetJS for fallback Excel imports.</dd></div>
+          <div><dt>App and hosting</dt><dd>Next.js 14 App Router handles pages and API routes. React 18 renders the interface, TypeScript checks types, and Vercel hosts the app.</dd></div>
+          <div><dt>Retrieval and answers</dt><dd>Upstash Vector finds similar excerpts and PostgreSQL searches their text. Gemini generates answers using the retrieved evidence.</dd></div>
+          <div><dt>Source imports</dt><dd>LlamaParse parses spreadsheets and PDFs. SheetJS reads Excel files when the built-in importer is used. Firecrawl imports public web pages.</dd></div>
           <div><dt>Storage and live updates</dt><dd>PostgreSQL stores workspace chats, source excerpts, dashboard activity, and Super Admin accounts and passkeys. Production uses Neon. Upstash Redis stores admin sessions and the shared source catalog and publishes events. ioredis subscribes over TCP.</dd></div>
           <div><dt>Background jobs</dt><dd>Vercel Queues runs Gemini chat title generation in the background and retries failed jobs while the workspace is active.</dd></div>
-          <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>
       </section>
