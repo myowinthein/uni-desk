@@ -882,12 +882,25 @@
 .workspace-dashboard-chat-legend [data-mode='requested'] { --chat-mix-color: var(--requested-text); }
 .workspace-dashboard-chat-legend dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.workspace-dashboard-activity-context {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.375rem 1rem;
+  margin-block-start: 0.375rem;
+}
+.workspace-dashboard-activity-context p {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 .workspace-dashboard-chart {
   container: activity-chart / inline-size;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25rem 0.625rem;
-  padding-block-start: 1.125rem;
   color: var(--text-3);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -900,60 +913,57 @@
   column-gap: clamp(0.125rem, 1vw, 0.5rem);
 }
 .workspace-dashboard-chart-plot {
-  height: 8rem;
+  height: 6rem;
   border-block: 1px solid var(--border);
   background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
 }
 .workspace-dashboard-chart-bucket {
-  container-type: inline-size;
   display: flex;
-  flex-direction: column-reverse;
+  align-items: flex-end;
+  justify-content: center;
   min-width: 0;
 }
-.workspace-dashboard-chart-details { block-size: 100%; }
-.workspace-dashboard-chart-details .desk-nav-disclosure-toggle {
-  position: relative;
+.workspace-dashboard-chart-bucket > button.workspace-dashboard-chart-trigger {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  inline-size: min(100%, 2.25rem);
+  block-size: var(--activity-bar-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.workspace-dashboard-chart-bar {
   display: flex;
   flex-direction: column-reverse;
-  align-items: stretch;
-  inline-size: 100%;
+  inline-size: min(100%, 2.25rem);
   block-size: 100%;
-  min-block-size: 0;
-  gap: 0;
-  padding: 0;
-  border-radius: 0;
+  overflow: hidden;
+  border-radius: 0.1875rem 0.1875rem 0 0;
 }
-.workspace-dashboard-chart-details .desk-nav-disclosure-toggle > [data-role] { min-block-size: 1px; }
-.workspace-dashboard-chart-total {
-  position: absolute;
-  inset-block-end: 100%;
-  inset-inline: 0;
-  padding-block-end: 0.125rem;
-  color: var(--text);
-  font-size: 0.75rem;
-  text-align: center;
-  pointer-events: none;
+.workspace-dashboard-chart-bar > span { min-block-size: 1px; }
+.workspace-dashboard-chart-trigger[aria-expanded="true"] .workspace-dashboard-chart-bar {
+  outline: 1px solid var(--field-border);
+  outline-offset: 1px;
 }
-.workspace-dashboard-chart-details .desk-nav-disclosure-panel {
+.desk-nav-disclosure-panel.workspace-dashboard-chart-tooltip {
   width: max-content;
   max-width: calc(100vw - 1rem);
   padding: 0.625rem 0.75rem;
   color: var(--text);
   font-size: 0.8125rem;
+  pointer-events: none;
 }
 .workspace-dashboard-chart-breakdown { display: flex; gap: 0.875rem; margin: 0.375rem 0 0; }
 .workspace-dashboard-chart-breakdown dt { color: var(--text-3); }
 .workspace-dashboard-chart-breakdown dd { margin: 0; font-weight: 650; }
-@container (width < 2rem) {
-  .workspace-dashboard-chart-total { display: none; }
-}
 @media (pointer: coarse) {
-  .workspace-dashboard-chart-details .desk-nav-disclosure-toggle::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0;
-    block-size: max(100%, 1.5rem);
+  .workspace-dashboard-chart-bucket > button.workspace-dashboard-chart-trigger {
+    inline-size: 100%;
+    block-size: 100%;
   }
+  .workspace-dashboard-chart-bar { block-size: var(--activity-bar-height); }
 }
 .workspace-dashboard-chart-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin: 0; padding: 0; list-style: none; }
 .workspace-dashboard-chart-legend li { display: flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text-2); }
@@ -977,9 +987,6 @@
   .workspace-dashboard-chart-times:has([data-position='third']) [data-position='middle'] { display: none; }
   .workspace-dashboard-chart-times [data-position='third'] { display: block; }
 }
-.workspace-dashboard-chart-data { min-inline-size: 0; }
-.workspace-dashboard-chart-data summary { cursor: pointer; color: var(--text-2); font-size: 0.875rem; }
-.workspace-dashboard-chart-data tbody th { white-space: nowrap; }
 
 .workspace-dashboard-recent .workspace-dashboard-preview { min-width: 12rem; overflow-wrap: anywhere; }
 .workspace-dashboard-recent time { white-space: nowrap; }
@@ -1050,7 +1057,6 @@
 }
 @media (width <= 25rem) {
   .workspace-dashboard-totals { grid-template-columns: minmax(0, 1fr); }
-  .workspace-dashboard-chart-plot { height: 6rem; }
 }
 
 .desk-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
