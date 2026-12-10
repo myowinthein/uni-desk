@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import { useTheme } from '@/lib/use-theme';
 import captures from './guide-captures.json';
@@ -28,7 +28,7 @@ const steps = [
     label: 'Add a source',
     instruction: 'In Staff view, upload a spreadsheet or choose Import website.',
     shots: [
-      { id: 'add-source', alt: 'The Staff Sources panel has Upload file and Import website buttons.' },
+      { id: 'add-source', alt: 'Staff Sources shows the newly uploaded Campus services sample in the source library.' },
       { id: 'import-website', alt: 'The Import website dialog shows where to enter a public university page URL.' },
     ],
   },
@@ -36,18 +36,27 @@ const steps = [
     label: 'Review activity',
     instruction: 'Open Dashboard in Staff view to see the chat activity and the source you added.',
     shots: [
-      { id: 'workspace-dashboard', alt: 'The workspace dashboard shows totals for students, chats, messages, and sources after the test.' },
+      { id: 'workspace-dashboard', alt: 'The Staff dashboard shows student activity, chat handling, reply times, and a mix of source types in a sample workspace.' },
     ],
   },
 ] satisfies { label: string; instruction: string; shots: { id: keyof typeof captures; alt: string }[] }[];
 
 const labels = steps.map(step => step.label);
+type Shot = (typeof steps)[number]['shots'][number];
 
 export function GuideWalkthrough() {
   const id = useId();
   const [selected, setSelected] = useState(0);
+  const [enlarged, setEnlarged] = useState<Shot>();
+  const viewer = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const { dark } = useTheme();
   const theme = dark ? 'dark' : 'light';
+
+  function screenshot(shot: Shot, loading?: 'eager') {
+    const { width, height } = captures[shot.id][theme];
+    return <Image src={`/guide/${shot.id}-${theme}.webp`} alt={shot.alt} width={width} height={height} loading={loading} unoptimized />;
+  }
 
   return (
     <div className={styles.walkthrough}>
@@ -58,18 +67,34 @@ export function GuideWalkthrough() {
             <div className={styles.walkthroughPanel}>
               <p>{instruction}</p>
               <div className={styles.walkthroughShots}>
-                {shots.map(({ id: shot, alt }) => {
-                  const src = `/guide/${shot}-${theme}.webp`;
-                  const { width, height } = captures[shot][theme];
-                  return <a key={shot} className={styles.walkthroughShot} href={src} aria-label={`Open full-size screenshot. ${alt}`}>
-                    <Image src={src} alt={alt} width={width} height={height} unoptimized />
-                  </a>;
-                })}
+                {shots.map(shot => (
+                  <button key={shot.id} type="button" className={styles.walkthroughShot} aria-haspopup="dialog"
+                    aria-label={`Enlarge screenshot. ${shot.alt}`} onClick={event => {
+                      trigger.current = event.currentTarget;
+                      setEnlarged(shot);
+                      viewer.current?.showModal();
+                    }}>
+                    {screenshot(shot)}
+                  </button>
+                ))}
               </div>
             </div>
           )}
         </TabPanel>
       ))}
+      <dialog ref={viewer} className={styles.walkthroughViewer} aria-label="Screenshot viewer"
+        onClick={event => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }} onClose={() => {
+          setEnlarged(undefined);
+          trigger.current?.focus({ preventScroll: true });
+        }}>
+        <header>
+          <p>{enlarged?.alt}</p>
+          <button type="button" autoFocus onClick={() => viewer.current?.close()}>Close</button>
+        </header>
+        {enlarged && screenshot(enlarged, 'eager')}
+      </dialog>
     </div>
   );
 }

@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import XLSX from 'xlsx';
+import { seedDashboardActivity } from './guide-capture-activity.mjs';
 import { run, withLocalGuide } from './guide-capture-local.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const viewport = { width: 1160, height: 820 };
+const deviceScaleFactor = 3;
 const question = 'How long is BA Education with Psychology at the University of Bath?';
 const answer = 'The Discover Uni sample lists BA Education with Psychology at the University of Bath as a four-year, full-time course.';
 const evidence = [{
@@ -77,7 +80,7 @@ async function showFixtureAnswer(pool, { workspace, chat }) {
 
 async function captureTheme({ browser, pool, origin, scratch, theme, manifest, signal }) {
   const fixture = await seedWorkspace(pool);
-  const context = await browser.newContext({ viewport: { width: 1160, height: 820 }, colorScheme: theme, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport, deviceScaleFactor, colorScheme: theme, reducedMotion: 'reduce' });
   try {
     await context.addCookies([{ name: 'uni_desk_temporary', value: fixture.token, url: origin, httpOnly: true }]);
     // Allow only the scratch app. Fixture responses keep API keys and requests to cloud services out of the capture.
@@ -100,61 +103,63 @@ async function captureTheme({ browser, pool, origin, scratch, theme, manifest, s
     page.setDefaultTimeout(20000);
     const sourcesUrl = `${origin}/workspace/staff?view=sources`;
     const chatUrl = `${origin}/workspace?view=chats&chat=${fixture.chat}`;
-    async function capture(name, target, { maxHeight = 520, maxWidth = Infinity } = {}) {
+    async function capture(name, capturePage = page) {
       signal.throwIfAborted();
-      await target.scrollIntoViewIfNeeded();
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      const bounds = await target.boundingBox();
-      const offset = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
-      const width = Math.min(Math.floor(bounds.width), maxWidth);
-      const height = Math.min(Math.floor(bounds.height), maxHeight);
-      const clip = { x: Math.max(0, Math.round(bounds.x + offset.x)), y: Math.max(0, Math.round(bounds.y + offset.y)), width, height };
+      await capturePage.evaluate(() => document.fonts.ready.then(() => undefined));
+      const { width, height } = capturePage.viewportSize();
       const filename = join(scratch, `${name}-${theme}`);
-      await page.screenshot({ path: `${filename}.png`, clip, animations: 'disabled' });
-      await run('cwebp', ['-quiet', '-q', '88', `${filename}.png`, '-o', `${filename}.webp`]);
-      (manifest[name] ??= {})[theme] = { width, height };
+      await capturePage.screenshot({ path: `${filename}.png`, scale: 'device', animations: 'disabled' });
+      await run('cwebp', ['-quiet', '-lossless', `${filename}.png`, '-o', `${filename}.webp`]);
+      (manifest[name] ??= {})[theme] = { width: width * deviceScaleFactor, height: height * deviceScaleFactor };
     }
 
     await page.goto(sourcesUrl);
     const previewButton = page.getByRole('button', { name: 'Preview Discover Uni sample.csv' });
     await previewButton.waitFor();
-    await capture('source-library', page.getByRole('region', { name: 'Source library' }));
+    await capture('source-library');
     await previewButton.click();
     const preview = page.getByRole('dialog', { name: 'Discover Uni sample.csv' });
     await preview.getByText('BA Education with Psychology', { exact: true }).waitFor();
-    await capture('source-preview', preview, { maxHeight: 440 });
+    await capture('source-preview');
 
     await page.goto(chatUrl);
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill(question);
-    await capture('student-question', page.locator('.desk-composer'));
+    await capture('student-question');
     await showFixtureAnswer(pool, fixture);
     await page.reload();
     const reply = page.locator('.desk-history .chat-message').filter({ hasText: answer });
     await reply.getByText('Sources (1)', { exact: true }).click();
-    await capture('student-answer', reply);
+    await capture('student-answer');
 
     await page.goto(sourcesUrl);
-    await page.getByRole('button', { name: 'Import website', exact: true }).waitFor();
-    await capture('add-source', page.getByRole('region', { name: 'Upload a spreadsheet' }), { maxWidth: 600 });
-    await page.getByRole('button', { name: 'Import website', exact: true }).click();
-    const importer = page.getByRole('dialog', { name: 'Import website', exact: true });
-    await importer.getByLabel('Website URL', { exact: true }).fill('https://www.bath.ac.uk/courses/');
-    await capture('import-website', importer);
-    await page.keyboard.press('Escape');
-    await importer.waitFor({ state: 'hidden' });
-
     await page.locator('input[type=file]').setInputFiles({
       name: 'Campus services sample.csv', mimeType: 'text/csv',
       buffer: Buffer.from('Institution,Service,Hours\nCampus Demo,Student support,Weekdays 9 am to 5 pm\n'),
     });
     await page.getByText('Campus services sample.csv', { exact: true }).waitFor();
-    await page.goto(`${origin}/workspace/staff?view=dashboard`);
-    await page.getByText('1 added in this workspace', { exact: true }).waitFor();
+    await capture('add-source');
+    await page.getByRole('button', { name: 'Import website', exact: true }).click();
+    const importer = page.getByRole('dialog', { name: 'Import website', exact: true });
+    await importer.getByLabel('Website URL', { exact: true }).fill('https://www.bath.ac.uk/courses/');
+    await capture('import-website');
+
+    await seedDashboardActivity(pool, fixture.workspace, fixture.chat);
+    const dashboardUrl = `${origin}/workspace/staff?view=dashboard`;
+    await page.goto(dashboardUrl);
+    await page.getByText('4 added in this workspace', { exact: true }).waitFor();
     const dashboard = page.locator('main.workspace-page');
-    const dashboardBounds = await dashboard.boundingBox();
-    const insightsBounds = await dashboard.locator('.workspace-dashboard-insights').boundingBox();
-    const maxHeight = Math.ceil(insightsBounds.y + insightsBounds.height - dashboardBounds.y + 12);
-    await capture('workspace-dashboard', dashboard, { maxHeight });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const overflow = await dashboard.evaluate(element => element.scrollHeight - element.clientHeight);
+    // Start the dashboard capture at its full height before Chromium paints the first frame.
+    const fullDashboard = await context.newPage();
+    await fullDashboard.setViewportSize({ ...viewport, height: viewport.height + overflow + 2 });
+    await fullDashboard.goto(dashboardUrl);
+    await fullDashboard.getByText('4 added in this workspace', { exact: true }).waitFor();
+    await fullDashboard.waitForFunction(() => {
+      const page = document.querySelector('main.workspace-page');
+      return page && page.scrollHeight <= page.clientHeight + 1;
+    });
+    await capture('workspace-dashboard', fullDashboard);
   } finally {
     await context.close();
   }

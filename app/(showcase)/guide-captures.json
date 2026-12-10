@@ -1,72 +1,72 @@
 {
   "source-library": {
     "light": {
-      "width": 1090,
-      "height": 355
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 1090,
-      "height": 355
+      "width": 3480,
+      "height": 2460
     }
   },
   "source-preview": {
     "light": {
-      "width": 832,
-      "height": 440
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 832,
-      "height": 440
+      "width": 3480,
+      "height": 2460
     }
   },
   "student-question": {
     "light": {
-      "width": 880,
-      "height": 90
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 880,
-      "height": 90
+      "width": 3480,
+      "height": 2460
     }
   },
   "student-answer": {
     "light": {
-      "width": 560,
-      "height": 210
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 560,
-      "height": 210
+      "width": 3480,
+      "height": 2460
     }
   },
   "add-source": {
     "light": {
-      "width": 600,
-      "height": 248
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 600,
-      "height": 248
+      "width": 3480,
+      "height": 2460
     }
   },
   "import-website": {
     "light": {
-      "width": 672,
-      "height": 385
+      "width": 3480,
+      "height": 2460
     },
     "dark": {
-      "width": 672,
-      "height": 385
+      "width": 3480,
+      "height": 2460
     }
   },
   "workspace-dashboard": {
     "light": {
-      "width": 1160,
-      "height": 608
+      "width": 3480,
+      "height": 3984
     },
     "dark": {
-      "width": 1160,
-      "height": 608
+      "width": 3480,
+      "height": 3984
     }
   }
 }

@@ -141,7 +141,7 @@ npx playwright-core install chromium
 npm run capture:guide
 ```
 
-To use an existing Chrome installation, set `GUIDE_CHROME_PATH` to its executable. The command opens the real Student and Staff views in a temporary local workspace with the sample datasets and a fixed example reply. It refreshes the light and dark WebP screenshots in `public/guide/` after all steps complete. Capture uses an isolated PostgreSQL database and Redis instance, with no cloud credentials.
+To use an existing Chrome installation, set `GUIDE_CHROME_PATH` to its executable. The command opens the real Student and Staff views in a temporary local workspace with sample datasets, a fixed example reply, and seeded dashboard activity. It refreshes the full-view light and dark screenshots in `public/guide/` as lossless 3× WebP images after all steps complete. Capture uses an isolated PostgreSQL database and Redis instance, with no cloud credentials.
 
 ## License
 
