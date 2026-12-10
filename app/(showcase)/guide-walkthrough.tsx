@@ -18,7 +18,7 @@ const steps = [
   },
   {
     label: 'Ask a question',
-    instruction: 'In Student view, ask how long BA Education with Psychology takes at the University of Bath. Check the source under the reply.',
+    instruction: 'In Student view, ask about a detail in the workspace sources, such as how long a course takes. Check the source under the reply.',
     shots: [
       { id: 'student-question', alt: 'The Student chat composer asks how long BA Education with Psychology takes at the University of Bath.' },
       { id: 'student-answer', alt: 'The chat answers that the course takes four years and shows the Discover Uni source.' },
