@@ -21,13 +21,6 @@ describe('xlsxToCSV — multi-sheet output', () => {
     expect(result).toContain('# Sheet: Large')
   })
 
-  it('includes data rows under the section header', () => {
-    const wb = makeWb({ Info: [['Name', 'Country'], ['Alice', 'USA'], ['Bob', 'UK']] })
-    const result = xlsxToCSV(XLSX, wb)
-    expect(result).toContain('Alice,USA')
-    expect(result).toContain('Bob,UK')
-  })
-
   it('preserves a sheet with one data row in both upload fallbacks', async () => {
     const wb = makeWb({ Admissions: [['Institution', 'Program'], [], ['Brackenford University', 'Computer Science']] })
     const file = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'admissions.xlsx')
@@ -96,6 +89,7 @@ it('keeps row boundaries and empty cells while normalizing workbook line breaks'
       ['Business', '', '2'],
     ],
     Fees: [['Course', 'Fee'], ['Arts', '100'], ['Business', '200']],
+    Info: [['Name', 'Country'], ['Alice', 'USA'], ['Bob', 'UK']],
   })
   expect(xlsxToCSV(XLSX, wb)).toBe([
     '# Sheet: Programs',
@@ -106,5 +100,9 @@ it('keeps row boundaries and empty cells while normalizing workbook line breaks'
     'Course,Fee',
     'Arts,100',
     'Business,200',
+    '# Sheet: Info',
+    'Name,Country',
+    'Alice,USA',
+    'Bob,UK',
   ].join('\n'))
 })

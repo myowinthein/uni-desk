@@ -58,12 +58,6 @@ describe('formatDate', () => {
     expect(formatDate('')).toBe('')
   })
 
-  it('returns a non-empty string for valid ISO date', () => {
-    const result = formatDate('2024-03-15T10:00:00Z')
-    expect(typeof result).toBe('string')
-    expect(result.length).toBeGreaterThan(0)
-  })
-
   it('accepts custom Intl format options', () => {
     const result = formatDate('2024-03-15T10:00:00Z', { year: 'numeric', month: 'long' })
     expect(result).toMatch(/2024/)

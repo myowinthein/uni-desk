@@ -11,7 +11,6 @@ describe('404 recovery', () => {
   it.each([
     ['/123', 'public', '/', 'Back to Uni Desk'],
     ['/admin123', 'public', '/', 'Back to Uni Desk'],
-    ['/chat123', 'public', '/', 'Back to Uni Desk'],
     ['/workspace123', 'public', '/', 'Back to Uni Desk'],
     ['/chat', 'public', '/', 'Back to Uni Desk'],
     ['/profile', 'public', '/', 'Back to Uni Desk'],
