@@ -18,6 +18,21 @@ async function storeCatalogSheets(id: string, sheets: WorkspaceSheet[]) {
   }
 }
 
+async function saveCatalogEntry(entry: SourceEntry, sheets: WorkspaceSheet[], publish: () => Promise<void>) {
+  try {
+    await storeCatalogSheets(entry.id, sheets);
+    await publish();
+  } catch (error) {
+    // Reconcile an uncertain catalog write before removing the stored sheets.
+    const saved = await listPlatformSources().catch(() => null);
+    const committed = saved?.find(source => source.id === entry.id);
+    if (committed) return committed;
+    if (saved) await redis.del(sourceSheetsKey(entry.id)).catch(() => {});
+    throw error;
+  }
+  return entry;
+}
+
 async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date' | 'website-aliases', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
     `local saved = redis.call('GET', KEYS[1])
@@ -104,16 +119,8 @@ export async function savePlatformWebsite(filename: string, sheets: WorkspaceShe
     id, filename, website, rowCount: sheets.reduce((total, sheet) => total + sheet.rows.length, 0), chunkCount: 0,
     uploadedAt: new Date().toISOString(), parsed: true, enabled: true,
   };
-  try {
-    await storeCatalogSheets(id, sheets);
-    await changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt);
-  } catch (error) {
-    const saved = await listPlatformSources().catch(() => null);
-    if (!saved?.some(source => source.id === id)) {
-      if (saved) await redis.del(sourceSheetsKey(id)).catch(() => {});
-      throw error;
-    }
-  }
+  await saveCatalogEntry(entry, sheets, () =>
+    changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt));
   if (previous) {
     const results = await Promise.allSettled([redis.del(sourceSheetsKey(previous.id)), deleteSourceVectors(previous.id, previous.chunkCount)]);
     if (results.some(result => result.status === 'rejected')) console.warn('Could not remove superseded website index data.');
@@ -129,18 +136,7 @@ export async function savePlatformSource(filename: string, sheets: WorkspaceShee
     id, filename, rowCount: sheets.reduce((total, { rows }) => total + rows.length, 0),
     uploadedAt: new Date().toISOString(), chunkCount: 0, pageCount, parsed: true, enabled: true,
   };
-  try {
-    await storeCatalogSheets(id, sheets);
-    await changeCatalog('add', filename, JSON.stringify(entry));
-  } catch (error) {
-    // Reconcile an uncertain catalog write before removing the stored sheets.
-    const saved = await listPlatformSources().catch(() => null);
-    const committed = saved?.find(source => source.id === id);
-    if (committed) return committed;
-    if (saved) await redis.del(sourceSheetsKey(id)).catch(() => {});
-    throw error;
-  }
-  return entry;
+  return saveCatalogEntry(entry, sheets, () => changeCatalog('add', filename, JSON.stringify(entry)));
 }
 
 export async function setPlatformSourceEnabled(id: string, enabled: boolean) {
