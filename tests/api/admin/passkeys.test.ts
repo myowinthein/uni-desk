@@ -13,6 +13,7 @@ vi.mock('@simplewebauthn/server', () => ({
   generateRegistrationOptions: vi.fn(), verifyRegistrationResponse: vi.fn(),
 }));
 import { POST } from '@/app/api/admin/passkeys/route';
+import { RedisServiceError } from '@/lib/redis-error';
 
 const admin = { id: '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1', username: 'admin', sessionVersion: 0 };
 const legacyHandle = Buffer.from(createHash('sha256').update(JSON.stringify(['https://example.com', 'admin'])).digest('hex'), 'hex').toString('base64url');
@@ -63,6 +64,16 @@ describe('database-backed admin passkeys', () => {
   it('rejects a replayed challenge without issuing a session', async () => {
     mocks.getdel.mockResolvedValue(null);
     expect((await POST(request(signIn()))).status).toBe(400);
+    expect(mocks.verify).not.toHaveBeenCalled();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('requests a fresh challenge after an uncertain Redis consume', async () => {
+    mocks.getdel.mockRejectedValueOnce(new RedisServiceError('temporary', true));
+    const response = await POST(request(signIn()));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining('Start again') });
+    expect(mocks.getdel).toHaveBeenCalledOnce();
     expect(mocks.verify).not.toHaveBeenCalled();
     expect(mocks.set).not.toHaveBeenCalled();
   });

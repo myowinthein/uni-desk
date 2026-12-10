@@ -120,6 +120,21 @@ it('returns the latest thread without calling Gemini when another reply already 
   expect(generateAnswer).not.toHaveBeenCalled();
 });
 
+it('returns the deferred reply state and still queues a title for the saved question', async () => {
+  saveTurn.mockResolvedValueOnce({ type: 'deferred' });
+  const saved = { id: 'saved-question', role: 'guest', text: question, replyError: 'AI is temporarily unavailable.' };
+  const thread = { conversation: { id, title: WORKSPACE_PENDING_CHAT_TITLE, mode: 'ai', revision: 1 }, messages: [saved] };
+  getThread.mockResolvedValue(thread);
+  const response = await post({ action: 'message', role: 'guest', requestId: id, text: question, response: 'changes' });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(thread);
+  expect(publish).toHaveBeenCalledWith(workspaceId, expect.objectContaining({ kind: 'thread' }));
+  expect(generateAnswer).not.toHaveBeenCalled();
+  await waitUntil.mock.calls[0][0];
+  expect(send).toHaveBeenCalledWith('workspace-conversation-title', titleJob, expect.objectContaining({ idempotencyKey: id }));
+});
+
 it('rejects unsupported models and permits a deliberate reset to the workspace default', async () => {
   expect((await post({ action: 'model', model: 'unavailable-model' })).status).toBe(400);
   expect(setModel).not.toHaveBeenCalled();

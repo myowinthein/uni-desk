@@ -11,10 +11,12 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function GET() {
-  const response = workspaceJson(await listPlatformSources());
-  if (process.env.LLAMA_CLOUD_API_KEY) response.headers.set('X-Uni-Desk-Spreadsheet-Parser', 'available');
-  if (process.env.FIRECRAWL_API_KEY) response.headers.set('X-Uni-Desk-Website-Importer', 'available');
-  return response;
+  try {
+    const response = workspaceJson(await listPlatformSources());
+    if (process.env.LLAMA_CLOUD_API_KEY) response.headers.set('X-Uni-Desk-Spreadsheet-Parser', 'available');
+    if (process.env.FIRECRAWL_API_KEY) response.headers.set('X-Uni-Desk-Website-Importer', 'available');
+    return response;
+  } catch (error) { return workspaceFailure(error); }
 }
 
 export async function POST(req: NextRequest) {

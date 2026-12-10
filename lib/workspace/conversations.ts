@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkWorkspaceAiBudget } from './ai-budget';
+import { RedisServiceError } from '@/lib/redis-error';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
@@ -200,16 +201,27 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
     if (count.rows[0].total >= maxMessages) throw new WorkspaceError('Start a new chat to keep going.', 409);
 
     const generate = role === 'guest' && conversation.mode === 'ai';
+    const budgetReservation = `${id}:send:${requestId}`;
+    let deferred = false;
     if (generate) {
-      const limited = await checkWorkspaceAiBudget(ownerId);
-      if (limited) return { type: 'limit', response: limited } as const;
+      try {
+        const limited = await checkWorkspaceAiBudget(ownerId, budgetReservation);
+        if (limited) return { type: 'limit', response: limited } as const;
+      } catch (error) {
+        if (!(error instanceof RedisServiceError)) throw error;
+        deferred = true;
+      }
     }
 
     const revision = conversation.revision + 1;
+    const replyState = deferred ? {
+      budgetReservation,
+      replyError: 'Your question was saved. AI is temporarily unavailable. Retry the answer or ask for staff.',
+    } : generate ? pendingReply(revision) : [];
     await client.query(
       `INSERT INTO workspace_message (id, workspace_id, conversation_id, request_id, role, body, sources)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [randomUUID(), ownerId, id, requestId, role, text, JSON.stringify(generate ? pendingReply(revision) : [])],
+      [randomUUID(), ownerId, id, requestId, role, text, JSON.stringify(replyState)],
     );
     const title = role === 'guest' && isUntitledChat(conversation.title)
       ? WORKSPACE_PENDING_CHAT_TITLE : conversation.title;
@@ -218,6 +230,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       [ownerId, id, title, revision],
     );
     if (role === 'guest') await client.query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'guest_message')", [ownerId]);
+    if (deferred) return { type: 'deferred' } as const;
     return generate ? { type: 'generate', revision } as const : { type: 'saved' } as const;
   });
 }
@@ -226,8 +239,11 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== expectedRevision) return { type: 'changed' } as const;
-    const { rows: [last] } = await client.query<{ id: string; role: string; body: string; pendingUntil: string | null; pendingRevision: number | null }>(
-      `SELECT id, role, body, sources->>'replyPendingUntil' AS "pendingUntil", sources->'replyRevision' AS "pendingRevision" FROM workspace_message
+    const { rows: [last] } = await client.query<{
+      id: string; role: string; body: string; pendingUntil: string | null; pendingRevision: number | null; budgetReservation: string | null;
+    }>(
+      `SELECT id, role, body, sources->>'replyPendingUntil' AS "pendingUntil", sources->'replyRevision' AS "pendingRevision",
+         sources->>'budgetReservation' AS "budgetReservation" FROM workspace_message
        WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'
        ORDER BY position DESC LIMIT 1`,
       [ownerId, id],
@@ -236,7 +252,7 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
     if (last.pendingRevision === current.revision && last.pendingUntil && Date.parse(last.pendingUntil) > Date.now()) {
       return { type: 'changed' } as const;
     }
-    const limited = await checkWorkspaceAiBudget(ownerId);
+    const limited = await checkWorkspaceAiBudget(ownerId, last.budgetReservation ?? `${id}:retry:${messageId}:${expectedRevision}`);
     if (limited) return { type: 'limit', response: limited } as const;
     const revision = current.revision + 1;
     await client.query(

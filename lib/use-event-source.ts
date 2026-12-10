@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 
 const RECONNECT_DELAY_MS = 3000;
+const MAX_RECONNECT_DELAY_MS = 30000;
 
 export function useEventSource(
   url: string | null,
@@ -19,6 +20,7 @@ export function useEventSource(
     let source: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let reconnecting = false;
+    let failures = 0;
 
     const connect = () => {
       if (pauseRetriesWhenHidden && document.hidden) return;
@@ -27,19 +29,22 @@ export function useEventSource(
       connection.onmessage = (event) => {
         if (source === connection) handlers.current.onMessage(event);
       };
-      connection.onopen = () => {
+      connection.addEventListener('ready', () => {
         if (source !== connection) return;
         handlers.current.onConnectionChange?.('live');
         if (reconnecting || syncOnOpen) handlers.current.onReconnect?.();
         reconnecting = false;
-      };
+        failures = 0;
+      });
       connection.onerror = () => {
         if (source !== connection) return;
         source = undefined;
         connection.close();
         reconnecting = true;
         handlers.current.onConnectionChange?.('reconnecting');
-        retry = setTimeout(() => { retry = undefined; connect(); }, RECONNECT_DELAY_MS);
+        const backoff = Math.min(RECONNECT_DELAY_MS * 2 ** failures, MAX_RECONNECT_DELAY_MS);
+        failures++;
+        retry = setTimeout(() => { retry = undefined; connect(); }, backoff + Math.random() * 500);
       };
     };
 

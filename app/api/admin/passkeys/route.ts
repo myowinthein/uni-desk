@@ -5,6 +5,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { RedisServiceError } from '@/lib/redis-error';
 import { adminPasskeyAccount, adminPasskeyConfig } from '@/lib/admin-passkey-config';
 import { issueAdminSession } from '@/lib/admin-login';
 import { authenticateSuperAdmin } from '@/lib/admin-password';
@@ -40,7 +41,10 @@ async function saveChallenge(request: NextRequest, account: string, challenge: C
 async function takeChallenge(request: NextRequest, account: string, ceremony: Ceremony) {
   const id = request.cookies.get(cookie)?.value ?? '';
   if (!/^[a-f0-9]{64}$/.test(id)) throw new WorkspaceError('Start again to get a new passkey challenge.', 400);
-  const challenge = await redis.getdel<Challenge>(`admin:challenge:${account}:${id}`);
+  const challenge = await redis.getdel<Challenge>(`admin:challenge:${account}:${id}`).catch(error => {
+    if (error instanceof RedisServiceError) throw new WorkspaceError('Could not verify the passkey challenge. Start again to get a new one.', 503);
+    throw error;
+  });
   if (challenge?.ceremony !== ceremony || (ceremony === 'register' && challenge.admin !== adminBinding(request))) {
     throw new WorkspaceError('Start again to get a new passkey challenge.', 400);
   }
@@ -75,7 +79,7 @@ export async function POST(request: NextRequest) {
     if (action === 'sign-in-options') {
       if (!(await adminPasskeys(adminId, origin.origin)).length) return workspaceJson({ error: 'Sign in with your password to set up a passkey.' }, 404);
       const options = await generateAuthenticationOptions({ rpID: origin.hostname, userVerification: 'required', timeout: 90_000 });
-      return saveChallenge(request, account, { value: options.challenge, ceremony: 'sign-in' }, options);
+      return await saveChallenge(request, account, { value: options.challenge, ceremony: 'sign-in' }, options);
     }
     if (action === 'sign-in') {
       const expectedChallenge = await takeChallenge(request, account, 'sign-in');
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
       }).catch(() => null);
       if (!verified?.verified) return workspaceJson({ error: 'Could not verify the passkey.' }, 401);
       const changed = await advanceAdminPasskey(adminId, origin.origin, credential.id, credential.counter, verified.authenticationInfo.newCounter);
-      return changed ? issueAdminSession(request, admin) : workspaceJson({ error: 'The passkey changed. Try signing in again.' }, 409);
+      return changed ? await issueAdminSession(request, admin) : workspaceJson({ error: 'The passkey changed. Try signing in again.' }, 409);
     }
 
     if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
@@ -115,7 +119,7 @@ export async function POST(request: NextRequest) {
         excludeCredentials: keys.map(({ id, transports }) => ({ id, transports })),
         timeout: 90_000,
       });
-      return saveChallenge(request, account, { value: options.challenge, ceremony: 'register', admin: adminBinding(request) }, options);
+      return await saveChallenge(request, account, { value: options.challenge, ceremony: 'register', admin: adminBinding(request) }, options);
     }
     if (action === 'register') {
       const expectedChallenge = await takeChallenge(request, account, 'register');

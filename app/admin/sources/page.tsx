@@ -243,7 +243,7 @@ export default function SourcesPage() {
         summary={isLoadingSources || loadError ? undefined : `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}
         loading={isLoadingSources} writeDisabled={isBusy || loadError} loadSheets={loadSheets} includeSingleSheetName
         error={loadError && <div className="workspace-error" role="alert">
-          Could not load the source list.{' '}
+          {admin.get<Catalog>('sources') ? 'Couldn’t refresh the catalog. Showing the last loaded sources.' : 'Could not load the source list.'}{' '}
           <button type="button" className="workspace-button" onClick={() => void loadSources(true)}>Retry</button>
         </div>}
         onPreview={source => { setToggleError(''); setPreviewId(source.id); }}

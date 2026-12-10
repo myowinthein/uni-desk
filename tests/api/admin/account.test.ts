@@ -15,6 +15,7 @@ import { GET, PUT } from '@/app/api/admin/account/route';
 import { POST as login } from '@/app/api/admin/login/route';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { workspaceReadRetryHeader } from '@/lib/workspace/database-error.mjs';
+import { RedisServiceError } from '@/lib/redis-error';
 
 type Account = { id: string; username: string; password_hash: string; sessionVersion: number };
 let account: Account;
@@ -80,6 +81,16 @@ describe('admin account maintenance', () => {
     expect(unavailable.headers.get(workspaceReadRetryHeader)).toBe('1');
     expect(unavailable.headers.has('set-cookie')).toBe(false);
     expect(await unavailable.json()).toEqual({ error: 'Could not reach the workspace. Try again shortly.' });
+    expect((await GET(request())).status).toBe(200);
+  });
+
+  it('returns a service error and retains the cookie when Redis cannot verify the admin session', async () => {
+    mocks.get.mockRejectedValueOnce(new RedisServiceError('temporary'));
+    const unavailable = await GET(request());
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.has('set-cookie')).toBe(false);
+    expect(await unavailable.json()).toMatchObject({ storageIssue: 'temporary' });
+    expect(mocks.query).not.toHaveBeenCalled();
     expect((await GET(request())).status).toBe(200);
   });
 

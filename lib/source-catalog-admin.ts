@@ -6,6 +6,17 @@ import { deleteSourceVectors } from '@/lib/vector';
 import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
+import { RedisServiceError } from '@/lib/redis-error';
+
+async function storeCatalogSheets(id: string, sheets: WorkspaceSheet[]) {
+  try { await redis.set(sourceSheetsKey(id), sheets); }
+  catch (error) {
+    if (error instanceof RedisServiceError && error.issue === 'size') {
+      throw new WorkspaceError('This source is too large to save. Try a smaller file or a shorter page.', 413);
+    }
+    throw error;
+  }
+}
 
 async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date' | 'website-aliases', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
@@ -94,7 +105,7 @@ export async function savePlatformWebsite(filename: string, sheets: WorkspaceShe
     uploadedAt: new Date().toISOString(), parsed: true, enabled: true,
   };
   try {
-    await redis.set(sourceSheetsKey(id), sheets);
+    await storeCatalogSheets(id, sheets);
     await changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt);
   } catch (error) {
     const saved = await listPlatformSources().catch(() => null);
@@ -119,7 +130,7 @@ export async function savePlatformSource(filename: string, sheets: WorkspaceShee
     uploadedAt: new Date().toISOString(), chunkCount: 0, pageCount, parsed: true, enabled: true,
   };
   try {
-    await redis.set(sourceSheetsKey(id), sheets);
+    await storeCatalogSheets(id, sheets);
     await changeCatalog('add', filename, JSON.stringify(entry));
   } catch (error) {
     // Reconcile an uncertain catalog write before removing the stored sheets.

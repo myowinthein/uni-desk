@@ -10,17 +10,25 @@ const SSE_HEADERS = {
 
 export function createChannelSSE(channel: string, req: NextRequest, authorize?: () => Promise<boolean>, include?: (message: string) => boolean): Response {
   const encoder = new TextEncoder();
-  let closeStream = (_closeController = true) => {};
+  let closeStream = (_closeController = true, _unsubscribe = true) => {};
   const stream = new ReadableStream({
     start(controller) {
       const sub = createSubscriber();
       let closed = false;
       let delivery = Promise.resolve();
-      closeStream = (closeController = true) => {
+      const unavailable = () => {
+        if (closed) return;
+        console.warn('Workspace live updates disconnected');
+        closeStream(true, false);
+      };
+      const handshake = setTimeout(unavailable, 8000);
+      closeStream = (closeController = true, unsubscribe = true) => {
         if (closed) return;
         closed = true;
+        clearTimeout(handshake);
         req.signal.removeEventListener('abort', abort);
-        sub.unsubscribe().then(() => sub.disconnect()).catch(() => sub.disconnect());
+        if (unsubscribe) sub.unsubscribe().finally(() => sub.disconnect()).catch(() => {});
+        else sub.disconnect();
         if (closeController) controller.close();
       };
       const abort = () => closeStream();
@@ -38,11 +46,12 @@ export function createChannelSSE(channel: string, req: NextRequest, authorize?: 
       };
       req.signal.addEventListener('abort', abort, { once: true });
       if (req.signal.aborted) { closeStream(); return; }
-      sub.on('error', console.error);
+      sub.on('error', unavailable);
+      sub.on('close', unavailable);
       sub.subscribe(channel).then(() => {
-        // Start the HTTP stream once subscribed, even when there are no messages.
-        send(': connected\n\n');
-      }).catch(console.error);
+        clearTimeout(handshake);
+        send('event: ready\ndata: {}\n\n');
+      }).catch(unavailable);
       sub.on('message', (_ch: string, message: string) => {
         if (!include || include(message)) send(`data: ${message}\n\n`);
       });

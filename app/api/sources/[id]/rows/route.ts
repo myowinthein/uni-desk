@@ -4,7 +4,7 @@ import { vectorIndex, chunkVectorId } from '@/lib/vector';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { readPlatformSource } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
-import { adminAuthorizationFailure } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceFailure } from '@/lib/workspace/http';
 
 function parseCSVLine(line: string): string[] {
   const cells: string[] = [];
@@ -32,9 +32,13 @@ export async function GET(
 ) {
   const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
   if (authorization) return authorization;
+  try { return await sourceRows(params.id); }
+  catch (error) { return workspaceFailure(error); }
+}
 
+async function sourceRows(id: string) {
   const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
-  const source = sources.find((s) => s.id === params.id);
+  const source = sources.find((s) => s.id === id);
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   if (source.parsed) {
@@ -42,7 +46,7 @@ export async function GET(
     return NextResponse.json({ type: 'multi-sheet', sheets });
   }
 
-  const ids = Array.from({ length: source.chunkCount }, (_, i) => chunkVectorId(params.id, i));
+  const ids = Array.from({ length: source.chunkCount }, (_, i) => chunkVectorId(id, i));
   const fetched = await vectorIndex.fetch(ids, { includeMetadata: true });
 
   // Collect per-sheet data. Key = sheet name (empty string = flat CSV).

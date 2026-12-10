@@ -20,6 +20,8 @@ vi.mock('@/lib/redis', async () => {
 
 import { verifyAdminToken } from '@/lib/admin-auth'
 import AdminLayout from '@/app/admin/layout'
+import { SessionUnavailable } from '@/app/workspace/session-unavailable'
+import { RedisServiceError } from '@/lib/redis-error'
 
 const makeReq = (cookie?: string) => makeAdminReq('/api/admin/test', cookie)
 const adminId = '7e0f87d5-11c4-4f38-b64f-cdd75d12acc1'
@@ -85,4 +87,11 @@ it('redirects before rendering the admin shell when the cookie outlives its Redi
   await expect(AdminLayout({ children: 'Protected admin content' })).rejects.toMatchObject({
     digest: expect.stringContaining('/admin/login'),
   })
+})
+
+it('renders the recovery screen during a Redis outage without loading protected admin content', async () => {
+  mockGet.mockRejectedValue(new RedisServiceError('temporary'))
+  const view = await AdminLayout({ children: 'Protected admin content' })
+  expect(view.type).toBe(SessionUnavailable)
+  expect(mockQuery).not.toHaveBeenCalled()
 })

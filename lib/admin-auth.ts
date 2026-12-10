@@ -3,6 +3,7 @@ import { redis, adminSessionKey } from '@/lib/redis';
 import { findSuperAdmin } from '@/lib/super-admin';
 import { UUID_RE } from '@/lib/uuid';
 import { WorkspaceDatabaseError } from '@/lib/workspace/database-error.mjs';
+import { RedisServiceError } from '@/lib/redis-error';
 
 export async function adminSessionAccount(token: string | undefined) {
   if (!token) return null;
@@ -27,7 +28,7 @@ export async function verifyAdminSession(token: string | undefined): Promise<boo
   try {
     return Boolean(await adminSessionAccount(token));
   } catch (error) {
-    if (error instanceof WorkspaceDatabaseError) throw error;
+    if (error instanceof WorkspaceDatabaseError || error instanceof RedisServiceError) throw error;
     return false;
   }
 }

@@ -1,0 +1,37 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { saveWorkspaceTurn, reserveWorkspaceReplyRetry } from '@/lib/workspace/conversations';
+import { RedisServiceError } from '@/lib/redis-error';
+
+const { query, budget } = vi.hoisted(() => ({ query: vi.fn(), budget: vi.fn() }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: object) => unknown) => run({ query }) }));
+vi.mock('@/lib/workspace/ai-budget', () => ({ checkWorkspaceAiBudget: budget }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  query.mockResolvedValue({ rows: [], rowCount: 0 });
+});
+
+it('saves the guest message and a reservation reference while the AI budget is unavailable', async () => {
+  query.mockResolvedValueOnce({ rows: [{ mode: 'ai', revision: 0, title: 'Admissions' }] })
+    .mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockResolvedValueOnce({ rows: [{ total: 0 }] });
+  budget.mockRejectedValueOnce(new RedisServiceError('temporary', true));
+
+  expect(await saveWorkspaceTurn('workspace', 'chat', 'request', 'guest', 'When can I apply?')).toEqual({ type: 'deferred' });
+  expect(budget).toHaveBeenCalledWith('workspace', 'chat:send:request');
+  const saved = query.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_message'))?.[1];
+  expect(saved?.slice(1, 6)).toEqual(['workspace', 'chat', 'request', 'guest', 'When can I apply?']);
+  expect(JSON.parse(saved?.[6])).toEqual({
+    budgetReservation: 'chat:send:request', replyError: expect.stringContaining('Your question was saved'),
+  });
+});
+
+it('reuses the original credit reservation when retrying a deferred answer', async () => {
+  query.mockResolvedValueOnce({ rows: [{ mode: 'ai', revision: 1 }] }).mockResolvedValueOnce({ rows: [{
+    id: 'message', role: 'guest', body: 'When can I apply?', budgetReservation: 'chat:send:request',
+  }] });
+  budget.mockResolvedValueOnce(null);
+
+  expect(await reserveWorkspaceReplyRetry('workspace', 'chat', 'message', 1))
+    .toEqual({ type: 'generate', revision: 2, text: 'When can I apply?' });
+  expect(budget).toHaveBeenCalledWith('workspace', 'chat:send:request');
+});

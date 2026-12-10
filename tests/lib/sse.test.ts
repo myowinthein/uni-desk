@@ -71,7 +71,7 @@ describe('createChannelSSE', () => {
     const reader = response.body!.getReader()
     const openingFrame = await reader.read()
     expect(openingFrame.done).toBe(false)
-    expect(new TextDecoder().decode(openingFrame.value)).toBe(': connected\n\n')
+    expect(new TextDecoder().decode(openingFrame.value)).toBe('event: ready\ndata: {}\n\n')
     const messages = ['{"messages":[],"mode":"human"}', '{"typing":true}']
     for (const message of messages) subscriber.emit('message', channel, message)
     for (const message of messages) {
@@ -96,13 +96,24 @@ describe('createChannelSSE', () => {
     reader.releaseLock()
   })
 
-  it('handles subscriber errors and rejected subscriptions without an uncaught event', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const subscribeError = new Error('Synthetic subscription failure')
-    const subscriberError = new Error('Synthetic subscriber error')
-    const { subscriber } = openStream(async () => { throw subscribeError })
-    expect(() => subscriber.emit('error', subscriberError)).not.toThrow()
-    expect(logged).toHaveBeenCalledWith(subscriberError)
-    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(subscribeError))
+  it('ends a stream when the subscription fails and logs a generic message', async () => {
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { subscriber, response } = openStream(async () => { throw new Error('Synthetic private provider details') })
+    const reader = response.body!.getReader()
+    expect((await reader.read()).done).toBe(true)
+    expect(subscriber.disconnect).toHaveBeenCalledOnce()
+    expect(logged).toHaveBeenCalledWith('Workspace live updates disconnected')
+    reader.releaseLock()
+  })
+
+  it('ends the browser stream when the Redis socket disconnects so the client can reconcile', async () => {
+    const { subscriber, response } = openStream()
+    const reader = response.body!.getReader()
+    expect((await reader.read()).done).toBe(false)
+    subscriber.emit('close')
+    expect((await reader.read()).done).toBe(true)
+    expect(subscriber.disconnect).toHaveBeenCalledOnce()
+    expect(subscriber.unsubscribe).not.toHaveBeenCalled()
+    reader.releaseLock()
   })
 })

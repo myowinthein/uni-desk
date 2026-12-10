@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { temporarySession } from './temporary';
 import { redis } from '@/lib/redis';
+import { RedisServiceError } from '@/lib/redis-error';
 import { assistKey, auditWorkspaceAction, canViewWorkspace, hashSupportToken, rootWorkspaceId } from './support';
 import { WorkspaceError } from './error';
 import { canRetryWorkspaceDatabaseRead, WorkspaceDatabaseError, workspaceReadRetryHeader } from './database-error.mjs';
@@ -92,6 +93,11 @@ export async function withWorkspace(
 
 export function workspaceFailure(error: unknown) {
   if (error instanceof WorkspaceError) return workspaceJson({ error: error.message }, error.status);
+  if (error instanceof RedisServiceError) {
+    const message = error.outcomeUnknown ? 'Could not confirm the change. Check its status before trying again.'
+      : error.issue === 'busy' ? 'This service is busy. Try again shortly.' : 'This service is temporarily unavailable. Try again later.';
+    return workspaceJson({ error: message, storageIssue: error.issue }, 503);
+  }
   if (error instanceof WorkspaceDatabaseError) {
     console.warn('Workspace database request failed', { issue: error.issue, code: error.code });
     const message = error.issue === 'unconfirmed' ? 'Could not confirm the change. Check its status before trying again.'

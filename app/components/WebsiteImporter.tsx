@@ -272,6 +272,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (response.status === 401 && workspaceKey) window.dispatchEvent(new CustomEvent(workspaceInvalidatedEvent, { detail: workspaceKey }));
     if (!response.ok || !data) {
       const retryAt = Number.isSafeInteger(data?.retryAfter) && data.retryAfter > 0 ? Date.now() + data.retryAfter * 1000 : undefined;
+      if (data?.storageIssue) {
+        const checkStart = body?.action === 'start';
+        const issue = ['temporary', 'busy'].includes(data.storageIssue) ? 'temporary' : 'unavailable';
+        const message = checkStart ? 'Couldn’t confirm import progress. Check its status before trying again.'
+          : body?.action === 'save' ? 'Couldn’t confirm which pages were saved. Your preview is still available.'
+            : 'Couldn’t load the saved import progress. Try again shortly.';
+        throw new ImportRequestError(message, issue, undefined, checkStart);
+      }
       const issue = data?.issue ?? (response.status >= 500 ? 'temporary' : undefined);
       throw new ImportRequestError(data?.error ?? 'Could not complete the website import. Try again.', issue, retryAt,
         issue === 'temporary' && body?.action === 'start');
@@ -318,7 +326,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         setError(new ImportRequestError('There’s no new import to review. You can try again.'));
       }
     }).catch(error => {
-      if (!controller.signal.aborted) setError(importError(error, 'Could not check the website import. Try again.'));
+      if (controller.signal.aborted) return;
+      const feedback = importError(error, 'Could not check the website import. Try again.');
+      setError(checkStart ? new ImportRequestError(feedback.message, feedback.issue, feedback.retryAt, true) : feedback);
     }).finally(() => {
       if (!controller.signal.aborted) setBusy(null);
     });
@@ -383,7 +393,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   }, [jobId, send, pollAgain]);
 
   async function run(kind: 'start' | 'discard', body: Record<string, unknown>) {
-    if (busy || kind === 'start' && error?.retryAt) return;
+    if (busy || kind === 'start' && (error?.retryAt || error?.checkStart)) return;
     setBusy(kind);
     setError(null);
     try {
@@ -468,7 +478,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       // The save may have completed before the response was lost.
       const result = await send().catch(() => checkpoint);
       const recoveredDraft = result?.draft?.id === draft.id ? result.draft : undefined;
-      if (result && recoveredDraft?.status === 'saved' && chosen.every(url => result.savedUrls.includes(url))) {
+      if (result && (!draft.refresh || recoveredDraft?.status === 'saved') && chosen.every(url => result.savedUrls.includes(url))) {
         complete = true;
         applied = chosen.length;
       } else {
@@ -477,7 +487,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         setError(importError(error, 'Some pages could not be saved.'));
         if (result) {
           setState(result);
-          setReviewSelection(items => items.filter(item => !result.savedUrls.includes(item)));
+          if (!draft.refresh) setReviewSelection(items => items.filter(item => !result.savedUrls.includes(item)));
         }
       }
     } finally {
@@ -539,7 +549,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const hasAllowance = available > 0;
   const exceedsAllowance = hasAllowance && estimate > available;
   const sourceSlotsFull = !refresh && state?.slots === 0;
-  const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved;
+  const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved && !error?.checkStart;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
 
@@ -580,7 +590,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           <div className="workspace-actions">
             <button ref={refreshCancel} type="button" className="workspace-button" disabled={closeLocked} onClick={() => dialog.current?.close()}>Cancel</button>
             <PendingButton type="submit" className="desk-primary" pending={busy === 'load' || busy === 'start'}
-              pendingLabel={busy === 'load' ? 'Loading…' : 'Checking…'} disabled={!state || closeLocked || Boolean(error?.retryAt) || !hasAllowance}>
+              pendingLabel={busy === 'load' ? 'Loading…' : 'Checking…'} disabled={!state || closeLocked || Boolean(error?.retryAt || error?.checkStart) || !hasAllowance}>
               Check now ({formatCredits(1)})
             </PendingButton>
           </div>
@@ -692,7 +702,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           fetchedUrls={fetchedUrls} busy={Boolean(busy)}
           onSelect={url => setSelected(current => toggleSelection(current, url))} />
         <div className="source-preview-actions">
-          <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt) || !validSelection}
+          <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt || error?.checkStart) || !validSelection}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>
             Fetch selected pages{fetchSelection.length > 0 && ` (${formatCredits(fetchSelection.length)})`}
           </button>
