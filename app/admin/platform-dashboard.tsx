@@ -141,7 +141,8 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
         <table>
           <thead><tr>
             <th scope="col">Organization</th><th scope="col">Students</th><th scope="col">Sources</th>
-            <th scope="col">Started chats</th><th scope="col">Waiting</th><th scope="col">Last active</th><th scope="col">Expires in</th>
+            <th scope="col">Started chats</th><th scope="col">Messages</th><th scope="col">Waiting</th>
+            <th scope="col">Last active</th><th scope="col">Expires in</th>
           </tr></thead>
           <tbody>{rows.slice(start, start + pageSize).map(workspace => (
             <tr key={workspace.id}>
@@ -149,6 +150,7 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
               <td>{workspace.students.total.toLocaleString()}</td>
               <td>{workspace.sources.total.toLocaleString()}</td>
               <td>{workspace.chats.started.toLocaleString()}</td>
+              <td>{workspace.messages.total.toLocaleString()}</td>
               <td>{workspace.chats.waiting > 0
                 ? <span className="staff-status" data-mode="requested">{workspace.chats.waiting.toLocaleString()}</span> : 0}</td>
               <td>{workspace.lastActiveAt
