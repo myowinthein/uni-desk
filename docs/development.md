@@ -4,7 +4,7 @@ For prerequisites, local setup, environment variables, and the command reference
 
 ## Local development and deployment
 
-- Use an up-to-date Node.js 22 LTS installation and npm. Copy the [environment template](../.env.local.example) to `.env.local` and fill in the values there.
+- Use Node.js 22 and npm. Copy the [environment template](../.env.local.example) to `.env.local` and fill in the values there.
 - Use the same Redis instance for REST and TCP. REST handles data access and event publishing. The TCP connection delivers live updates to subscribers.
 - Workspace chat titles use Vercel Queues. Run `vercel dev` with Vercel CLI 59.26.0 or later to test title retries through its local queue broker. The deployed worker uses Vercel's built-in authentication.
 - Run `npm test` for the Vitest suite and `npm run type-check` for TypeScript. Tests use dummy credentials and mocked integrations. `npm run lint` starts the interactive ESLint setup because the repository has no ESLint configuration.
@@ -37,7 +37,9 @@ The import copies passkeys with their original user handles, preserves Redis ses
 
 ## Operate the demo
 
-A new workspace starts with fictional student details and copies the enabled Super Admin source catalog. Student and Staff views share a session. It lasts one hour and can be extended to four. Access ends at expiry. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily Vercel cleanup job. Expired data is also cleaned during new visits. Workspace deletion retries Vector cleanup if the service is unavailable. Ending a workspace offers an option to start a new one.
+A new workspace starts with fictional student details and copies enabled catalog sources that have parsed rows. Student and Staff views share one hour of access, which can be extended up to four hours total.
+
+Access ends at expiry. The daily Vercel job and new workspace creation both trigger cleanup of expired workspaces. Set `WORKSPACE_DATABASE_URL` and `CRON_SECRET` for the daily job. If Vector cleanup fails, Uni Desk keeps the workspace records so cleanup can retry. To remove a workspace early, choose **End workspace**. The confirmation offers an option to start a new one afterward.
 
 Staff can manage up to three fictional student profiles. Student view keeps each profile's chat list separate. The Staff inbox shows the student on each chat. Chat messages have a limit of 4,000 UTF-16 code units.
 
@@ -51,7 +53,9 @@ To enable saving a Gemini key in Settings, set `GEMINI_SETTINGS_SECRET` to at le
 
 For a fresh installation, add the [Discover Uni sample](../public/samples/discover-uni.csv) and [U.S. College Scorecard sample](../public/samples/college-scorecard.csv) under **Super Admin → Sources**. Pausing or removing a shared source affects new workspaces. Existing workspaces retain their copies.
 
-Workspace staff can add up to five sources. Assign a file to one institution or include an Institution column for multi-institution data. The chatbot can use every source in the workspace library. LlamaParse handles CSV, Excel, and PDF imports when `LLAMA_CLOUD_API_KEY` is configured. CSV and Excel have a built-in fallback. PDF imports require LlamaParse. Firecrawl imports public web pages when `FIRECRAWL_API_KEY` is configured.
+Workspace staff can add up to five sources beyond the starter sources. If a file covers one institution, use the institution field. If it covers several, add an `Institution` column to each sheet and fill it in for every data row. The chatbot can use the sources in the workspace library.
+
+Set `LLAMA_CLOUD_API_KEY` to use LlamaParse for CSV, Excel, and PDF imports. CSV and Excel can fall back to the built-in importer. PDF imports require LlamaParse. Set `FIRECRAWL_API_KEY` to import public web pages.
 
 The Discover Uni sample contains 36 courses selected and reformatted on 2 December 2026 from the [HESA Discover Uni dataset](https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The 15-college sample uses the 2 November 2026 [U.S. College Scorecard release](https://collegescorecard.ed.gov/data/).
 

@@ -18,7 +18,7 @@ const steps = [
   },
   {
     label: 'Ask a question',
-    instruction: 'In Student view, ask how long the course lasts and check the reply.',
+    instruction: 'In Student view, ask how long BA Education with Psychology takes at the University of Bath. Check the source under the reply.',
     shots: [
       { id: 'student-question', alt: 'The Student chat composer asks how long BA Education with Psychology takes at the University of Bath.' },
       { id: 'student-answer', alt: 'The chat answers that the course takes four years and shows the Discover Uni source.' },
@@ -26,7 +26,7 @@ const steps = [
   },
   {
     label: 'Add a source',
-    instruction: 'In Staff view, upload a spreadsheet or choose Import website.',
+    instruction: 'In Staff view, upload a sample spreadsheet. If Import website is available, you can use it to add a public university page.',
     shots: [
       { id: 'add-source', alt: 'Staff Sources shows the newly uploaded Campus services sample in the source library.' },
       { id: 'import-website', alt: 'The Import website dialog shows where to enter a public university page URL.' },

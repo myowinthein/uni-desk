@@ -30,7 +30,7 @@ export default function Home() {
         <div className={styles.intro}>
           <h1 id="guide-title">AI chatbot for university Q&amp;A</h1>
           <p className={styles.lede}>
-            Start a demo workspace in one click with no account or subscription. It lasts one hour, and you can extend it to four. All workspace data is deleted after it expires.
+            Start a demo workspace without an account or subscription. Access lasts one hour, and you can extend it up to four hours total. Uni Desk removes expired workspaces during cleanup.
           </p>
           <div className={styles.actions}>
             <Suspense fallback={
@@ -47,7 +47,7 @@ export default function Home() {
       </section>
 
       <section className={`${styles.guideSection} ${styles.practiceSection}`} id="practice" aria-labelledby="practice-title">
-        <h2 id="practice-title">Quick demo walkthrough</h2>
+        <h2 id="practice-title">Demo walkthrough</h2>
         <GuideWalkthrough />
       </section>
     </>

@@ -12,7 +12,7 @@ const commandGroups = [
     commands: [
       ['npm run db:setup', 'Apply pending PostgreSQL migrations and create a Super Admin if needed.'],
       ['npm run dev', 'Start the development server on port 3000.'],
-      ['vercel dev', 'Run with the local Vercel queue broker to test chat title retries. Use Vercel CLI 59.26.0 or later.'],
+      ['vercel dev', 'Test chat title retries with the local queue broker. Use Vercel CLI 59.26.0 or later.'],
       ['npm run capture:guide', 'Refresh the light and dark Guide screenshots from an isolated local demo.'],
     ],
   },
@@ -53,7 +53,7 @@ export default function DeveloperGuide() {
   return (
     <div className={styles.developerGuide}>
       <section className={styles.developerIntro} aria-labelledby="developer-title">
-        <h1 id="developer-title">Inside Uni Desk</h1>
+        <h1 id="developer-title">Uni Desk developer guide</h1>
         <p className={styles.lede}>
           Set up Uni Desk locally and see how it creates temporary workspaces, imports sources, and connects student chat to the staff console.
         </p>
@@ -72,7 +72,7 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Import sources.</strong> LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel have a built-in fallback, and Firecrawl fetches public pages as Markdown.
+              <strong>Import sources.</strong> When configured, LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel have a built-in fallback. Firecrawl imports public pages as Markdown.
             </li>
             <li>
               <strong>Index the content.</strong> Neon PostgreSQL stores the imported content, and Upstash Vector indexes excerpts. Vercel hosts the app, and Vercel Queues retry indexing jobs.
@@ -136,7 +136,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Background jobs</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="Vercel Queues" href="https://vercel.com/docs/queues">Runs and retries background jobs for chat titles.</TechnologyRow>
+              <TechnologyRow name="Vercel Queues" href="https://vercel.com/docs/queues">Runs and retries jobs for chat titles and source indexing.</TechnologyRow>
             </dl>
           </div>
           <div>
@@ -154,7 +154,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Local tools</h3>
             <p>
-              Use <a className={styles.technologyLink} href="https://nodejs.org/en/download">Node.js <ExternalReferenceIcon /></a> and{' '}
+              Use <a className={styles.technologyLink} href="https://nodejs.org/en/download">Node.js 22 <ExternalReferenceIcon /></a> and{' '}
               <a className={styles.technologyLink} href="https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/">npm <ExternalReferenceIcon /></a> to run the app, and{' '}
               <a className={styles.technologyLink} href="https://git-scm.com/install/">Git <ExternalReferenceIcon /></a> to clone the repository.
             </p>
@@ -201,12 +201,12 @@ export default function DeveloperGuide() {
             <li>
               <strong>Set up PostgreSQL and Super Admin.</strong>
               <pre className={styles.codeBlock}><code>npm run db:setup</code></pre>
-              <p>Enter the direct PostgreSQL owner URL and follow the prompts.</p>
+              <p>Enter the direct PostgreSQL owner URL. If local and production share a database, setup can change production data. Review the target database and migration plan before confirming.</p>
             </li>
             <li>
               <strong>Start Uni Desk.</strong>
               <pre className={styles.codeBlock}><code>npm run dev</code></pre>
-              <p>Open <code>http://localhost:3000</code> for the landing page or <code>http://localhost:3000/admin</code> for Super Admin.</p>
+              <p>Open <code>http://localhost:3000</code> for the Guide or <code>http://localhost:3000/admin</code> for Super Admin.</p>
             </li>
           </ol>
         </div>
@@ -221,18 +221,17 @@ export default function DeveloperGuide() {
               <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
               <div><dt><code>GEMINI_API_KEY</code></dt><dd>Authenticates Gemini requests for answers, summaries, and chat titles.</dd></div>
               <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis REST endpoint and authentication token for data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
-              <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
+              <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live updates. Point it to the same Redis instance as the REST connection.</dd></div>
               <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
-              <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse for CSV, Excel, and PDF imports. PDF uploads require this key. CSV and Excel use LlamaParse by default when configured and can fall back to the built-in importer.</dd></div>
-              <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
             </dl>
             <details className={styles.disclosure}>
               <summary>Optional variables</summary>
               <div className={styles.detailBody}>
                 <dl className={styles.reference}>
-                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Encrypts Gemini keys saved in Settings (32+ characters).</dd></div>
+                  <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>When set, Uni Desk uses LlamaParse for CSV, Excel, and PDF imports. CSV and Excel can fall back to the built-in importer. PDF imports require this key.</dd></div>
+                  <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the shared source catalog or a workspace library.</dd></div>
+                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Use a secret of at least 32 characters to encrypt Gemini keys saved in Settings.</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
-                  <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
                 </dl>
               </div>
             </details>
@@ -241,8 +240,8 @@ export default function DeveloperGuide() {
           <div>
             <h3>Where to set them</h3>
             <dl className={styles.reference}>
-              <div><dt>Local development</dt><dd>Copy <code>.env.local.example</code> to <code>.env.local</code> and fill in the values for localhost. Git ignores <code>.env.local</code>.</dd></div>
-              <div><dt>Production on Vercel</dt><dd>Open your Vercel project, go to <strong>Settings → Environment Variables</strong>, and select <strong>Production</strong> for these entries.</dd></div>
+              <div><dt>Local development</dt><dd>Set the values for localhost in <code>.env.local</code>. Git ignores this file.</dd></div>
+              <div><dt>Production on Vercel</dt><dd>In your project, open <strong>Settings → Environment Variables</strong> and select <strong>Production</strong>. Set <code>CRON_SECRET</code> to authenticate the daily cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
             </dl>
           </div>
         </div>
