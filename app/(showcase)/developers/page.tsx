@@ -154,7 +154,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Local tools</h3>
             <p>
-              Use <a className={styles.technologyLink} href="https://nodejs.org/en/download">Node.js 22 <ExternalReferenceIcon /></a> and{' '}
+              Use <a className={styles.technologyLink} href="https://nodejs.org/en/download">Node.js <ExternalReferenceIcon /></a> and{' '}
               <a className={styles.technologyLink} href="https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/">npm <ExternalReferenceIcon /></a> to run the app, and{' '}
               <a className={styles.technologyLink} href="https://git-scm.com/install/">Git <ExternalReferenceIcon /></a> to clone the repository.
             </p>
