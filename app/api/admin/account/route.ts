@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { adminSessionAccount, verifyAdminToken } from '@/lib/admin-auth';
 import { issueAdminSession } from '@/lib/admin-login';
 import { hashAdminPassword, isCommonAdminPassword, verifyAdminPasswordHash } from '@/lib/admin-password';
-import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
+import { adminPasswordLengthError, isValidAdminUsername, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
 import type { SuperAdmin } from '@/lib/super-admin';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { WorkspaceDatabaseError } from '@/lib/workspace/database-error.mjs';
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest) {
     const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
     const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
     const username = typeof body.username === 'string' ? body.username.trim() : '';
-    if (action === 'username' && (!username || Array.from(username).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(username))) {
+    if (action === 'username' && !isValidAdminUsername(username)) {
       throw new AccountError(`Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.`, 400, 'username');
     }
     if (action === 'password') {

@@ -10,7 +10,7 @@ import { useAnchoredPopover } from '@/app/components/use-anchored-popover';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
-import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
+import { adminPasswordLengthError, isValidAdminUsername, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy.mjs';
 
 type Action = 'username' | 'password' | 'sessions';
 type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';
@@ -41,7 +41,7 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
     : editor === 'password' && (!newPassword || newPassword === currentPassword);
   const validation = useFieldValidation<Field>({
     username: !trimmedUsername ? 'Enter a username.'
-      : Array.from(trimmedUsername).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(trimmedUsername)
+      : !isValidAdminUsername(trimmedUsername)
         ? `Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters.` : undefined,
     currentPassword: currentPassword ? undefined : 'Enter your current password.',
     newPassword: adminPasswordLengthError(newPassword) ?? (newPassword === currentPassword ? 'Choose a different password.' : undefined),

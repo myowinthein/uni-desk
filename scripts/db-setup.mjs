@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs, parseEnv } from 'node:util';
 import { Client } from 'pg';
-import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '../lib/admin-account-policy.mjs';
+import { adminPasswordLengthError, isValidAdminUsername, MAX_ADMIN_USERNAME_LENGTH } from '../lib/admin-account-policy.mjs';
 import { hashAdminPassword, isCommonAdminPassword } from '../lib/admin-credentials.mjs';
 import { applyMigrations, migrationPlan, readMigrations, SetupError } from './db-migrations.mjs';
 import {
@@ -63,7 +63,7 @@ function terminal() {
 
 async function newAdmin(prompt) {
   const username = (await prompt.ask('Super Admin username: ')).trim();
-  if (!username || Array.from(username).length > MAX_ADMIN_USERNAME_LENGTH || /[\u0000-\u001f\u007f]/.test(username)) {
+  if (!isValidAdminUsername(username)) {
     throw new SetupError(`Use a username of 1–${MAX_ADMIN_USERNAME_LENGTH} characters with no control characters.`);
   }
   const password = await prompt.ask('Super Admin password: ', true);
