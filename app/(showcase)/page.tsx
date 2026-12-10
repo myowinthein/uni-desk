@@ -33,9 +33,9 @@ export default function Home() {
     <>
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
-          <h1 id="guide-title">University answers in chat</h1>
+          <h1 id="guide-title">AI chatbot for university Q&amp;A</h1>
           <p className={styles.lede}>
-            Start a one-hour demo workspace in one click. No account or subscription needed. All workspace data is deleted after it expires.
+            Start a demo workspace in one click with no account or subscription. It lasts one hour, and you can extend it to four. All workspace data is deleted after it expires.
           </p>
           <div className={styles.actions}>
             <Suspense fallback={

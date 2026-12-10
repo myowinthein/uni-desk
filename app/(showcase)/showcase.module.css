@@ -170,6 +170,10 @@
   line-height: 1.55;
 }
 
+.intro .lede {
+  text-wrap: balance;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
