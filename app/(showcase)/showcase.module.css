@@ -450,9 +450,15 @@
 
 .walkthroughShots {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0.875rem;
+}
+
+@media (min-width: 50rem) {
+  .walkthroughShots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .walkthroughShot {
@@ -482,6 +488,9 @@
 }
 
 .walkthroughShot img {
+  aspect-ratio: 1160 / 820;
+  object-fit: cover;
+  object-position: top;
   border-radius: 0.3125rem;
 }
 

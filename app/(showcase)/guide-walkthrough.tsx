@@ -78,9 +78,7 @@ export function GuideWalkthrough() {
                       setEnlarged(shot);
                       viewer.current?.showModal();
                     }}>
-                    {screenshots(shot, shots.length > 1
-                      ? '(min-width: 82rem) 36rem, (min-width: 50rem) 45vw, 90vw'
-                      : '(min-width: 82rem) 73rem, 90vw')}
+                    {screenshots(shot, '(min-width: 82rem) 36rem, (min-width: 50rem) 45vw, 90vw')}
                   </button>
                 ))}
               </div>
