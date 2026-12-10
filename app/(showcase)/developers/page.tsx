@@ -71,27 +71,10 @@ export default function DeveloperGuide() {
       <section className={styles.guideSection} id="answer-pipeline" aria-labelledby="pipeline-title">
         <h2 id="pipeline-title">How an answer is built</h2>
         <div className={styles.guideCopy}>
-          <ol className={styles.steps}>
-            <li>
-              <strong>Import sources.</strong> A new workspace copies the enabled platform catalog. Staff can add sources to that workspace’s library. CSV and Excel use LlamaParse by default when configured, with a built-in importer as a fallback. PDFs require LlamaParse, and Firecrawl imports public web pages.
-            </li>
-            <li>
-              <strong>Retrieve, answer, and cite.</strong> Uni Desk searches the workspace library using Upstash Vector and PostgreSQL text search. Text search still runs if vector retrieval fails. Comparisons can search named institutions separately, and follow-ups can use earlier messages to resolve a university or program. Gemini answers from the retrieved evidence. Uni Desk checks the references and shows the spreadsheet sheet and row, PDF page, or web page where available.
-            </li>
-            <li>
-              <strong>Hand off the chat.</strong> While the student is waiting for staff or staff has joined, Uni Desk saves student messages without generating AI replies. Redis and server-sent events keep both views up to date. Returning the chat to AI resumes generation for new questions.
-            </li>
-          </ol>
-          <details className={styles.disclosure}>
-            <summary>Where to look in the code</summary>
-            <div className={styles.detailBody}>
-              <p><code>app/api/workspace/conversations/[id]/route.ts</code> handles student and staff messages. It uses a client message ID to recognize a retry of a saved turn.</p>
-              <p><code>lib/workspace/sources.ts</code> and <code>lib/workspace/answer.ts</code> handle the workspace’s retrieval and citations.</p>
-              <p><code>app/workspace/(authenticated)/layout.tsx</code> shares the signed-in view across the Student and Staff routes, keeping the chat data and live connection in place when switching.</p>
-              <p>Both views use the same temporary workspace session. The browser stores its token in an HttpOnly cookie. <code>lib/workspace/temporary.ts</code> looks up the token’s hash in PostgreSQL and checks whether the workspace has expired.</p>
-              <p><code>lib/workspace/database-error.mjs</code> classifies PostgreSQL failures and retries eligible reads. <code>lib/workspace/llama-parse.ts</code> retries transient failures while polling an existing import job.</p>
-            </div>
-          </details>
+          <p>A staff member adds course information to the workspace library. LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel also have a built-in fallback. When staff add a public URL, Firecrawl fetches the page and returns its content as Markdown.</p>
+          <p>Uni Desk saves the imported content in Neon PostgreSQL and indexes excerpts in Upstash Vector. Vercel hosts the app, and Vercel Queues handle indexing retries and chat titles.</p>
+          <p>When a student asks about entry requirements, Uni Desk combines PostgreSQL keyword search with Vector’s semantic search. Gemini uses the matching excerpts to write a reply, with citations back to a spreadsheet row, PDF page, or website.</p>
+          <p>Uni Desk saves the conversation in PostgreSQL. Upstash Redis publishes live updates to the student and staff views, so staff can follow the chat and take over when needed.</p>
         </div>
       </section>
 
