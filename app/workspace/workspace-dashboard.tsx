@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import type { MouseEventHandler } from 'react';
+import { displayChatTitle } from '@/lib/chat-title';
 import { formatRelativeTime } from '@/lib/format';
 import type { WorkspaceLifetimeData } from '@/lib/workspace/contracts';
 import type { StaffDashboardData, StaffSourceMetrics } from '@/lib/workspace/staff-contracts';
@@ -30,6 +31,11 @@ function countWithUnit(value: number | undefined, unit: string) {
 
 function rate(value: number | null) {
   return value === null ? '—' : rateFormat.format(value);
+}
+
+function rateWithUnit(value: number | null, unit: string) {
+  const formatted = rate(value);
+  return `${formatted} ${unit}${formatted === rate(1) ? '' : 's'}`;
 }
 
 function replyTime(seconds: number) {
@@ -197,7 +203,7 @@ export function WorkspaceDashboard({ data, lifetime, chatHref, onChatClick }: {
   return <WorkspacePage title="Workspace dashboard">
     <dl className="workspace-dashboard-totals" aria-label="Workspace totals">
       <DashboardTotal label="Students" value={students.total}>{count(students.participating)} have sent a message</DashboardTotal>
-      <DashboardTotal label="Conversations" value={conversations.total}>
+      <DashboardTotal label="Chats" value={conversations.total}>
         {count(conversations.active)} active · {count(conversations.ended)} ended · {count(conversations.empty)} empty
       </DashboardTotal>
       <DashboardTotal label="Messages" value={messages.total}>
@@ -218,15 +224,15 @@ export function WorkspaceDashboard({ data, lifetime, chatHref, onChatClick }: {
     <section className="workspace-page-section workspace-card" aria-labelledby="dashboard-recent">
       <header>
         <h2 id="dashboard-recent">Recent student activity</h2>
-        <p>{students.participating ? `${rate(students.conversationsPerStudent)} conversations and ${rate(students.messagesPerStudent)} messages sent per participating student.`
+        <p>{students.participating ? `${rateWithUnit(students.conversationsPerStudent, 'chat')} and ${rateWithUnit(students.messagesPerStudent, 'message')} per participating student.`
           : 'Students appear here after sending a message.'}</p>
       </header>
       {recent.length > 0 && <div className="workspace-table desk-dashboard-table workspace-dashboard-recent" role="region" aria-label="Recent student activity" tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Student</th><th scope="col">Conversation</th><th scope="col">Latest student message</th><th scope="col">Last active</th></tr></thead>
+          <thead><tr><th scope="col">Student</th><th scope="col">Chat</th><th scope="col">Latest student message</th><th scope="col">Last active</th></tr></thead>
           <tbody>{recent.map(row => <tr key={row.studentId}>
             <th scope="row">{row.studentName}</th>
-            <td><Link href={chatHref(row.id)} onClick={onChatClick}>{row.title || 'Untitled chat'}</Link></td>
+            <td><Link href={chatHref(row.id)} onClick={onChatClick}>{displayChatTitle(row.title || 'Untitled chat')}</Link></td>
             <td className="workspace-dashboard-preview">{row.preview}</td>
             <td><time dateTime={row.lastActiveAt} title={new Date(row.lastActiveAt).toLocaleString()}>{formatRelativeTime(row.lastActiveAt)}</time></td>
           </tr>)}</tbody>

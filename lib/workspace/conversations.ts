@@ -42,7 +42,7 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
       SELECT * FROM empty_chat UNION ALL SELECT * FROM created`,
       [ownerId, studentId, randomUUID(), UNTITLED_CHAT, WORKSPACE_MAX_CONVERSATIONS],
     );
-    if (!conversation) throw new WorkspaceError('This workspace has reached its conversation limit.', 409);
+    if (!conversation) throw new WorkspaceError('This workspace has reached its chat limit.', 409);
     return { ...conversation, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
   });
 }
@@ -70,7 +70,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
      ) history WHERE c.workspace_id = $1 AND c.id = $2 AND (NOT $3 OR ${activeWorkspace})`,
     [ownerId, id, activeOnly, after ?? null],
   );
-  if (!thread) throw new WorkspaceError('Conversation not found.', 404);
+  if (!thread) throw new WorkspaceError('Chat not found.', 404);
   const { messages, geminiModel, anchor, ...conversation } = thread;
   const last = messages.at(-1);
   return {
@@ -79,7 +79,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
       updatedAt: new Date(conversation.updatedAt).toISOString(),
       requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
       geminiModel: isModel(geminiModel) ? geminiModel : null,
-      preview: last?.kind === 'summary' ? 'Conversation summary' : last?.text ?? null,
+      preview: last?.kind === 'summary' ? 'Chat summary' : last?.text ?? null,
     },
     messages,
     ...(anchor && { anchor }),
@@ -95,7 +95,7 @@ export async function setWorkspaceConversationModel(ownerId: string, id: string,
      RETURNING ${conversationColumns}, gemini_model AS "geminiModel"`,
     [ownerId, id, model],
   );
-  if (!conversation) throw new WorkspaceError('Conversation not found.', 404);
+  if (!conversation) throw new WorkspaceError('Chat not found.', 404);
   return conversation;
 }
 
@@ -112,7 +112,7 @@ export async function setWorkspaceEnded(ownerId: string, id: string, ended: bool
     'SELECT id, mode, revision, updated_at AS "updatedAt" FROM workspace_conversation WHERE workspace_id = $1 AND id = $2',
     [ownerId, id],
   );
-  if (!current) throw new WorkspaceError('Conversation not found.', 404);
+  if (!current) throw new WorkspaceError('Chat not found.', 404);
   return current;
 }
 
@@ -125,7 +125,7 @@ export async function saveWorkspaceSummary(ownerId: string, id: string, throughI
       [ownerId, id],
     );
     if (last?.kind === 'summary') return;
-    if (last?.id !== throughId) throw new WorkspaceError('The conversation changed. Try summarizing again.', 409);
+    if (last?.id !== throughId) throw new WorkspaceError('The chat changed. Try summarizing again.', 409);
     // Older rows store a citation array. Summary rows have typed metadata and no citations.
     const saved = await client.query(
       `INSERT INTO workspace_message (id, workspace_id, conversation_id, role, body, sources)
@@ -144,7 +144,7 @@ async function lockConversation(client: PoolClient, ownerId: string, id: string)
      FROM workspace_conversation c WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
     [ownerId, id],
   );
-  if (!conversation) throw new WorkspaceError('Conversation not found.', 404);
+  if (!conversation) throw new WorkspaceError('Chat not found.', 404);
   return conversation;
 }
 
@@ -190,7 +190,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
       return { type: 'saved' } as const;
     }
     if (conversation.mode === 'ended' || (role === 'admin' && conversation.mode !== 'human')) {
-      throw new WorkspaceError(role === 'admin' ? 'Take over the conversation before replying.' : 'This conversation has ended.', 409);
+      throw new WorkspaceError(role === 'admin' ? 'Take over the chat before replying.' : 'This chat has ended.', 409);
     }
 
     const count = await client.query<{ total: number }>(
@@ -198,7 +198,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
        WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'`,
       [ownerId, id],
     );
-    if (count.rows[0].total >= maxMessages) throw new WorkspaceError('Start a new conversation to keep chatting.', 409);
+    if (count.rows[0].total >= maxMessages) throw new WorkspaceError('Start a new chat to keep going.', 409);
 
     const generate = role === 'guest' && conversation.mode === 'ai';
     if (generate) {

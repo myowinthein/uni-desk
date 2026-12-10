@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { UUID_RE } from '@/lib/uuid';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, WORKSPACE_MAX_STUDENTS, type WorkspaceStudent } from './contracts';
@@ -103,9 +104,9 @@ export async function saveWorkspaceStudent(workspaceId: string, details: Student
     );
     await client.query(
       `INSERT INTO workspace_conversation (id, workspace_id, student_id, title)
-       SELECT gen_random_uuid(), $1, $2, 'New conversation'
+       SELECT gen_random_uuid(), $1, $2, $4
        WHERE (SELECT count(*) FROM workspace_conversation WHERE workspace_id = $1) < $3`,
-      [workspaceId, added.id, WORKSPACE_MAX_CONVERSATIONS],
+      [workspaceId, added.id, WORKSPACE_MAX_CONVERSATIONS, UNTITLED_CHAT],
     );
     return { id: added.id, ...details };
   });

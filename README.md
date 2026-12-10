@@ -4,7 +4,7 @@ University Q&A showcase with AI answers and live staff handoff.
 
 Uni Desk shows how Gemini, source retrieval, and live staff handoff work together in a university chatbot. I use this project to evaluate new integrations that could improve answer quality, make sources easier to verify, or help staff support students.
 
-The demo uses Next.js 14, React 18, and TypeScript. PostgreSQL stores workspace profiles and conversations. Upstash Redis stores admin sessions and the shared source catalog and supports live updates. Upstash Vector provides retrieval within each workspace.
+The demo uses Next.js 14, React 18, and TypeScript. PostgreSQL stores workspace profiles and chats. Upstash Redis stores admin sessions and the shared source catalog and supports live updates. Upstash Vector provides retrieval within each workspace.
 
 [Visit the Uni Desk showcase](https://uni-desk.myowin.dev/).
 
@@ -78,8 +78,8 @@ Open [admin login](http://localhost:3000/admin/login) and sign in with the accou
 Under **Settings → Account & security**, change your username or password, manage passkeys, and sign out other sessions. Changing your username keeps your sessions active. Changing your password requires your current password and signs out other sessions. To sign out other sessions directly, confirm the action.
 
 1. Start a demo workspace from [Uni Desk](http://localhost:3000). It opens in Student View with fictional student details.
-2. Ask a question about a university, program, or admissions. Use the chat controls to choose a model, request staff assistance, or summarize a conversation.
-3. Switch to **Staff View** to reply to students, manage the roster, or upload sources. Open **Chats** to take over a conversation.
+2. Ask a question about a university, program, or admissions. Use the chat controls to choose a model, request staff assistance, or summarize a chat.
+3. Switch to **Staff View** to reply to students, manage the roster, or upload sources. Open **Chats** to take over a chat.
 4. Use **Sources** in the Super Admin console to manage the catalog copied into new demo workspaces.
 
 For a production server:
@@ -114,7 +114,7 @@ Project boundaries and implementation contracts are documented in [AGENTS.md](AG
 
 ## Contributing
 
-Use the repository's [issue chooser](https://github.com/myowinthein/uni-desk/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private conversations and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
+Use the repository's [issue chooser](https://github.com/myowinthein/uni-desk/issues/new/choose) for bug reports or feedback. Reports are public; remove credentials, student details, private chats and confidential source data. Pull-request acceptance and contribution requirements are not documented in this repository.
 
 ## License
 
@@ -131,7 +131,7 @@ The staff dashboard reads workspace activity from PostgreSQL. Migration `010-wor
 
 For a fresh installation, upload [Discover Uni](public/samples/discover-uni.csv) and [U.S. College Scorecard](public/samples/college-scorecard.csv) in Super Admin → Sources.
 
-In Staff View → Sources, assign a file to one institution or include an Institution column for multi-institution data. The default sample contains 36 courses selected and reformatted on 2 December 2026 from the [HESA Discover Uni dataset](https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The catalog also includes a 15-college sample from the [2 November 2026 U.S. College Scorecard release](https://collegescorecard.ed.gov/data/) to compare costs and outcomes at U.S. institutions. Student View retrieves and cites rows by institution. Super Admin can pause a catalog source to keep it out of new workspaces. Workspace Staff can add up to five sources, and all sources in the workspace library are available to student chat. Both Sources views use LlamaParse by default for CSV, Excel and PDF uploads when `LLAMA_CLOUD_API_KEY` is configured. CSV and Excel use the built-in importer when LlamaParse is unavailable or the upload exceeds its limits. PDF imports require LlamaParse. In Staff View → Students, add or edit up to three fictional students. Student View lets you switch between them, with separate profiles and conversation lists. The Staff inbox shows the student name on each conversation.
+In Staff View → Sources, assign a file to one institution or include an Institution column for multi-institution data. The default sample contains 36 courses selected and reformatted on 2 December 2026 from the [HESA Discover Uni dataset](https://www.hesa.ac.uk/data-and-analysis/discover-uni-dataset), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The catalog also includes a 15-college sample from the [2 November 2026 U.S. College Scorecard release](https://collegescorecard.ed.gov/data/) to compare costs and outcomes at U.S. institutions. Student View retrieves and cites rows by institution. Super Admin can pause a catalog source to keep it out of new workspaces. Workspace Staff can add up to five sources, and all sources in the workspace library are available to student chat. Both Sources views use LlamaParse by default for CSV, Excel and PDF uploads when `LLAMA_CLOUD_API_KEY` is configured. CSV and Excel use the built-in importer when LlamaParse is unavailable or the upload exceeds its limits. PDF imports require LlamaParse. In Staff View → Students, add or edit up to three fictional students. Student View lets you switch between them, with separate profiles and chat lists. The Staff inbox shows the student name on each chat.
 
 The private staff console opens in Platform mode. Use **View workspace** to inspect an active workspace, then **Assist as staff** to act on it. The session stays scoped to that workspace. The student and staff demos use the same temporary workspace cookie, so opening Staff View requires no second sign-in.
 

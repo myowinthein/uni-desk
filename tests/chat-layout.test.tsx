@@ -1,6 +1,7 @@
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { isUntitledChat } from '../lib/chat-title';
 import { ChatHeader } from '../app/chat/components/ChatHeader';
 import { ChatInput } from '../app/chat/components/ChatInput';
 import { ChatModelSelector } from '../app/chat/components/ChatModelSelector';
@@ -29,11 +30,12 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
     createElement(ChatInput, composer),
   ));
   const toolbar = html.slice(0, html.indexOf('</header>'));
-  expect(toolbar).toContain('aria-label="Summarize conversation"');
+  expect(toolbar).toContain('aria-label="Summarize chat"');
   expect(toolbar).toContain('>Resume chat</button>');
-  expect(html.match(/aria-label="Summarize conversation"/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Summarize chat"/g)).toHaveLength(1);
   expect(html.match(/>Resume chat<\/button>/g)).toHaveLength(1);
   expect(html).toContain('The student asked about entry requirements.');
+  expect(html).toContain('Chat summary');
   expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(html).not.toContain('Choose Gemini model');
@@ -53,7 +55,7 @@ it('blocks staff replies during a handoff and displays the existing draft when r
   expect(available).toMatch(/<button(?![^>]*disabled=)[^>]*>Send<\/button>/);
 });
 
-it('keeps conversation actions in the header and the model selector beside Send', () => {
+it('keeps chat actions in the header and the model selector beside Send', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, mode: 'ai' }),
     createElement(ChatInput, { ...composer, mode: 'ai' }),
@@ -62,8 +64,8 @@ it('keeps conversation actions in the header and the model selector beside Send'
   const send = html.indexOf('>Send</button>');
   const headerEnd = html.indexOf('</header>');
   const toolbar = html.slice(0, headerEnd);
-  expect(toolbar.match(/aria-label="(Ask for staff|Summarize conversation|End chat)"/g)).toEqual([
-    'aria-label="Ask for staff"', 'aria-label="Summarize conversation"', 'aria-label="End chat"',
+  expect(toolbar.match(/aria-label="(Ask for staff|Summarize chat|End chat)"/g)).toEqual([
+    'aria-label="Ask for staff"', 'aria-label="Summarize chat"', 'aria-label="End chat"',
   ]);
   expect(toolbar).toMatch(/class="chat-more-actions-panel" hidden=""/);
   expect(model).toBeGreaterThan(html.indexOf('</textarea>'));
@@ -87,5 +89,20 @@ it('shows the student name once when it already titles the sidebar', () => {
     sessions: [], sessionId: null, name: 'Jamie Chen', onSwitchSession: noop,
   }));
   expect(html.match(/Jamie Chen/g)).toHaveLength(1);
-  expect(html).toContain('Your conversations');
+  expect(html).toContain('Your chats');
+});
+
+it('shows current labels for saved chat placeholders and preserves chat topics', () => {
+  const legacyTitles = ['New conversation', 'Student conversation', 'Campus conversation series'];
+  const sessions = legacyTitles.map((title, index) => ({
+    id: String(index), title, mode: 'ai' as const, createdAt: '2026-12-02', lastActiveAt: '2026-12-02',
+  }));
+  const sidebar = renderToStaticMarkup(createElement(ChatSidebar, { sessions, sessionId: null, onSwitchSession: noop }));
+  const heading = renderToStaticMarkup(createElement(ChatHeader, { ...header, title: legacyTitles[1] }));
+
+  expect(isUntitledChat(legacyTitles[0])).toBe(true);
+  expect(sidebar).toContain('<strong>New chat</strong>');
+  expect(sidebar).toContain('<strong>Student chat</strong>');
+  expect(sidebar).toContain('<strong>Campus conversation series</strong>');
+  expect(heading).toContain('>Student chat</span>');
 });

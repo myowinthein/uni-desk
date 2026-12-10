@@ -11,7 +11,7 @@ const staffPages = {
   sources: ['Sources', 'Loading sources…'],
 } as const;
 
-export function WorkspaceChatLoading({ title = 'Chats', children = 'Loading conversations…', error }: {
+export function WorkspaceChatLoading({ title = 'Chats', children = 'Loading chats…', error }: {
   title?: string; children?: string; error?: ReactNode;
 }) {
   return <section className="workspace-thread" aria-labelledby="workspace-thread-title">
@@ -34,7 +34,7 @@ export function StaffSectionLoading({ section, error }: { section: StaffSection;
 export function StudentSectionLoading({ profile, error, checking = false }: {
   profile: boolean; error?: ReactNode; checking?: boolean;
 }) {
-  const message = checking ? 'Checking your workspace…' : profile ? 'Loading profile…' : 'Loading conversations…';
+  const message = checking ? 'Checking your workspace…' : profile ? 'Loading profile…' : 'Loading chats…';
   if (!profile) return <WorkspaceChatLoading title="Chat" error={error}>{message}</WorkspaceChatLoading>;
   return <WorkspacePage title="Student profile" narrow>
     <section className="workspace-page-section workspace-card">

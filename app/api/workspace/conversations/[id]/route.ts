@@ -19,7 +19,7 @@ export const maxDuration = 60;
 type Params = { params: { id: string } };
 
 function conversationId({ params }: Params) {
-  if (!UUID_RE.test(params.id)) throw new WorkspaceError('Conversation not found.', 404);
+  if (!UUID_RE.test(params.id)) throw new WorkspaceError('Chat not found.', 404);
   return params.id;
 }
 
@@ -34,7 +34,7 @@ async function summarizeConversation(...parameters: Parameters<typeof summarizeW
 
 function queueSavedQuestionTitle(ownerId: string, thread: Promise<WorkspaceThread>) {
   waitUntil(thread.then(snapshot => enqueueWorkspaceTitle(ownerId, snapshot))
-    .catch(() => console.warn('Could not queue the workspace conversation title.')));
+    .catch(() => console.warn('Could not queue the workspace chat title.')));
 }
 
 function answerFailureText(error: unknown) {

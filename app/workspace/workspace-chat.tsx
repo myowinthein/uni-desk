@@ -281,7 +281,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
           <ChatTitle id="workspace-thread-title" heading="h2" title={conversation.title} />
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
         </div>
-        <div className="chat-toolbar" role="group" aria-label="Conversation actions">
+        <div className="chat-toolbar" role="group" aria-label="Chat actions">
           {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={actionsDisabled}
             pending={busy === 'join'} label={busy === 'join' ? 'Joining…' : mode === 'requested' ? 'Accept & join' : 'Take over chat'}
             onClick={() => void changeMode('join')}>
@@ -297,7 +297,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
             <ChatActionGlyph action="resume" />
           </ChatActionIcon>}
           {hasMessages && <ChatActionIcon disabled={actionsDisabled} pending={summarizing} onClick={summarize}
-            label={summarizing ? 'Summarizing…' : 'Summarize conversation'}>
+            label={summarizing ? 'Summarizing…' : 'Summarize chat'}>
             <ChatActionGlyph action="summary" />
           </ChatActionIcon>}
           {mode !== 'ended' && <ChatMoreActions key={String(readOnly)} directEnd disabled={actionsDisabled} ending={busy === 'end'}
@@ -322,7 +322,7 @@ const StaffMessageRow = memo(function StaffMessageRow({ message, studentName }: 
 }) {
   return <article className={message.kind === 'summary' ? 'desk-saved-summary' : 'workspace-message'}
     data-role={message.kind ?? message.role}>
-    {message.kind === 'summary' ? <div className="desk-message-role">Conversation summary</div>
+    {message.kind === 'summary' ? <div className="desk-message-role">Chat summary</div>
       : <ChatMessageIdentity role={message.role} staffView studentName={studentName} />}
     {message.role === 'ai'
       ? <div className="md-body"><ReferenceMarkdown>{message.text}</ReferenceMarkdown></div>

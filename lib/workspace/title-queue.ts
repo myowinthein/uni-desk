@@ -1,5 +1,5 @@
 import { send } from '@vercel/queue';
-import { educationChatTitle, WORKSPACE_CHAT_TITLE_LIMIT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
+import { educationChatTitle, isPendingChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { generateWorkspaceChatTitle } from './answer';
 import { getWorkspaceThread, updateWorkspaceConversationTitle } from './conversations';
 import type { WorkspaceThread } from './contracts';
@@ -17,7 +17,7 @@ function pendingQuestion({ conversation, messages }: WorkspaceThread) {
     if (message.role !== 'guest') continue;
     const previousFallback = educationChatTitle(message.text, WORKSPACE_CHAT_TITLE_LIMIT);
     if (!previousFallback) continue;
-    if (conversation.title === WORKSPACE_PENDING_CHAT_TITLE || conversation.title === previousFallback) return message.text;
+    if (isPendingChatTitle(conversation.title) || conversation.title === previousFallback) return message.text;
     return;
   }
 }

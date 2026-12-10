@@ -34,7 +34,7 @@ export default function Home() {
       <section className={styles.hero} aria-labelledby="guide-title">
         <div className={styles.intro}>
           <p className={styles.demoLabel}>Demo with UK and U.S. university data</p>
-          <h1 id="guide-title">From a question to a conversation.</h1>
+          <h1 id="guide-title">University questions, answered in chat.</h1>
           <p className={styles.lede}>
             Explore a temporary education workspace with sample university data, a student chat, and a staff console.
           </p>
@@ -64,7 +64,7 @@ export default function Home() {
             <li><strong>Open a temporary workspace.</strong> Start with a fictional education organization and the shared source catalog, including Discover Uni and U.S. College Scorecard. Your browser can return to it for one hour. Extend it by an hour at a time, up to four hours total.</li>
             <li><strong>Add something to ask about.</strong> Upload a source in Staff View to make it available in student chat. Assign a file to one institution or use the Institution column in a spreadsheet to cover several.</li>
             <li><strong>Try the student side.</strong> Ask about a course or compare institutions, then review the sources cited in the answer.</li>
-            <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. The same conversation appears in both views.</li>
+            <li><strong>Try the staff side.</strong> Request help as a student, then switch to the Staff inbox to accept the request, reply, and hand the same chat back to AI. Both views show the same chat.</li>
           </ol>
           <p>Use sample spreadsheets and fictional details. Expired workspace data is hard-deleted during daily cleanup and when encountered during new visits. Choose End workspace to delete your workspace immediately. Staff can review or export the demo profile under Students, and choose a default Gemini model under Settings.</p>
         </div>
@@ -75,7 +75,7 @@ export default function Home() {
         <div className={styles.guideCopy}>
           <p>The private console requires a separate admin login. The dashboard lists active workspaces. The owner can open a workspace and choose to assist as staff.</p>
           <ul className={styles.guideList}>
-            <li>Find and triage conversations, take over from Gemini, and hand them back when ready.</li>
+            <li>Find and triage chats, take over from Gemini, and hand them back when ready.</li>
             <li>Manage the shared source catalog used by new demo workspaces.</li>
             <li>Set the shared Gemini key and default model, and manage passkey sign-in.</li>
           </ul>

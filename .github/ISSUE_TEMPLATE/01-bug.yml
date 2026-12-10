@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports are public. Remove credentials, student details, private conversations and confidential source data from text, links and attachments.
+        Reports are public. Remove credentials, student details, private chats and confidential source data from text, links and attachments.
   - type: textarea
     id: problem
     attributes:
@@ -30,7 +30,7 @@ body:
       description: Share the steps or a small example we can follow. If it happens intermittently, describe what led up to it and how often it occurs.
       placeholder: |
         1. Start a demo workspace and send a message in Student View.
-        2. Open the conversation in Staff View and take over.
+        2. Open the chat in Staff View and take over.
         3. Send a sample reply.
         4. Return to Student View and check for the reply.
     validations:

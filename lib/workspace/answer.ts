@@ -4,7 +4,7 @@ import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { summarizeConversationHistory } from '@/lib/conversation-summary';
 import { isModel, getModelsToTry } from '@/app/chat/constants';
-import { suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
+import { isPendingChatTitle, suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { isEducationFollowUp, isEducationQuestion } from '@/lib/education-query';
 import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
 import { CLARIFY_PROGRAM, EDUCATION_ONLY, evidenceAnswerConfig, NO_VERIFIED_DETAILS, readEvidenceAnswer } from '@/lib/evidence-answer';
@@ -99,7 +99,7 @@ export async function generateWorkspaceChatTitle(ownerId: string, question: stri
       ({ response } = await client.getGenerativeModel({ model, systemInstruction }, { timeout: 6_000 })
         .generateContent(JSON.stringify({ question })));
       const title = suggestedChatTitle(response.text(), WORKSPACE_CHAT_TITLE_LIMIT);
-      if (title && title !== expectedTitle && title !== WORKSPACE_PENDING_CHAT_TITLE && !title.endsWith('…')) return title;
+      if (title && title !== expectedTitle && !isPendingChatTitle(title) && !title.endsWith('…')) return title;
     } catch {
       // Title generation is optional. Try the next model without affecting the reply.
     } finally { recordWorkspaceGeneration(ownerId, 'title', model, response); }
@@ -107,7 +107,7 @@ export async function generateWorkspaceChatTitle(ownerId: string, question: stri
 }
 
 export async function summarizeWorkspace(ownerId: string, messages: WorkspaceMessage[], preference?: unknown) {
-  if (!messages.length) return 'No messages in this conversation yet.';
+  if (!messages.length) return 'No messages in this chat yet.';
   const [{ client, model: fallback }, workspaceDefault] = await Promise.all([platformGemini(), workspaceModel(ownerId)]);
   if (!client) throw new Error('Workspace AI is not configured');
   const selected = isModel(preference) ? preference : workspaceDefault ?? fallback;

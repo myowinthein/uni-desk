@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MODELS } from '@/app/chat/constants';
+import { WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { GET, POST } from '@/app/api/workspace/conversations/[id]/route';
 import { processWorkspaceTitle, workspaceTitleRetryDelay } from '@/lib/workspace/title-queue';
 import { WorkspaceError } from '@/lib/workspace/error';
@@ -33,7 +34,6 @@ const params = { params: { id } };
 const url = `http://localhost/api/workspace/conversations/${id}`;
 const workspaceId = 'test-workspace';
 const titleJob = { ownerId: workspaceId, conversationId: id };
-const titleFallback = 'Student conversation';
 const question = 'Compare graduation rates at the University of Florida and Florida State University.';
 const compactTitle = 'UF and FSU graduation rates';
 const messages = [{ id: 'first-message', role: 'guest', text: 'What can I study?' }];
@@ -70,7 +70,7 @@ it('retries a saved question and queues a rename for its legacy title', async ()
 });
 
 it('queues the first university question in staff mode and skips a chat containing only a greeting', async () => {
-  const conversation = { id, title: titleFallback, mode: 'human', revision: 1 };
+  const conversation = { id, title: WORKSPACE_PENDING_CHAT_TITLE, mode: 'human', revision: 1 };
   const greeting = { role: 'guest', text: 'Hi' };
   saveTurn.mockResolvedValue({ type: 'saved' });
   getThread.mockResolvedValueOnce({ conversation, messages: [greeting] });
@@ -85,7 +85,7 @@ it('queues the first university question in staff mode and skips a chat containi
   expect(generateAnswer).not.toHaveBeenCalled();
 });
 
-it('retries title generation from saved messages and skips completed or expired conversations', async () => {
+it.each([WORKSPACE_PENDING_CHAT_TITLE, 'Student conversation'])('retries the %s title and skips completed or expired chats', async titleFallback => {
   const conversation = { id, title: titleFallback, geminiModel: MODELS[1] };
   const turns = [{ role: 'guest', text: question }, { role: 'ai', text: 'An answer.' }];
   getThread.mockResolvedValue({ conversation, messages: turns });
@@ -103,7 +103,7 @@ it('retries title generation from saved messages and skips completed or expired 
   expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'metadata', conversation: renamed });
 
   getThread.mockResolvedValueOnce({ conversation: { ...conversation, title: compactTitle }, messages: turns });
-  getThread.mockRejectedValueOnce(new WorkspaceError('Conversation not found.', 404));
+  getThread.mockRejectedValueOnce(new WorkspaceError('Chat not found.', 404));
   await processWorkspaceTitle(titleJob);
   await processWorkspaceTitle(titleJob);
   expect(generateTitle).toHaveBeenCalledTimes(2);

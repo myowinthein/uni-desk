@@ -23,7 +23,7 @@ export function ConversationSidebar({ title, home, children }: ConversationSideb
 
   return (
     <aside
-      aria-label="Conversation history"
+      aria-label="Chat history"
       className="conversation-sidebar"
       data-desktop-open={desktopOpen}
       data-compact-open={compactOpen}
@@ -52,7 +52,7 @@ export function ConversationSidebar({ title, home, children }: ConversationSideb
           aria-expanded={compactOpen}
           onClick={() => setCompactOpen((open) => !open)}
         >
-          Conversations
+          Chats
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             {compactOpen ? <path d="M6 15l6-6 6 6" /> : <path d="M6 9l6 6 6-6" />}
           </svg>

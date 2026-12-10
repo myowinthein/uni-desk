@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { displayChatTitle } from '@/lib/chat-title';
 
-export function ChatTitle({ title, heading: Heading = 'h1', id }: { title: string; heading?: 'h1' | 'h2'; id?: string }) {
+export function ChatTitle({ title: savedTitle, heading: Heading = 'h1', id }: { title: string; heading?: 'h1' | 'h2'; id?: string }) {
+  const title = displayChatTitle(savedTitle);
   const textRef = useRef<HTMLSpanElement>(null);
   const [clipped, setClipped] = useState(false);
   const [dismissed, setDismissed] = useState(false);

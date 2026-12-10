@@ -206,7 +206,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         patchPanel('chats', inbox => ({ ...inbox, conversations: inbox.conversations.filter(item => item.id !== id) }));
         return;
       }
-      setThreadError(failure instanceof Error ? failure.message : 'Could not load the conversation.');
+      setThreadError(failure instanceof Error ? failure.message : 'Could not load the chat.');
     });
   }, [acceptThread, cache, patchPanel, workspaceId, workspaceKey]);
 

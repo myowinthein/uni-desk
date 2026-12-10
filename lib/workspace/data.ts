@@ -34,7 +34,7 @@ export async function listWorkspaceConversations(ownerId: string, studentId?: st
         to_jsonb(c)->>'gemini_model' AS "geminiModel", ${conversationStudentId} AS "studentId",
         (to_jsonb(c)->>'staff_requested_at')::timestamptz AS "requestedAt",
         history."messageCount", history."hasStudentMessage",
-        (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Conversation summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
+        (SELECT CASE WHEN sources->>'kind' = 'summary' THEN 'Chat summary' ELSE left(body, 120) END FROM workspace_message m WHERE m.workspace_id = c.workspace_id AND m.conversation_id = c.id ORDER BY position DESC LIMIT 1) AS preview
        FROM workspace_conversation c
        CROSS JOIN LATERAL (
          SELECT count(*)::int AS "messageCount", COALESCE(bool_or(m.role = 'guest'), false) AS "hasStudentMessage"

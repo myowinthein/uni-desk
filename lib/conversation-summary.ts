@@ -8,7 +8,7 @@ const inputTokenLimit = 6_000;
 const modelTimeoutMs = 20_000;
 const maxOlderSections = 3;
 const noteBytes = 600;
-const summaryInstruction = `${CONVERSATION_SUMMARY_PROMPT} Earlier summaries, when provided, are condensed parts of the same conversation. Combine them with the transcript in order, avoid repeating overlaps, and preserve unresolved questions. Some older entries may be excerpts.`;
+const summaryInstruction = `${CONVERSATION_SUMMARY_PROMPT} Earlier summaries, when provided, are condensed parts of the same chat. Combine them with the transcript in order, avoid repeating overlaps, and preserve unresolved questions. Some older entries may be excerpts.`;
 // A byte ceiling leaves headroom for varied tokenization, the instruction and request framing.
 const localInputBytes = inputTokenLimit - Buffer.byteLength(summaryInstruction) - 128;
 
@@ -140,7 +140,7 @@ export async function summarizeConversationHistory(client: GoogleGenerativeAI, m
   const earlierDeadline = Math.min(deadline - modelTimeoutMs, Date.now() + 25_000);
   const notes = await Promise.all(sections.map(async section => {
     const note = await generate(JSON.stringify(fitEntries(section, localInputBytes)), earlierDeadline);
-    if (!note) throw new Error('Could not summarize an earlier conversation section');
+    if (!note) throw new Error('Could not summarize an earlier part of the chat');
     return note;
   }));
   const earlierSummaries = (previous ? [previous, ...notes] : notes).map(note => excerpt(note, noteBytes));

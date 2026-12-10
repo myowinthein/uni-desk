@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     if (resource === 'header') return workspaceJson(await getStaffWorkspaceHeader(ownerId));
     if (resource === 'row') {
       const id = query.get('chat') ?? '';
-      if (!UUID_RE.test(id)) throw new WorkspaceError('Choose a conversation.', 400);
+      if (!UUID_RE.test(id)) throw new WorkspaceError('Choose a chat.', 400);
       const [row] = await listWorkspaceConversations(ownerId, undefined, { staffOnly: true, id });
       return workspaceJson(row ?? null);
     }

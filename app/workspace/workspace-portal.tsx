@@ -262,7 +262,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       if (!mergeWorkspaceThreadChanges(incoming, threadsRef.current[id])) {
         studentCache.invalidate(`thread:${id}`);
         void workspaceApi<WorkspaceThread>(`/conversations/${id}`, { studentWorkspaceKey }).then(accept)
-          .catch(() => { if (studentCache.active()) setThreadError('Could not refresh the conversation.'); });
+          .catch(() => { if (studentCache.active()) setThreadError('Could not refresh the chat.'); });
         return;
       }
       studentCache.remember(`thread:${id}`);
@@ -337,9 +337,9 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       if (failure instanceof WorkspaceRequestError && failure.status === 404 && studentId) {
         setThreads(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== selected)));
         studentCache.invalidate(`list:${studentId}`);
-        void loadStudentConversations(studentId).catch(() => setError('Could not refresh your conversations.'));
+        void loadStudentConversations(studentId).catch(() => setError('Could not refresh your chats.'));
       }
-      setThreadError(failure instanceof Error ? failure.message : 'Could not load the conversation.');
+      setThreadError(failure instanceof Error ? failure.message : 'Could not load the chat.');
     }
   }, [selected, section, acceptThread, loadStudentConversations, studentCache, studentId, studentWorkspaceKey]);
 
@@ -626,7 +626,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
         setNewChatDraft({ ...draft, confirmedId: id });
       }
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Could not open a conversation.';
+      const message = failure instanceof Error ? failure.message : 'Could not open the chat.';
       if (newChatSelection.current === draftId) setNewChatDraft({ ...draft, error: message });
     } finally {
       newChatLock.current = false;
@@ -708,7 +708,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
             <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
               pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
           : <WorkspaceChatLoading title={conversations.find(item => item.id === displayedId)?.title ?? 'Chat'}>
-            Loading conversation…
+            Loading chat…
           </WorkspaceChatLoading>)}
       {data && student && section === 'profile' && <WorkspacePage title="Student profile" narrow>
         <WorkspaceStudentProfile student={student} studentWorkspaceKey={studentWorkspaceKey} onSave={acceptStudentProfile} />

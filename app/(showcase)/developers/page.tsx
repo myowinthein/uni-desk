@@ -13,7 +13,7 @@ const commands = [
   ['npm run build', 'Create and type-check the production build.'],
   ['npm start', 'Serve the production build locally after building.'],
   ['npm test', 'Run the Vitest suite with mocked integrations.'],
-  ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace conversation API tests.'],
+  ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace chat API tests.'],
   ['npm run test:watch', 'Rerun tests as files change.'],
   ['npm run test:coverage', 'Generate a coverage report.'],
   ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
@@ -26,7 +26,7 @@ export default function DeveloperGuide() {
       <section className={styles.developerIntro} aria-labelledby="developer-title">
         <h1 id="developer-title">Inside Uni Desk</h1>
         <p className={styles.lede}>
-          Follow a question from spreadsheet retrieval to a Gemini answer, then see how a live conversation moves between AI and staff.
+          Follow a question from spreadsheet retrieval to a Gemini answer, then see how a live chat moves between AI and staff.
         </p>
         <nav className={styles.contents} aria-label="Developer guide sections">
           <a href="#answer-pipeline">AI pipeline</a>
@@ -52,7 +52,7 @@ export default function DeveloperGuide() {
             </li>
             <li>
               <strong>Hand off the thread.</strong> While a student is waiting for staff or staff has joined, incoming messages are saved without calling Gemini.
-              Redis publishes updates and server-sent events deliver them to the views. Returning the conversation to AI resumes generation for new questions.
+              Redis publishes updates and server-sent events deliver them to the views. Returning the chat to AI resumes generation for new questions.
             </li>
           </ol>
           <details className={styles.disclosure}>
@@ -72,7 +72,7 @@ export default function DeveloperGuide() {
           <div><dt>App and hosting</dt><dd>Next.js 14 App Router, React 18, TypeScript, and Vercel.</dd></div>
           <div><dt>Answers and sources</dt><dd>Gemini, Upstash Vector, LlamaParse, Firecrawl, and SheetJS for fallback Excel imports.</dd></div>
           <div><dt>Storage and realtime</dt><dd>Upstash Redis via REST, ioredis over TCP for live subscriptions, and PostgreSQL for Education Workspace data. Production uses Neon for PostgreSQL.</dd></div>
-          <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini conversation titles until they are saved or the workspace expires.</dd></div>
+          <div><dt>Background jobs</dt><dd>Vercel Queues retries Gemini chat titles until they are saved or the workspace expires.</dd></div>
           <div><dt>Temporary workspace access</dt><dd>A random HttpOnly browser token grants access to an isolated temporary workspace. PostgreSQL stores its hash and enforces a one-hour expiry, extendable up to four hours.</dd></div>
           <div><dt>Testing</dt><dd>Vitest with mocked external integrations.</dd></div>
         </dl>

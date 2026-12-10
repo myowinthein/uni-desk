@@ -187,7 +187,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
             if (next.conversation.mode !== row?.mode) void staff.loadHeader(true);
             staff.refreshDashboard();
           }} onMode={next => staff.applyMetadata(next, next.mode !== row?.mode)} />
-        : !staff.threadError && <WorkspaceChatLoading title={row.title}>Loading conversation…</WorkspaceChatLoading>}
+        : !staff.threadError && <WorkspaceChatLoading title={row.title}>Loading chat…</WorkspaceChatLoading>}
     </>}
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard data={panels.dashboard}
       lifetime={header?.lifetime}

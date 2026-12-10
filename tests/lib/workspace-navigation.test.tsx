@@ -60,8 +60,8 @@ it('shows the requested staff menu while the workspace loads', () => {
   expect(html).toContain('aria-label="Staff workspace navigation"');
   expect(html).toContain(`href="/workspace/staff?view=chats&amp;chat=${otherChat}"`);
   expect(html).toContain('aria-current="page"');
-  expect(html).toContain('Conversation inbox');
-  expect(html.match(/Loading conversations…/g)).toHaveLength(1);
+  expect(html).toContain('Chat inbox');
+  expect(html.match(/Loading chats…/g)).toHaveLength(1);
   expect(html).not.toContain('aria-label="Student navigation"');
   expect(html).not.toContain('aria-label="Switch to student view"');
 });

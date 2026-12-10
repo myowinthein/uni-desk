@@ -67,7 +67,7 @@ export function ChatMoreActions({ disabled, summarizing, ending, onSummarize, on
       </button>}
       <div id={id} ref={popoverRef} className="chat-more-actions-panel" hidden={!open}>
         {panel === 'confirm' && onEnd ? <div className="chat-end-confirmation" role="group" aria-label="Confirm end chat">
-          <p>Finish this conversation?</p>
+          <p>End this chat?</p>
           <button type="button" className="workspace-button" autoFocus onClick={closeAndRestoreFocus}>Keep chatting</button>
           <button type="button" className="workspace-button chat-end-button" disabled={unavailable} onClick={() => {
             closeAndRestoreFocus();
@@ -77,7 +77,7 @@ export function ChatMoreActions({ disabled, summarizing, ending, onSummarize, on
           {onSummarize && <button type="button" className="chat-more-action" disabled={unavailable} onClick={() => {
             closeAndRestoreFocus();
             onSummarize();
-          }}>Summarize conversation</button>}
+          }}>Summarize chat</button>}
           {onEnd && <button type="button" className="chat-more-action chat-end-button" disabled={unavailable}
             onClick={() => setPanel('confirm')}>End chat</button>}
         </>}

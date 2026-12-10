@@ -32,7 +32,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summar
       <ChatTitle title={title} />
       <span className="staff-status" data-mode={mode} role="status">{labels[mode]}</span>
     </div>
-    {(hasMessages || (mode === 'ended' && onResume)) && <div className="chat-toolbar" role="group" aria-label="Conversation actions">
+    {(hasMessages || (mode === 'ended' && onResume)) && <div className="chat-toolbar" role="group" aria-label="Chat actions">
       {mode === 'ended' && onResume && <PendingButton className="workspace-button" disabled={busy}
         pending={Boolean(resuming)} pendingLabel="Resuming…" onClick={onResume}>Resume chat</PendingButton>}
       {mode !== 'ended' && <ChatActionIcon disabled={busy} pending={Boolean(handoff)} label={staffLabel}
@@ -40,7 +40,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summar
         <ChatActionGlyph action={mode === 'ai' ? 'staff' : 'return'} />
       </ChatActionIcon>}
       {hasMessages && <ChatActionIcon disabled={busy || summaryDisabled} pending={summarizing} onClick={onSummarize}
-        label={summarizing ? 'Summarizing…' : 'Summarize conversation'}>
+        label={summarizing ? 'Summarizing…' : 'Summarize chat'}>
         <ChatActionGlyph action="summary" />
       </ChatActionIcon>}
       {mode !== 'ended' && <ChatMoreActions directEnd disabled={busy} ending={ending} onEnd={onEnd} />}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { displayChatTitle, UNTITLED_CHAT } from '@/lib/chat-title';
 import { formatRelativeTime } from '@/lib/format';
 import type { SessionRow } from '../constants';
 import type { SessionMode } from '@/lib/types';
@@ -31,31 +32,32 @@ export function ChatSidebar({
   sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false, home, onNewChat, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-  const matches = sessions.filter(({ title, preview, studentName }) =>
-    !query.trim() || `${title} ${studentName ?? ''} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = sessions.map(session => ({ ...session, title: displayChatTitle(session.title || UNTITLED_CHAT) }))
+    .filter(({ title, preview, studentName }) =>
+      !query.trim() || `${title} ${studentName ?? ''} ${preview ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <ConversationSidebar title={name ?? 'Chats'} home={home}>
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
-          <p className="chat-sidebar-heading">{staff ? 'Conversation inbox' : 'Your conversations'}</p>
+          <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
           {home && name && <p className="chat-sidebar-name">{name}</p>}
           {onNewChat && <button type="button" className="chat-sidebar-new" disabled={loading || newChatDisabled}
             onClick={() => { closeCompact(); onNewChat(); }}>
             + New chat
           </button>}
           {(sessions.length > 5 || query) && <input type="search" className="chat-sidebar-search"
-            aria-label="Search conversations" placeholder={fieldExamples.chatSearch} value={query}
+            aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
             onChange={event => setQuery(event.target.value)} />}
         </div>
         <div className="chat-sidebar-scroll">
-          {loading && showLoadingStatus && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading conversations…</p>}
-          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching conversations.' : staff ? 'No conversations yet.' : 'Your chats will appear here.'}</p>}
+          {loading && showLoadingStatus && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading chats…</p>}
+          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching chats.' : staff ? 'No chats yet.' : 'Your chats will appear here.'}</p>}
           <ul className="chat-sidebar-list">
             {matches.map(session => <li key={session.id}>
               <button type="button" className="sidebar-session-action chat-sidebar-item"
                 aria-current={sessionId === session.id ? 'page' : undefined}
                 onClick={() => { closeCompact(); onSwitchSession(session.id); }}>
-                <strong>{session.title || 'New conversation'}</strong>
+                <strong>{session.title}</strong>
                 {session.preview && <span className="chat-sidebar-preview">{session.preview}</span>}
                 <span className="chat-sidebar-meta" data-student={Boolean(session.studentName) || undefined}>
                   {session.studentName && <span className="chat-sidebar-student" title={session.studentName}>{session.studentName}</span>}
