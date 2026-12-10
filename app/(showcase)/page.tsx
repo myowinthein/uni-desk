@@ -78,7 +78,7 @@ export default function Home() {
           <ul className={styles.guideList}>
             <li>Open an active workspace to review its activity. Choose <strong>Assist as staff</strong> to reply in that workspace.</li>
             <li>Manage the shared source catalog. New workspaces get a copy of the enabled sources when they start.</li>
-            <li>Set the platform Gemini key and default model, manage passkeys, and sign out other admin sessions in <strong>Settings</strong>.</li>
+            <li>Set the default Gemini model, manage passkeys, and sign out other admin sessions in <strong>Settings</strong>.</li>
           </ul>
         </div>
       </section>

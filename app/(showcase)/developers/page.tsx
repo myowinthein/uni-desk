@@ -206,7 +206,7 @@ export default function DeveloperGuide() {
             <h3>Core variables</h3>
             <dl className={styles.reference}>
               <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
-              <div><dt><code>GEMINI_API_KEY</code></dt><dd>Authenticates Gemini requests when there is no usable key saved in platform Settings.</dd></div>
+              <div><dt><code>GEMINI_API_KEY</code></dt><dd>Authenticates Gemini requests for answers, summaries, and chat titles.</dd></div>
               <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis REST endpoint and authentication token for data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
               <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live subscribers. Use the same Redis database as the REST connection.</dd></div>
               <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
@@ -215,7 +215,7 @@ export default function DeveloperGuide() {
               <summary>Optional features and one-time setup</summary>
               <div className={styles.detailBody}>
                 <dl className={styles.reference}>
-                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters for encrypting Gemini keys saved in platform Settings.</dd></div>
+                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>A stable secret of at least 32 characters that enables the Gemini API key field in Super Admin Settings and encrypts saved keys. A usable saved key takes priority over <code>GEMINI_API_KEY</code>.</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
                   <div><dt><code>LLAMA_CLOUD_API_KEY</code></dt><dd>Enables LlamaParse in both Sources views and is required for PDF uploads. CSV and Excel can use the built-in importer.</dd></div>
                   <div><dt><code>FIRECRAWL_API_KEY</code></dt><dd>Enables public website imports into the platform catalog or a workspace library.</dd></div>
