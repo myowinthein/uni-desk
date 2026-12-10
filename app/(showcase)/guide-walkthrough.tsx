@@ -90,7 +90,6 @@ export function GuideWalkthrough() {
           trigger.current?.focus({ preventScroll: true });
         }}>
         <header>
-          <p>{enlarged?.alt}</p>
           <button type="button" autoFocus onClick={() => viewer.current?.close()}>Close</button>
         </header>
         {enlarged && screenshot(enlarged, 'eager')}
