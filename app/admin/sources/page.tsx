@@ -63,7 +63,7 @@ export default function SourcesPage() {
   const loadSources = useCallback(async (force = false) => {
     setIsLoadingSources(!admin.get('sources'));
     try {
-      const catalog = await admin.read<Catalog>('sources', force ? 0 : 60_000, async signal => {
+      const catalog = await admin.read<Catalog>('sources', 60_000, async signal => {
         const response = await admin.request('/api/sources', { signal });
         if (!response.ok) throw new Error('Source list request failed');
         const sources = await response.json() as SourceEntry[];
@@ -73,7 +73,7 @@ export default function SourcesPage() {
           llama: response.headers.get('X-Uni-Desk-Spreadsheet-Parser') === 'available',
           websites: response.headers.get('X-Uni-Desk-Website-Importer') === 'available',
         };
-      });
+      }, { refresh: force });
       if (active.current) {
         const latest = admin.get<Catalog>('sources') ?? catalog;
         setSources(latest.sources);

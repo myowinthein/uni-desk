@@ -43,3 +43,19 @@ it('does not repopulate cleared admin data when an outstanding read completes', 
   expect(cache.get(key)).toBe('new directory');
   expect(update).toHaveBeenCalledOnce();
 });
+
+it('checks the catalog again after an uncertain write while an older list request is pending', async () => {
+  const cache = createAdminDataCache();
+  let finishOld!: (value: string[]) => void;
+  const old = new Promise<string[]>(resolve => { finishOld = resolve; });
+  const load = vi.fn((_signal: AbortSignal) => old);
+  const pending = expect(cache.read('sources', 60_000, load)).rejects.toMatchObject({ name: 'AbortError' });
+
+  const current = ['existing.csv', 'uploaded.csv'];
+  await expect(cache.read('sources', 60_000, async () => current, { refresh: true })).resolves.toEqual(current);
+  expect(load.mock.calls[0][0].aborted).toBe(true);
+
+  finishOld(['existing.csv']);
+  await pending;
+  expect(cache.get('sources')).toEqual(current);
+});

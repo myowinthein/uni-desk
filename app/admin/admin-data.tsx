@@ -44,13 +44,18 @@ export function createAdminDataCache() {
     }
   }
 
-  async function read<T>(key: string, freshMs: number, load: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  async function read<T>(key: string, freshMs: number, load: (signal: AbortSignal) => Promise<T>,
+    { refresh = false }: { refresh?: boolean } = {}): Promise<T> {
     const known = entries.get(key);
-    if (known?.request) return known.request as Promise<T>;
-    if (known?.value !== undefined && Date.now() - known.time < freshMs) return known.value as T;
+    if (!refresh && known) {
+      if (known.request) return known.request as Promise<T>;
+      const age = Date.now() - known.time;
+      if (known.value !== undefined && age >= 0 && age < freshMs) return known.value as T;
+    }
     const controller = new AbortController();
     const entry: Entry = { value: known?.value, time: known?.time ?? 0, controller };
     entries.set(key, entry);
+    known?.controller?.abort();
     const request = load(controller.signal).then(value => {
       if (entries.get(key) !== entry) throw new DOMException('A newer read replaced this request.', 'AbortError');
       entry.controller = undefined;
