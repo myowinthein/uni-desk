@@ -72,11 +72,11 @@ export default function Home() {
             </ul>
           </div>
           <div>
-            <h3>Try both views</h3>
+            <h3>Quick demo walkthrough</h3>
             <ol className={styles.steps}>
-              <li><strong>Preview a source.</strong> Switch to Staff view, open <strong>Sources</strong>, and select <strong>Preview</strong> on a sample. Pick a course fact to check.</li>
-              <li><strong>Ask about it.</strong> Switch to Student view and ask about that fact. Open <strong>Sources</strong> under the AI reply and compare the cited excerpt with the preview.</li>
-              <li><strong>Add a source and try again.</strong> Upload a public or sample dataset in Staff view, or choose <strong>Import website</strong> to fetch a public university page when available. Switch back to Student view and ask about what you added.</li>
+              <li><strong>Pick a sample dataset.</strong> In Staff view, open <strong>Sources</strong> and preview either <strong>Discover Uni</strong> or <strong>U.S. College Scorecard</strong>.</li>
+              <li><strong>Check an answer.</strong> In Student view, ask about a fact from that dataset and check whether the answer matches.</li>
+              <li><strong>Test a new source.</strong> Upload a file or import a page, then ask about it.</li>
               <li><strong>Review overall activity.</strong> Open <strong>Dashboard</strong> in Staff view to see how your test shows up in messages, chats, and sources.</li>
             </ol>
           </div>
