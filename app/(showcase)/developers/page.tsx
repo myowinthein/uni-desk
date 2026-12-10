@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import styles from '../showcase.module.css';
 
@@ -85,6 +86,16 @@ export default function DeveloperGuide() {
               <strong>Hand off to staff.</strong> Upstash Redis keeps the student and staff views in sync so staff can follow the chat and take over when needed.
             </li>
           </ol>
+          <details className={styles.disclosure}>
+            <summary>View the data flow</summary>
+            <Image
+              className={styles.dataFlowDiagram}
+              src="/answer-data-flow.svg"
+              alt="File and web imports go into PostgreSQL, and Upstash Vector indexes excerpts. A student question searches both. Gemini writes a cited reply, PostgreSQL saves it, and Upstash Redis signals both views to refresh."
+              width={376}
+              height={848}
+            />
+          </details>
         </div>
       </section>
 

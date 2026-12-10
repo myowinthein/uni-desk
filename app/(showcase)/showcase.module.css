@@ -554,6 +554,13 @@
   margin-top: 0.625rem;
 }
 
+.dataFlowDiagram {
+  display: block;
+  max-inline-size: calc(100% - 0.5rem);
+  block-size: auto;
+  margin: 0 auto 0.875rem;
+}
+
 @media (min-width: 42rem) {
   .guideSection {
     grid-template-columns: minmax(9rem, 0.9fr) minmax(0, 2.25fr);

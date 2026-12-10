@@ -1,0 +1,46 @@
+---
+config:
+  theme: base
+  look: classic
+  fontFamily: system-ui, sans-serif
+  deterministicIds: true
+  deterministicIDSeed: uni-desk-answer-data-flow
+  htmlLabels: false
+  flowchart:
+    curve: linear
+    nodeSpacing: 20
+    rankSpacing: 26
+    padding: 10
+  themeVariables:
+    fontFamily: system-ui, sans-serif
+    fontSize: 16px
+    primaryColor: '#fffefb'
+    primaryTextColor: '#1d2340'
+    primaryBorderColor: '#cbbfa6'
+    lineColor: '#5a6277'
+    edgeLabelBackground: '#f3ede0'
+  themeCSS: |
+    text { font-family: system-ui, sans-serif; }
+    .node rect { rx: 8px; }
+    .edgeLabel rect { opacity: 1; }
+    @media (prefers-color-scheme: dark) {
+      .node rect { fill: #20273d; stroke: #4b5675; }
+      .node .label text, .edgeLabel text { fill: #f3eee3; }
+      .flowchart-link, .marker { stroke: #b0b6c8; }
+      .marker { fill: #b0b6c8; }
+      .edgeLabel rect { fill: #1b2136; }
+    }
+---
+%% Regenerate: npx --yes --package @mermaid-js/mermaid-cli@12.2.0 mmdc -i 'app/(showcase)/developers/answer-data-flow.mmd' -o public/answer-data-flow.svg -b transparent
+%% If the view box changes, update the image dimensions in page.tsx.
+flowchart TD
+    accTitle: Uni Desk answer data flow
+    accDescr: File and web imports feed PostgreSQL and Upstash Vector. A student question searches both. Gemini writes a cited reply, PostgreSQL saves it, and Redis signals both views to refresh.
+    Files["CSV, Excel, PDF<br/>LlamaParse<br/>CSV/Excel fallback"] --> Sources["Neon PostgreSQL<br/>Workspace sources"]
+    Web["Public pages<br/>Firecrawl<br/>Markdown"] --> Sources
+    Sources --> Index["Upstash Vector<br/>Excerpt index"]
+    Sources -->|Keyword| Search["Student question<br/>Find relevant excerpts"]
+    Index -->|Semantic| Search
+    Search --> Reply["Gemini<br/>Cited reply"]
+    Reply --> Save["Neon PostgreSQL<br/>Save reply"]
+    Save --> Notify["Upstash Redis<br/>Notify both views"]
