@@ -468,8 +468,31 @@
         ],
         "invariant": "Keep the original error, Redis ordering, generated ID and reader-confirmed entry. Do not remove sheets when the read fails or confirms the ID. Preserve website-only replacement cleanup and return contracts."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "07d96e2ba79b7b83aece8b9400667a837808661c",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "Spreadsheet and website saves use a single private sheet staging and failed-write reconciliation routine.",
+          "The existing upload suite verifies a committed catalog write after a lost Redis response and removal of staged sheets when the catalog confirms the source is absent. Static diff review confirms that website cleanup still follows publication and that exceptions propagate unchanged."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/api/sources.test.ts tests/api/sources-id.test.ts tests/api/sources-rows.test.ts tests/api/website-import.test.ts --silent=passed-only",
+            "scope": "Catalog and website import contracts with mocked Redis, Vector, and Firecrawl.",
+            "outcome": "66 tests passed across four files."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-5aec4987-570f-44b9-8f24-05231cc9fd2c",
