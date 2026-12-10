@@ -108,7 +108,8 @@
   gap: 0.3rem;
 }
 
-.footerLinks a:is(:hover, [aria-current='page']) {
+.footerLinks a:is(:hover, [aria-current='page']),
+.technologyLink:any-link {
   color: var(--accent);
   text-decoration-line: underline;
 }
@@ -502,7 +503,7 @@
 }
 
 .technologyLink {
-  text-decoration-line: underline;
+  font-weight: 500;
 }
 
 .technologyLink:hover {
