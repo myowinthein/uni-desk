@@ -1,0 +1,208 @@
+<div id="uni-desk-toolbar-preview" class="viz-carousel viz-dotted-background" aria-label="Chat toolbar designs">
+  <section data-variant="Three icons" aria-label="Chat toolbar with three icons">
+    <div class="ud-sample">
+      <header class="ud-header">
+        <div class="ud-heading"><strong>Computer Science scholarships</strong><span class="ud-status" role="status">AI handling</span></div>
+        <div class="ud-actions" role="group" aria-label="Conversation actions">
+          <button class="ud-icon cursor-interaction" type="button" data-action="staff" aria-label="Ask for staff" data-tooltip="Ask for staff" data-tooltip-placement="bottom"><i data-lucide="headset" aria-hidden="true"></i></button>
+          <button class="ud-icon cursor-interaction" type="button" data-action="summary" aria-label="Summarize conversation" data-tooltip="Summarize conversation" data-tooltip-placement="bottom"><i data-lucide="file-text" aria-hidden="true"></i></button>
+          <button class="ud-icon ud-danger cursor-interaction" type="button" data-action="end" aria-label="End chat" aria-expanded="false" data-tooltip="End chat" data-tooltip-placement="bottom"><i data-lucide="circle-stop" aria-hidden="true"></i></button>
+          <button class="ud-text-button cursor-interaction" type="button" data-action="resume" hidden>Resume chat</button>
+        </div>
+        <div class="ud-popover ud-confirm" role="group" aria-label="Confirm end chat" hidden>
+          <p>Finish this conversation?</p>
+          <div class="ud-confirm-actions"><button class="ud-text-button cursor-interaction" type="button" data-action="keep">Keep chatting</button><button class="ud-text-button ud-danger cursor-interaction" type="button" data-action="finish">End chat</button></div>
+        </div>
+      </header>
+      <div class="ud-thread">
+        <p class="ud-student">Are there any scholarships for Computer Science?</p>
+        <p class="ud-answer"><strong>Uni Desk AI</strong><br>I can help you check scholarship options and application deadlines.</p>
+        <p class="ud-summary" role="status" hidden><strong>Conversation summary</strong><br>The student asked about Computer Science scholarships. Eligibility and deadlines still need confirming.</p>
+      </div>
+    </div>
+  </section>
+  <section data-variant="Current toolbar" aria-label="Current chat toolbar with labeled staff button" hidden>
+    <div class="ud-sample">
+      <header class="ud-header">
+        <div class="ud-heading"><strong>Computer Science scholarships</strong><span class="ud-status" role="status">AI handling</span></div>
+        <div class="ud-actions" role="group" aria-label="Conversation actions">
+          <button class="ud-text-button cursor-interaction" type="button" data-action="staff">Ask for staff</button>
+          <button class="ud-icon ud-more cursor-interaction" type="button" data-action="menu" aria-label="More chat actions" aria-expanded="false" data-tooltip="More chat actions" data-tooltip-placement="bottom"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
+          <button class="ud-text-button cursor-interaction" type="button" data-action="resume" hidden>Resume chat</button>
+        </div>
+        <div class="ud-popover ud-menu" role="group" aria-label="More chat actions" hidden>
+          <button class="ud-menu-action cursor-interaction" type="button" data-action="summary">Summary</button>
+          <button class="ud-menu-action ud-danger cursor-interaction" type="button" data-action="end" aria-expanded="false">End chat</button>
+        </div>
+        <div class="ud-popover ud-confirm" role="group" aria-label="Confirm end chat" hidden>
+          <p>Finish this conversation?</p>
+          <div class="ud-confirm-actions"><button class="ud-text-button cursor-interaction" type="button" data-action="keep">Keep chatting</button><button class="ud-text-button ud-danger cursor-interaction" type="button" data-action="finish">End chat</button></div>
+        </div>
+      </header>
+      <div class="ud-thread">
+        <p class="ud-student">Are there any scholarships for Computer Science?</p>
+        <p class="ud-answer"><strong>Uni Desk AI</strong><br>I can help you check scholarship options and application deadlines.</p>
+        <p class="ud-summary" role="status" hidden><strong>Conversation summary</strong><br>The student asked about Computer Science scholarships. Eligibility and deadlines still need confirming.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<style>
+  #uni-desk-toolbar-preview .ud-sample {
+    --desk-background: light-dark(#fbf8f1, #151a2b);
+    --desk-panel: light-dark(#fffefb, #20273d);
+    --desk-hover: light-dark(#f1e9da, #2c354f);
+    --desk-text: light-dark(#1d2340, #f3eee3);
+    --desk-muted: light-dark(#444c66, #d6d3cd);
+    --desk-line: light-dark(#e2d9c6, #333b56);
+    --desk-control: light-dark(#857d6c, #707b9d);
+    --desk-accent: light-dark(#2e4baf, #a3b7ff);
+    --desk-accent-surface: light-dark(#e8edff, #27345f);
+    --desk-danger: light-dark(#a31f2b, #ff9ea6);
+    --desk-danger-border: light-dark(#e3b4b8, #84404a);
+    --desk-request: light-dark(#fff0d0, #3a2a0f);
+    --desk-request-text: light-dark(#7a4300, #f5d08a);
+    --desk-bubble: light-dark(#1d2340, #34437a);
+    --desk-bubble-text: light-dark(#fff, #fff);
+    --desk-shadow: light-dark(#1d234022, #090b14a6);
+    --toolbar-gap: 8px;
+    box-sizing: border-box;
+    margin: 1px;
+    min-block-size: 310px;
+    border: 1px solid var(--desk-line);
+    border-radius: 12px;
+    background: var(--desk-background);
+    color: var(--desk-text);
+    font: 15px/1.45 system-ui, sans-serif;
+  }
+  #uni-desk-toolbar-preview [hidden] { display: none !important; }
+  #uni-desk-toolbar-preview .ud-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    border-block-end: 1px solid var(--desk-line);
+  }
+  #uni-desk-toolbar-preview .ud-heading { display: flex; align-items: center; flex: 1 1 235px; flex-wrap: wrap; gap: 6px 9px; min-inline-size: 0; }
+  #uni-desk-toolbar-preview .ud-heading strong { overflow-wrap: anywhere; }
+  #uni-desk-toolbar-preview .ud-status { padding: 2px 7px; border-radius: 5px; background: var(--desk-accent-surface); color: var(--desk-accent); font-size: 12px; font-weight: 650; }
+  #uni-desk-toolbar-preview .ud-status[data-mode='staff'] { background: var(--desk-request); color: var(--desk-request-text); }
+  #uni-desk-toolbar-preview .ud-status[data-mode='ended'] { background: var(--desk-hover); color: var(--desk-muted); }
+  #uni-desk-toolbar-preview .ud-actions { display: flex; align-items: center; gap: var(--toolbar-gap); flex: none; margin-inline-start: auto; }
+  #uni-desk-toolbar-preview button { font: inherit; color: var(--desk-text); }
+  #uni-desk-toolbar-preview .ud-icon, #uni-desk-toolbar-preview .ud-text-button {
+    box-sizing: border-box;
+    min-block-size: 40px;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--desk-control);
+    border-radius: 8px;
+    background: var(--desk-panel);
+    font-weight: 650;
+  }
+  #uni-desk-toolbar-preview .ud-icon { inline-size: 40px; padding: 0; }
+  #uni-desk-toolbar-preview .ud-more { border-color: transparent; background: var(--desk-hover); }
+  #uni-desk-toolbar-preview .ud-text-button { padding: 5px 10px; }
+  #uni-desk-toolbar-preview .ud-danger { color: var(--desk-danger); border-color: var(--desk-danger-border); }
+  #uni-desk-toolbar-preview button:hover:not(:disabled) { background: var(--desk-hover); }
+  #uni-desk-toolbar-preview button:disabled { opacity: .46; }
+  #uni-desk-toolbar-preview button:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+  #uni-desk-toolbar-preview .ud-popover {
+    position: absolute;
+    z-index: 3;
+    inset-inline-end: 14px;
+    inset-block-start: calc(100% - 4px);
+    box-sizing: border-box;
+    max-inline-size: calc(100% - 28px);
+    padding: 6px;
+    border: 1px solid var(--desk-line);
+    border-radius: 9px;
+    background: var(--desk-panel);
+    box-shadow: 0 4px 18px var(--desk-shadow);
+  }
+  #uni-desk-toolbar-preview .ud-confirm { padding: 10px; }
+  #uni-desk-toolbar-preview .ud-confirm p { margin: 0 0 8px; }
+  #uni-desk-toolbar-preview .ud-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  #uni-desk-toolbar-preview .ud-menu-action { display: block; min-block-size: 38px; inline-size: 145px; max-inline-size: 100%; border: 0; border-radius: 5px; padding: 5px 10px; background: transparent; text-align: start; font-weight: 650; }
+  #uni-desk-toolbar-preview .ud-thread { display: grid; gap: 12px; padding: 16px 14px; }
+  #uni-desk-toolbar-preview .ud-thread p { box-sizing: border-box; inline-size: fit-content; max-inline-size: min(100%, 450px); margin: 0; padding: 9px 12px; border-radius: 10px; }
+  #uni-desk-toolbar-preview .ud-student { justify-self: end; background: var(--desk-bubble); color: var(--desk-bubble-text); }
+  #uni-desk-toolbar-preview .ud-answer { border: 1px solid var(--desk-line); background: var(--desk-panel); }
+  #uni-desk-toolbar-preview .ud-answer strong, #uni-desk-toolbar-preview .ud-summary strong { color: var(--desk-muted); }
+  #uni-desk-toolbar-preview .ud-thread .ud-summary { border-block: 1px solid var(--desk-line); border-radius: 0; padding-inline: 0; }
+  @media (pointer: coarse) {
+    #uni-desk-toolbar-preview :is(.ud-icon, .ud-text-button, .ud-menu-action) { min-block-size: 44px; }
+    #uni-desk-toolbar-preview .ud-icon { inline-size: 44px; }
+  }
+  @media (max-width: 460px) {
+    #uni-desk-toolbar-preview .ud-sample { min-block-size: 410px; }
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('uni-desk-toolbar-preview');
+    for (const variant of root.querySelectorAll('[data-variant]')) {
+      const sample = variant.querySelector('.ud-sample');
+      const actions = sample.querySelector('.ud-actions');
+      const status = sample.querySelector('.ud-status');
+      const menu = sample.querySelector('.ud-menu');
+      const confirm = sample.querySelector('.ud-confirm');
+      const summary = sample.querySelector('.ud-summary');
+      const staff = actions.querySelector('[data-action="staff"]');
+      const resume = actions.querySelector('[data-action="resume"]');
+      const actionButtons = [...actions.querySelectorAll('button:not([data-action="resume"])')];
+      let opener;
+      const close = (restoreFocus = false) => {
+        if (menu) menu.hidden = true;
+        confirm.hidden = true;
+        for (const button of sample.querySelectorAll('[aria-expanded]')) button.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) opener?.focus();
+      };
+      const setMode = (mode, label) => {
+        status.textContent = label;
+        status.dataset.mode = mode;
+        staff.disabled = mode === 'staff';
+        for (const button of actionButtons) button.hidden = mode === 'ended';
+        resume.hidden = mode !== 'ended';
+      };
+      sample.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) { close(); return; }
+        switch (button.dataset.action) {
+          case 'staff': close(); setMode('staff', 'Waiting for staff'); break;
+          case 'menu': {
+            const wasOpen = !menu.hidden;
+            close();
+            if (!wasOpen) { opener = button; menu.hidden = false; button.setAttribute('aria-expanded', 'true'); }
+            break;
+          }
+          case 'summary': summary.hidden = false; close(Boolean(menu)); break;
+          case 'end': {
+            const wasOpen = !confirm.hidden;
+            close();
+            if (!wasOpen) {
+              opener = menu ? actions.querySelector('[data-action="menu"]') : button;
+              confirm.hidden = false;
+              opener.setAttribute('aria-expanded', 'true');
+              confirm.querySelector('[data-action="keep"]').focus();
+            }
+            break;
+          }
+          case 'keep': close(true); break;
+          case 'finish': close(); setMode('ended', 'Ended'); resume.focus(); break;
+          case 'resume': setMode('ai', 'AI handling'); staff.focus(); break;
+        }
+      });
+      sample.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && (!confirm.hidden || (menu && !menu.hidden))) close(true);
+      });
+      if (globalThis.Tweak) {
+        const settings = { gap: 8 };
+        const tweak = new Tweak({ container: actions, onChange: () => actions.style.setProperty('--toolbar-gap', `${settings.gap}px`) });
+        tweak.addSlider(settings, 'gap', { label: 'Button spacing', min: 4, max: 16, unit: 'px' });
+      }
+    }
+  })();
+</script>
