@@ -26,7 +26,7 @@ function TechnologyRow({ name, href, children }: { name: string; href: string; c
     <div>
       <dt>
         <a className={styles.technologyLink} href={href}>
-          {name}{'\u00a0'}<ExternalReferenceIcon />
+          {name}<ExternalReferenceIcon />
         </a>
       </dt>
       <dd>{children}</dd>

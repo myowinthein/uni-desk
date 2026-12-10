@@ -54,9 +54,15 @@
 
 .headerNav a,
 .release,
-.footer a {
+.footer a,
+.technologyLink {
   display: inline-flex;
   align-items: center;
+}
+
+.headerNav a,
+.release,
+.footer a {
   min-height: 44px;
   color: var(--text-2);
   font-size: 0.875rem;
@@ -104,7 +110,8 @@
   gap: 0 1rem;
 }
 
-.footer a {
+.footer a,
+.technologyLink {
   gap: 0.3rem;
 }
 
