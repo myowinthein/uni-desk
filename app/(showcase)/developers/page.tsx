@@ -163,7 +163,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Using Vercel</h3>
             <p>
-              If you host Uni Desk on Vercel, you can install{' '}
+              Hosting on Vercel? Add{' '}
               <a className={styles.technologyLink} href="https://vercel.com/marketplace/neon">Neon PostgreSQL <ExternalReferenceIcon /></a> and{' '}
               <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a> from the Vercel Marketplace.
             </p>
