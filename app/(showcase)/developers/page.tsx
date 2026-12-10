@@ -45,6 +45,7 @@ export default function DeveloperGuide() {
         <nav className={styles.contents} aria-label="Developer guide sections">
           <a href="#answer-pipeline">AI pipeline</a>
           <a href="#stack">Tech stack</a>
+          <a href="#requirements">Requirements</a>
           <a href="#local-setup">Local setup</a>
           <a href="#environment">Environment</a>
           <a href="#commands">Commands</a>
@@ -129,11 +130,41 @@ export default function DeveloperGuide() {
         </div>
       </section>
 
+      <section className={styles.guideSection} id="requirements" aria-labelledby="requirements-title">
+        <h2 id="requirements-title">Requirements</h2>
+        <div className={styles.guideCopy}>
+          <h3>Local tools</h3>
+          <p>
+            Install <a className={styles.technologyLink} href="https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/">Node.js and npm <ExternalReferenceIcon /></a> for the app and{' '}
+            <a className={styles.technologyLink} href="https://git-scm.com/install/">Git <ExternalReferenceIcon /></a> to clone the repository.
+          </p>
+
+          <h3>Required services</h3>
+          <dl className={styles.technologyList}>
+            <div><dt><strong>Gemini</strong></dt><dd>An API key for AI answers, summaries, and chat titles.</dd></div>
+            <div><dt><strong>Neon (PostgreSQL)</strong></dt><dd>A database and a connection URL for the app.</dd></div>
+            <div><dt><strong>Upstash Vector</strong></dt><dd>A vector index with text embeddings.</dd></div>
+            <div><dt><strong>Upstash Redis</strong></dt><dd>REST credentials and a TCP connection URL for the same Redis database.</dd></div>
+          </dl>
+
+          <h3>Optional imports</h3>
+          <dl className={styles.technologyList}>
+            <div><dt><strong>LlamaParse</strong></dt><dd>An API key for PDF uploads. CSV and Excel can use the built-in importer.</dd></div>
+            <div><dt><strong>Firecrawl</strong></dt><dd>An API key for importing public web pages.</dd></div>
+          </dl>
+
+          <h3>Using Vercel</h3>
+          <p>
+            The Vercel Marketplace offers <a className={styles.technologyLink} href="https://vercel.com/marketplace/neon">Neon PostgreSQL <ExternalReferenceIcon /></a> and{' '}
+            <a className={styles.technologyLink} href="https://vercel.com/marketplace/upstash">Upstash Redis and Vector <ExternalReferenceIcon /></a>.
+            Get the Gemini, LlamaParse, and Firecrawl API keys from the providers you use and add them to your Vercel project’s environment variables.
+          </p>
+        </div>
+      </section>
+
       <section className={styles.guideSection} id="local-setup" aria-labelledby="setup-title">
         <h2 id="setup-title">Set up the project</h2>
         <div className={styles.guideCopy}>
-          <h3>Requirements</h3>
-          <p>Use Node.js 22.12 or later in the 22.x series and npm. You’ll need PostgreSQL, a Gemini API key, an Upstash Vector index with text embeddings, and Redis REST and TCP access to the same Redis database.</p>
           <ol className={styles.steps}>
             <li>
               <strong>Install from a clean checkout.</strong>
