@@ -8,6 +8,7 @@ import { workspaceApi } from '../client-api';
 import { clearStudentSnapshot, snapshotFromSeed, storeStudentSnapshot } from '../student-snapshot';
 import { announceWorkspaceLifecycle } from '../workspace-lifecycle';
 import { clearStaffSnapshot } from '../staff/staff-snapshot';
+import { WorkspaceFeedback } from '../workspace-feedback';
 
 export function WorkspaceStart({ configured, expired }: { configured: boolean; expired: boolean }) {
   const started = useRef(false);
@@ -27,7 +28,7 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
       }
       window.location.replace('/workspace');
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not create your workspace. Try again.');
+      setError(failure instanceof Error ? failure.message : 'Couldn’t start your workspace.');
       setPending(false);
     }
   }
@@ -56,13 +57,13 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
         <h1 id="workspace-gate-title">{expired ? 'Workspace expired' : 'Education Workspace'}</h1>
         {configured && expired && (
           <p className="workspace-gate-summary">
-            Start a new workspace with sample course data to explore the student and staff views again.
+            Start a new workspace to try Student and Staff views again.
           </p>
         )}
         {!configured && (
-          <p role="status">Education Workspace is temporarily unavailable. Please try again later.</p>
+          <p role="status">Workspace setup is temporarily unavailable. Try again later.</p>
         )}
-        {error && <p className="workspace-error" role="alert">{error}</p>}
+        <WorkspaceFeedback message={error} />
         {configured && (
           <button type="button" className="desk-primary" onClick={() => void start()}>
             {error ? 'Try again' : 'Start a new workspace'}

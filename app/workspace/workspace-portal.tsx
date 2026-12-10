@@ -26,6 +26,7 @@ import { WorkspaceChat, emptyChatState, type ChatState } from './workspace-chat'
 import { staffWorkspaceHref, studentWorkspaceHref } from './workspace-navigation';
 import { StudentEntryShell } from './student-entry-shell';
 import { StudentSectionLoading, WorkspaceChatLoading } from './workspace-view-loading';
+import { WorkspaceFeedback } from './workspace-feedback';
 import { clearStaffSnapshot } from './staff/staff-snapshot';
 
 type NewChatDraft = {
@@ -339,7 +340,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
         studentCache.invalidate(`list:${studentId}`);
         void loadStudentConversations(studentId).catch(() => setError('Could not refresh your chats.'));
       }
-      setThreadError(threadsRef.current[selected] ? 'Couldn’t refresh this chat. Showing the last loaded messages.'
+      setThreadError(threadsRef.current[selected] ? 'Couldn’t refresh the chat. Showing the last loaded messages.'
         : failure instanceof Error ? failure.message : 'Could not load the chat.');
     }
   }, [selected, section, acceptThread, loadStudentConversations, studentCache, studentId, studentWorkspaceKey]);
@@ -380,7 +381,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       ]);
       if (studentCache.active()) setError('');
     } catch {
-      if (studentCache.active()) setError('Couldn’t refresh your workspace. Showing the last loaded data.');
+      if (studentCache.active()) setError('Couldn’t refresh. Showing the last loaded data.');
     }
   }, [loadStudentChatList, loadStudentConversations, loadedStudentLists, loadStudentPrompts, loadStudentRoster, loadThread, section, selected, studentCache, studentId, studentWorkspaceKey]);
 
@@ -467,7 +468,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   }
 
   function reportStudentRefreshFailure() {
-    if (studentCache.active()) setError('Couldn’t refresh your workspace. Showing the last loaded data.');
+    if (studentCache.active()) setError('Couldn’t refresh. Showing the last loaded data.');
   }
 
   function handleWorkspaceEvent(event: MessageEvent<string>) {
@@ -654,12 +655,21 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   if (checkingLifetime || !studentCache.active() || lifetimeCheckError) {
     const profile = section === 'profile';
     return <StudentEntryShell profile={profile} student={studentParam ?? undefined} chat={chatId}>
-      <StudentSectionLoading profile={profile} checking error={lifetimeCheckError && !checkingLifetime ? <div>
-        <p role="alert">Could not verify your workspace.</p>
+      <StudentSectionLoading profile={profile} checking error={lifetimeCheckError && !checkingLifetime ? <WorkspaceFeedback message="Couldn’t verify your workspace.">
         <button type="button" className="workspace-button" onClick={expireStudentView}>Try again</button>
-      </div> : undefined} />
+      </WorkspaceFeedback> : undefined} />
     </StudentEntryShell>;
   }
+
+  const workspaceFeedback = error && <WorkspaceFeedback message={error}>
+    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
+      pending={refreshAction === 'workspace'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton>
+  </WorkspaceFeedback>;
+  const threadFeedback = threadError && <WorkspaceFeedback message={threadError}>
+    <PendingButton className="workspace-button" disabled={Boolean(refreshAction)}
+      pending={refreshAction === 'thread'} pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton>
+  </WorkspaceFeedback>;
+  const showWorkspaceFeedback = section === 'profile' || hasLoadedList;
 
   return (
     <DeskShell staff={false}
@@ -683,14 +693,9 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
           </label>
         )} />}
     >
-      {error && <p className="workspace-error" role="alert">{error} <PendingButton className="workspace-button"
-        disabled={Boolean(refreshAction)} pending={refreshAction === 'workspace'} pendingLabel="Retrying…"
-        onClick={() => void refreshFromButton('workspace')}>Retry</PendingButton></p>}
-      {!data && !error && <StudentSectionLoading profile={section === 'profile'} />}
-      {studentWorkspaceKey && section === 'chats' && displayedThread && threadError && <p className="workspace-error" role="alert">
-        {threadError} <PendingButton className="workspace-button" pending={refreshAction === 'thread'} pendingLabel="Retrying…"
-          onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></p>}
-      {data && section === 'chats' && (!hasLoadedList && !error ? <WorkspaceChatLoading title="Chat" /> : !displayedId
+      {data && showWorkspaceFeedback && workspaceFeedback && <div className="workspace-view-feedback">{workspaceFeedback}</div>}
+      {!data && <StudentSectionLoading profile={section === 'profile'} error={workspaceFeedback || undefined} />}
+      {data && section === 'chats' && (!hasLoadedList ? <WorkspaceChatLoading title="Chat" error={workspaceFeedback || undefined} /> : !displayedId
         ? <p className="workspace-inbox-empty">Start a new chat for this student.</p>
         : displayedThread && displayedThread.conversation.id === displayedId
           ? <WorkspaceChat key={visibleDraft?.conversation.id ?? displayedId} thread={displayedThread} staff={false} starterQuestions={studentPrompts} readOnly={false}
@@ -698,17 +703,14 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
             staffHref={staffHref} studentName={selectedStudentId ? studentById.get(selectedStudentId)?.name : undefined}
             state={{ ...(chatStates[displayedId] ?? emptyChatState), draft: chatDrafts.current[displayedId] ?? '' }}
             onDraft={recordDraft} lock={chatLocks.current} programOfInterest={student?.program}
+            refreshFeedback={threadFeedback}
             scrollPositions={scrollPositions.current}
             openingChat={openingChat ? { error: openingChat.error, retry: () => void newConversation() } : undefined}
             update={change => {
               if (studentWorkspaceKey && !studentCache.active()) return;
               setChatStates(current => ({ ...current, [displayedId]: { ...(current[displayedId] ?? emptyChatState), ...change } }));
             }} onThread={acceptThread} onMode={acceptMode} />
-          : threadError
-          ? <section className="workspace-card"><p role="alert">{threadError}</p>
-            <PendingButton className="workspace-button" disabled={Boolean(refreshAction)} pending={refreshAction === 'thread'}
-              pendingLabel="Retrying…" onClick={() => void refreshFromButton('thread')}>Retry</PendingButton></section>
-          : <WorkspaceChatLoading title={conversations.find(item => item.id === displayedId)?.title ?? 'Chat'}>
+          : <WorkspaceChatLoading title={conversations.find(item => item.id === displayedId)?.title ?? 'Chat'} error={threadFeedback || undefined}>
             Loading chat…
           </WorkspaceChatLoading>)}
       {data && student && section === 'profile' && <WorkspacePage title="Student profile" narrow>

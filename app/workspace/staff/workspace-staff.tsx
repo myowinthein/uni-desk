@@ -17,6 +17,7 @@ import { WorkspaceProfile } from '../workspace-profile';
 import { WorkspaceSettings } from '../workspace-settings';
 import { WorkspaceSources } from '../workspace-sources';
 import { StaffSectionLoading, WorkspaceChatLoading } from '../workspace-view-loading';
+import { WorkspaceFeedback } from '../workspace-feedback';
 import { StaffSettingsPage } from './staff-settings-page';
 import { StaffWorkspaceNavigation } from './staff-workspace-navigation';
 import { useStaffWorkspace } from './use-staff-workspace';
@@ -131,16 +132,19 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
   }
   function loadFailure(message: string, resource: 'workspace' | 'settings' | 'header') {
     if (!message) return;
-    return <p className="workspace-error" role="alert">{message}{' '}
+    return <WorkspaceFeedback message={message}>
       <PendingButton className="workspace-button" disabled={Boolean(staff.refreshing)} pending={staff.refreshing === resource}
         pendingLabel="Retrying…" onClick={() => void staff.refresh(resource)}>Retry</PendingButton>
-    </p>;
+    </WorkspaceFeedback>;
   }
   const staleData = 'Couldn’t refresh. Showing the last loaded data.';
   const sectionError = loadFailure(staff.error && panels[section] || staff.headerError && header
     ? staleData : staff.error || staff.headerError, 'workspace');
   const geminiError = section === 'settings' ? loadFailure(staff.error && panels.settings ? staleData : staff.error, 'settings') : undefined;
   const organizationError = section === 'settings' ? loadFailure(staff.headerError && header ? staleData : staff.headerError, 'header') : undefined;
+  const threadFeedback = staff.threadError ? <WorkspaceFeedback message={staff.threadError}>
+    <PendingButton className="workspace-button" pending={retryingThread} pendingLabel="Retrying…" onClick={retryThread}>Retry</PendingButton>
+  </WorkspaceFeedback> : undefined;
 
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
@@ -171,14 +175,14 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
           }} onUnconfirmed={() => void staff.loadHeader(true)} />} />
     </>}>
     {assistError && <p className="workspace-error" role="alert">{assistError}</p>}
-    {section !== 'settings' && (panels[section] ? sectionError : <StaffSectionLoading section={section} error={sectionError} />)}
+    {section !== 'settings' && (panels[section]
+      ? sectionError && <div className="workspace-view-feedback">{sectionError}</div>
+      : <StaffSectionLoading section={section} error={sectionError} />)}
     {section === 'chats' && inbox && <>
-      {staff.threadError && <div className="workspace-error"><p role="alert">{staff.threadError}</p>
-        <PendingButton className="workspace-button" pending={retryingThread} pendingLabel="Retrying…" onClick={retryThread}>Retry</PendingButton>
-      </div>}
       {!selected ? <p className="workspace-inbox-empty">Student messages and staff requests will appear here.</p>
         : thread ? <WorkspaceChat key={selected} thread={thread} staff starterQuestions={[]} workspaceId={workspaceId}
           requestWorkspaceKey={workspaceKey} assistToken={assist?.token} readOnly={editsDisabled} staffHref=""
+          refreshFeedback={threadFeedback}
           studentName={inbox.studentNames[thread.conversation.studentId]}
           state={{ ...(chatStates[selected] ?? emptyChatState), draft: drafts.current[selected] ?? '' }}
           lock={locks.current} scrollPositions={positions.current} onDraft={(id, value) => { drafts.current[id] = value; }}
@@ -189,7 +193,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
             if (next.conversation.mode !== row?.mode) void staff.loadHeader(true);
             staff.refreshDashboard();
           }} onMode={next => staff.applyMetadata(next, next.mode !== row?.mode)} />
-        : !staff.threadError && <WorkspaceChatLoading title={row.title}>Loading chat…</WorkspaceChatLoading>}
+        : <WorkspaceChatLoading title={row.title} error={threadFeedback}>Loading chat…</WorkspaceChatLoading>}
     </>}
     {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard data={panels.dashboard}
       lifetime={header?.lifetime}

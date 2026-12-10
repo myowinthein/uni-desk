@@ -18,7 +18,7 @@ export function WorkspaceChatLoading({ title = 'Chats', children = 'Loading chat
     <header className="desk-chat-header">
       <div className="desk-chat-heading"><ChatTitle id="workspace-thread-title" heading="h2" title={title} /></div>
     </header>
-    {error ?? <RouteLoading>{children}</RouteLoading>}
+    {error ? <div className="workspace-load-feedback">{error}</div> : <RouteLoading>{children}</RouteLoading>}
   </section>;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnswerSources } from '@/app/chat/components/AnswerSources';
 import { ChatActionGlyph } from '@/app/chat/components/ChatActionGlyph';
 import { ChatActionIcon } from '@/app/chat/components/ChatActionIcon';
@@ -21,6 +21,7 @@ import type { SessionMode } from '@/lib/types';
 import type { WorkspaceConversationUpdate, WorkspaceMessage, WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { workspaceThreadCursor } from './student-thread';
+import { WorkspaceFeedback } from './workspace-feedback';
 
 const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
@@ -36,7 +37,7 @@ export type ChatState = {
 };
 export const emptyChatState: ChatState = { draft: '', error: '' };
 
-export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, lock, onThread, onMode, openingChat }: {
+export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, lock, onThread, onMode, openingChat, refreshFeedback }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   studentWorkspaceKey?: string; requestWorkspaceKey?: string;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
@@ -45,6 +46,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   programOfInterest?: string;
   scrollPositions?: MessageScrollPositions;
   openingChat?: { error?: string; retry: () => void };
+  refreshFeedback?: ReactNode;
 }) {
   const showToast = useToast();
   const { conversation } = thread;
@@ -110,7 +112,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         || (action === 'request' && latest?.conversation.mode === 'requested')
         || (action === 'leave' && latest?.conversation.mode === 'ai')
         || (action === 'join' && latest?.conversation.mode === 'human');
-      if (!alreadyChanged) update({ error: failure instanceof Error ? failure.message : 'Could not confirm the change. Try again.' });
+      if (!alreadyChanged) showToast(failure instanceof Error ? failure.message : 'Couldn’t confirm the chat change.', 'error');
     } finally {
       lock.delete(id);
       update({ busy: undefined });
@@ -130,12 +132,13 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       if (retryTurn && !compact) {
         const latest = await workspaceApi<WorkspaceThread>(`/conversations/${id}`, requestScope).catch(() => null);
         if (!latest) {
-          update({ error: 'Could not check whether your message was saved. Try again to check its status.' });
+          update({ error: 'Couldn’t check if your message was saved.' });
           return;
         }
         onThread(latest);
         if (latest.messages.some(message => message.clientMessageId === requestId)) {
-          update({ retry: undefined, draft: '', outgoing: undefined, error: 'Your message was already saved.' });
+          update({ retry: undefined, draft: '', outgoing: undefined });
+          showToast('Message already saved.');
           return;
         }
       }
@@ -159,7 +162,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         update({
           retry: undefined,
           ...(latest ? { outgoing: undefined } : {}),
-          error: failure instanceof WorkspaceRequestError ? failure.message : 'Your message was saved. The connection was interrupted while receiving the reply.',
+          error: failure instanceof WorkspaceRequestError ? failure.message : 'Message saved, but the connection dropped before the reply arrived.',
         });
       } else {
         update({
@@ -167,8 +170,8 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
           draft: lastDraft.current || text,
           retry: rejected ? undefined : { requestId, text },
           error: latest || rejected
-            ? failure instanceof WorkspaceRequestError ? failure.message : 'Could not send your message. Your draft is restored.'
-            : 'Could not confirm whether your message was saved. Your draft is restored. Try again to check before sending.',
+            ? failure instanceof WorkspaceRequestError ? failure.message : 'Couldn’t send your message. Your draft is back.'
+            : 'Couldn’t confirm the send. Select Send again to check.',
         });
       }
     } finally {
@@ -191,7 +194,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       const latest = compact && await workspaceApi<WorkspaceThread>(threadPath, requestScope).catch(() => null);
       if (latest) onThread(latest);
       if (!latest || latest.messages.at(-1)?.kind !== 'summary') {
-        update({ error: failure instanceof Error ? failure.message : 'Could not save a summary.' });
+        showToast(failure instanceof Error ? failure.message : 'Couldn’t save the chat summary.', 'error');
       }
     } finally {
       lock.delete(id);
@@ -215,7 +218,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       if (latest) onThread(latest);
       const last = latest?.messages.findLast(message => message.kind !== 'summary');
       if (!last || last.id === lastTurn.id) {
-        update({ error: failure instanceof Error ? failure.message : 'Could not retry the answer. Try again.' });
+        update({ error: failure instanceof Error ? failure.message : 'Couldn’t retry the AI answer.' });
       }
     } finally {
       lock.delete(id);
@@ -226,7 +229,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   async function saveModel(next?: ModelId) {
     if (lock.has(id) || readOnly || next === model) return;
     const requestedModel = next ?? null;
-    const confirmation = next ? `Gemini model set to ${next}.` : 'Workspace default restored.';
+    const confirmation = next ? `Gemini model set to ${next}.` : 'Gemini model restored to the workspace default.';
     lock.add(id);
     update({ busy: 'model', error: '' });
     try {
@@ -238,12 +241,24 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         else onMode(latest.conversation);
       }
       if (latest?.conversation.geminiModel === requestedModel) showToast(confirmation);
-      else update({ error: 'Could not save the chat model. Try again.' });
+      else showToast('Couldn’t save the Gemini model.', 'error');
     } finally {
       lock.delete(id);
       update({ busy: undefined });
     }
   }
+
+  const replyError = error || (canRetryReply ? lastTurn?.replyError : undefined);
+  const replyFeedback = replyError?.replace(/^Your question was saved\. /, '')
+    .replace(/ (?:Retry the answer or (?:ask for|request) staff|Wait a moment or request staff)\.$/, '');
+  const recovery = openingChat?.error
+    ? <WorkspaceFeedback message={openingChat.error}>
+      <button type="button" className="workspace-button" onClick={openingChat.retry}>Retry opening chat</button>
+    </WorkspaceFeedback>
+    : <WorkspaceFeedback message={replyFeedback}>
+      {canRetryReply && <button type="button" className="workspace-button" disabled={busy !== undefined}
+        onClick={() => void retryReply()}>Retry AI answer</button>}
+    </WorkspaceFeedback>;
 
   if (!staff) return <>
     <ChatHeader title={conversation.title} mode={mode} hasMessages={hasMessages} busy={busy !== undefined}
@@ -254,15 +269,9 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
     <MessageList messages={messages} mode={mode} pendingStatus={thinking ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref} starterQuestions={starterQuestions}
       onPrompt={draft.trim() ? undefined : fillPrompt} programOfInterest={programOfInterest} />
-    {(error || (canRetryReply && lastTurn?.replyError)) && <p className="workspace-error" role="alert">{error || lastTurn?.replyError}</p>}
-    {canRetryReply && <div className="workspace-retry-actions">
-      <button type="button" className="workspace-button" disabled={busy !== undefined}
-        onClick={() => void retryReply()}>Retry AI answer</button>
-    </div>}
-    {openingChat?.error && <p className="workspace-error" role="alert">{openingChat.error} <button type="button"
-      className="workspace-button" onClick={openingChat.retry}>Retry</button></p>}
     <ChatInput inputText={draft} isLoading={busy !== undefined} allowDraftWhileLoading={busy !== 'message'} sending={openingChat ? !openingChat.error : sending}
       sendDisabled={Boolean(openingChat || thinking)} pendingLabel={openingChat ? 'Opening chat…' : undefined} mode={mode} textareaRef={draftRef}
+      feedback={<>{refreshFeedback}{recovery}</>}
       modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
         disabled={Boolean(openingChat) || busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onInputChange={changeDraft} onSend={send} />
@@ -308,9 +317,9 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}
         {messages.map(message => <StaffMessageRow key={message.id} message={message} studentName={studentName} />)}
       </div>
-      {error && <p className="workspace-error" role="alert">{error}</p>}
       <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} disabledReason={replyUnavailable}
         mode={mode} placeholder={fieldExamples.staffReply} inputLabel="Staff reply" textareaRef={draftRef}
+        feedback={<>{refreshFeedback}<WorkspaceFeedback message={error} /></>}
         onInputChange={changeDraft} onSend={send} />
     </section>
   );

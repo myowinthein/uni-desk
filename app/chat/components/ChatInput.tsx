@@ -19,6 +19,7 @@ interface ChatInputProps {
   placeholder?: string;
   inputLabel?: string;
   modelSelector?: ReactNode;
+  feedback?: ReactNode;
   textareaRef: RefObject<HTMLTextAreaElement>;
   onInputChange: (value: string) => void;
   onSend: () => void;
@@ -36,6 +37,7 @@ export function ChatInput({
   placeholder = mode === 'ai' ? 'e.g. Which courses offer a placement year?' : 'e.g. Can you help with my UCAS application?',
   inputLabel = 'Message',
   modelSelector,
+  feedback,
   textareaRef,
   onInputChange,
   onSend,
@@ -63,6 +65,7 @@ export function ChatInput({
 
   return (
     <div className="desk-composer">
+      {feedback}
       <div className="desk-composer-input" data-unavailable={Boolean(unavailable) || undefined}>
         <textarea
           ref={textareaRef}

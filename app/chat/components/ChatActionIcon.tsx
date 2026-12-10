@@ -15,6 +15,6 @@ export const ChatActionIcon = forwardRef<HTMLButtonElement, ChatActionIconProps>
     onBlur={event => { setLabelDismissed(false); onBlur?.(event); }}
     onPointerEnter={event => { setLabelDismissed(false); onPointerEnter?.(event); }}>
     {pending ? <SpinnerIcon /> : children}
-    {!labelDismissed && <span className="chat-icon-label" aria-hidden="true">{label}</span>}
+    {!pending && !labelDismissed && <span className="chat-icon-label" aria-hidden="true">{label}</span>}
   </button>;
 });

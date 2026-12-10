@@ -9,6 +9,7 @@ import { clearStudentSnapshot, restoreStudentSnapshot, snapshotFromSeed, type St
 import { StudentEntryShell } from './student-entry-shell';
 import { WorkspacePortal } from './workspace-portal';
 import { StudentSectionLoading } from './workspace-view-loading';
+import { WorkspaceFeedback } from './workspace-feedback';
 import { clearStaffSnapshot } from './staff/staff-snapshot';
 
 export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey: string; lifetime: WorkspaceLifetimeData }) {
@@ -60,9 +61,8 @@ export function StudentWorkspaceEntry({ workspaceKey, lifetime }: { workspaceKey
 
   if (snapshot) return <WorkspacePortal studentSeed={snapshot.seed} studentSnapshot={snapshot} checkOnConnect={checkOnConnect} />;
   return <StudentEntryShell profile={profile} student={params.get('student') ?? undefined} chat={params.get('chat')}>
-    <StudentSectionLoading profile={profile} error={error ? <div>
-      <p role="alert">{error}</p>
+    <StudentSectionLoading profile={profile} error={error ? <WorkspaceFeedback message={error}>
       <button type="button" className="workspace-button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
-    </div> : undefined} />
+    </WorkspaceFeedback> : undefined} />
   </StudentEntryShell>;
 }

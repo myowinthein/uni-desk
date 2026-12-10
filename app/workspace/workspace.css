@@ -272,13 +272,22 @@
 .workspace-gate-card {
   display: grid;
   justify-items: start;
-  gap: 1rem;
+  gap: 0.75rem;
   width: min(100%, 40rem);
   padding: clamp(1rem, 5vw, 2.5rem);
 }
 
 .workspace-gate-card h1 {
-  font-size: clamp(1.625rem, 1.125rem + 2.5vw, 2.75rem);
+  margin: 0;
+  font: 500 clamp(1.625rem, 1.25rem + 1.1vw, 2.125rem) / 1.15 var(--desk-display);
+}
+
+.workspace-session-recovery .workspace-gate-card {
+  width: min(100%, 29rem);
+}
+
+.workspace-session-recovery .workspace-gate-card h1 {
+  font: 650 1.25rem / 1.4 var(--font-sans), system-ui, sans-serif;
 }
 
 .workspace-gate-card > p {
@@ -340,9 +349,37 @@
   border-radius: 0.5rem;
 }
 
-.workspace-retry-actions {
+.workspace-feedback {
   display: flex;
-  padding: 0.375rem 1rem 0.625rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  inline-size: fit-content;
+  max-inline-size: min(100%, 38rem);
+  margin: 0;
+}
+
+.workspace-feedback p {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.workspace-feedback .workspace-button {
+  flex: none;
+}
+
+.workspace-view-feedback {
+  padding: 0.625rem clamp(0.875rem, 3vw, 1.5rem);
+}
+
+.workspace-thread > .workspace-load-feedback {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 1rem;
 }
 
 .workspace-callout {
@@ -576,7 +613,7 @@
   margin-block-start: 1rem;
 }
 
-.workspace-confirm-form > .workspace-error { margin: 0; }
+.workspace-confirm-form > .workspace-error { inline-size: fit-content; max-inline-size: 100%; margin: 0; }
 .workspace-confirm-form > .workspace-actions button { min-height: var(--desk-button-height); }
 .workspace-confirm-dialog > .website-refresh-url { color: var(--text); }
 
@@ -1065,7 +1102,6 @@
 .workspace-form > p:empty { display: none; }
 
 .workspace-session { font-size: .8125rem; }
-.workspace-countdown .workspace-error { flex-basis: 100%; margin: 0; max-width: 25rem; }
 .workspace-session[data-countdown-tone='warning'] { --countdown-color: var(--requested-text); }
 .workspace-session[data-countdown-tone='danger'] { --countdown-color: var(--danger); }
 .workspace-session[data-countdown-tone] :is(.workspace-countdown-icon, .workspace-countdown-time) { color: var(--countdown-color); }
@@ -1078,7 +1114,6 @@
 .workspace-countdown .desk-nav-disclosure-toggle[aria-disabled="true"] > svg { visibility: hidden; }
 .workspace-countdown-short { display: none; }
 .workspace-countdown-error { color: var(--danger); }
-.workspace-countdown .workspace-error { margin-top: .375rem; }
 @media (width <= 26rem) {
   .workspace-countdown .desk-nav-disclosure-toggle { gap: .25rem; padding-inline: .375rem; }
   .workspace-countdown-full { display: none; }

@@ -45,13 +45,13 @@ export function ChatSidebar({
             onClick={() => { closeCompact(); onNewChat(); }}>
             + New chat
           </button>}
-          {(sessions.length > 5 || query) && <input type="search" className="chat-sidebar-search"
+          {(sessions.length > 0 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
             onChange={event => setQuery(event.target.value)} />}
         </div>
         <div className="chat-sidebar-scroll">
           {loading && showLoadingStatus && !sessions.length && <p className="chat-sidebar-empty" role="status"><SpinnerIcon /> Loading chats…</p>}
-          {!loading && !matches.length && <p className="chat-sidebar-empty">{query ? 'No matching chats.' : staff ? 'No chats yet.' : 'Your chats will appear here.'}</p>}
+          {!loading && !matches.length && <p className="chat-sidebar-empty">{sessions.length ? 'No matching chats.' : 'No chats yet.'}</p>}
           <ul className="chat-sidebar-list">
             {matches.map(session => <li key={session.id}>
               <button type="button" className="sidebar-session-action chat-sidebar-item"

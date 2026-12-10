@@ -9,6 +9,7 @@ import { useToast } from '@/app/components/ToastProvider';
 import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import type { WorkspaceStudent } from '@/lib/workspace/contracts';
 import { workspaceApi } from './client-api';
+import { WorkspaceFeedback } from './workspace-feedback';
 
 type StudentDetails = { studentName: string; program: string };
 
@@ -16,6 +17,7 @@ export function WorkspaceStudentForm({ student, onSave, onCancel }: {
   student?: WorkspaceStudent; onSave: (details: StudentDetails) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const showToast = useToast();
   const [name, setName] = useState(student?.name ?? '');
   const [program, setProgram] = useState(student?.program ?? '');
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,9 @@ export function WorkspaceStudentForm({ student, onSave, onCancel }: {
       setName(current => current === name ? name.trim() : current);
       setProgram(current => current === program ? program.trim() : current);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not save this student.');
+      const message = failure instanceof Error ? failure.message : 'Couldn’t save the student profile.';
+      if (onCancel) setError(message);
+      else showToast(message, 'error');
     } finally {
       setBusy(false);
     }
@@ -68,7 +72,7 @@ export function WorkspaceStudentForm({ student, onSave, onCancel }: {
       </label>
       <FieldError {...validation.fieldError('program')} />
     </div>
-    {error && <p className="workspace-error" role="alert">{error}</p>}
+    <WorkspaceFeedback message={error} />
     <div className="workspace-actions">
       <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy}
         pendingLabel={student ? 'Saving…' : 'Creating…'}>{student ? 'Save changes' : 'Create student'}</PendingButton>
@@ -92,7 +96,7 @@ export function WorkspaceStudentProfile({ student, onSave, studentWorkspaceKey }
         method: 'PUT', studentWorkspaceKey, body: { ...details, studentId: student.id, response: 'student' },
       });
       const saved = result.students?.find(({ id }) => id === student.id) ?? result.student;
-      if (saved.id !== student.id) throw new Error('Could not confirm the saved profile.');
+      if (saved.id !== student.id) throw new Error('Couldn’t confirm the profile was saved.');
       onSave(saved);
       showToast('Profile saved.');
     }} />

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { isUntitledChat } from '../lib/chat-title';
 import { ChatHeader } from '../app/chat/components/ChatHeader';
+import { ChatActionIcon } from '../app/chat/components/ChatActionIcon';
 import { ChatInput } from '../app/chat/components/ChatInput';
 import { ChatModelSelector } from '../app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '../app/chat/components/ChatSidebar';
@@ -31,9 +32,9 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
   ));
   const toolbar = html.slice(0, html.indexOf('</header>'));
   expect(toolbar).toContain('aria-label="Summarize chat"');
-  expect(toolbar).toContain('>Resume chat</button>');
+  expect(toolbar).toContain('aria-label="Resume chat"');
   expect(html.match(/aria-label="Summarize chat"/g)).toHaveLength(1);
-  expect(html.match(/>Resume chat<\/button>/g)).toHaveLength(1);
+  expect(html.match(/aria-label="Resume chat"/g)).toHaveLength(1);
   expect(html).toContain('The student asked about entry requirements.');
   expect(html).toContain('Chat summary');
   expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
@@ -90,6 +91,7 @@ it('shows the student name once when it already titles the sidebar', () => {
   }));
   expect(html.match(/Jamie Chen/g)).toHaveLength(1);
   expect(html).toContain('Your chats');
+  expect(html).toContain('No chats yet.');
 });
 
 it('shows current labels for saved chat placeholders and preserves chat topics', () => {
@@ -104,5 +106,14 @@ it('shows current labels for saved chat placeholders and preserves chat topics',
   expect(sidebar).toContain('<strong>New chat</strong>');
   expect(sidebar).toContain('<strong>Student chat</strong>');
   expect(sidebar).toContain('<strong>Campus conversation series</strong>');
+  expect(sidebar).toContain('aria-label="Search chats"');
   expect(heading).toContain('>Student chat</span>');
+});
+
+it('keeps pending icon actions named for assistive technology without a visual loading label', () => {
+  const html = renderToStaticMarkup(createElement(ChatActionIcon, { label: 'Ending…', pending: true }));
+  expect(html).toContain('aria-label="Ending…"');
+  expect(html).toContain('aria-busy="true"');
+  expect(html).toContain('animate-spin');
+  expect(html).not.toContain('chat-icon-label');
 });

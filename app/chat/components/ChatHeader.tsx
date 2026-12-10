@@ -1,5 +1,4 @@
 import type { SessionMode } from '@/lib/types';
-import { PendingButton } from '@/app/components/PendingButton';
 import { ChatActionGlyph } from './ChatActionGlyph';
 import { ChatActionIcon } from './ChatActionIcon';
 import { ChatMoreActions } from './ChatMoreActions';
@@ -33,8 +32,10 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summar
       <span className="staff-status" data-mode={mode} role="status">{labels[mode]}</span>
     </div>
     {(hasMessages || (mode === 'ended' && onResume)) && <div className="chat-toolbar" role="group" aria-label="Chat actions">
-      {mode === 'ended' && onResume && <PendingButton className="workspace-button" disabled={busy}
-        pending={Boolean(resuming)} pendingLabel="Resuming…" onClick={onResume}>Resume chat</PendingButton>}
+      {mode === 'ended' && onResume && <ChatActionIcon disabled={busy} pending={resuming}
+        label={resuming ? 'Resuming…' : 'Resume chat'} onClick={onResume}>
+        <ChatActionGlyph action="resume" />
+      </ChatActionIcon>}
       {mode !== 'ended' && <ChatActionIcon disabled={busy} pending={Boolean(handoff)} label={staffLabel}
         onClick={mode === 'ai' ? onRequestHuman : onSwitchToAI}>
         <ChatActionGlyph action={mode === 'ai' ? 'staff' : 'return'} />

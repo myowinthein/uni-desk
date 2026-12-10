@@ -29,7 +29,6 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   const lock = useRef(false);
   const extensionAttempt = useRef<string>();
   const dismissExtensionError = useRef<(() => void) | undefined>();
-  const [error, setError] = useState('');
   const [endError, setEndError] = useState('');
   const expires = clientDeadline ?? Date.parse(lifetime.expiresAt);
   const timeLeftMs = now === null ? null : Math.max(0, expires - now);
@@ -67,7 +66,6 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     setBusy('extend');
     dismissExtensionError.current?.();
     dismissExtensionError.current = undefined;
-    setError('');
     close();
     try {
       extensionAttempt.current ??= lifetime.expiresAt;
@@ -81,8 +79,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     } catch (failure) {
       const rejected = failure instanceof WorkspaceRequestError && failure.status < 500;
       if (rejected) extensionAttempt.current = undefined;
-      const message = rejected ? failure.message : 'Couldn’t confirm the extension. Try again to check the workspace time.';
-      setError(message);
+      const message = rejected ? failure.message : 'Couldn’t confirm the extension. Select Retry extension to check.';
       dismissExtensionError.current = showToast(message, 'error');
       onUnconfirmed?.();
     } finally {
@@ -116,7 +113,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
       if (!startAnother) showToastOnNextPage('Workspace ended.');
       window.location.replace(startAnother ? '/workspace/start' : '/');
     } catch (failure) {
-      setEndError(failure instanceof Error ? failure.message : 'Could not end this workspace. Try again.');
+      setEndError(failure instanceof Error ? failure.message : 'Couldn’t end the workspace.');
       lock.current = false;
       setBusy(null);
       onUnconfirmed?.();
@@ -125,6 +122,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
 
   const hours = Math.floor((minutes ?? 0) / 60);
   const extending = busy === 'extend';
+  const extensionNeedsAttention = Boolean(extensionAttempt.current) && !extending;
   const remainingMinutes = (minutes ?? 0) % 60;
   const timeLabel = minutes === null ? 'Temporary workspace' : lessThanMinute ? 'Less than 1 min left'
     : `${hours ? `${hours} hr ` : ''}${remainingMinutes} min left`;
@@ -136,11 +134,11 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
 
   return (
     <section ref={countdown} tabIndex={-1} className="workspace-session" aria-label="Temporary workspace" data-countdown-tone={extending ? undefined : countdownTone}>
-      <DeskNavDisclosure className="workspace-countdown" contentKey={error} disabled={extending}
-        accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${error ? ', extension needs attention' : ''}`}
+      <DeskNavDisclosure className="workspace-countdown" contentKey={extensionNeedsAttention ? 'retry' : undefined} disabled={extending}
+        accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${extensionNeedsAttention ? ', extension needs attention' : ''}`}
         label={<>
           <span className="workspace-countdown-icon" aria-hidden="true">
-            {extending ? <SpinnerIcon /> : error ? <span className="workspace-countdown-error">!</span> : clock}
+            {extending ? <SpinnerIcon /> : extensionNeedsAttention ? <span className="workspace-countdown-error">!</span> : clock}
           </span>
           <span className="workspace-countdown-label" data-extending={extending} aria-hidden="true">
             <span className="workspace-countdown-time">
@@ -169,7 +167,6 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
             </svg>
             End workspace
           </button>
-          {error && <p className="workspace-error">{error}</p>}
         </>}
       </DeskNavDisclosure>
       <span className="sr-only" role="status">{extending && 'Extending workspace.'}</span>
