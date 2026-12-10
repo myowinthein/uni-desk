@@ -471,6 +471,10 @@
   border-bottom: 0;
 }
 
+.environmentSection .reference > div {
+  border-bottom: 0;
+}
+
 .reference dd {
   margin: 0;
 }

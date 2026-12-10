@@ -199,7 +199,7 @@ export default function DeveloperGuide() {
         </div>
       </section>
 
-      <section className={styles.guideSection} id="environment" aria-labelledby="environment-title">
+      <section className={`${styles.guideSection} ${styles.environmentSection}`} id="environment" aria-labelledby="environment-title">
         <h2 id="environment-title">Environment variables</h2>
         <div className={`${styles.guideCopy} ${styles.guideGroups}`}>
           <div>
