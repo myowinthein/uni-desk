@@ -121,6 +121,7 @@ button[aria-disabled="true"] {
   --danger: #a31f2b;
   --danger-bg: #fdeaea;
   --danger-br: #e3b4b8;
+  --chart-source-csv: #766194;
   --bg-hover: #ece4d2;
   --msg-self: #f3ede0;
   --info-bg: var(--accent-bg);
@@ -178,6 +179,7 @@ html.dark {
   --danger: #ff9ea6;
   --danger-bg: #3d1b21;
   --danger-br: #84404a;
+  --chart-source-csv: #b49ad2;
   --bg-hover: #262e48;
   --msg-self: #27304a;
   --info-bg: var(--accent-bg);

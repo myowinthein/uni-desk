@@ -52,7 +52,7 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
     workspaces.reduce((total, workspace) => total + select(workspace), 0);
   const other = sum(row => row.sources.other);
   const sources = [
-    { label: 'CSV', color: 'var(--accent)', count: sum(row => row.sources.csv) },
+    { label: 'CSV', color: 'var(--chart-source-csv)', count: sum(row => row.sources.csv) },
     { label: 'Excel', color: 'var(--success-text)', count: sum(row => row.sources.excel) },
     { label: 'PDF', color: 'var(--text-3)', count: sum(row => row.sources.pdf) },
     { label: 'Web pages', color: 'var(--requested-text)', count: sum(row => row.sources.websites) },

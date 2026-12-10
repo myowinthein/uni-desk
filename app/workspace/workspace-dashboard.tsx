@@ -46,7 +46,7 @@ function lifetimeZoneLabel(start: number, maximum: number) {
 
 function DashboardSources({ sources }: { sources: StaffSourceMetrics }) {
   const formats: { label: string; color: string; value: number; unit: string; details?: string }[] = [
-    { label: 'CSV', color: 'var(--accent)', value: sources.csv, unit: 'file', details: countWithUnit(sources.csvRows, 'row') },
+    { label: 'CSV', color: 'var(--chart-source-csv)', value: sources.csv, unit: 'file', details: countWithUnit(sources.csvRows, 'row') },
     { label: 'Excel', color: 'var(--success-text)', value: sources.excel, unit: 'file', details: countWithUnit(sources.excelRows, 'row') },
     { label: 'PDF', color: 'var(--text-3)', value: sources.pdf, unit: 'file', details: countWithUnit(sources.pdfPages, 'page') },
     { label: 'Web pages', color: 'var(--requested-text)', value: sources.websites, unit: 'page' },
