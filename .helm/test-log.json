@@ -49,8 +49,22 @@
       "reason": "Planning tests do not protect changes to how the reviewed plan is applied.",
       "priority": "high",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/scripts/db-migrations.test.ts::database setup migration application"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/scripts/db-migrations.test.ts::database setup migration application"
+        ],
+        "method": "runtime",
+        "outcome": "Adopted migrations were recorded without execution, new migrations were recorded in order, and statement failure stopped before writing its history.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-1f213deb-4a87-4e50-8570-5b10c6829d00",
@@ -125,8 +139,24 @@
       "reason": "Route tests stub the persistence decisions and static composer tests cannot verify them.",
       "priority": "high",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-conversations.test.ts",
+        "tests/api/workspace-conversation-model.test.ts::queues the first university question in staff mode and skips a chat containing only a greeting"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-conversations.test.ts",
+          "tests/api/workspace-conversation-model.test.ts::queues the first university question in staff mode and skips a chat containing only a greeting"
+        ],
+        "method": "runtime",
+        "outcome": "Mode transitions were idempotent, role restrictions held, and waiting and human-handled turns skipped AI generation.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-2759c00e-6fa3-4425-aaaa-f3962c731b59",
@@ -210,8 +240,24 @@
       "reason": "Generation success and Redis deferral are covered. Late writes and Gemini failure after acknowledgment are unprotected.",
       "priority": "high",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-conversations.test.ts",
+        "tests/api/workspace-conversation-model.test.ts::keeps the acknowledged student question and publishes retry feedback when Gemini fails"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-conversations.test.ts",
+          "tests/api/workspace-conversation-model.test.ts::keeps the acknowledged student question and publishes retry feedback when Gemini fails"
+        ],
+        "method": "runtime",
+        "outcome": "Stale and expired replies did not write. Provider failure left the acknowledged turn and published retry feedback.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-34a354f4-854a-41f3-8b21-536f61a1391a",
@@ -322,8 +368,22 @@
       "reason": "The existing outage case fails before catalog insertion and cannot catch loss of committed preview data.",
       "priority": "high",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/sources.test.ts::keeps the saved source and its sheets when Redis loses the catalog write response"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/sources.test.ts::keeps the saved source and its sheets when Redis loses the catalog write response"
+        ],
+        "method": "runtime",
+        "outcome": "A committed catalog write with a lost response returned the same source and retained its sheets with one add.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-65fd58c6-b335-4b92-882b-2b76a69c5c38",
@@ -339,8 +399,22 @@
       "reason": "Workspace answer tests stub the configured client and cannot protect credential persistence or fallback.",
       "priority": "high",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/admin/gemini.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/admin/gemini.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "Test mode and failed verification performed no writes. Successful settings stored encrypted data and an unusable stored credential selected the environment fallback.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-6957843e-ba6f-473d-bc13-c2738162b431",
@@ -420,8 +494,24 @@
       "reason": "The current tests cover public metadata and basic statuses without asserting that all relevant dependencies remain untouched.",
       "action": "improve",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/sources.test.ts",
+        "tests/api/sources-rows.test.ts::GET /api/sources/[id]/rows — auth guard"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/sources.test.ts",
+          "tests/api/sources-rows.test.ts::GET /api/sources/[id]/rows — auth guard"
+        ],
+        "method": "runtime",
+        "outcome": "Invalid and unauthorized requests had no storage or provider effects, and public metadata stayed available.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-767f5854-9a20-4fe0-a214-3760498ed677",
@@ -781,8 +871,26 @@
       "reason": "Existing recovery assertions cover other stale paths but do not prove scoped invalidation or superseding a pending read.",
       "priority": "medium",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-database-recovery.test.ts",
+        "tests/lib/student-read-cache.test.ts",
+        "tests/lib/admin-data-cache.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-database-recovery.test.ts",
+          "tests/lib/student-read-cache.test.ts",
+          "tests/lib/admin-data-cache.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "Requests retained their scope, invalidation targeted only the rejected workspace, and stale reads could not overwrite confirmed or cleared state.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-9fee9094-84c1-4649-a547-85d55eea8520",
@@ -798,8 +906,22 @@
       "reason": "The classification tests and mocked account writes do not cover the transaction wrapper's retry decision.",
       "priority": "high",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-transaction.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-transaction.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "An uncertain commit discarded the connection without retry. Known conflicts retried once only when opted in.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-a289d3ed-08e0-45da-b35b-f034e4996b8d",
@@ -872,8 +994,24 @@
       "reason": "Current worker tests exercise indexing retries but not the cleanup branches or workspace expiry.",
       "priority": "high",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-vector-jobs.test.ts",
+        "tests/lib/workspace-source-indexing.test.ts::does not index job rows that were superseded by a website refresh"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-vector-jobs.test.ts",
+          "tests/lib/workspace-source-indexing.test.ts::does not index job rows that were superseded by a website refresh"
+        ],
+        "method": "runtime",
+        "outcome": "Scoped retirement, transient removal recovery and skipping expired workspaces or superseded rows passed.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-ab8b7acf-32a3-48c4-88d9-787aa483879e",
@@ -912,8 +1050,22 @@
       "reason": "Budget deferral is covered, but a replay could double-save or double-charge.",
       "priority": "high",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/lib/workspace-ai-budget-recovery.test.ts::saves and reserves the original request once across identical retries"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-ai-budget-recovery.test.ts::saves and reserves the original request once across identical retries"
+        ],
+        "method": "runtime",
+        "outcome": "The replay kept one insert and one reservation. Changed text with the same request ID returned 409.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-abe6d825-0e0f-4074-ac1a-75e3424fa5a0",
@@ -968,8 +1120,24 @@
       "reason": "Failed, stale and unchanged refresh tests do not exercise a successful replacement.",
       "priority": "high",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/website-import.test.ts::replaces a changed website only when saved and records work for the old and new rows once",
+        "tests/lib/workspace-source-indexing.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/website-import.test.ts::replaces a changed website only when saved and records work for the old and new rows once",
+          "tests/lib/workspace-source-indexing.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "Preview left the old source in place. Save retained its ID, retired the old rows, recorded the new IDs and did not write again on replay.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-b05d69d2-0d71-406b-90b1-6e19756843cf",
@@ -1130,8 +1298,22 @@
       "reason": "Existing support and cookie tests do not exercise normal creation and quota handling.",
       "priority": "high",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/workspace-temporary.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/workspace-temporary.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "Fresh workspace seed and secure cookie, active workspace reuse and quota rejection behaved as expected.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-db7f759d-04d6-466d-a9de-05d4a5095807",
@@ -1355,8 +1537,22 @@
       "reason": "The old session-specific streams were replaced by scoped workspace SSE. Transport tests do not verify route wiring.",
       "action": "add",
       "layer": "unit/route-contract",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "tests": [
+        "tests/api/workspace-stream.test.ts"
+      ],
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/workspace-stream.test.ts"
+        ],
+        "method": "runtime",
+        "outcome": "The route used the verified workspace channel, rejected stale scope, closed at expiry and rechecked admin access for support events.",
+        "commit": "b67de66403ed7f602c4dd1243c596898a714fc56",
+        "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
+        "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
+      }
     },
     {
       "id": "g-fed2b7f1-439e-42e0-831b-a8bb5a97d9d0",
