@@ -10,9 +10,13 @@ const { getThread, setModel, saveTurn, reserveRetry, saveAnswer, generateAnswer,
   getThread: vi.fn(), setModel: vi.fn(), saveTurn: vi.fn(), reserveRetry: vi.fn(), saveAnswer: vi.fn(), generateAnswer: vi.fn(),
   generateTitle: vi.fn(), updateTitle: vi.fn(), summarize: vi.fn(), publish: vi.fn(), waitUntil: vi.fn(), send: vi.fn(),
 }));
+const { failReply, query } = vi.hoisted(() => ({ failReply: vi.fn(), query: vi.fn() }));
 
 vi.mock('@vercel/functions', () => ({ waitUntil }));
 vi.mock('@vercel/queue', () => ({ send }));
+vi.mock('@/lib/workspace/db', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/workspace/db')>(), workspacePool: () => ({ query }),
+}));
 vi.mock('@/lib/workspace/temporary', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/workspace/temporary')>(),
   temporarySession: async () => ({ id: 'test-workspace', email: '', expiresAt: new Date() }),
@@ -21,7 +25,7 @@ vi.mock('@/lib/workspace/conversations', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/workspace/conversations')>(),
   getWorkspaceThread: getThread, setWorkspaceConversationModel: setModel,
   saveWorkspaceTurn: saveTurn, reserveWorkspaceReplyRetry: reserveRetry, saveWorkspaceAnswer: saveAnswer,
-  saveWorkspaceSummary: vi.fn(), updateWorkspaceConversationTitle: updateTitle,
+  saveWorkspaceSummary: vi.fn(), updateWorkspaceConversationTitle: updateTitle, failWorkspaceReply: failReply,
 }));
 vi.mock('@/lib/workspace/answer', () => ({ generateWorkspaceAnswer: generateAnswer, generateWorkspaceChatTitle: generateTitle, summarizeWorkspace: summarize }));
 vi.mock('@/lib/workspace/events', async importOriginal => ({
@@ -47,6 +51,8 @@ beforeEach(() => {
   getThread.mockResolvedValue({ conversation: { id, title: 'Program options', mode: 'ai', revision: 1, geminiModel: MODELS[1] }, messages });
   saveTurn.mockResolvedValue({ type: 'generate', revision: 1 });
   saveAnswer.mockResolvedValue(true);
+  failReply.mockResolvedValue(true);
+  query.mockResolvedValue({ rows: [] });
   generateAnswer.mockResolvedValue({ text: 'Computer science.', sources: [], replyModel: MODELS[0] });
   summarize.mockResolvedValue('The student asked about available programs.');
 });
@@ -179,4 +185,22 @@ it('acknowledges the saved student turn before Gemini responds and publishes the
   await Promise.all(waitUntil.mock.calls.map(([work]) => work));
   expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', [], MODELS[1]);
   expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'thread', id });
+});
+
+it('keeps the acknowledged student question and publishes retry feedback when Gemini fails', async () => {
+  let fail!: (error: Error) => void;
+  generateAnswer.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+  const savedThread = { conversation: { id, title: 'Admissions', mode: 'ai', revision: 1 }, messages };
+  getThread.mockResolvedValue(savedThread);
+
+  const response = await post({ action: 'message', role: 'guest', requestId: id, text: question, response: 'changes' });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(savedThread);
+  fail(new Error('Provider unavailable'));
+  await Promise.all(waitUntil.mock.calls.map(([work]) => work));
+
+  expect(saveTurn).toHaveBeenCalledExactlyOnceWith(workspaceId, id, id, 'guest', question);
+  expect(saveAnswer).not.toHaveBeenCalled();
+  expect(failReply).toHaveBeenCalledExactlyOnceWith(workspaceId, id, 1, expect.stringContaining('Retry the answer'));
+  expect(publish).toHaveBeenLastCalledWith(workspaceId, { kind: 'thread', id });
 });

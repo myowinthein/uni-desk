@@ -35,3 +35,28 @@ it('reuses the original credit reservation when retrying a deferred answer', asy
     .toEqual({ type: 'generate', revision: 2, text: 'When can I apply?' });
   expect(budget).toHaveBeenCalledWith('workspace', 'chat:send:request');
 });
+
+it('saves and reserves the original request once across identical retries', async () => {
+  const text = 'When can I apply?';
+  const conversation = { mode: 'ai', revision: 0, title: 'Admissions' };
+  query.mockResolvedValueOnce({ rows: [conversation] })
+    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+    .mockResolvedValueOnce({ rows: [{ total: 0 }] });
+  budget.mockResolvedValue(null);
+
+  expect(await saveWorkspaceTurn('workspace', 'chat', 'request', 'guest', text))
+    .toEqual({ type: 'generate', revision: 1 });
+  const insert = query.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_message'));
+  expect(insert?.[1].slice(1, 6)).toEqual(['workspace', 'chat', 'request', 'guest', text]);
+
+  query.mockResolvedValueOnce({ rows: [{ ...conversation, revision: 1 }] })
+    .mockResolvedValueOnce({ rows: [{ role: 'guest', body: text }], rowCount: 1 })
+    .mockResolvedValueOnce({ rows: [{ ...conversation, revision: 1 }] })
+    .mockResolvedValueOnce({ rows: [{ role: 'guest', body: text }], rowCount: 1 });
+
+  expect(await saveWorkspaceTurn('workspace', 'chat', 'request', 'guest', text)).toEqual({ type: 'saved' });
+  await expect(saveWorkspaceTurn('workspace', 'chat', 'request', 'guest', 'Different text'))
+    .rejects.toMatchObject({ status: 409 });
+  expect(budget).toHaveBeenCalledExactlyOnceWith('workspace', 'chat:send:request');
+  expect(query.mock.calls.filter(([sql]) => sql.startsWith('INSERT INTO workspace_message'))).toHaveLength(1);
+});
