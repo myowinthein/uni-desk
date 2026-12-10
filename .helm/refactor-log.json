@@ -633,8 +633,30 @@
         ],
         "invariant": "Preserve live toolbar markup, panel class, conditional disabled and pending states, outside click, blur, Escape, focus restoration, and staff read-only remount behavior."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "ba685e262053cc1892e8b9cabae99fcc81051afb",
+        "date": "2026-12-10",
+        "method": "runtime",
+        "evidence": [
+          "Both toolbars use the same direct confirmation. The optional menu branch and its styles were removed while the confirmation markup, focus handlers, and Staff remount key were retained. The markup suite renders the toolbar; native browser focus behavior was not exercised."
+        ],
+        "checks": [
+          {
+            "command": "npm test -- tests/chat-layout.test.tsx --silent=passed-only",
+            "scope": "Chat and workspace toolbar markup",
+            "outcome": "7 tests passed."
+          },
+          {
+            "command": "npm run type-check -- --incremental false",
+            "scope": "Project TypeScript",
+            "outcome": "Passed."
+          }
+        ]
+      }
     },
     {
       "id": "r-ca9e9385-792c-42e1-ab28-939e1be30be8",
