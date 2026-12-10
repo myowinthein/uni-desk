@@ -415,12 +415,18 @@
   margin-top: 0;
 }
 
-.steps {
+.steps,
+.guideList {
   margin: 0 0 0.875rem;
   padding-inline-start: 1.5rem;
 }
 
-.steps li + li {
+.guideList {
+  margin-bottom: 0;
+}
+
+.steps li + li,
+.guideList li + li {
   margin-top: 0.625rem;
 }
 
