@@ -130,7 +130,7 @@ export default function DeveloperGuide() {
       </section>
 
       <section className={styles.guideSection} id="local-setup" aria-labelledby="setup-title">
-        <h2 id="setup-title">Run it locally</h2>
+        <h2 id="setup-title">Set up the project</h2>
         <div className={styles.guideCopy}>
           <h3>Requirements</h3>
           <p>Use Node.js 22.12 or later in the 22.x series and npm. You’ll need PostgreSQL, a Gemini API key, an Upstash Vector index with text embeddings, and Redis REST and TCP access to the same Redis database.</p>
