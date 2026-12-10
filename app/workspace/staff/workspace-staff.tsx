@@ -189,7 +189,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
           }} onMode={next => staff.applyMetadata(next, next.mode !== row?.mode)} />
         : !staff.threadError && <WorkspaceChatLoading title={row.title}>Loading conversation…</WorkspaceChatLoading>}
     </>}
-    {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard name={name} data={panels.dashboard}
+    {section === 'dashboard' && panels.dashboard && <WorkspaceDashboard data={panels.dashboard}
       lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
     {section === 'students' && panels.students && <WorkspaceStudents students={panels.students.students}

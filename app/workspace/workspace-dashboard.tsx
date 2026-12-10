@@ -187,15 +187,14 @@ function ReplyCountHint({ label, samples }: { label: string; samples: number }) 
   </span>;
 }
 
-export function WorkspaceDashboard({ name, data, lifetime, chatHref, onChatClick }: {
-  name?: string;
+export function WorkspaceDashboard({ data, lifetime, chatHref, onChatClick }: {
   data: StaffDashboardData;
   lifetime?: WorkspaceLifetimeData;
   chatHref: (conversationId: string) => string;
   onChatClick: MouseEventHandler<HTMLAnchorElement>;
 }) {
   const { students, conversations, messages, sources, recent } = data;
-  return <WorkspacePage title="Workspace dashboard" description={name}>
+  return <WorkspacePage title="Workspace dashboard">
     <dl className="workspace-dashboard-totals" aria-label="Workspace totals">
       <DashboardTotal label="Students" value={students.total}>{count(students.participating)} have sent a message</DashboardTotal>
       <DashboardTotal label="Conversations" value={conversations.total}>
