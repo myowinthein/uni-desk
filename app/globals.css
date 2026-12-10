@@ -777,15 +777,11 @@ dialog::backdrop {
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 
-.animate-spin { animation: spin 1s linear infinite; }
-.animate-pulse { animation: pulse var(--pulse-duration, 1.5s) ease-in-out infinite; }
-.animate-fade-in { animation: fadeIn 0.18s ease; }
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-spin, .animate-pulse, .animate-fade-in { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .animate-spin { animation: spin 1s linear 160ms infinite; }
+  .animate-fade-in { animation: fadeIn 0.18s ease; }
 }
 
 /* Markdown rendered in AI chat messages */

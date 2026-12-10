@@ -10,30 +10,49 @@ function distanceFromEnd(history: HTMLDivElement) {
 
 export function useMessageScroll(sessionId: string | null, messages: SessionMessage[], status?: string | null, positions?: MessageScrollPositions) {
   const historyRef = useRef<HTMLDivElement | null>(null);
+  const resizeObserver = useRef<ResizeObserver>();
+  const viewportSize = useRef<{ width: number; height: number }>();
   const following = useRef(true);
   const previousSession = useRef(sessionId);
 
-  const scrollToEnd = useCallback(() => {
+  const scrollToEnd = useCallback((animate = true) => {
     const history = historyRef.current;
     if (!history || (document.activeElement !== history && history.contains(document.activeElement))) return;
 
+    viewportSize.current = { width: history.clientWidth, height: history.clientHeight };
     const distance = distanceFromEnd(history);
     if (distance < 1) return;
 
     // Keep short transitions within the follow threshold so their scroll events keep following.
-    const smooth = distance <= FOLLOW_DISTANCE && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const smooth = animate && distance <= FOLLOW_DISTANCE && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     history.scrollTo({ top: history.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
   }, []);
 
   const attachHistory = useCallback((history: HTMLDivElement | null) => {
+    resizeObserver.current?.disconnect();
+    resizeObserver.current = undefined;
     historyRef.current = history;
+    viewportSize.current = undefined;
+    if (!history) return;
+
     const saved = sessionId ? positions?.get(sessionId) : undefined;
-    if (history && saved !== undefined) {
+    if (saved !== undefined) {
       following.current = false;
       history.scrollTop = saved;
-      return;
+    } else if (following.current) {
+      scrollToEnd(false);
     }
-    if (history && following.current) scrollToEnd();
+
+    // The composer and viewport can resize the history without changing its messages.
+    const observer = new ResizeObserver(() => {
+      const width = history.clientWidth;
+      const height = history.clientHeight;
+      if (width === viewportSize.current?.width && height === viewportSize.current?.height) return;
+      viewportSize.current = { width, height };
+      if (following.current) scrollToEnd(false);
+    });
+    observer.observe(history);
+    resizeObserver.current = observer;
   }, [positions, scrollToEnd, sessionId]);
 
   const onHistoryScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
