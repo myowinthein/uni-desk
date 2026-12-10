@@ -45,6 +45,23 @@ function answerFailureText(error: unknown) {
     : 'Your question was saved. The AI couldn’t answer right now. Retry the answer or request staff.';
 }
 
+async function generateAndSaveWorkspaceReply(
+  ownerId: string,
+  id: string,
+  text: string,
+  revision: number,
+  messages: WorkspaceThread['messages'],
+  model: WorkspaceThread['conversation']['geminiModel'],
+) {
+  const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
+  return saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel);
+}
+
+function recordWorkspaceReplyFailure(ownerId: string) {
+  return workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId])
+    .catch(() => console.warn('Could not record workspace AI failure.'));
+}
+
 function continueWorkspaceReply(ownerId: string, id: string, text: string, revision: number) {
   const thread = getWorkspaceThread(ownerId, id, true);
   queueSavedQuestionTitle(ownerId, thread);
@@ -52,13 +69,11 @@ function continueWorkspaceReply(ownerId: string, id: string, text: string, revis
     try {
       const { conversation, messages } = await thread;
       if (conversation.mode !== 'ai' || conversation.revision !== revision) return;
-      const answer = await generateWorkspaceAnswer(ownerId, text, messages, conversation.geminiModel);
-      if (!await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel)) return;
+      if (!await generateAndSaveWorkspaceReply(ownerId, id, text, revision, messages, conversation.geminiModel)) return;
     } catch (error) {
       if (error instanceof WorkspaceError && error.status === 404) return;
       if (!await failWorkspaceReply(ownerId, id, revision, answerFailureText(error))) return;
-      await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId])
-        .catch(() => console.warn('Could not record workspace AI failure.'));
+      await recordWorkspaceReplyFailure(ownerId);
     }
     await publishWorkspace(ownerId, { kind: 'thread', id });
   })().catch(() => console.warn('Could not finish the saved workspace reply.')));
@@ -69,8 +84,7 @@ async function replyToSavedQuestion(ownerId: string, id: string, text: string, r
     const { conversation, messages } = await thread;
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
     const model = isModel(preferred) ? preferred : conversation.geminiModel;
-    const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-    if (await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel)) {
+    if (await generateAndSaveWorkspaceReply(ownerId, id, text, revision, messages, model)) {
       await publishWorkspace(ownerId, { kind: 'thread', id, origin });
     }
   } catch (error) {
@@ -81,8 +95,7 @@ async function replyToSavedQuestion(ownerId: string, id: string, text: string, r
     const failureText = answerFailureText(error);
     await failWorkspaceReply(ownerId, id, revision, failureText).catch(() => {});
     await publishWorkspace(ownerId, { kind: 'thread', id, origin });
-    await workspacePool().query("INSERT INTO workspace_activity (workspace_id, kind) VALUES ($1, 'ai_failure')", [ownerId])
-      .catch(() => console.warn('Could not record workspace AI failure.'));
+    await recordWorkspaceReplyFailure(ownerId);
     return workspaceJson({
       ...latest, messageSaved: true,
       error: failureText,
