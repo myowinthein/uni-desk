@@ -101,7 +101,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Source imports</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">Extracts content from spreadsheets and PDFs.</TechnologyRow>
+              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/parse/getting_started/">Parses CSV, Excel, and PDF files for source imports.</TechnologyRow>
               <TechnologyRow name="SheetJS" href="https://docs.sheetjs.com/">Converts Excel sheets to CSV in the built-in importer.</TechnologyRow>
               <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">Fetches public web pages for the source library.</TechnologyRow>
             </dl>
@@ -155,7 +155,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Optional imports</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/general/api_key/">An API key for CSV, Excel, and PDF parsing. Spreadsheets have a built-in fallback.</TechnologyRow>
+              <TechnologyRow name="LlamaParse" href="https://developers.llamaindex.ai/llamaparse/general/api_key/">An API key for CSV, Excel, and PDF parsing. Only PDF uploads require it.</TechnologyRow>
               <TechnologyRow name="Firecrawl" href="https://docs.firecrawl.dev/introduction">An API key for importing public web pages.</TechnologyRow>
             </dl>
           </div>
