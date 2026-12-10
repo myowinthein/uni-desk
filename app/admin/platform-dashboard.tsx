@@ -46,7 +46,7 @@ function Breakdown({ id, title, total, items, donut = false, children }: {
   id: string; title: string; total: number; items: BreakdownItem[]; donut?: boolean; children?: ReactNode;
 }) {
   return <article className="workspace-card platform-dashboard-chart" aria-labelledby={id}>
-    <h3 id={id}>{title}</h3>
+    <h2 id={id}>{title}</h2>
     <div className={donut ? 'platform-dashboard-chart-mix' : 'platform-dashboard-chart-body'}>
       {donut ? <ChatDonut items={items} total={total} /> : <>
         <strong className="platform-dashboard-chart-total">{total.toLocaleString()}</strong>
@@ -89,8 +89,7 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
     { label: 'Staff', color: 'var(--success-text)', count: sum(row => row.messages.staff) },
   ];
 
-  return <section className="workspace-page-section" aria-labelledby="platform-overview">
-    <h2 id="platform-overview">Overview</h2>
+  return <section className="workspace-page-section" aria-label="Platform totals">
     <dl className="workspace-dashboard-totals platform-dashboard-totals">
       <DashboardTotal label="Active workspaces" value={workspaces.length} />
       <DashboardTotal label="Students" value={sum(row => row.students.total)}>
