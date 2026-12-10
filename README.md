@@ -24,7 +24,7 @@ Start a one-hour workspace in one click. No account or subscription is needed.
 
 ## Contributing
 
-If something behaves unexpectedly or you have an idea for Uni Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose). Use fictional student details and public or sample sources when sharing examples.
+If a feature behaves unexpectedly, a guide is unclear, or you have an idea for Uni Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose).
 
 For migration previews, legacy Super Admin imports, sample data, and screenshot capture, see the [developer notes](docs/development.md).
 
