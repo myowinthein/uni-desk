@@ -6,6 +6,7 @@ import { verify } from 'argon2';
 const mocks = vi.hoisted(() => ({ query: vi.fn(), transaction: vi.fn(), release: vi.fn(), get: vi.fn(), set: vi.fn(), eval: vi.fn() }));
 vi.mock('pg', () => ({ Pool: class {
   query = mocks.query;
+  on() {}
   async connect() { return { query: mocks.transaction, release: mocks.release }; }
 } }));
 vi.mock('@/lib/redis', () => ({ redis: { get: mocks.get, set: mocks.set, eval: mocks.eval }, adminSessionKey: (token: string) => `admin:session:${token}` }));
@@ -13,6 +14,7 @@ vi.mock('@/lib/redis', () => ({ redis: { get: mocks.get, set: mocks.set, eval: m
 import { GET, PUT } from '@/app/api/admin/account/route';
 import { POST as login } from '@/app/api/admin/login/route';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { workspaceReadRetryHeader } from '@/lib/workspace/database-error.mjs';
 
 type Account = { id: string; username: string; password_hash: string; sessionVersion: number };
 let account: Account;
@@ -69,6 +71,16 @@ describe('admin account maintenance', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ username: 'admin' });
     expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('keeps the admin session intact when PostgreSQL cannot verify the account', async () => {
+    mocks.query.mockRejectedValueOnce(Object.assign(new Error('private connection details'), { code: '57P03' }));
+    const unavailable = await GET(request());
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get(workspaceReadRetryHeader)).toBe('1');
+    expect(unavailable.headers.has('set-cookie')).toBe(false);
+    expect(await unavailable.json()).toEqual({ error: 'Could not reach the workspace. Try again shortly.' });
+    expect((await GET(request())).status).toBe(200);
   });
 
   it.each(['sessions', 'username'])('rejects a cross-origin %s action before accessing the account', async action => {

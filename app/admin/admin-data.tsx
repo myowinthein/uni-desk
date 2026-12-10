@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { canRetryDatabaseResponse } from '@/app/workspace/client-api';
+import { retryWorkspaceRead } from '@/lib/workspace/database-error.mjs';
 
 type Entry = {
   value?: unknown;
@@ -106,7 +108,9 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
   }, [cache, leave]);
 
   const request = useCallback(async (input: string, init?: RequestInit) => {
-    const response = await fetch(input, { cache: 'no-store', ...init });
+    const fetchData = () => fetch(input, { cache: 'no-store', ...init });
+    const response = await (!init?.method || init.method === 'GET'
+      ? retryWorkspaceRead(fetchData, canRetryDatabaseResponse, init?.signal ?? undefined) : fetchData());
     if (response.status === 401) leave();
     return response;
   }, [leave]);

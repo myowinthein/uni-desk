@@ -136,9 +136,11 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
         pendingLabel="Retrying…" onClick={() => void staff.refresh(resource)}>Retry</PendingButton>
     </p>;
   }
-  const sectionError = loadFailure(staff.error || staff.headerError, 'workspace');
-  const geminiError = section === 'settings' ? loadFailure(staff.error, 'settings') : undefined;
-  const organizationError = section === 'settings' ? loadFailure(staff.headerError, 'header') : undefined;
+  const staleData = 'Couldn’t refresh. Showing the last loaded data.';
+  const sectionError = loadFailure(staff.error && panels[section] || staff.headerError && header
+    ? staleData : staff.error || staff.headerError, 'workspace');
+  const geminiError = section === 'settings' ? loadFailure(staff.error && panels.settings ? staleData : staff.error, 'settings') : undefined;
+  const organizationError = section === 'settings' ? loadFailure(staff.headerError && header ? staleData : staff.headerError, 'header') : undefined;
 
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}

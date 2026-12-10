@@ -1,9 +1,8 @@
-import type { PoolClient } from 'pg';
 import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { profileNameError, profileProgramError } from '@/lib/profile-fields';
 import { UUID_RE } from '@/lib/uuid';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, WORKSPACE_MAX_STUDENTS, type WorkspaceStudent } from './contracts';
-import { workspacePool, workspaceTransaction } from './db';
+import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { WorkspaceError } from './http';
 
 // A primary student uses the existing profile and null conversation owner FK.
@@ -27,7 +26,7 @@ export function readWorkspaceStudentDetails(nameInput: unknown, programInput: un
 type StudentDetails = Omit<WorkspaceStudent, 'id'>;
 type AdditionalStudent = WorkspaceStudent & { slot: number };
 
-function queryAdditionalStudents(client: Pick<PoolClient, 'query'>, workspaceId: string) {
+function queryAdditionalStudents(client: WorkspaceQuery, workspaceId: string) {
   return client.query<AdditionalStudent>(
     'SELECT id, slot, name, program FROM workspace_additional_student WHERE workspace_id = $1 ORDER BY slot',
     [workspaceId],
@@ -45,7 +44,7 @@ export async function listAdditionalStudents(workspaceId: string): Promise<Works
   }
 }
 
-export async function lockWorkspaceProfile(client: PoolClient, workspaceId: string) {
+export async function lockWorkspaceProfile(client: WorkspaceQuery, workspaceId: string) {
   const { rows: [profile] } = await client.query<{ name: string; additionalEnabled: boolean }>(
     `SELECT student_name AS name,
        to_regclass('workspace_additional_student') IS NOT NULL AS "additionalEnabled"
@@ -56,7 +55,7 @@ export async function lockWorkspaceProfile(client: PoolClient, workspaceId: stri
   return profile;
 }
 
-export async function requireWorkspaceStudent(client: PoolClient, workspaceId: string, studentId: string, additionalEnabled: boolean) {
+export async function requireWorkspaceStudent(client: WorkspaceQuery, workspaceId: string, studentId: string, additionalEnabled: boolean) {
   if (studentId === PRIMARY_STUDENT_ID) return;
   if (additionalEnabled) {
     const student = await client.query(

@@ -4,19 +4,18 @@ import { deleteSourceVectors } from '@/lib/vector';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { sourceSheetsKey } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
+import { adminAuthorizationFailure } from '@/lib/workspace/http';
 
 export async function GET(req: NextRequest) {
-  if (!(await verifyAdminToken(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
   const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
   return NextResponse.json({ total: sources.length });
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await verifyAdminToken(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
 
   const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
   if (sources.length === 0) return NextResponse.json({ cleared: 0 });

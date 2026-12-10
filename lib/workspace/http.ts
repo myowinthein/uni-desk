@@ -3,6 +3,7 @@ import { temporarySession } from './temporary';
 import { redis } from '@/lib/redis';
 import { assistKey, auditWorkspaceAction, canViewWorkspace, hashSupportToken, rootWorkspaceId } from './support';
 import { WorkspaceError } from './error';
+import { canRetryWorkspaceDatabaseRead, WorkspaceDatabaseError, workspaceReadRetryHeader } from './database-error.mjs';
 
 export { WorkspaceError } from './error';
 
@@ -91,8 +92,23 @@ export async function withWorkspace(
 
 export function workspaceFailure(error: unknown) {
   if (error instanceof WorkspaceError) return workspaceJson({ error: error.message }, error.status);
+  if (error instanceof WorkspaceDatabaseError) {
+    console.warn('Workspace database request failed', { issue: error.issue, code: error.code });
+    const message = error.issue === 'unconfirmed' ? 'Could not confirm the change. Check its status before trying again.'
+      : error.issue === 'conflict' ? 'The change could not be saved. Try again.'
+        : error.issue === 'unavailable' ? 'This workspace service is unavailable.'
+          : 'Could not reach the workspace. Try again shortly.';
+    const response = workspaceJson({ error: message }, 503);
+    if (canRetryWorkspaceDatabaseRead(error.issue)) response.headers.set(workspaceReadRetryHeader, '1');
+    return response;
+  }
   console.error('Workspace request failed');
   return workspaceJson({ error: 'The workspace is temporarily unavailable. Try again.' }, 503);
+}
+
+export async function adminAuthorizationFailure(verification: Promise<boolean>) {
+  try { return await verification ? null : workspaceJson({ error: 'Unauthorized' }, 401); }
+  catch (error) { return workspaceFailure(error); }
 }
 
 export function spreadsheetFallback(error = new WorkspaceError('LlamaParse is unavailable. Use the standard importer.', 503)) {

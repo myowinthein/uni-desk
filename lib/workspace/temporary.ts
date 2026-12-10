@@ -84,31 +84,41 @@ export async function createTemporaryWorkspace() {
   return { token, seed };
 }
 
-async function extendWorkspace(tokenHash: string | null, expectedOwner: string | null) {
+type WorkspaceExtension = { ownerId: string; expiresAt: Date; maxExpiresAt: Date; startedAt: Date; extensionTimes: Date[] | null };
+
+async function extendWorkspace(tokenHash: string | null, expectedOwner: string | null, expectedExpiry?: string) {
   const pool = workspacePool();
   const { available } = await workspaceAnalyticsSchema(pool);
-  const { rows: [session] } = await pool.query<{
-    ownerId: string; expiresAt: Date; maxExpiresAt: Date; startedAt: Date; extensionTimes: Date[] | null;
-  }>(
+  const scope = `(token_hash = $1 OR ($1::text IS NULL AND owner_id = $2))
+    AND ($2::text IS NULL OR owner_id = $2) AND expires_at > now()`;
+  const fields = `owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
+    created_at AS "startedAt", ${available ? 't.extended_at' : 'NULL'} AS "extensionTimes"`;
+  const { rows: [session] } = await pool.query<WorkspaceExtension>(
     `UPDATE workspace_temporary_session t
      SET expires_at = LEAST(expires_at + interval '1 hour', max_expires_at)${available ? ', extended_at = array_append(extended_at, clock_timestamp())' : ''}
-     WHERE (token_hash = $1 OR ($1::text IS NULL AND owner_id = $2))
-       AND expires_at > now() AND expires_at < max_expires_at
-       AND ($2::text IS NULL OR owner_id = $2)
-     RETURNING owner_id AS "ownerId", expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
-       created_at AS "startedAt", ${available ? 't.extended_at' : 'NULL'} AS "extensionTimes"`,
-    [tokenHash, expectedOwner],
+     WHERE ${scope} AND expires_at < max_expires_at
+       AND ($3::timestamptz IS NULL OR date_trunc('milliseconds', expires_at) = $3)
+     RETURNING ${fields}`,
+    [tokenHash, expectedOwner, expectedExpiry ?? null],
   );
-  return session ?? null;
+  if (session) return { ...session, alreadyExtended: false };
+  if (!expectedExpiry) return null;
+  // Use a new statement so a concurrent extension is visible after the UPDATE releases its lock.
+  const { rows: [latest] } = await pool.query<WorkspaceExtension>(
+    `SELECT ${fields} FROM workspace_temporary_session t
+     WHERE ${scope} AND date_trunc('milliseconds', expires_at) > $3::timestamptz`,
+    [tokenHash, expectedOwner, expectedExpiry],
+  );
+  return latest ? { ...latest, alreadyExtended: true } : null;
 }
 
-export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null) {
+export async function extendTemporaryWorkspace(headers: Headers, expectedOwner?: string | null, expectedExpiry?: string) {
   const token = temporaryToken(headers);
-  return token ? extendWorkspace(hash(token), expectedOwner ?? null) : null;
+  return token ? extendWorkspace(hash(token), expectedOwner ?? null, expectedExpiry) : null;
 }
 
-export function extendSupportedWorkspace(ownerId: string) {
-  return extendWorkspace(null, ownerId);
+export function extendSupportedWorkspace(ownerId: string, expectedExpiry?: string) {
+  return extendWorkspace(null, ownerId, expectedExpiry);
 }
 
 async function clearWorkspaceImportBudgets(email: string) {

@@ -5,7 +5,7 @@ import { savePlatformSource } from '@/lib/source-catalog-admin';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 import { isSpreadsheetFilename, LlamaSpreadsheetLimitError, parseLlamaSpreadsheet, readLlamaSpreadsheet } from '@/lib/workspace/llama-spreadsheet';
 import { reserveSpreadsheetCredits } from '@/lib/workspace/spreadsheet-budget';
-import { spreadsheetFallback, WorkspaceError, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, spreadsheetFallback, WorkspaceError, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -18,7 +18,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await verifyAdminToken(req))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
   if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
   try {
     const body = await workspaceBody(req, 4 * 1024 * 1024);

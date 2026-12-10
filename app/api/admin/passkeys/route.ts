@@ -11,7 +11,7 @@ import { authenticateSuperAdmin } from '@/lib/admin-password';
 import { findSuperAdmin } from '@/lib/super-admin';
 import { adminPasskeys, findAdminPasskey, advanceAdminPasskey, removeAdminPasskey, registerAdminPasskey, type AdminPasskey } from '@/lib/super-admin-passkeys';
 import { redis } from '@/lib/redis';
-import { workspaceBody, WorkspaceError, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceBody, WorkspaceError, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
 const cookie = 'uni_desk_passkey';
 const cookiePath = '/api/admin/passkeys';
@@ -48,7 +48,8 @@ async function takeChallenge(request: NextRequest, account: string, ceremony: Ce
 }
 
 export async function GET(request: NextRequest) {
-  if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(request));
+  if (authorization) return authorization;
   const config = adminPasskeyConfig(request.headers.get('host'));
   if (!config) return workspaceJson({ configured: false, keys: [] });
   try {

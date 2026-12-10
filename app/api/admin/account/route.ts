@@ -5,7 +5,8 @@ import { hashAdminPassword, isCommonAdminPassword, verifyAdminPasswordHash } fro
 import { adminPasswordLengthError, MAX_ADMIN_USERNAME_LENGTH } from '@/lib/admin-account-policy';
 import type { SuperAdmin } from '@/lib/super-admin';
 import { workspaceTransaction } from '@/lib/workspace/db';
-import { workspaceBody, workspaceJson, workspaceSameOrigin, WorkspaceError } from '@/lib/workspace/http';
+import { WorkspaceDatabaseError } from '@/lib/workspace/database-error.mjs';
+import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin, WorkspaceError } from '@/lib/workspace/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ async function accountForRequest(request: NextRequest) {
 
 function failure(error: unknown) {
   if (error instanceof AccountError) return workspaceJson({ error: error.message, field: error.field }, error.status);
+  if (error instanceof WorkspaceDatabaseError) return workspaceFailure(error);
   if (error instanceof WorkspaceError) return workspaceJson({ error: error.message }, error.status);
   return workspaceJson({ error: 'Account settings are temporarily unavailable. Try again.' }, 503);
 }

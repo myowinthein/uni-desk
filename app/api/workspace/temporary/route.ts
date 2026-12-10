@@ -5,7 +5,7 @@ import { type NextRequest } from 'next/server';
 import { redis } from '@/lib/redis';
 import { WorkspaceVectorDeletionError } from '@/lib/workspace/delete-account.mjs';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
-import { withWorkspace, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { withWorkspace, workspaceBody, WorkspaceError, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import { rootWorkspaceId } from '@/lib/workspace/support';
 import {
   cleanupTemporaryWorkspaces, createTemporaryWorkspace, deleteSupportedWorkspace, deleteTemporaryWorkspace,
@@ -58,20 +58,35 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   if (rootWorkspaceId(request) !== null) {
-    return withWorkspace(request, async ownerId => publishExtension(request, await extendSupportedWorkspace(ownerId)));
+    return withWorkspace(request, async ownerId => {
+      const expiry = await expectedExtensionExpiry(request);
+      return publishExtension(request, expiry ? await extendSupportedWorkspace(ownerId, expiry) : await extendSupportedWorkspace(ownerId));
+    });
   }
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to extend a workspace.' }, 403);
   try {
     const expected = request.headers.get('x-uni-desk-workspace');
-    return await publishExtension(request, await extendTemporaryWorkspace(request.headers, expected));
+    const expiry = await expectedExtensionExpiry(request);
+    return await publishExtension(request, expiry ? await extendTemporaryWorkspace(request.headers, expected, expiry)
+      : await extendTemporaryWorkspace(request.headers, expected));
   } catch (error) { return workspaceFailure(error); }
+}
+
+async function expectedExtensionExpiry(request: NextRequest) {
+  if (!request.body) return undefined;
+  const body = await workspaceBody(request, 256);
+  const expiry = body?.expectedExpiry;
+  if (typeof expiry !== 'string' || !Number.isFinite(Date.parse(expiry)) || new Date(expiry).toISOString() !== expiry) {
+    throw new WorkspaceError('Could not read the current workspace expiry.', 400);
+  }
+  return expiry;
 }
 
 async function publishExtension(request: NextRequest, lifetime: Awaited<ReturnType<typeof extendTemporaryWorkspace>>) {
   if (!lifetime) return workspaceJson({ error: 'This workspace has expired or reached its four-hour limit.' }, 409);
   const result = studentWorkspaceLifetime(lifetime);
-  await publishWorkspace(lifetime.ownerId, { kind: 'lifetime', lifetime: result, origin: workspaceEventOrigin(request) });
-  return workspaceJson(result);
+  if (!lifetime.alreadyExtended) await publishWorkspace(lifetime.ownerId, { kind: 'lifetime', lifetime: result, origin: workspaceEventOrigin(request) });
+  return workspaceJson(lifetime.alreadyExtended ? { ...result, alreadyExtended: true } : result);
 }
 
 function endFailure(error: unknown) {

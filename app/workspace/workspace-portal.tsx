@@ -339,7 +339,8 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
         studentCache.invalidate(`list:${studentId}`);
         void loadStudentConversations(studentId).catch(() => setError('Could not refresh your chats.'));
       }
-      setThreadError(failure instanceof Error ? failure.message : 'Could not load the chat.');
+      setThreadError(threadsRef.current[selected] ? 'Couldn’t refresh this chat. Showing the last loaded messages.'
+        : failure instanceof Error ? failure.message : 'Could not load the chat.');
     }
   }, [selected, section, acceptThread, loadStudentConversations, studentCache, studentId, studentWorkspaceKey]);
 
@@ -379,7 +380,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
       ]);
       if (studentCache.active()) setError('');
     } catch {
-      if (studentCache.active()) setError('Could not refresh your workspace.');
+      if (studentCache.active()) setError('Couldn’t refresh your workspace. Showing the last loaded data.');
     }
   }, [loadStudentChatList, loadStudentConversations, loadedStudentLists, loadStudentPrompts, loadStudentRoster, loadThread, section, selected, studentCache, studentId, studentWorkspaceKey]);
 
@@ -466,7 +467,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
   }
 
   function reportStudentRefreshFailure() {
-    if (studentCache.active()) setError('Could not refresh your workspace.');
+    if (studentCache.active()) setError('Couldn’t refresh your workspace. Showing the last loaded data.');
   }
 
   function handleWorkspaceEvent(event: MessageEvent<string>) {

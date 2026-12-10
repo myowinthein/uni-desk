@@ -4,5 +4,6 @@ import { StudentWorkspaceEntry } from '../student-entry';
 
 export default async function WorkspaceStudentPage() {
   const session = await requireWorkspaceSession();
+  if (!session) return null;
   return <StudentWorkspaceEntry key={session.id} workspaceKey={session.id} lifetime={studentWorkspaceLifetime(session)} />;
 }

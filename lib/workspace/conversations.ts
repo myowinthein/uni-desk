@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
 import { isModel, type ModelId } from '@/app/chat/constants';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkWorkspaceAiBudget } from './ai-budget';
 import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
-import { workspacePool, workspaceTransaction } from './db';
+import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { WorkspaceError } from './http';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
 import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
@@ -44,7 +43,7 @@ export async function createWorkspaceConversation(ownerId: string, studentId = P
     );
     if (!conversation) throw new WorkspaceError('This workspace has reached its chat limit.', 409);
     return { ...conversation, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
-  });
+  }, { retryRollback: true });
 }
 
 export async function getWorkspaceThread(ownerId: string, id: string, activeOnly = false, after?: string): Promise<WorkspaceThread> {
@@ -137,7 +136,7 @@ export async function saveWorkspaceSummary(ownerId: string, id: string, throughI
   });
 }
 
-async function lockConversation(client: PoolClient, ownerId: string, id: string) {
+async function lockConversation(client: WorkspaceQuery, ownerId: string, id: string) {
   const { rows: [conversation] } = await client.query<WorkspaceModeUpdate & { revision: number; title: string; recordsRequestTime: boolean }>(
     `SELECT ${conversationColumns}, to_jsonb(c) ? 'staff_requested_at' AS "recordsRequestTime",
        to_jsonb(c)->>'staff_requested_at' AS "requestedAt"
@@ -254,7 +253,7 @@ function pendingReply(replyRevision: number) {
   return { replyPendingUntil: new Date(Date.now() + replyPendingMs).toISOString(), replyRevision };
 }
 
-function touchWorkspaceConversation(client: PoolClient, ownerId: string, id: string) {
+function touchWorkspaceConversation(client: WorkspaceQuery, ownerId: string, id: string) {
   return client.query(`UPDATE workspace_conversation SET updated_at = GREATEST(updated_at + interval '1 millisecond', clock_timestamp())
     WHERE workspace_id = $1 AND id = $2`, [ownerId, id]);
 }

@@ -1,3 +1,5 @@
+import { retryWorkspaceRead, workspaceReadRetryHeader } from '@/lib/workspace/database-error.mjs';
+
 export class WorkspaceRequestError extends Error {
   constructor(message: string, readonly status: number, readonly messageSaved = false, readonly spreadsheetFallback = false) {
     super(message);
@@ -30,7 +32,10 @@ export async function workspaceApi<T>(route = '', { body, method = 'GET', signal
   body?: unknown; method?: string; signal?: AbortSignal; studentWorkspaceKey?: string;
 } = {}): Promise<T> {
   const expectedWorkspace = workspaceKey ?? studentWorkspaceKey;
-  const response = await fetch(workspaceUrl(route, workspaceId), {
+  const url = workspaceUrl(route, workspaceId);
+  const [path, query] = route.split('?');
+  const readOnly = method === 'GET' && path !== '/cleanup' && path !== '/stream' && !new URLSearchParams(query).has('summary');
+  const request = () => fetch(url, {
     method, signal, cache: 'no-store',
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -38,6 +43,7 @@ export async function workspaceApi<T>(route = '', { body, method = 'GET', signal
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
+  const response = await (readOnly ? retryWorkspaceRead(request, canRetryDatabaseResponse, signal) : request());
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && expectedWorkspace && typeof window !== 'undefined') {
@@ -47,4 +53,8 @@ export async function workspaceApi<T>(route = '', { body, method = 'GET', signal
       payload?.messageSaved === true, payload?.spreadsheetFallback === true);
   }
   return payload as T;
+}
+
+export function canRetryDatabaseResponse(response: Response) {
+  return response.status === 503 && response.headers.get(workspaceReadRetryHeader) === '1';
 }

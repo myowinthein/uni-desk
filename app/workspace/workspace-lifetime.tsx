@@ -27,6 +27,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   const [busy, setBusy] = useState<'extend' | 'end' | null>(null);
   const [startAnother, setStartAnother] = useState(false);
   const lock = useRef(false);
+  const extensionAttempt = useRef<string>();
   const dismissExtensionError = useRef<(() => void) | undefined>();
   const [error, setError] = useState('');
   const [endError, setEndError] = useState('');
@@ -69,12 +70,18 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
     setError('');
     close();
     try {
-      const next = await workspaceApi<WorkspaceData['lifetime']>('/temporary', { ...scope, method: 'PATCH' });
+      extensionAttempt.current ??= lifetime.expiresAt;
+      const { alreadyExtended, ...next } = await workspaceApi<WorkspaceData['lifetime'] & { alreadyExtended?: boolean }>('/temporary', {
+        ...scope, method: 'PATCH', body: { expectedExpiry: extensionAttempt.current },
+      });
+      extensionAttempt.current = undefined;
       onUpdate(next);
       if (workspaceKey) announceWorkspaceLifecycle({ kind: 'extended', workspaceKey, lifetime: next });
-      showToast('Workspace extended.');
+      showToast(alreadyExtended ? 'Workspace time updated.' : 'Workspace extended.');
     } catch (failure) {
-      const message = failure instanceof WorkspaceRequestError ? failure.message : 'Could not extend the workspace. Try again.';
+      const rejected = failure instanceof WorkspaceRequestError && failure.status < 500;
+      if (rejected) extensionAttempt.current = undefined;
+      const message = rejected ? failure.message : 'Couldn’t confirm the extension. Try again to check the workspace time.';
       setError(message);
       dismissExtensionError.current = showToast(message, 'error');
       onUnconfirmed?.();
@@ -130,7 +137,7 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
   return (
     <section ref={countdown} tabIndex={-1} className="workspace-session" aria-label="Temporary workspace" data-countdown-tone={extending ? undefined : countdownTone}>
       <DeskNavDisclosure className="workspace-countdown" contentKey={error} disabled={extending}
-        accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${error ? ', extension failed' : ''}`}
+        accessibleName={extending ? 'Extending workspace' : `Workspace time, ${timeLabel}${error ? ', extension needs attention' : ''}`}
         label={<>
           <span className="workspace-countdown-icon" aria-hidden="true">
             {extending ? <SpinnerIcon /> : error ? <span className="workspace-countdown-error">!</span> : clock}
@@ -144,13 +151,13 @@ export function WorkspaceLifetime({ lifetime, onUpdate, workspaceKey, studentWor
           </span>
         </>}>
         {close => <>
-          {canExtend && <button type="button" className="desk-nav-menu-action" disabled={readOnly || busy !== null}
+          {(canExtend || extensionAttempt.current) && <button type="button" className="desk-nav-menu-action" disabled={readOnly || busy !== null}
             onClick={() => void extend(close)}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 12a9 9 0 1 0-9 9m0-14v5h4m2 3v6m-3-3h6" />
             </svg>
-            Extend 1 hr
+            {extensionAttempt.current ? 'Retry extension' : 'Extend 1 hr'}
           </button>}
           <button type="button" className="desk-nav-menu-action desk-nav-menu-danger" aria-haspopup="dialog"
             disabled={readOnly || busy !== null} onClick={() => {

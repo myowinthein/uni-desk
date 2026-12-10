@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { redis, adminSessionKey } from '@/lib/redis';
 import { verifyAdminToken } from '@/lib/admin-auth';
+import { adminAuthorizationFailure } from '@/lib/workspace/http';
 
 export async function POST(req: NextRequest) {
-  if (!(await verifyAdminToken(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
   const token = req.cookies.get('admin_token')?.value;
   if (token) await redis.del(adminSessionKey(token));
   const res = NextResponse.json({ ok: true });

@@ -1,10 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { activeWorkspaceDirectory, workspacePlatformActivity } from '@/lib/workspace/metrics';
-import { workspaceFailure, workspaceJson } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceFailure, workspaceJson } from '@/lib/workspace/http';
 
 export async function GET(request: NextRequest) {
-  if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(request));
+  if (authorization) return authorization;
   const configured = Boolean(process.env.WORKSPACE_DATABASE_URL);
   try {
     if (request.nextUrl.searchParams.has('directory')) {

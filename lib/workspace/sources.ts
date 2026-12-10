@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { PoolClient } from 'pg';
-import { workspacePool, workspaceTransaction } from './db';
+import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { workspaceInstitutionQuery, workspaceSearchQuery } from './institutions';
 import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow } from './spreadsheet';
@@ -50,7 +49,7 @@ export async function listWorkspaceWebsiteSources(workspaceId: string) {
   return rows;
 }
 
-export async function updateWorkspaceWebsiteDate(client: PoolClient, workspaceId: string, sourceId: string, previousDate: string, fetchedAt: string) {
+export async function updateWorkspaceWebsiteDate(client: WorkspaceQuery, workspaceId: string, sourceId: string, previousDate: string, fetchedAt: string) {
   const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
     `UPDATE workspace_source s
      SET sheets = jsonb_set(s.sheets, '{0,website,fetchedAt}', to_jsonb($4::text))
@@ -62,7 +61,7 @@ export async function updateWorkspaceWebsiteDate(client: PoolClient, workspaceId
   return { ...source, institutions: source.website?.institution ? [source.website.institution] : [] };
 }
 
-export async function addWorkspaceWebsiteAliases(client: PoolClient, workspaceId: string, sourceId: string, url: string, aliases: string[]) {
+export async function addWorkspaceWebsiteAliases(client: WorkspaceQuery, workspaceId: string, sourceId: string, url: string, aliases: string[]) {
   await client.query(
     `UPDATE workspace_source s
      SET sheets = jsonb_set(s.sheets, '{0,website,aliases}', (
@@ -89,7 +88,7 @@ function sourceRows(sheets: WorkspaceSheet[]) {
   });
 }
 
-async function insertSourceRows(client: PoolClient, workspaceId: string, sourceId: string, rows: ReturnType<typeof sourceRows>) {
+async function insertSourceRows(client: WorkspaceQuery, workspaceId: string, sourceId: string, rows: ReturnType<typeof sourceRows>) {
   await client.query(
     `INSERT INTO workspace_source_row (id, workspace_id, source_id, sheet, row_number, excerpt)
      SELECT line.id::uuid, $1, $2, line.sheet, line.row_number, line.excerpt
@@ -98,7 +97,7 @@ async function insertSourceRows(client: PoolClient, workspaceId: string, sourceI
   );
 }
 
-export async function storeWorkspaceSource(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], inherited = false) {
+export async function storeWorkspaceSource(client: WorkspaceQuery, workspaceId: string, filename: string, sheets: WorkspaceSheet[], inherited = false) {
   const sourceId = randomUUID();
   const rows = sourceRows(sheets);
   const { rows: [source] } = await client.query<Omit<WorkspaceSource, 'institutions'>>(
@@ -115,7 +114,7 @@ export async function storeWorkspaceSource(client: PoolClient, workspaceId: stri
   return { source: { ...source, filename, institutions: [...institutions.values()].sort() }, rows };
 }
 
-export async function saveWorkspaceWebsite(client: PoolClient, workspaceId: string, filename: string, sheets: WorkspaceSheet[], refresh?: { id: string; fetchedAt: string }) {
+export async function saveWorkspaceWebsite(client: WorkspaceQuery, workspaceId: string, filename: string, sheets: WorkspaceSheet[], refresh?: { id: string; fetchedAt: string }) {
   const profile = await client.query('SELECT 1 FROM workspace_profile WHERE owner_id = $1 FOR UPDATE', [workspaceId]);
   if (!profile.rowCount) throw new WorkspaceError('Complete your profile first.', 409);
   const { rows: existing } = await client.query<Pick<WorkspaceSource, 'id' | 'createdAt' | 'inherited' | 'website'>>(

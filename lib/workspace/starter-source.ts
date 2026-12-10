@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { WorkspaceQuery } from './db';
 import { listPlatformSources, readPlatformSource } from '@/lib/source-catalog';
 import { storeWorkspaceSource } from './sources';
 
@@ -12,7 +12,7 @@ export async function readWorkspaceStarterSources() {
 }
 
 export async function storeWorkspaceStarterSources(
-  client: PoolClient,
+  client: WorkspaceQuery,
   workspaceId: string,
   sources: Awaited<ReturnType<typeof readWorkspaceStarterSources>>,
 ) {

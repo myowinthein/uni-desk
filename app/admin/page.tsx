@@ -75,7 +75,8 @@ export default function AdminDashboardPage() {
 
   return (
     <WorkspacePage title="Platform dashboard">
-      {error && <p className="workspace-error" role="alert">Could not update platform activity.{' '}
+      {error && <p className="workspace-error" role="alert">{activity?.workspaces
+        ? 'Couldn’t refresh platform activity. Showing the last loaded data.' : 'Could not load platform activity.'}{' '}
         <PendingButton className="workspace-button" onClick={retry} pending={retrying} pendingLabel="Retrying…">Retry</PendingButton>
       </p>}
       {!activity && !error && <RouteLoading>Loading platform activity…</RouteLoading>}

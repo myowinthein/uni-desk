@@ -4,6 +4,7 @@ import { vectorIndex, chunkVectorId } from '@/lib/vector';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { readPlatformSource } from '@/lib/source-catalog';
 import type { SourceEntry } from '@/lib/types';
+import { adminAuthorizationFailure } from '@/lib/workspace/http';
 
 function parseCSVLine(line: string): string[] {
   const cells: string[] = [];
@@ -29,9 +30,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  if (!(await verifyAdminToken(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
 
   const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
   const source = sources.find((s) => s.id === params.id);

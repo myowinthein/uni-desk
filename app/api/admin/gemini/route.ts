@@ -4,7 +4,7 @@ import { verifyAdminToken } from '@/lib/admin-auth';
 import { isModel } from '@/app/chat/constants';
 import { geminiKeyError } from '@/lib/gemini-key-format';
 import { encryptGeminiKey, platformGemini, readGeminiSettings, writeGeminiSettings } from '@/lib/gemini-settings';
-import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
 function describe(settings: Awaited<ReturnType<typeof readGeminiSettings>>) {
   return {
@@ -15,13 +15,15 @@ function describe(settings: Awaited<ReturnType<typeof readGeminiSettings>>) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(request));
+  if (authorization) return authorization;
   try { return workspaceJson(describe(await readGeminiSettings())); }
   catch (error) { return workspaceFailure(error); }
 }
 
 export async function PUT(request: NextRequest) {
-  if (!await verifyAdminToken(request)) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(request));
+  if (authorization) return authorization;
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk to change Gemini settings.' }, 403);
   try {
     const body = await workspaceBody(request, 4096);

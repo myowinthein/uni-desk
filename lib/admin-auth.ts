@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { redis, adminSessionKey } from '@/lib/redis';
 import { findSuperAdmin } from '@/lib/super-admin';
 import { UUID_RE } from '@/lib/uuid';
+import { WorkspaceDatabaseError } from '@/lib/workspace/database-error.mjs';
 
 export async function adminSessionAccount(token: string | undefined) {
   if (!token) return null;
@@ -25,7 +26,8 @@ export async function verifyAdminToken(req: NextRequest): Promise<boolean> {
 export async function verifyAdminSession(token: string | undefined): Promise<boolean> {
   try {
     return Boolean(await adminSessionAccount(token));
-  } catch {
+  } catch (error) {
+    if (error instanceof WorkspaceDatabaseError) throw error;
     return false;
   }
 }

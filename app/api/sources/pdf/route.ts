@@ -3,14 +3,15 @@ import { verifyAdminToken } from '@/lib/admin-auth';
 import { listPlatformSources } from '@/lib/source-catalog';
 import { savePlatformSource } from '@/lib/source-catalog-admin';
 import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES } from '@/lib/workspace/contracts';
-import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import { reserveCatalogPdfPages } from '@/lib/workspace/pdf-budget';
 import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
 
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
-  if (!(await verifyAdminToken(request))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(request));
+  if (authorization) return authorization;
   if (!workspaceSameOrigin(request)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
   const apiKey = process.env.LLAMA_CLOUD_API_KEY;
   if (!apiKey) return workspaceJson({ error: 'PDF uploads are unavailable right now. Try again later.' }, 503);

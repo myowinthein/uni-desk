@@ -123,3 +123,14 @@ it('keeps demo creation and status separate from support and preserves normal de
   expect(backend.endDemo).toHaveBeenCalledWith('demo@uni-desk.test');
   expect(backend.endSupported).not.toHaveBeenCalled();
 });
+
+it('returns the confirmed expiry on retry without publishing a second extension', async () => {
+  const token = await grant();
+  const expectedExpiry = new Date(expiresAt.getTime() - 60 * 60_000).toISOString();
+  backend.extendSupported.mockResolvedValue({ ownerId: target, expiresAt, maxExpiresAt: expiresAt, alreadyExtended: true });
+  const response = await extend(request(temporary, 'PATCH', { token, body: { expectedExpiry } }));
+  expect(response.status).toBe(200);
+  expect(backend.extendSupported).toHaveBeenCalledWith(target, expectedExpiry);
+  expect(await response.json()).toMatchObject({ expiresAt: expiresAt.toISOString(), alreadyExtended: true });
+  expect(backend.publish).not.toHaveBeenCalled();
+});

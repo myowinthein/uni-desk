@@ -2,12 +2,13 @@ import type { NextRequest } from 'next/server';
 import { listPlatformSources } from '@/lib/source-catalog';
 import { removePlatformSource, setPlatformSourceEnabled } from '@/lib/source-catalog-admin';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import { workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
+import { adminAuthorizationFailure, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 
 type Params = { params: { id: string } };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  if (!(await verifyAdminToken(req))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
   if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
   try {
     const body = await workspaceBody(req, 1024);
@@ -20,7 +21,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 export async function DELETE(req: NextRequest, { params }: Params) {
-  if (!(await verifyAdminToken(req))) return workspaceJson({ error: 'Unauthorized' }, 401);
+  const authorization = await adminAuthorizationFailure(verifyAdminToken(req));
+  if (authorization) return authorization;
   if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
   try {
     const target = (await listPlatformSources()).find(source => source.id === params.id);
