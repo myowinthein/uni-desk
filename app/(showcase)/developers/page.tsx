@@ -220,7 +220,14 @@ export default function DeveloperGuide() {
             <dl className={styles.reference}>
               <div><dt><code>WORKSPACE_DATABASE_URL</code></dt><dd>PostgreSQL connection for temporary workspaces and Super Admin accounts.</dd></div>
               <div><dt><code>GEMINI_API_KEY</code></dt><dd>Authenticates Gemini requests for answers, summaries, and chat titles.</dd></div>
-              <div><dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt><dd>Redis REST endpoint and authentication token for data access and event publishing. The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.</dd></div>
+              <div>
+                <dt><code>KV_REST_API_URL</code> and <code>KV_REST_API_TOKEN</code></dt>
+                <dd>
+                  Redis REST endpoint and authentication token for data access and event publishing.
+                  <br />
+                  The <code>UPSTASH_REDIS_REST_URL</code> and <code>UPSTASH_REDIS_REST_TOKEN</code> aliases also work.
+                </dd>
+              </div>
               <div><dt><code>REDIS_URL</code></dt><dd>TCP connection for live updates. Point it to the same Redis instance as the REST connection.</dd></div>
               <div><dt><code>UPSTASH_VECTOR_REST_URL</code> and <code>UPSTASH_VECTOR_REST_TOKEN</code></dt><dd>Vector index endpoint and authentication token for indexing and search.</dd></div>
             </dl>
