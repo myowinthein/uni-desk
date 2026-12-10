@@ -120,14 +120,14 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
       workspaceApi<StaffWorkspaceHeader>('/staff-view?resource=header', { workspaceKey, workspaceId, signal }),
     value => { setHeader(value); setHeaderError(''); }).catch(failure => {
       if (failure instanceof WorkspaceRequestError && [401, 404].includes(failure.status)) end();
-      else setHeaderError(failure instanceof Error ? failure.message : 'Could not refresh the workspace.');
+      else setHeaderError(failure instanceof Error ? failure.message : 'Couldn’t refresh the workspace.');
     });
   }, [cache, end, workspaceId, workspaceKey]);
 
   const reportError = useCallback((failure: unknown) => {
     if (!cache.active()) return;
     if (failure instanceof WorkspaceRequestError && [401, 404].includes(failure.status)) end();
-    else setError(failure instanceof Error ? failure.message : 'Could not load Staff View.');
+    else setError(failure instanceof Error ? failure.message : 'Couldn’t load Staff View.');
   }, [cache, end]);
 
   const initialized = Boolean(header);
@@ -142,6 +142,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
       setHeader(current => current ?? value.header);
       setHeaderError('');
       setPanel(section, value.panel);
+      if (currentSection.current === section) setError('');
     });
   }, [cache, needsInitial, loadPanel, section, setPanel, workspaceId, workspaceKey]);
 
@@ -176,7 +177,10 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
     const merged = mergeWorkspaceThreadChanges(incoming, current);
     if (!merged) { cache.invalidate(`thread:${id}`); return false; }
     const conversation = mergeConversationSnapshot(merged.conversation, current?.conversation);
-    if (current && conversation === current.conversation) return true;
+    if (current && conversation === current.conversation) {
+      setThreadError('');
+      return true;
+    }
     const known = new Map(current?.messages.map(message => [message.id, message]));
     const messages = merged.messages.map(message => {
       const existing = known.get(message.id);
@@ -206,7 +210,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         patchPanel('chats', inbox => ({ ...inbox, conversations: inbox.conversations.filter(item => item.id !== id) }));
         return;
       }
-      setThreadError(threadRef.current[id] ? 'Couldn’t refresh this chat. Showing the last loaded messages.'
+      setThreadError(threadRef.current[id] ? 'Couldn’t refresh the chat. Showing the last loaded messages.'
         : failure instanceof Error ? failure.message : 'Could not load the chat.');
     });
   }, [acceptThread, cache, patchPanel, workspaceId, workspaceKey]);
@@ -372,7 +376,6 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   async function refresh(resource: 'workspace' | 'settings' | 'header' = 'workspace') {
     if (refreshing) return;
     setRefreshing(resource);
-    if (resource === 'workspace') { setError(''); setHeaderError(''); }
     try {
       if (resource === 'settings') await loadPanel('settings', true);
       else if (resource === 'header') await loadHeader(true);

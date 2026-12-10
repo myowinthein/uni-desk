@@ -373,6 +373,12 @@ a:where(:hover) {
   padding-inline-start: 2.25rem;
 }
 
+:is(.admin-action-error, .workspace-error) {
+  inline-size: fit-content;
+  max-inline-size: min(100%, 38rem);
+  overflow-wrap: anywhere;
+}
+
 :is(.admin-action-error, .workspace-error:not(.workspace-feedback), .workspace-error.workspace-feedback > p)::before {
   content: '';
   position: absolute;
@@ -1552,6 +1558,8 @@ dialog::backdrop {
   text-align: center;
 }
 .website-import-fetching .route-loading { min-height: 0; }
+.website-import-feedback { display: grid; justify-items: start; gap: 0.5rem; }
+.website-import-feedback > .workspace-error { margin: 0; }
 .website-import-url { display: block; overflow-wrap: anywhere; }
 .website-import-failures { margin-block: 0.5rem 1rem; font-size: 0.875rem; }
 .website-import-failures summary { width: fit-content; cursor: pointer; }

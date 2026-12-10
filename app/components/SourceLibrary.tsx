@@ -48,7 +48,7 @@ const uploadProgress = {
 
 export type SourceUploadPhase = keyof typeof uploadProgress;
 
-export function SourceUploadCard({ description, requirements, fields, pdfAvailable, disabled, pending, fileError,
+export function SourceUploadCard({ description, requirements, fields, pdfAvailable, disabled, pending, fileError, uploadError,
   beforeChoose, onUpload, onImportWebsite }: {
   description: string;
   requirements: ReactNode;
@@ -57,6 +57,7 @@ export function SourceUploadCard({ description, requirements, fields, pdfAvailab
   disabled: boolean;
   pending?: SourceUploadPhase;
   fileError: string;
+  uploadError?: string;
   beforeChoose: (form: HTMLFormElement) => boolean;
   onUpload: (file: File) => Promise<void>;
   onImportWebsite?: () => void;
@@ -89,6 +90,7 @@ export function SourceUploadCard({ description, requirements, fields, pdfAvailab
           finally { input.value = ''; }
         }} />
       <div className="form-field">
+        {uploadError && <p className="workspace-error" role="alert">{uploadError}</p>}
         <div className="workspace-actions">
           <PendingButton className="desk-primary source-upload-action" type="submit" disabled={disabled}
             pending={Boolean(pending)} pendingLabel={pending && uploadProgress[pending]}

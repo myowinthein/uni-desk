@@ -107,7 +107,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
           ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution },
         });
       }
-      if (!source) throw new Error('Could not confirm the upload. Check the source list before trying again.');
+      if (!source) throw new Error('Couldn’t confirm the upload. Check the source list.');
       onChange({ kind: 'sources', source });
       showToast(`${file.name} is ready to use.`);
       setInstitution('');
@@ -132,7 +132,7 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       setRemove(null);
     } catch {
       await onUpdate().catch(() => {});
-      setRemoveError('Could not confirm removal. Cancel to check the source list before trying again.');
+      setRemoveError('Couldn’t confirm removal. Check the source list.');
     } finally {
       setPending(undefined);
     }
@@ -140,10 +140,9 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 
   return (
     <WorkspacePage title="Sources">
-      {error && <p className="workspace-error" role="alert">{error}</p>}
       <SourceUploadCard description="Add sample files the AI can use to answer student questions."
         pdfAvailable={pdfUploadsEnabled} disabled={!canAddSource} pending={pending === 'remove' ? undefined : pending}
-        fileError={fileError} beforeChoose={form => { setFileError(''); return validation.validateForm(form); }}
+        fileError={fileError} uploadError={error} beforeChoose={form => { setFileError(''); return validation.validateForm(form); }}
         onUpload={upload} onImportWebsite={websiteImportsEnabled ? () => setWebsiteImport('new') : undefined}
         requirements={<>
           <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>

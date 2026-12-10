@@ -71,7 +71,7 @@ export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onC
         removedStudentId = student.id;
       } else {
         await onReload().catch(() => {});
-        setRemoveError(failure instanceof Error ? failure.message : 'Could not confirm student removal.');
+        setRemoveError(failure instanceof Error ? failure.message : 'Couldn’t confirm student removal.');
       }
     } finally {
       removeLock.current = false;

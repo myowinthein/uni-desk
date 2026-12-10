@@ -10,10 +10,10 @@ export function StaffSettingsPage({ gemini, organization, geminiError, organizat
   return <WorkspacePage title="Settings">
     <div className="desk-settings-grid">
       {gemini ?? <WorkspaceSettingsCard>
-        {geminiError ?? <RouteLoading>Loading Gemini settings…</RouteLoading>}
+        {geminiError ? <div className="workspace-load-feedback">{geminiError}</div> : <RouteLoading>Loading Gemini settings…</RouteLoading>}
       </WorkspaceSettingsCard>}
       {organization ?? <WorkspaceProfileCard>
-        {organizationError ?? <RouteLoading>Loading organization profile…</RouteLoading>}
+        {organizationError ? <div className="workspace-load-feedback">{organizationError}</div> : <RouteLoading>Loading organization profile…</RouteLoading>}
       </WorkspaceProfileCard>}
     </div>
   </WorkspacePage>;

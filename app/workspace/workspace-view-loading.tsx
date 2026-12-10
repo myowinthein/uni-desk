@@ -27,7 +27,9 @@ export function StaffSectionLoading({ section, error }: { section: StaffSection;
   if (section === 'settings') return <StaffSettingsPage />;
   const [title, message] = staffPages[section];
   return <WorkspacePage title={title}>
-    <section className="workspace-page-section workspace-card">{error ?? <RouteLoading>{message}</RouteLoading>}</section>
+    <section className="workspace-page-section workspace-card">
+      {error ? <div className="workspace-load-feedback">{error}</div> : <RouteLoading>{message}</RouteLoading>}
+    </section>
   </WorkspacePage>;
 }
 
@@ -39,7 +41,7 @@ export function StudentSectionLoading({ profile, error, checking = false }: {
   return <WorkspacePage title="Student profile" narrow>
     <section className="workspace-page-section workspace-card">
       <h2>Profile details</h2>
-      {error ?? <RouteLoading>{message}</RouteLoading>}
+      {error ? <div className="workspace-load-feedback">{error}</div> : <RouteLoading>{message}</RouteLoading>}
     </section>
   </WorkspacePage>;
 }

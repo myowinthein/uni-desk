@@ -171,7 +171,7 @@ export default function SourcesPage() {
         if (latest?.some((source) => source.filename === file.name)) {
           showToast(`${file.name} uploaded.`);
         } else {
-          setActionError(`Could not confirm the upload of ${file.name}. Check the source list before trying again.`);
+          setActionError('Couldn’t confirm the upload. Check the source list.');
         }
       } else {
         setFileError(`Could not read ${file.name}. Check the file and try again.`);
@@ -231,7 +231,7 @@ export default function SourcesPage() {
       const latest = await loadSources(true);
       setRemoveError(latest && !latest.some(entry => entry.id === id)
         ? 'The source is no longer listed. Uni Desk couldn’t confirm removal of its indexed rows.'
-        : 'Could not confirm removal. Cancel to check the source list before trying again.');
+        : 'Couldn’t confirm removal. Check the source list.');
     } finally {
       setRemovingId(null);
     }
@@ -239,9 +239,8 @@ export default function SourcesPage() {
 
   return (
     <WorkspacePage title="Sources">
-      {actionError && <p className="workspace-error" role="alert">{actionError}</p>}
       <SourceUploadCard description={websiteAvailable ? 'Add files or import web pages for the shared catalog.' : 'Add files to the shared catalog.'}
-        pdfAvailable={llamaAvailable} disabled={isBusy || loadError} pending={uploadPhase} fileError={fileError}
+        pdfAvailable={llamaAvailable} disabled={isBusy || loadError} pending={uploadPhase} fileError={fileError} uploadError={actionError}
         beforeChoose={() => { setFileError(''); return true; }} onUpload={upload}
         onImportWebsite={websiteAvailable ? () => setWebsiteImport('new') : undefined}
         requirements={<>

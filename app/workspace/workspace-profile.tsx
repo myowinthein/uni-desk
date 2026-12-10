@@ -38,7 +38,7 @@ export function WorkspaceProfile({ displayName, scope, readOnly, onSave, loadErr
       onSave(data.displayName);
       showToast('Organization profile saved.');
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not save your profile.');
+      setError(error instanceof Error ? error.message : 'Couldn’t save the organization profile.');
     } finally {
       setSaving(false);
     }
@@ -54,10 +54,10 @@ export function WorkspaceProfile({ displayName, scope, readOnly, onSave, loadErr
           </label>
           <FieldError {...validation.fieldError('name')} />
         </div>
+        {error && <p className="workspace-error" role="alert">{error}</p>}
         <PendingButton type="submit" className="desk-primary" disabled={readOnly || unchanged} pending={saving} pendingLabel="Saving…">
           Save changes
         </PendingButton>
-        {error && <p className="workspace-error" role="alert">{error}</p>}
       </form>
       {loadError}
     </WorkspaceProfileCard>

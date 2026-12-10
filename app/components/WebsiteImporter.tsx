@@ -264,7 +264,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     }).catch(() => null);
     if (!response) {
       const message = body?.action === 'start'
-        ? 'We couldn’t confirm the import started. Check its status before trying again.'
+        ? 'Couldn’t confirm the import started.'
         : 'Couldn’t reach Uni Desk. Try again shortly.';
       throw new ImportRequestError(message, 'temporary', undefined, body?.action === 'start');
     }
@@ -275,9 +275,9 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       if (data?.storageIssue) {
         const checkStart = body?.action === 'start';
         const issue = ['temporary', 'busy'].includes(data.storageIssue) ? 'temporary' : 'unavailable';
-        const message = checkStart ? 'Couldn’t confirm import progress. Check its status before trying again.'
-          : body?.action === 'save' ? 'Couldn’t confirm which pages were saved. Your preview is still available.'
-            : 'Couldn’t load the saved import progress. Try again shortly.';
+        const message = checkStart ? 'Couldn’t verify the import.'
+          : body?.action === 'save' ? 'Couldn’t confirm the save. Your preview is still here.'
+            : 'Couldn’t load import progress.';
         throw new ImportRequestError(message, issue, undefined, checkStart);
       }
       const issue = data?.issue ?? (response.status >= 500 ? 'temporary' : undefined);
@@ -537,7 +537,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const fetchingPageCount = startingSelectedPages ? fetchSelection.length : runningFetch?.total;
   const fetchingLabel = fetchingPageCount === 1 ? 'Fetching page' : 'Fetching pages';
   const fetchingStatus = fetchingPageCount && fetchingPageCount > 1 && runningFetch?.completed !== undefined
-    ? `${fetchingLabel} · ${runningFetch.completed} of ${fetchingPageCount}` : `${fetchingLabel}…`;
+    ? `${fetchingLabel} (${runningFetch.completed} of ${fetchingPageCount})` : `${fetchingLabel}…`;
   const reviewCap = state?.slots ?? limit;
   const reviewTitles = websiteTitleCounts(reviewPages.map(({ title }) => title));
   const validSelection = fetchSelection.length > 0 && fetchSelection.length <= requestLimit;
@@ -552,6 +552,16 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const canStart = hasAllowance && !sourceSlotsFull && !savedPage && !allBatchUrlsSaved && !error?.checkStart;
   const closeLocked = Boolean(busy && busy !== 'load');
   const retrySeconds = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : null;
+  const importFeedback = error && <div className="website-import-feedback">
+    <p className="workspace-error" role="alert">
+      {error.message}
+      {error.issue === 'busy' && (retrySeconds
+        ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
+    </p>
+    {state && error.checkStart && draft?.status !== 'running' && !busy &&
+      <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
+  </div>;
+  const errorAtActions = confirmingRefresh || (state && !showDraft && !refresh) || runningFetch || showDiscovery || reviewing;
 
   return (
     <dialog ref={dialog} className={compactRefresh ? 'workspace-dialog workspace-confirm-dialog' : 'website-import-dialog'}
@@ -566,17 +576,11 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       </header>
       {busy === 'load' && !confirmingRefresh && !checkedAt &&
         <RouteLoading>{pendingCheckSave ? 'Saving fetch date…' : refresh ? 'Loading update status…' : 'Loading import…'}</RouteLoading>}
-      {error && <p className="workspace-error" role="alert">
-        {error.message}
-        {error.issue === 'busy' && (retrySeconds
-          ? ` Try again in ${retrySeconds} ${retrySeconds === 1 ? 'second' : 'seconds'}.` : ' Try again.')}
-      </p>}
+      {!errorAtActions && importFeedback}
       {!state && error && <button type="button" className="staff-button" onClick={() => load()}>Retry</button>}
       {pendingCheckSave && error && !busy && <div className="workspace-confirm-form">
         <div className="workspace-actions"><button type="button" className="workspace-button" onClick={() => load({})}>Retry saving date</button></div>
       </div>}
-      {state && error?.checkStart && draft?.status !== 'running' && !busy &&
-        <button type="button" className="staff-button" onClick={() => load({ previousDraftId: draft?.id })}>Check import status</button>}
 
       {refresh && confirmingRefresh && <>
         <p id={refreshUrlId} className="website-import-url website-refresh-url">
@@ -587,6 +591,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         </p>
         <form className="workspace-confirm-form" onSubmit={start} noValidate>
           {state && !hasAllowance && <p className="workspace-error" role="status">No credits left to check this page.</p>}
+          {importFeedback}
           <div className="workspace-actions">
             <button ref={refreshCancel} type="button" className="workspace-button" disabled={closeLocked} onClick={() => dialog.current?.close()}>Cancel</button>
             <PendingButton type="submit" className="desk-primary" pending={busy === 'load' || busy === 'start'}
@@ -661,6 +666,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
           {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
           {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}
+          {importFeedback}
           {savedPage && savedPageId ? <button type="button" className="desk-primary" disabled={Boolean(busy)} onClick={() => {
             setState(undefined);
             setBusy('load');
@@ -676,7 +682,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       {(startingSelectedPages || runningFetch) && !error && <div className="website-import-fetching">
         <RouteLoading>{fetchingStatus}</RouteLoading>
       </div>}
-      {runningFetch && error && <div className="source-preview-actions">
+      {runningFetch && error && <>{importFeedback}<div className="source-preview-actions">
         {error.issue === 'preview'
           ? <button type="button" className="staff-button" disabled={Boolean(busy)} onClick={() => load()}>Reload preview</button>
           : error.issue !== 'credits' && error.issue !== 'unavailable' &&
@@ -684,7 +690,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
               onClick={() => { setError(null); setPollAgain(value => value + 1); }}>Retry progress check</button>}
         <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
           onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
-      </div>}
+      </div></>}
 
       {reviewing && !startingSelectedPages && (hasDiscoveredPages && (showDiscovery || !noPagesImported) || showingRefreshReview) && <div className="website-import-step-heading">
         {(showDiscovery || showingRefreshReview) && <h3 ref={showingRefreshReview ? reviewHeading : undefined}
@@ -701,6 +707,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <WebsiteDiscoveryResults links={draft.links} cap={requestLimit} selected={fetchSelection} savedUrls={state.savedUrls}
           fetchedUrls={fetchedUrls} busy={Boolean(busy)}
           onSelect={url => setSelected(current => toggleSelection(current, url))} />
+        {importFeedback}
         <div className="source-preview-actions">
           <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt || error?.checkStart) || !validSelection}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>
@@ -736,6 +743,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <WebsiteReviewAddresses key={`${draft.id}:failed`} label="Failed pages" urls={failedUrls} inline={showFailedUrls} />
         <WebsiteReviewAddresses key={`${draft.id}:skipped`} label="Skipped pages" urls={skippedUrls}
           inline={onlySkippedPages && skippedUrls.length <= 2} />
+        {importFeedback}
         <div className="source-preview-actions">
           {noPagesImported ? hasDiscoveredPages
             ? <button type="button" className="desk-primary" disabled={Boolean(busy)}

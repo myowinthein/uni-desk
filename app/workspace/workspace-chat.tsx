@@ -159,10 +159,11 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         || (failure instanceof WorkspaceRequestError && failure.messageSaved);
       if (latest) onThread(latest);
       if (saved) {
+        if (staff) showToast('Message saved.');
         update({
           retry: undefined,
           ...(latest ? { outgoing: undefined } : {}),
-          error: failure instanceof WorkspaceRequestError ? failure.message : 'Message saved. Connection lost before the reply.',
+          error: staff ? '' : failure instanceof WorkspaceRequestError ? failure.message : 'Message saved. Connection lost before the reply.',
         });
       } else {
         update({
