@@ -24,9 +24,12 @@ Start a one-hour workspace in one click. No account or subscription is needed.
 
 ## Contributing
 
-If a feature behaves unexpectedly, a guide is unclear, or you have an idea for Uni Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose).
+If a feature behaves unexpectedly, a guide is unclear or you have an idea for Uni
+Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose).
 
-For migration previews, legacy Super Admin imports, sample data, and screenshot capture, see the [developer notes](docs/development.md).
+Documentation fixes and pull requests are also welcome.
+To set up Uni Desk locally and test your changes, see the
+[developer guide](https://uni-desk.myowin.dev/developers).
 
 ## License
 
