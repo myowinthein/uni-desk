@@ -73,8 +73,16 @@ describe('platform source uploads', () => {
 
   it('rejects unauthenticated writes', async () => {
     vi.mocked(verifyAdminToken).mockResolvedValue(false);
-    expect((await POST(makeReq('Name,Age\nAlice,30'))).status).toBe(401);
+    const provider = vi.fn();
+    vi.stubGlobal('fetch', provider);
+    const request = upload(spreadsheet);
+    expect((await POST(request)).status).toBe(401);
+    expect(verifyAdminToken).toHaveBeenCalledExactlyOnceWith(request);
+    expect(get).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
   });
 
   it('preserves quoted values in the catalog copy', async () => {
@@ -88,9 +96,21 @@ describe('platform source uploads', () => {
     ]);
   });
 
-  it('rejects a header-only file before creating a source', async () => {
-    expect((await POST(makeReq('Name,Age'))).status).toBe(400);
+  it.each([
+    { filename: '', csv },
+    { filename: '   ', csv },
+    { filename: 42, csv },
+    { filename: 'notes.txt', csv },
+    { filename: 'courses.csv', csv: '' },
+    { filename: 'courses.csv', csv: '  ' },
+    { filename: 'courses.csv', csv: ['Name,Age'] },
+    { filename: 'courses.csv', csv: 'Name,Age' },
+  ])('rejects invalid catalog input before touching storage (%j)', async body => {
+    expect((await POST(upload(body))).status).toBe(400);
+    expect(get).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
+    expect(evaluate).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
   });
 
   it('does not publish a source when catalog storage fails', async () => {
@@ -98,6 +118,26 @@ describe('platform source uploads', () => {
     expect((await POST(makeReq('Name,Age\nAlice,30'))).status).toBe(503);
     expect(evaluate).not.toHaveBeenCalled();
     expect(del).toHaveBeenCalledWith(expect.stringMatching(/^sources:sheets:/));
+  });
+
+  it('keeps the saved source and its sheets when Redis loses the catalog write response', async () => {
+    evaluate.mockImplementationOnce(async (_script, _keys, [, , entry]) => {
+      list.push(JSON.parse(entry));
+      throw new Error('Catalog response lost after saving');
+    });
+
+    const response = await POST(upload({ filename: 'courses.csv', csv, response: 'changes' }));
+
+    expect(response.status).toBe(200);
+    const source = await response.json();
+    expect(source).toMatchObject({ id: expect.any(String), filename: 'courses.csv', rowCount: 1 });
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(source.id);
+    expect(set).toHaveBeenCalledExactlyOnceWith(`sources:sheets:${source.id}`, [
+      { name: '', headers: ['Program', 'Length'], rows: [['Design', '3 years']] },
+    ]);
+    expect(evaluate).toHaveBeenCalledOnce();
+    expect(del).not.toHaveBeenCalled();
   });
 
   it('parses raw spreadsheets by default and never signals fallback after catalog storage starts', async () => {

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { indexWorkspaceSource, searchWorkspaceRows } from '@/lib/workspace/sources';
+import { indexCurrentWorkspaceRows, indexWorkspaceSource, searchWorkspaceRows } from '@/lib/workspace/sources';
 
 const storage = vi.hoisted(() => ({
   query: vi.fn(), read: vi.fn(), match: vi.fn(), upsert: vi.fn(), remove: vi.fn(),
@@ -34,6 +34,18 @@ it('removes only vectors from the old website import if its rows are replaced wh
   expect(storage.upsert).toHaveBeenCalledWith([expect.objectContaining({ id: retired })]);
   expect(storage.remove).toHaveBeenCalledWith([retired]);
   expect([...indexed]).toEqual([replacement]);
+});
+
+it('does not index job rows that were superseded by a website refresh', async () => {
+  const query = vi.fn().mockResolvedValueOnce({ rowCount: 1 }).mockResolvedValueOnce({ rows: [] });
+  storage.upsert.mockClear();
+  storage.remove.mockClear();
+
+  await indexCurrentWorkspaceRows({ query }, 'workspace', 'source', ['superseded-row']);
+
+  expect(query).toHaveBeenLastCalledWith(expect.stringContaining('r.id = ANY'), ['workspace', 'source', ['superseded-row']]);
+  expect(storage.upsert).not.toHaveBeenCalled();
+  expect(storage.remove).not.toHaveBeenCalled();
 });
 
 it('searches the saved rows by keyword and marks Vector unavailable after an outage', async () => {

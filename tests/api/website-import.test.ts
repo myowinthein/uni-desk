@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebsiteDraft } from '@/lib/website-import-state';
 import type { SourceEntry } from '@/lib/types';
 import type { WorkspaceSheet, WorkspaceSource } from '@/lib/workspace/contracts';
+import type { WorkspaceQuery } from '@/lib/workspace/db';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
 const { drafts, catalog, workspaceCatalog, reservation, release, store, workspaceStore, updateCatalogDate, updateWorkspaceDate, addCatalogAliases, addWorkspaceAliases, fetchProvider, activeWorkspace } = vi.hoisted(() => ({
@@ -20,10 +21,12 @@ const { drafts, catalog, workspaceCatalog, reservation, release, store, workspac
   fetchProvider: vi.fn<typeof fetch>(),
   activeWorkspace: vi.fn(),
 }));
+const { workspaceQuery, startVectorJobs } = vi.hoisted(() => ({ workspaceQuery: vi.fn(), startVectorJobs: vi.fn() }));
 
 vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
 vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: activeWorkspace }));
-vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({ query: vi.fn().mockResolvedValue({ rows: [] }) }) }));
+vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({ query: workspaceQuery }) }));
+vi.mock('@/lib/workspace/vector-jobs', () => ({ startWorkspaceVectorJobs: startVectorJobs }));
 vi.mock('@/lib/workspace/source-upload', () => ({ lockActiveWorkspace: () => ({ maxExpiresAt: new Date(Date.now() + 60_000) }) }));
 vi.mock('@/lib/workspace/sources', () => ({
   listWorkspaceWebsiteSources: (id: string) => workspaceCatalog.get(id) ?? [],
@@ -85,6 +88,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchProvider);
   vi.stubEnv('FIRECRAWL_API_KEY', 'test-only');
   vi.mocked(verifyAdminToken).mockResolvedValue(true);
+  workspaceQuery.mockResolvedValue({ rows: [] });
+  startVectorJobs.mockResolvedValue(undefined);
   release.mockResolvedValue(0);
   reservation.mockResolvedValue(release);
 });
@@ -403,6 +408,60 @@ describe('website sources', () => {
     expect(updateWorkspaceDate).toHaveBeenCalledWith(expect.anything(), ownerId, source.id, website.fetchedAt, draft.checkedAt);
     expect(workspaceStore).not.toHaveBeenCalled();
     expect(fetchProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces a changed website only when saved and records work for the old and new rows once', async () => {
+    const ownerId = 'workspace-a';
+    const oldRow = 'old-row';
+    const website = savedWebsite();
+    const source = { id: 'source', filename: website.title, website, rowCount: 1, createdAt: website.fetchedAt, inherited: false, institutions: [] };
+    workspaceCatalog.set(ownerId, [source]);
+    activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
+    workspaceQuery.mockImplementation(async (sql: string) => {
+      if (sql.startsWith('SELECT 1 FROM workspace_profile')) return { rowCount: 1 };
+      if (sql.startsWith('SELECT id, created_at')) return { rows: [source] };
+      if (sql.startsWith('DELETE FROM workspace_source_row')) return { rows: [{ id: oldRow }] };
+      if (sql.includes('has_table_privilege')) return { rows: [{ available: true }] };
+      return { rows: [] };
+    });
+    const { saveWorkspaceWebsite } = await vi.importActual<typeof import('@/lib/workspace/sources')>('@/lib/workspace/sources');
+    workspaceStore.mockImplementationOnce(async (client: WorkspaceQuery, owner: string, filename: string, sheets: WorkspaceSheet[], refresh) => {
+      const saved = await saveWorkspaceWebsite(client, owner, filename, sheets, refresh);
+      workspaceCatalog.set(owner, [saved.source]);
+      return saved;
+    });
+    provider({ data: page(url, 200, '# Undergraduate admissions\nApply by 30 October.') });
+
+    const preview = await workspacePost(request({ action: 'start', sourceId: source.id }, workspaceUrl));
+    expect(preview.status).toBe(200);
+    const { draft } = await preview.json();
+    expect(draft).toMatchObject({ status: 'review', pages: [expect.objectContaining({ changed: true })] });
+    expect(workspaceCatalog.get(ownerId)).toEqual([source]);
+    expect(workspaceStore).not.toHaveBeenCalled();
+    expect(startVectorJobs).not.toHaveBeenCalled();
+
+    const save = () => workspacePost(request({ action: 'save', id: draft.id, urls: [url] }, workspaceUrl));
+    const response = await save();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ draft: { status: 'saved' }, savedSources: [{ id: source.id, createdAt: source.createdAt }] });
+    expect(workspaceCatalog.get(ownerId)?.[0].website?.digest).not.toBe(website.digest);
+    expect(workspaceQuery).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM workspace_source_row WHERE workspace_id'), [ownerId, source.id]);
+    const [rowOwner, sourceId, inserted] = workspaceQuery.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_source_row'))![1];
+    expect([rowOwner, sourceId]).toEqual([ownerId, source.id]);
+    const rows = JSON.parse(inserted);
+    expect(rows).toEqual([expect.objectContaining({ id: expect.any(String), excerpt: expect.stringContaining('Apply by 30 October.') })]);
+    const [jobOwner, recorded] = workspaceQuery.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_vector_job'))![1];
+    expect(jobOwner).toBe(ownerId);
+    const jobs = JSON.parse(recorded);
+    expect(jobs).toEqual([
+      { id: expect.any(String), kind: 'retire', sourceId: source.id, rowIds: [oldRow] },
+      { id: expect.any(String), kind: 'index', sourceId: source.id, rowIds: [rows[0].id] },
+    ]);
+    expect(startVectorJobs).toHaveBeenCalledExactlyOnceWith(jobs.map((job: { id: string }) => job.id));
+
+    expect((await save()).status).toBe(200);
+    expect(workspaceStore).toHaveBeenCalledOnce();
+    expect(workspaceQuery.mock.calls.filter(([sql]) => sql.startsWith('INSERT INTO workspace_vector_job'))).toHaveLength(1);
   });
 
   it('can finish a pending unchanged check without another fetch', async () => {

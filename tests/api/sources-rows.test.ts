@@ -41,8 +41,12 @@ beforeEach(() => {
 describe('GET /api/sources/[id]/rows — auth guard', () => {
   it('returns 401 when not authenticated', async () => {
     mockVerify.mockResolvedValue(false)
-    const res = await GET(makeReq(), makeParams())
+    const request = makeReq()
+    const res = await GET(request, makeParams())
     expect(res.status).toBe(401)
+    expect(mockVerify).toHaveBeenCalledExactlyOnceWith(request)
+    expect(mockGet).not.toHaveBeenCalled()
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })
 
