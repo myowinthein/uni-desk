@@ -984,6 +984,8 @@
   }
   .workspace-dashboard-insights .workspace-dashboard-chart { grid-template-rows: minmax(6rem, 1fr) auto; }
   .workspace-dashboard-insights .workspace-dashboard-chart-plot { height: auto; }
+  .workspace-dashboard-insights > section:has(> .workspace-dashboard-chart) + section
+    .workspace-dashboard-reply-times tbody tr:last-child :is(th, td) { padding-block-end: 0; }
 }
 
 .workspace-dashboard-recent .workspace-dashboard-preview { min-width: 12rem; overflow-wrap: anywhere; }
