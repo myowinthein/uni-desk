@@ -28,7 +28,7 @@ const commandGroups = [
     title: 'Tests and checks',
     commands: [
       ['npm test', 'Run the Vitest suite with mocked integrations.'],
-      ['npm test -- tests/api/workspace-conversations.test.ts tests/api/workspace-conversation-model.test.ts', 'Run workspace chat API tests.'],
+      ['npm test -- tests/api/workspace-conversation', 'Run workspace chat API tests.'],
       ['npm run test:watch', 'Rerun tests as files change.'],
       ['npm run test:coverage', 'Generate a coverage report.'],
       ['npm run type-check', 'Check TypeScript without emitting JavaScript.'],
