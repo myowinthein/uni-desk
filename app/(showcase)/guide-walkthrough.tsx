@@ -1,10 +1,11 @@
 'use client';
 
-import Image from 'next/image';
 import { useId, useRef, useState } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
-import captures from './guide-captures.json';
+import guideCaptures from './guide-captures.json';
 import styles from './showcase.module.css';
+
+const { previewWidths, ...captures } = guideCaptures;
 
 const steps = [
   {
@@ -43,11 +44,14 @@ const steps = [
 const labels = steps.map(step => step.label);
 type Shot = (typeof steps)[number]['shots'][number];
 
-function screenshots(shot: Shot) {
+function screenshots(shot: Shot, sizes?: string) {
   return (['light', 'dark'] as const).map(theme => {
     const { width, height } = captures[shot.id][theme];
-    return <Image key={theme} data-capture-theme={theme} src={`/guide/${shot.id}-${theme}.webp`}
-      alt={shot.alt} width={width} height={height} loading="lazy" unoptimized />;
+    const base = `/guide/${shot.id}-${theme}`;
+    const srcSet = sizes && previewWidths.map(previewWidth => `${base}-${previewWidth}.webp ${previewWidth}w`).join(', ');
+    // Screenshots are sized by the capture script and served as static files.
+    return <img key={theme} data-capture-theme={theme} src={sizes ? `${base}-${previewWidths[0]}.webp` : `${base}.webp`}
+      srcSet={srcSet} sizes={sizes} alt={shot.alt} width={width} height={height} loading="lazy" decoding="async" />;
   });
 }
 
@@ -74,7 +78,9 @@ export function GuideWalkthrough() {
                       setEnlarged(shot);
                       viewer.current?.showModal();
                     }}>
-                    {screenshots(shot)}
+                    {screenshots(shot, shots.length > 1
+                      ? '(min-width: 82rem) 36rem, (min-width: 50rem) 45vw, 90vw'
+                      : '(min-width: 82rem) 73rem, 90vw')}
                   </button>
                 ))}
               </div>

@@ -1,4 +1,8 @@
 {
+  "previewWidths": [
+    640,
+    1440
+  ],
   "source-library": {
     "light": {
       "width": 3480,

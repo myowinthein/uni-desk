@@ -10,6 +10,7 @@ import { run, withLocalGuide } from './guide-capture-local.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const viewport = { width: 1160, height: 820 };
 const deviceScaleFactor = 3;
+const previewWidths = [640, 1440];
 const question = 'How long is BA Education with Psychology at the University of Bath?';
 const answer = 'The Discover Uni sample lists BA Education with Psychology at the University of Bath as a four-year, full-time course.';
 const evidence = [{
@@ -110,6 +111,10 @@ async function captureTheme({ browser, pool, origin, scratch, theme, manifest, s
       const filename = join(scratch, `${name}-${theme}`);
       await capturePage.screenshot({ path: `${filename}.png`, scale: 'device', animations: 'disabled' });
       await run('cwebp', ['-quiet', '-lossless', `${filename}.png`, '-o', `${filename}.webp`]);
+      for (const width of previewWidths) {
+        await run('cwebp', ['-quiet', '-q', '86', '-m', '6', '-sharp_yuv', '-resize', String(width), '0',
+          `${filename}.webp`, '-o', `${filename}-${width}.webp`]);
+      }
       (manifest[name] ??= {})[theme] = { width: width * deviceScaleFactor, height: height * deviceScaleFactor };
     }
 
@@ -180,11 +185,13 @@ try {
       await mkdir(target, { recursive: true });
       for (const [name, themes] of Object.entries(manifest)) {
         for (const theme of Object.keys(themes)) {
-          const file = `${name}-${theme}.webp`;
-          await copyFile(join(local.scratch, file), join(target, file));
+          for (const suffix of ['', ...previewWidths.map(width => `-${width}`)]) {
+            const file = `${name}-${theme}${suffix}.webp`;
+            await copyFile(join(local.scratch, file), join(target, file));
+          }
         }
       }
-      await writeFile(join(root, 'app', '(showcase)', 'guide-captures.json'), JSON.stringify(manifest, null, 2) + '\n');
+      await writeFile(join(root, 'app', '(showcase)', 'guide-captures.json'), JSON.stringify({ previewWidths, ...manifest }, null, 2) + '\n');
     });
   } finally {
     await browser.close();
