@@ -74,7 +74,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <WorkspacePage title="Platform dashboard" description="Activity across active education workspaces.">
+    <WorkspacePage title="Platform dashboard">
       {error && <p className="workspace-error" role="alert">Could not update platform activity.{' '}
         <PendingButton className="workspace-button" onClick={retry} pending={retrying} pendingLabel="Retrying…">Retry</PendingButton>
       </p>}
