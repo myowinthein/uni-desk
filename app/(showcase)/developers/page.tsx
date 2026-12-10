@@ -217,7 +217,7 @@ export default function DeveloperGuide() {
               <summary>Optional variables</summary>
               <div className={styles.detailBody}>
                 <dl className={styles.reference}>
-                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Leave unset to use <code>GEMINI_API_KEY</code> with the API key field hidden. Set a stable secret of at least 32 characters to enable the field in Super Admin Settings and encrypt saved keys. A saved key takes priority when Uni Desk can decrypt it.</dd></div>
+                  <div><dt><code>GEMINI_SETTINGS_SECRET</code></dt><dd>Encrypts Gemini keys saved in Settings (32+ characters).</dd></div>
                   <div><dt><code>ADMIN_PASSKEY_ORIGIN</code></dt><dd>The exact site origin for admin passkey enrollment and sign-in. Use the deployed HTTPS origin or the local HTTP origin including its port.</dd></div>
                   <div><dt><code>CRON_SECRET</code></dt><dd>Authenticates the daily Vercel cleanup job at <code>/api/workspace/cleanup</code>.</dd></div>
                 </dl>
