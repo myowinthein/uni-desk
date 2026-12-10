@@ -232,15 +232,6 @@ export default function DeveloperGuide() {
               <div><dt>Production on Vercel</dt><dd>Open your Vercel project, go to <strong>Settings → Environment Variables</strong>, and select <strong>Production</strong> for these entries.</dd></div>
             </dl>
           </div>
-
-          <div>
-            <h3>Separate credentials</h3>
-            <p>
-              Use separate credentials for local development and production when the provider supports it. Some free plans limit the resources you can create. For example, the{' '}
-              <a className={styles.technologyLink} href="https://upstash.com/pricing/redis">Upstash Redis free plan <ExternalReferenceIcon /></a> allows one database per account.
-            </p>
-            <p>Uni Desk uses separate pooled credentials for local and production access to one Neon database. Local changes can affect production data when both environments share a database.</p>
-          </div>
         </div>
       </section>
 
