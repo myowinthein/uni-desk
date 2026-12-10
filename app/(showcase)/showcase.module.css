@@ -539,6 +539,10 @@
   background: var(--bg-surface);
 }
 
+.environmentSection .disclosure {
+  border-block-end: 0;
+}
+
 .disclosure summary {
   min-height: 44px;
   padding: 0.625rem 0.875rem;
