@@ -11,6 +11,7 @@ import { clearStaffSnapshot } from '@/app/workspace/staff/staff-snapshot';
 import styles from './showcase.module.css';
 
 const minuteMs = 60_000;
+const workspaceHref = '/workspace/start?from=guide';
 type WorkspaceStatus = { workspaceKey: string; lifetime: WorkspaceLifetimeData };
 
 function timeLeft(status?: WorkspaceStatus | null) {
@@ -100,14 +101,14 @@ export function WorkspaceLink({ initialStatus }: { initialStatus?: WorkspaceStat
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (isOpening) return;
-    startOpening(() => router.push('/workspace'));
+    startOpening(() => router.push(workspaceHref));
   }
 
   const isResuming = minutesLeft > 0;
 
   return (
     <div className={styles.workspaceAction} data-resuming={isResuming}>
-      <Link href="/workspace" onClick={openWorkspace} className={`desk-primary ${styles.workspaceLink}`}
+      <Link href={workspaceHref} prefetch={false} onClick={openWorkspace} className={`desk-primary ${styles.workspaceLink}`}
         aria-describedby={isResuming ? 'guide-workspace-note' : undefined}
         aria-disabled={isOpening || undefined} aria-busy={isOpening || undefined}>
         <span className={styles.workspaceLinkLabel}>

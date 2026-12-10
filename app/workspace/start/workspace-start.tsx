@@ -10,7 +10,11 @@ import { announceWorkspaceLifecycle } from '../workspace-lifecycle';
 import { clearStaffSnapshot } from '../staff/staff-snapshot';
 import { WorkspaceFeedback } from '../workspace-feedback';
 
-export function WorkspaceStart({ configured, expired }: { configured: boolean; expired: boolean }) {
+export function WorkspaceStart({ configured, expired, startAutomatically }: {
+  configured: boolean;
+  expired: boolean;
+  startAutomatically: boolean;
+}) {
   const started = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -38,12 +42,12 @@ export function WorkspaceStart({ configured, expired }: { configured: boolean; e
       clearStudentSnapshot();
       clearStaffSnapshot();
     }
-    if (!configured || expired || started.current) return;
+    if (!configured || !startAutomatically || started.current) return;
     started.current = true;
     void start();
-  }, [configured, expired]);
+  }, [configured, expired, startAutomatically]);
 
-  if (pending || (configured && !expired && !error)) {
+  if (pending || (configured && startAutomatically && !error)) {
     return <RouteLoading fullPage>Opening your workspace…</RouteLoading>;
   }
 
