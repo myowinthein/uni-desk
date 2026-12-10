@@ -47,9 +47,13 @@ function Breakdown({ id, title, total, items }: {
   </article>;
 }
 
-function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivity[] }) {
+function PlatformOverview({ workspaces, onShowWaiting }: {
+  workspaces: PlatformWorkspaceActivity[]; onShowWaiting: () => void;
+}) {
   const sum = (select: (workspace: PlatformWorkspaceActivity) => number) =>
     workspaces.reduce((total, workspace) => total + select(workspace), 0);
+  const waiting = sum(row => row.chats.waiting);
+  const waitingLabel = 'Chats waiting for staff';
   const other = sum(row => row.sources.other);
   const sources = [
     { label: 'CSV', color: 'var(--chart-source-csv)', count: sum(row => row.sources.csv) },
@@ -72,9 +76,11 @@ function PlatformOverview({ workspaces }: { workspaces: PlatformWorkspaceActivit
   return <section className="workspace-page-section" aria-label="Platform totals">
     <dl className="workspace-dashboard-totals platform-dashboard-totals">
       <DashboardTotal label="Active workspaces" value={workspaces.length} />
-      <DashboardTotal label="Students" value={sum(row => row.students.total)}>
-        {sum(row => row.students.participating).toLocaleString()} sent a message
-      </DashboardTotal>
+      <DashboardTotal label="Students" value={sum(row => row.students.total)} />
+      <DashboardTotal label="Students who chatted" value={sum(row => row.students.participating)} />
+      <DashboardTotal label={waiting > 0
+        ? <a className="platform-dashboard-waiting-link" href="#active-workspaces" onClick={onShowWaiting}>{waitingLabel}</a>
+        : waitingLabel} value={waiting} />
     </dl>
     <div className="platform-dashboard-charts">
       <Breakdown id="platform-sources" title="Sources added" total={sum(addedSourceCount)} items={sources} />
@@ -88,7 +94,6 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
   const [waitingOnly, setWaitingOnly] = useState(false);
   const [page, setPage] = useState(0);
   const active = workspaces.filter(workspace => Date.parse(workspace.expiresAt) > now).sort(compareWorkspaces);
-  const waiting = active.reduce((total, workspace) => total + workspace.chats.waiting, 0);
   const rows = waitingOnly ? active.filter(workspace => workspace.chats.waiting > 0) : active;
   const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
   const pageIndex = Math.min(page, lastPage);
@@ -100,12 +105,7 @@ export function PlatformDashboard({ workspaces, now }: { workspaces: PlatformWor
   }
 
   return <>
-    {waiting > 0 && <div className="platform-dashboard-waiting">
-      <a href="#active-workspaces" onClick={() => filterForWaiting(true)}>
-        Waiting for staff <strong>{waiting.toLocaleString()}</strong>
-      </a>
-    </div>}
-    <PlatformOverview workspaces={active} />
+    <PlatformOverview workspaces={active} onShowWaiting={() => filterForWaiting(true)} />
     <section className="workspace-page-section workspace-card" id="active-workspaces" aria-labelledby="active-workspaces-title">
       <header className="workspace-heading-row">
         <h2 id="active-workspaces-title">{waitingOnly ? 'Workspaces waiting for staff' : 'Active workspaces'}</h2>
