@@ -53,7 +53,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   if (pathname === '/admin/workspaces') return <>{children}</>;
 
   return <DeskShell staff navigation={
-    <DeskNavigation label="Admin navigation" home="/admin" onHomeClick={event => openSection(event, sections[0])}
+    <DeskNavigation label="Admin navigation" home="/"
       workspaceSections={{ collapseOnMobile: true }} links={sections.map(section => ({
         href: section.href, label: section.label, current: pathname === section.href,
         pending: pendingSection === section, prefetch: pathname !== section.href,
