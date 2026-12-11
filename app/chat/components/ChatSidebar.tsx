@@ -60,16 +60,10 @@ export function ChatSidebar({
     .filter(({ id, title, studentName }) => !keyword || title.toLowerCase().includes(keyword)
       || (staff && studentName?.toLowerCase().includes(keyword)) || messageMatches.has(id));
   return (
-    <ConversationSidebar title={name ?? 'Chats'} home={home}>
+    <ConversationSidebar title={name ?? 'Chats'} home={home} onNewChat={onNewChat} newChatDisabled={loading || newChatDisabled}>
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
-          <div className="chat-sidebar-tools-heading">
-            <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
-            {onNewChat && <button type="button" className="chat-sidebar-new" disabled={loading || newChatDisabled}
-              onClick={() => { closeCompact(); onNewChat(); }}>
-              <span aria-hidden="true">+</span> New chat
-            </button>}
-          </div>
+          <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
           {home && name && <p className="chat-sidebar-name">{name}</p>}
           {(sessions.length > 0 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
