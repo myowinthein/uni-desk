@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { FieldError } from '@/app/components/FieldError';
 import { PendingButton } from '@/app/components/PendingButton';
-import { RouteLoading } from '@/app/components/RouteLoading';
 import { useFieldValidation } from '@/app/components/use-field-validation';
 import { useToast } from '@/app/components/ToastProvider';
 import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
@@ -109,7 +108,7 @@ export default function AdminSettingsPage() {
               disabled={busy !== null || retrying} onClick={() => { setRemoveError(''); setConfirmRemove(true); }}>Remove saved key</button>}
           </div>}
         </form>}
-        <PlatformModelForm connectionError={connectionError} testConnection={state &&
+        <PlatformModelForm loadingCredentials={!state && !loadError} connectionError={connectionError} testConnection={state &&
           <PendingButton className="workspace-button"
             disabled={busy !== null || retrying || (!hasNewKey && state.keySource === 'none')}
             pending={busy === 'test'} pendingLabel="Testing…" onClick={() => update('test', keyForm.current)}>
@@ -119,7 +118,6 @@ export default function AdminSettingsPage() {
           description="AI replies will need an environment key after removal."
           confirmLabel="Remove saved key" pendingLabel="Removing…" pending={busy === 'remove'} error={removeError} fallbackFocus={geminiHeading}
           onCancel={() => setConfirmRemove(false)} onConfirm={() => update('remove')} />}
-        {!state && !loadError && <RouteLoading>Loading Gemini settings…</RouteLoading>}
         {loadError && <WorkspaceRetryFeedback message="Could not load Gemini settings." retrying={retrying}
           disabled={busy !== null} onRetry={refresh} />}
       </section>

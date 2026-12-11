@@ -13,7 +13,9 @@ import { useAdminData } from '../admin-data';
 
 const endpoint = '/api/admin/gemini/model';
 
-export function PlatformModelForm({ connectionError, testConnection }: { connectionError: string; testConnection: ReactNode }) {
+export function PlatformModelForm({ loadingCredentials, connectionError, testConnection }: {
+  loadingCredentials: boolean; connectionError: string; testConnection: ReactNode;
+}) {
   const admin = useAdminData();
   const showToast = useToast();
   const [saved, setSaved] = useState<PlatformGeminiModel>();
@@ -46,6 +48,7 @@ export function PlatformModelForm({ connectionError, testConnection }: { connect
   }, [attempt, read]);
 
   const unchanged = model === (saved?.preferred ?? '');
+  const loading = loadingCredentials || (!saved && !loadError);
 
   function reportSaved(result: PlatformGeminiModel) {
     setSaved(result);
@@ -79,11 +82,11 @@ export function PlatformModelForm({ connectionError, testConnection }: { connect
   }
 
   return <form className="workspace-form" aria-label="Platform default model" onSubmit={save}>
-    {saved ? <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
-      onChange={setModel} disabled={saving} /> : loadError
-      ? <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
-        onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />
-      : <RouteLoading>Loading the platform default model…</RouteLoading>}
+    {loading && <RouteLoading>Loading Gemini settings…</RouteLoading>}
+    {saved && <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
+      onChange={setModel} disabled={saving} />}
+    {loadError && <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
+      onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />}
     {error && <p className="workspace-error" role="alert">{error}</p>}
     {connectionError && <p className="workspace-error" role="alert">{connectionError}</p>}
     {(saved || testConnection) && <div className="workspace-actions gemini-settings-actions">
