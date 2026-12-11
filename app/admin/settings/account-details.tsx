@@ -153,10 +153,10 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
         </div>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <div className="workspace-actions">
+          <button type="button" className="workspace-button" disabled={busy} onClick={closeEditor}>Cancel</button>
           <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel={pending}>
             Save changes
           </PendingButton>
-          <button type="button" className="workspace-button" disabled={busy} onClick={closeEditor}>Cancel</button>
         </div>
       </form>}
       {editor === action && action === 'password' && <ConfirmationDialog title="Change password"

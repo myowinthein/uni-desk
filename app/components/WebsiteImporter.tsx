@@ -694,14 +694,14 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
         <RouteLoading>{fetchingStatus}</RouteLoading>
       </div>}
       {runningFetch && error && <>{importFeedback}<div className="source-preview-actions">
+        <PendingButton className="workspace-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
+          onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
         {error.issue === 'preview'
           ? <PendingButton className="workspace-button" pending={busy === 'retry'} pendingLabel="Retrying…"
             disabled={Boolean(busy)} onClick={() => load({ kind: 'retry' })}>Retry</PendingButton>
           : error.issue !== 'credits' && error.issue !== 'unavailable' &&
             <PendingButton className="workspace-button" pending={busy === 'retry-progress'} pendingLabel="Retrying…"
               disabled={Boolean(busy || error.retryAt)} onClick={() => retryProgress.current?.()}>Retry</PendingButton>}
-        <PendingButton className="workspace-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
-          onClick={() => run('discard', { action: 'discard', id: runningFetch.id })}>Discard import</PendingButton>
       </div></>}
 
       {reviewing && !startingSelectedPages && (hasDiscoveredPages && (showDiscovery || !noPagesImported) || showingRefreshReview) && <div className="website-import-step-heading">
@@ -721,11 +721,11 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
           onSelect={url => setSelected(current => toggleSelection(current, url))} />
         {importFeedback}
         <div className="source-preview-actions">
+          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
           <button type="button" className="desk-primary" disabled={Boolean(busy || error?.retryAt || error?.checkStart) || !validSelection}
             onClick={() => run('start', { action: 'start', mode: 'batch', urls: fetchSelection, id: draft.id })}>
             Fetch selected pages{fetchSelection.length > 0 && ` (${formatCredits(fetchSelection.length)})`}
           </button>
-          <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…" onClick={() => run('discard', { action: 'discard', id: draft.id })}>Start over</PendingButton>
         </div>
       </>}
 
@@ -763,13 +763,13 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             : <PendingButton className="desk-primary" disabled={Boolean(busy)} pending={busy === 'discard'}
               pendingLabel="Opening form…" onClick={() => editUrls(draft)}>Edit URLs</PendingButton>
             : <>
-              <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
-                disabled={Boolean(busy) || !draft.refresh && !selectedReviewUrls.length} onClick={save}>
-                {draft.refresh ? 'Replace saved page' : 'Save selected pages'}
-              </PendingButton>
               <PendingButton className="staff-button" disabled={Boolean(busy)} pending={busy === 'discard'} pendingLabel="Discarding…"
                 onClick={() => run('discard', { action: 'discard', id: draft.id })}>
                 Start over
+              </PendingButton>
+              <PendingButton className="desk-primary" pending={busy === 'save'} pendingLabel="Saving…"
+                disabled={Boolean(busy) || !draft.refresh && !selectedReviewUrls.length} onClick={save}>
+                {draft.refresh ? 'Replace saved page' : 'Save selected pages'}
               </PendingButton>
             </>}
         </div>

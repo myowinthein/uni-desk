@@ -74,9 +74,9 @@ export function WorkspaceStudentForm({ student, onSave, onCancel }: {
     </div>
     <WorkspaceFeedback message={error} />
     <div className="workspace-actions">
+      {onCancel && <button className="workspace-button" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
       <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy}
         pendingLabel={student ? 'Saving…' : 'Creating…'}>{student ? 'Save changes' : 'Create student'}</PendingButton>
-      {onCancel && <button className="workspace-button" type="button" disabled={busy} onClick={onCancel}>Cancel</button>}
     </div>
   </form>;
 }
