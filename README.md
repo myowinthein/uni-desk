@@ -1,5 +1,7 @@
 # Uni Desk
 
+AI chatbot for university Q&A with source citations and live staff handoff.
+
 Students can ask university questions and check the sources cited in AI replies.
 Staff can import sources, review activity, and take over chats.
 
