@@ -4,10 +4,11 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "npm run db:diagram && next dev",
     "db:setup": "node scripts/db-setup.mjs",
+    "db:diagram": "node scripts/generate-database-schema.mjs",
     "capture:guide": "node scripts/capture-guide.mjs",
-    "build": "next build",
+    "build": "npm run db:diagram && next build",
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -35,11 +36,13 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@vitest/coverage-v8": "^4.1.10",
+    "@viz-js/viz": "^3.32.0",
     "eslint": "^8",
     "eslint-config-next": "^14",
     "playwright-core": "^1.65.2",

@@ -6,6 +6,8 @@ node_modules/
 .next-dev/
 out/
 *.tsbuildinfo
+/public/database-schema.svg
+/public/database-schema.svg.*.tmp
 
 # testing
 coverage/

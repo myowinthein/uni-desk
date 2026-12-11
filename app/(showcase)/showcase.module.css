@@ -660,6 +660,20 @@
   margin-inline: auto;
 }
 
+.schemaDiagramViewport {
+  max-block-size: min(70dvh, 44rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.schemaDiagramViewport img {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 40rem;
+  max-inline-size: none;
+}
+
 @media (min-width: 42rem) {
   .guideSection {
     grid-template-columns: minmax(9rem, 0.9fr) minmax(0, 2.25fr);
