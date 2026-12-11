@@ -14,14 +14,7 @@ I later turned the prototype into a self-serve demo. Visitors can start a tempor
 
 ## Try the demo
 
-Start a one-hour workspace without an account or subscription.
-
-1. In **Staff view**, open **Sources** and preview the Discover Uni sample.
-2. In **Student view**, ask how long BA Education with Psychology takes at the University of Bath. Check the source under the reply.
-3. In **Staff view**, upload a sample spreadsheet. If **Import website** is available, you can use it to add a public university page.
-4. Ask another question in **Student view**, then open **Dashboard** in **Staff view** to review the activity.
-
-[Follow the screenshot walkthrough](https://uni-desk.myowin.dev/#practice)
+Start a one-hour workspace without an account or subscription. [Follow the demo walkthrough](https://uni-desk.myowin.dev/#practice).
 
 ## Contributing
 
