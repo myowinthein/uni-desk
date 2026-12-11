@@ -28,8 +28,8 @@ async function seedWorkspace(pool) {
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   await pool.query(
-    `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
-     VALUES ($1, 'Campus Demo', $2, false, now(), now())`,
+    `INSERT INTO workspace_auth_user (id, email, "emailVerified", "createdAt", "updatedAt")
+     VALUES ($1, $2, false, now(), now())`,
     [workspace, `${workspace}@temporary.invalid`],
   );
   await pool.query('INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)', [workspace, tokenHash]);

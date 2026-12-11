@@ -164,3 +164,39 @@ it('removes the implicit student details while preserving saved profiles', async
     await db.close()
   }
 })
+
+it('removes the unused account name and preserves the workspace organization and session', async () => {
+  const db = new PGlite()
+  try {
+    const migrations = (await readMigrations()).filter(migration => migration.version <= 17)
+    const previous = migrations.filter(migration => migration.version < 17)
+    await db.transaction(client => applyMigrations(client, { adopted: [], pending: previous, hasHistory: false }))
+    await db.exec(`
+      INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+      VALUES ('fixture', 'Old name', 'fixture@example.test', false, now(), now());
+      INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program)
+      VALUES ('fixture', 'Current name', 'Sample student', 'Design');
+      INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ('fixture', 'fixture-session');
+    `)
+
+    const plan = await migrationPlan(db, migrations)
+    expect(plan.pending.map(migration => migration.version)).toEqual([17])
+    await db.transaction(client => applyMigrations(client, plan))
+
+    const { rows: obsolete } = await db.query(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'workspace_auth_user' AND column_name = 'name'
+    `)
+    expect(obsolete).toEqual([])
+    const { rows: profiles } = await db.query(`
+      SELECT p.display_name, u.email
+      FROM workspace_temporary_session s
+      JOIN workspace_auth_user u ON u.id = s.owner_id
+      JOIN workspace_profile p ON p.owner_id = s.owner_id
+      WHERE s.token_hash = 'fixture-session'
+    `)
+    expect(profiles).toEqual([{ display_name: 'Current name', email: 'fixture@example.test' }])
+  } finally {
+    await db.close()
+  }
+})

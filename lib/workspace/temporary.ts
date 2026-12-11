@@ -51,10 +51,14 @@ export async function createTemporaryWorkspace() {
   const student = { id: PRIMARY_STUDENT_ID, ...createDemoStudent() };
   const starterSources = await readWorkspaceStarterSources();
   const seed = await workspaceTransaction(async (client): Promise<StudentWorkspaceSeed> => {
+    // The older account schema requires a name. The profile owns the organization name.
     await client.query(
-      `INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
-       VALUES ($1, $2, $3, false, now(), now())`,
-      [ownerId, organizationName, `${ownerId}@temporary.invalid`],
+      `INSERT INTO workspace_auth_user
+       SELECT account.* FROM jsonb_populate_record(NULL::workspace_auth_user, jsonb_build_object(
+         'id', $1::text, 'name', $1::text, 'email', $2::text, 'emailVerified', false,
+         'createdAt', now(), 'updatedAt', now()
+       )) AS account`,
+      [ownerId, `${ownerId}@temporary.invalid`],
     );
     const { rows: [lifetime] } = await client.query<{ expiresAt: Date; maxExpiresAt: Date; additionalStudents: boolean }>(
       `INSERT INTO workspace_temporary_session (owner_id, token_hash) VALUES ($1, $2)
