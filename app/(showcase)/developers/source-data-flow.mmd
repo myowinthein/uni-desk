@@ -2,7 +2,12 @@
 %% If the view box changes, update the image dimensions in page.tsx.
 flowchart TD
     accTitle: Import sources
-    accDescr: LlamaParse reads CSV, Excel, and PDF uploads when configured, with a built-in fallback for CSV and Excel. Firecrawl imports public pages as Markdown. PostgreSQL stores workspace sources, and Upstash Vector indexes excerpts.
-    Files["CSV, Excel, PDF<br/>LlamaParse<br/>CSV/Excel fallback"] --> Sources["Neon PostgreSQL<br/>Workspace sources"]
-    Web["Public pages<br/>Firecrawl<br/>Markdown"] --> Sources
-    Sources --> Index["Upstash Vector<br/>Index excerpts"]
+    accDescr: CSV and Excel uploads use LlamaParse or the built-in importer. PDFs require LlamaParse. Staff review pages fetched by Firecrawl. PostgreSQL stores sources, and Upstash Vector indexes excerpts in the background.
+    Files["CSV, Excel, PDF"] --> Llama["LlamaParse"]
+    Llama -.->|Fallback| BuiltIn["Built-in importer<br/>CSV and Excel only"]
+    Web["Public pages"] --> Firecrawl["Firecrawl<br/>Fetch Markdown"]
+    Firecrawl --> Review["Review pages"]
+    Llama --> Sources["Neon PostgreSQL<br/>Save sources"]
+    BuiltIn --> Sources
+    Review --> Sources
+    Sources -->|Index in background| Index["Upstash Vector"]

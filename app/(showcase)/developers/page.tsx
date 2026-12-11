@@ -92,9 +92,9 @@ export default function DeveloperGuide() {
                 <Image
                   className={styles.dataFlowDiagram}
                   src="/source-data-flow.svg"
-                  alt="LlamaParse reads CSV, Excel, and PDF uploads when configured, with a built-in fallback for CSV and Excel. Firecrawl imports public pages as Markdown. PostgreSQL stores workspace sources, and Upstash Vector indexes excerpts."
-                  width={376}
-                  height={333}
+                  alt="CSV and Excel uploads use LlamaParse or the built-in importer. PDFs require LlamaParse. Staff review pages fetched by Firecrawl. PostgreSQL stores sources, and Upstash Vector indexes excerpts in the background."
+                  width={426}
+                  height={612}
                 />
               </figure>
               <figure>
@@ -102,9 +102,9 @@ export default function DeveloperGuide() {
                 <Image
                   className={styles.dataFlowDiagram}
                   src="/answer-data-flow.svg"
-                  alt="A student question retrieves evidence from PostgreSQL and Upstash Vector. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable cached reply. PostgreSQL saves either reply, and Redis signals both views to refresh."
-                  width={247}
-                  height={752}
+                  alt="PostgreSQL saves the question. Keyword search and Upstash Vector matches help select workspace evidence. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable reply. Uni Desk checks citations, saves the reply in PostgreSQL, and notifies both views through Redis."
+                  width={376}
+                  height={1004}
                 />
               </figure>
             </div>

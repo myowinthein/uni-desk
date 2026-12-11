@@ -2,10 +2,15 @@
 %% If the view box changes, update the image dimensions in page.tsx.
 flowchart TD
     accTitle: Answer a student question
-    accDescr: A student question retrieves evidence from PostgreSQL and Upstash Vector. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable cached reply. PostgreSQL saves either reply, and Redis signals both views to refresh.
-    Question["Student question"] --> Search["Retrieve evidence<br/>Neon PostgreSQL and<br/>Upstash Vector"]
-    Search --> Cache["Check cache if eligible<br/>Upstash Vector + Redis"]
-    Cache -->|Cache hit| Save["Neon PostgreSQL<br/>Save reply"]
-    Cache -->|No usable reply| Reply["Gemini<br/>Generate cited reply"]
-    Reply --> Save
+    accDescr: PostgreSQL saves the question. Keyword search and Upstash Vector matches help select workspace evidence. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable reply. Uni Desk checks citations, saves the reply in PostgreSQL, and notifies both views through Redis.
+    Question["Student question"] --> SavedQuestion["Neon PostgreSQL<br/>Save question"]
+    SavedQuestion --> Keywords["Keyword search<br/>Neon PostgreSQL"]
+    SavedQuestion --> Semantic["Semantic matching<br/>Upstash Vector"]
+    Keywords --> Evidence["Select workspace evidence"]
+    Semantic --> Evidence
+    Evidence --> Cache["Check cache if eligible<br/>Upstash Vector + Redis"]
+    Cache -->|Valid cache hit| Save["Neon PostgreSQL<br/>Save reply"]
+    Cache -->|No usable reply| Reply["Gemini<br/>Generate reply"]
+    Reply --> Citations["Check citations"]
+    Citations --> Save
     Save --> Notify["Upstash Redis<br/>Notify both views"]
