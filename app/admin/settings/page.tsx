@@ -99,7 +99,7 @@ export default function AdminSettingsPage() {
             <FieldError {...validation.fieldError('key')} />
           </div>}
           {error && <p role="alert" className="workspace-error">{error}</p>}
-          <div className="workspace-actions">
+          <div className="workspace-actions gemini-credential-actions">
             {state.canSaveKey && <PendingButton type="submit" className="desk-primary" disabled={busy !== null || retrying || !hasNewKey}
               pending={busy === 'save'} pendingLabel="Saving…">Save changes</PendingButton>}
             <PendingButton className="workspace-button" disabled={busy !== null || retrying || (!hasNewKey && state.keySource === 'none')}
