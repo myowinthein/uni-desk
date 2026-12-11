@@ -467,10 +467,6 @@
 .staff-settings-card, .staff-login-card { background: var(--bg-card); }
 
 .staff-login-divider { margin: 0; text-align: center; color: var(--text-3); font-size: 0.8125rem; }
-.source-catalog-details { margin-block: 0.5rem; }
-.source-catalog-details time { color: var(--text-3); font-size: 0.875rem; }
-.source-catalog-details .workspace-actions > button { margin-inline-start: auto; }
-.source-catalog-details > .workspace-error { margin-block: 0.5rem 0; }
 .gemini-settings-actions > button { min-height: var(--desk-button-height); }
 
 .admin-account-details > .admin-account-section:not(:first-child) { margin-block-start: 1rem; }

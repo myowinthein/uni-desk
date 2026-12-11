@@ -33,7 +33,7 @@ async function saveCatalogEntry(entry: SourceEntry, sheets: WorkspaceSheet[], pu
   return entry;
 }
 
-async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'website' | 'website-date' | 'website-aliases', id: string, value: string, expected = '') {
+async function changeCatalog(action: 'add' | 'retire' | 'remove' | 'website' | 'website-date' | 'website-aliases', id: string, value: string, expected = '') {
   const outcome = await redis.eval(
     `local saved = redis.call('GET', KEYS[1])
      local entries = saved and cjson.decode(saved) or {}
@@ -46,7 +46,6 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
          if entry.id == ARGV[2] then
            if entry.removing or not entry.website or entry.website.fetchedAt ~= ARGV[4]
              or entry.website.url ~= next.website.url then return 4 end
-           next.enabled = entry.enabled
            next.uploadedAt = entry.uploadedAt
            slot = i
          elseif entry.website and entry.website.url == next.website.url then return 5 end
@@ -59,11 +58,7 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
      for i, entry in ipairs(entries) do
        if action == 'add' and entry.filename == ARGV[2] then return 2 end
        if entry.id == ARGV[2] then
-         if action == 'toggle' then
-           if entry.removing then return 3 end
-           entry.enabled = ARGV[3] == 'true'
-         elseif action == 'retire' then
-           entry.enabled = false
+         if action == 'retire' then
            entry.removing = true
          elseif action == 'remove' then
            table.remove(entries, i)
@@ -94,7 +89,6 @@ async function changeCatalog(action: 'add' | 'toggle' | 'retire' | 'remove' | 'w
     [SOURCES_KEY], expected ? [action, id, value, expected] : [action, id, value],
   );
   if (outcome === 2) throw new WorkspaceError('A source with this filename already exists.', 409);
-  if (outcome === 3) throw new WorkspaceError('Finish removing this source before changing its status.', 409);
   if (outcome === 4) throw new WorkspaceError('This source changed. Fetch a fresh preview before replacing it.', 409);
   if (outcome === 5) throw new WorkspaceError('This website page is already saved.', 409);
   if (outcome === 0 && action === 'website-aliases') return;
@@ -117,7 +111,7 @@ export async function savePlatformWebsite(filename: string, sheets: WorkspaceShe
   const id = randomUUID();
   const entry: SourceEntry = {
     id, filename, website, rowCount: sheets.reduce((total, sheet) => total + sheet.rows.length, 0), chunkCount: 0,
-    uploadedAt: new Date().toISOString(), parsed: true, enabled: true,
+    uploadedAt: new Date().toISOString(), parsed: true,
   };
   await saveCatalogEntry(entry, sheets, () =>
     changeCatalog('website', previous?.id ?? '', JSON.stringify(entry), previous?.website?.fetchedAt));
@@ -134,14 +128,9 @@ export async function savePlatformSource(filename: string, sheets: WorkspaceShee
   const id = randomUUID();
   const entry: SourceEntry = {
     id, filename, rowCount: sheets.reduce((total, { rows }) => total + rows.length, 0),
-    uploadedAt: new Date().toISOString(), chunkCount: 0, pageCount, parsed: true, enabled: true,
+    uploadedAt: new Date().toISOString(), chunkCount: 0, pageCount, parsed: true,
   };
   return saveCatalogEntry(entry, sheets, () => changeCatalog('add', filename, JSON.stringify(entry)));
-}
-
-export async function setPlatformSourceEnabled(id: string, enabled: boolean) {
-  await changeCatalog('toggle', id, String(enabled));
-  return { id, enabled };
 }
 
 export async function removePlatformSource(source: SourceEntry) {

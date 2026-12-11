@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { PDFDocument } from 'pdf-lib';
 import type { SourceEntry } from '@/lib/types';
+import type { WorkspaceSheet } from '@/lib/workspace/contracts';
+import { readWorkspaceStarterSources } from '@/lib/workspace/starter-source';
 import { mockAdminAuthModule } from '@/tests/helpers/mock-admin-auth';
 
 vi.mock('@/lib/admin-auth', () => mockAdminAuthModule());
@@ -11,7 +13,7 @@ const { list, get, set, evaluate, del } = vi.hoisted(() => {
   const list: SourceEntry[] = [];
   return {
     list,
-    get: vi.fn(() => [...list]),
+    get: vi.fn((_key: string): SourceEntry[] | WorkspaceSheet[] | null => [...list]),
     set: vi.fn(async () => 'OK'),
     del: vi.fn(async () => 1),
     evaluate: vi.fn(async (_script: string, [key]: string[], [action, filename, entry]: string[]) => {
@@ -71,6 +73,17 @@ describe('platform source uploads', () => {
     expect(await (await GET()).json()).toEqual(list);
   });
 
+  it('seeds workspaces from previously paused sources while skipping sources pending removal', async () => {
+    const sheets = [{ name: '', headers: ['Program', 'Length'], rows: [['Design', '3 years']] }];
+    const paused = { id: 'paused', filename: 'courses.csv', parsed: true, enabled: false,
+      rowCount: 1, chunkCount: 0, uploadedAt: '2026-12-01' };
+    list.push(paused, { ...paused, id: 'retired', filename: 'retired.csv', removing: true });
+    get.mockImplementationOnce(() => [...list]).mockReturnValueOnce(sheets);
+
+    expect(await readWorkspaceStarterSources()).toEqual([{ filename: 'courses.csv', sheets }]);
+    expect(get.mock.calls).toEqual([['sources:list'], ['sources:sheets:paused']]);
+  });
+
   it('rejects unauthenticated writes', async () => {
     vi.mocked(verifyAdminToken).mockResolvedValue(false);
     const provider = vi.fn();
@@ -89,7 +102,7 @@ describe('platform source uploads', () => {
     const response = await POST(makeReq('# Sheet: Programs\nProgram,Notes\nMBA,"Study in Bristol, UK"\n\n# Sheet: Fees\nProgram,Cost\nMBA,50000', 'workbook.xlsx'));
     expect(response.status).toBe(200);
     const [source] = await response.json();
-    expect(source).toMatchObject({ rowCount: 2, chunkCount: 0, parsed: true, enabled: true });
+    expect(source).toMatchObject({ rowCount: 2, chunkCount: 0, parsed: true });
     expect(set).toHaveBeenCalledWith(`sources:sheets:${source.id}`, [
       { name: 'Programs', headers: ['Program', 'Notes'], rows: [['MBA', 'Study in Bristol, UK']] },
       { name: 'Fees', headers: ['Program', 'Cost'], rows: [['MBA', '50000']] },
@@ -191,7 +204,7 @@ describe('platform source uploads', () => {
 
     expect(response.status).toBe(201);
     const source = await response.json();
-    expect(source).toMatchObject({ filename: body.filename, pageCount: 1, chunkCount: 0, parsed: true, enabled: true });
+    expect(source).toMatchObject({ filename: body.filename, pageCount: 1, chunkCount: 0, parsed: true });
     expect(evaluate).toHaveBeenCalledWith(expect.any(String), [expect.stringMatching(/^pdf:\{workspace-import\}:month:/)], [1, 3000]);
     expect(set).toHaveBeenCalledWith(`sources:sheets:${source.id}`, [{ name: 'Page 1', headers: ['Content'], rows: [['Apply by 15 October.']] }]);
   });

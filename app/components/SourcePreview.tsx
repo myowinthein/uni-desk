@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DeskNavDisclosure } from './DeskNavDisclosure';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { PendingButton } from './PendingButton';
@@ -92,11 +92,10 @@ export function SourceRowExport({ source, loadSheets, includeSingleSheetName = f
   </>;
 }
 
-export function SourcePreview({ source, initialSheets, loadSheets, details, onClose }: {
+export function SourcePreview({ source, initialSheets, loadSheets, onClose }: {
   source: SourcePreviewEntry;
   initialSheets?: WorkspaceSheet[];
   loadSheets: SourceSheetLoader;
-  details?: ReactNode;
   onClose: () => void;
 }) {
   const key = sourcePreviewKey(source);
@@ -136,7 +135,6 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
       <div className="source-preview-body">
-        {details}
         {error && <WorkspaceRetryFeedback message={error} retrying={retrying} onRetry={() => {
           setRetrying(true);
           setAttempt(value => value + 1);

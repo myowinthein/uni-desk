@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
-import { PendingButton } from '@/app/components/PendingButton';
 import { SourceLibrary, SourceUploadCard, type SourceUploadPhase } from '@/app/components/SourceLibrary';
 import { SourcePreview, sourcePreviewKey, type SourceSheetLoader } from '@/app/components/SourcePreview';
 import { useToast } from '@/app/components/ToastProvider';
@@ -11,7 +10,6 @@ import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/Web
 import { WorkspaceRetryFeedback } from '@/app/workspace/workspace-feedback';
 import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { readFileBase64 } from '@/lib/file-base64';
-import { formatDate } from '@/lib/format';
 import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import {
@@ -32,14 +30,12 @@ export default function SourcesPage() {
   const [llamaAvailable, setLlamaAvailable] = useState(cachedCatalog?.llama ?? false);
   const [websiteAvailable, setWebsiteAvailable] = useState(cachedCatalog?.websites ?? false);
   const [websiteImport, setWebsiteImport] = useState<WebsiteRefreshTarget | 'new'>();
-  const [updatingId, setUpdatingId] = useState<string>();
   const [sources, setSources] = useState<SourceEntry[]>(cachedCatalog?.sources ?? []);
   const [isLoadingSources, setIsLoadingSources] = useState(!cachedCatalog);
   const [retryingSources, setRetryingSources] = useState(false);
   const [uploadPhase, setUploadPhase] = useState<SourceUploadPhase>();
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [toggleError, setToggleError] = useState('');
   const [fileError, setFileError] = useState('');
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removalTarget, setRemovalTarget] = useState<SourceEntry | null>(null);
@@ -50,7 +46,7 @@ export default function SourcesPage() {
   const active = useRef(false);
   const sourceListHeading = useRef<HTMLHeadingElement>(null);
   const previewSource = sources.find(source => source.id === previewId);
-  const isBusy = isLoadingSources || Boolean(uploadPhase) || removingId !== null || Boolean(updatingId);
+  const isBusy = isLoadingSources || Boolean(uploadPhase) || removingId !== null;
 
   const loadSheets: SourceSheetLoader = useCallback((id, key, _signal, refresh) =>
     admin.read<WorkspaceSheet[]>(`sources-preview:${key}`, refresh ? 0 : 120_000, async signal => {
@@ -182,28 +178,6 @@ export default function SourcesPage() {
     }
   }
 
-  async function toggleSource(source: SourceEntry) {
-    if (isBusy || loadError || source.removing) return;
-    const enabled = source.enabled === false;
-    setUpdatingId(source.id);
-    setToggleError('');
-    try {
-      const response = await admin.request(`/api/sources/${source.id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, response: 'changes' }),
-      });
-      if (response.status === 401) { router.replace('/admin/login'); return; }
-      if (!response.ok) throw new Error('Could not update source');
-      const changed = await response.json() as { id: string; enabled: boolean };
-      updateCatalog(current => current.map(entry => entry.id === changed.id ? { ...entry, enabled: changed.enabled } : entry));
-      showToast(changed.enabled ? 'Source enabled for new workspaces.' : 'Source paused for new workspaces.');
-    } catch {
-      setToggleError('Could not confirm the source setting. Try again.');
-      await loadSources(true);
-    } finally {
-      setUpdatingId(undefined);
-    }
-  }
-
   const handleRemove = async (source: SourceEntry) => {
     if (isBusy || loadError) return;
     const { id, filename } = source;
@@ -251,24 +225,12 @@ export default function SourcesPage() {
         error={loadError && <WorkspaceRetryFeedback message={admin.get<Catalog>('sources')
           ? 'Couldn’t refresh the catalog. Showing the last loaded sources.' : 'Could not load the source list.'}
           retrying={retryingSources} disabled={isLoadingSources} onRetry={retrySources} />}
-        onPreview={source => { setToggleError(''); setPreviewId(source.id); }}
+        onPreview={source => setPreviewId(source.id)}
         onWebsiteRefresh={websiteAvailable ? setWebsiteImport : undefined}
         onRemove={source => { setRemoveError(''); setRemovalTarget(source); }} />
       {previewSource && <SourcePreview key={sourcePreviewKey(previewSource)} source={previewSource} loadSheets={loadSheets}
         initialSheets={admin.get<WorkspaceSheet[]>(`sources-preview:${sourcePreviewKey(previewSource)}`)}
-        onClose={() => setPreviewId(undefined)} details={<div className="source-catalog-details">
-          <div className="workspace-actions">
-            {!previewSource.website && <time dateTime={previewSource.uploadedAt}>
-              Added {formatDate(previewSource.uploadedAt, { year: 'numeric', month: 'short', day: 'numeric' })}
-            </time>}
-            <PendingButton className="workspace-button" disabled={isBusy || loadError || previewSource.removing}
-              aria-label="Include in new workspaces" aria-pressed={previewSource.enabled !== false}
-              pending={updatingId === previewSource.id} pendingLabel="Saving…" onClick={() => toggleSource(previewSource)}>
-              <span>Include in new workspaces <span aria-hidden="true">({previewSource.enabled === false ? 'off' : 'on'})</span></span>
-            </PendingButton>
-          </div>
-          {toggleError && <p className="workspace-error" role="alert">{toggleError}</p>}
-        </div>} />}
+        onClose={() => setPreviewId(undefined)} />}
       {removalTarget && <ConfirmationDialog title={`Remove ${removalTarget.filename}?`}
         description="This deletes the source from the shared catalog. Existing workspaces keep their copies."
         confirmLabel="Remove source" pendingLabel="Removing…" pending={removingId !== null}

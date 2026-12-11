@@ -377,7 +377,7 @@ describe('website sources', () => {
 
   it('automatically records an unchanged catalog check without replacing the source', async () => {
     const website = savedWebsite();
-    const entry = { id: 'source', filename: website.title, website, rowCount: 2, chunkCount: 2, enabled: false, uploadedAt: website.fetchedAt };
+    const entry = { id: 'source', filename: website.title, website, rowCount: 2, chunkCount: 2, uploadedAt: website.fetchedAt };
     catalog.push(entry);
     updateCatalogDate.mockImplementationOnce(async (_id, _previousDate, fetchedAt) => {
       catalog[0] = { ...entry, website: { ...website, fetchedAt } };

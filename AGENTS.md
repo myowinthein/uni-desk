@@ -36,7 +36,7 @@ Stack: Next.js 14 App Router, React 18, TypeScript, PostgreSQL, Gemini, Upstash 
 - Only student messages in `ai` mode generate an answer. Staff replies require `human` mode. Ended chats reject new messages until explicitly resumed. Keep the 4,000 UTF-16-unit limit in the composer and API.
 - Save the student question before generating an answer. The request ID deduplicates sends. Save an answer only while the workspace is active and its chat is still in AI mode at the same revision. Changing the conversation model must not invalidate an in-flight answer.
 - Use workspace evidence for answers. Vector matches are resolved against current PostgreSQL source rows, with keyword retrieval available during a Vector outage. Firecrawl imports pages into the library. It does not perform live search for an answer.
-- Enabled catalog entries with parsed sheets seed new workspaces. Catalog edits do not change existing copies. LlamaParse is the default when configured. CSV and Excel can fall back to the built-in importer, and PDFs require LlamaParse.
+- Catalog entries with parsed sheets seed new workspaces automatically. Entries pending removal are excluded. Catalog edits do not change existing copies. LlamaParse is the default when configured. CSV and Excel can fall back to the built-in importer, and PDFs require LlamaParse.
 
 ## Behavior Rules
 
