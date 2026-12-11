@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isModel, type ModelId } from '@/app/chat/constants';
+import { isModelId, type ModelId } from '@/lib/gemini-models';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkWorkspaceAiBudget } from './ai-budget';
 import { RedisServiceError } from '@/lib/redis-error';
@@ -79,7 +79,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
       ...conversation,
       updatedAt: new Date(conversation.updatedAt).toISOString(),
       requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
-      geminiModel: isModel(geminiModel) ? geminiModel : null,
+      geminiModel: isModelId(geminiModel) ? geminiModel : null,
       preview: last?.kind === 'summary' ? 'Chat summary' : last?.text ?? null,
     },
     messages,

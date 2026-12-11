@@ -1,7 +1,8 @@
 import { checkWorkspaceAiBudget } from '@/lib/workspace/ai-budget';
 import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
-import { isModel } from '@/app/chat/constants';
+import { isAvailableGeminiModel, isModelId } from '@/lib/gemini-models';
+import { readGeminiSettings } from '@/lib/gemini-settings';
 import { UUID_RE } from '@/lib/uuid';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { messageTooLong } from '@/lib/message-limits';
@@ -51,9 +52,9 @@ async function generateAndSaveWorkspaceReply(
   text: string,
   revision: number,
   messages: WorkspaceThread['messages'],
-  model: WorkspaceThread['conversation']['geminiModel'],
+  ...preferences: unknown[]
 ) {
-  const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
+  const answer = await generateWorkspaceAnswer(ownerId, text, messages, ...preferences);
   const saved = await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel);
   if (saved && answer.populateCache) waitUntil(answer.populateCache());
   return saved;
@@ -85,8 +86,8 @@ async function replyToSavedQuestion(ownerId: string, id: string, text: string, r
   try {
     const { conversation, messages } = await thread;
     if (conversation.mode !== 'ai' || conversation.revision !== revision) return workspaceJson({ conversation, messages });
-    const model = isModel(preferred) ? preferred : conversation.geminiModel;
-    if (await generateAndSaveWorkspaceReply(ownerId, id, text, revision, messages, model)) {
+    const preferences = isModelId(preferred) ? [preferred, conversation.geminiModel] : [conversation.geminiModel];
+    if (await generateAndSaveWorkspaceReply(ownerId, id, text, revision, messages, ...preferences)) {
       await publishWorkspace(ownerId, { kind: 'thread', id, origin });
     }
   } catch (error) {
@@ -116,7 +117,8 @@ export async function GET(request: NextRequest, params: Params) {
     const limited = await checkWorkspaceAiBudget(ownerId);
     if (limited) return limited;
     const model = request.nextUrl.searchParams.get('model');
-    return workspaceJson({ summary: await summarizeConversation(ownerId, thread.messages, isModel(model) ? model : thread.conversation.geminiModel) });
+    const preferences = isModelId(model) ? [model, thread.conversation.geminiModel] : [thread.conversation.geminiModel];
+    return workspaceJson({ summary: await summarizeConversation(ownerId, thread.messages, ...preferences) });
   });
 }
 
@@ -157,7 +159,9 @@ export async function POST(request: NextRequest, params: Params) {
 
     if (action === 'model') {
       const model = body?.model;
-      if (model !== null && !isModel(model)) throw new WorkspaceError('Choose an available model.', 400);
+      if (model !== null && (!isModelId(model) || !isAvailableGeminiModel(model, (await readGeminiSettings()).models))) {
+        throw new WorkspaceError('Choose an available model.', 400);
+      }
       const conversation = await setWorkspaceConversationModel(ownerId, id, model);
       await publishWorkspace(ownerId, { kind: 'metadata', conversation, origin });
       return workspaceJson(metadataOnly ? { conversation } : await getWorkspaceThread(ownerId, id));
@@ -176,8 +180,8 @@ export async function POST(request: NextRequest, params: Params) {
       if (last.kind === 'summary') return workspaceJson(changesOnly ? await readChanges() : thread);
       const limited = await checkWorkspaceAiBudget(ownerId);
       if (limited) return limited;
-      const model = isModel(body?.model) ? body.model : thread.conversation.geminiModel;
-      const summary = await summarizeConversation(ownerId, thread.messages, model);
+      const preferences = isModelId(body?.model) ? [body.model, thread.conversation.geminiModel] : [thread.conversation.geminiModel];
+      const summary = await summarizeConversation(ownerId, thread.messages, ...preferences);
       await saveWorkspaceSummary(ownerId, id, last.id, summary);
       const [latest] = await Promise.all([readChanges(), publishWorkspace(ownerId, { kind: 'thread', id, origin })]);
       return workspaceJson(latest);

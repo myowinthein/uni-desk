@@ -1,11 +1,12 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { resolveModel, type ModelId } from '@/app/chat/constants';
+import { initialGeminiModel, initialGeminiModels } from './gemini-model-defaults.mjs';
+import { isAvailableGeminiModel, type GeminiCatalog, type GeminiModel } from './gemini-models';
 import { redis } from '@/lib/redis';
 
 const settingsKey = 'platform:gemini';
 
-export type GeminiSettings = { model: ModelId; credential?: string };
+export type GeminiSettings = GeminiCatalog & { credential?: string; revision: string };
 
 function encryptionKey() {
   const secret = process.env.GEMINI_SETTINGS_SECRET;
@@ -28,16 +29,31 @@ function decryptGeminiKey(credential: string) {
 }
 
 export async function readGeminiSettings(): Promise<GeminiSettings> {
-  const state = await redis.get<GeminiSettings>(settingsKey);
-  return { model: resolveModel(state?.model), credential: state?.credential };
+  const state = await redis.get<Partial<GeminiSettings>>(settingsKey);
+  const savedModels = Array.isArray(state?.models) && state.models.length ? state.models : undefined;
+  const models: readonly GeminiModel[] = savedModels ?? initialGeminiModels;
+  const defaultModel = savedModels?.[0].id ?? initialGeminiModel;
+  return {
+    models, model: isAvailableGeminiModel(state?.model, models) ? state.model : defaultModel,
+    credential: state?.credential, revision: state?.revision ?? '',
+  };
 }
 
 export async function writeGeminiSettings(settings: GeminiSettings) {
-  await redis.set(settingsKey, settings);
+  const next = { ...settings, revision: randomUUID() };
+  const written = await redis.eval<[string, string], number>(
+    `local current = redis.call('GET', KEYS[1])
+     local revision = current and cjson.decode(current).revision or ''
+     if revision ~= ARGV[1] then return 0 end
+     redis.call('SET', KEYS[1], ARGV[2])
+     return 1`,
+    [settingsKey], [settings.revision, JSON.stringify(next)],
+  );
+  return written === 1 ? next : null;
 }
 
-export async function platformGemini() {
-  const settings = await readGeminiSettings();
+export async function platformGemini(current?: GeminiSettings) {
+  const settings = current ?? await readGeminiSettings();
   let key = process.env.GEMINI_API_KEY;
   if (settings.credential) {
     try {
@@ -46,5 +62,5 @@ export async function platformGemini() {
       console.error('Could not open the saved Gemini key');
     }
   }
-  return { key, model: settings.model, client: key ? new GoogleGenerativeAI(key) : null };
+  return { key, model: settings.model, models: settings.models, client: key ? new GoogleGenerativeAI(key) : null };
 }

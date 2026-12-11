@@ -1,5 +1,5 @@
 import type { EnhancedGenerateContentResponse, GoogleGenerativeAI } from '@google/generative-ai';
-import { getModelsToTry, type ModelId } from '@/app/chat/constants';
+import type { ModelId } from '@/lib/gemini-models';
 import { isGeminiRateLimit } from './gemini-errors';
 import { CONVERSATION_SUMMARY_PROMPT } from './prompts';
 import type { SessionMessage } from './types';
@@ -82,13 +82,12 @@ function olderSections(turns: Entry[][]) {
   return sections;
 }
 
-export async function summarizeConversationHistory(client: GoogleGenerativeAI, messages: readonly SummaryMessage[], selected: ModelId, fallback: ModelId,
+export async function summarizeConversationHistory(client: GoogleGenerativeAI, messages: readonly SummaryMessage[], models: readonly ModelId[],
   onGeneration?: (model: ModelId, response?: EnhancedGenerateContentResponse) => void) {
   const previousIndex = messages.findLastIndex(message => message.kind === 'summary');
   const previous = messages[previousIndex]?.text;
   const recentMessages = messages.slice(previousIndex + 1);
   if (!recentMessages.length && previous) return previous;
-  const models = getModelsToTry(selected, fallback);
   const deadline = Date.now() + 48_000;
 
   async function generate(input: string, until: number) {

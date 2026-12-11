@@ -51,6 +51,8 @@ Under **Settings → Account & security**, change account credentials, manage pa
 
 To enable saving a Gemini key in Settings, set `GEMINI_SETTINGS_SECRET` to at least 32 characters. Keep it stable so previously saved keys can be decrypted. The environment key is available as a fallback.
 
+Manage the available models and the platform default under **Super Admin → Settings → Gemini**. Each model has a Gemini API model ID and a display name. If a model is removed, affected chats inherit the workspace default and affected workspaces inherit the platform default. Test a model in Settings to check access with your Gemini key.
+
 ### Semantic answer cache
 
 The cache uses the existing Upstash Redis and Vector connections. [Migration 012](../db/012-workspace-answer-cache.sql) adds the cleanup marker. The runtime role needs `SELECT` and `UPDATE` on `workspace_temporary_session`, including the new column if privileges are column-specific.

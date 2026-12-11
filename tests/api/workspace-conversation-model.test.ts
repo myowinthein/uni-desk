@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { MODELS } from '@/app/chat/constants';
+import { initialGeminiModels } from '@/lib/gemini-model-defaults.mjs';
 import { WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { GET, POST } from '@/app/api/workspace/conversations/[id]/route';
 import { processWorkspaceTitle, workspaceTitleRetryDelay } from '@/lib/workspace/title-queue';
@@ -28,6 +28,7 @@ vi.mock('@/lib/workspace/conversations', async (importOriginal) => ({
   saveWorkspaceSummary: vi.fn(), updateWorkspaceConversationTitle: updateTitle, failWorkspaceReply: failReply,
 }));
 vi.mock('@/lib/workspace/answer', () => ({ generateWorkspaceAnswer: generateAnswer, generateWorkspaceChatTitle: generateTitle, summarizeWorkspace: summarize }));
+vi.mock('@/lib/gemini-settings', () => ({ readGeminiSettings: async () => ({ models: initialGeminiModels }) }));
 vi.mock('@/lib/workspace/events', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/workspace/events')>(), publishWorkspace: publish,
 }));
@@ -41,6 +42,7 @@ const titleJob = { ownerId: workspaceId, conversationId: id };
 const question = 'Compare graduation rates at the University of Florida and Florida State University.';
 const compactTitle = 'UF and FSU graduation rates';
 const messages = [{ id: 'first-message', role: 'guest', text: 'What can I study?' }];
+const MODELS = initialGeminiModels.map(({ id }) => id);
 
 function post(body: unknown) {
   return POST(new NextRequest(url, { method: 'POST', body: JSON.stringify(body) }), params);

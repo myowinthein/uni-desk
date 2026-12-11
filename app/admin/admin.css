@@ -552,3 +552,4 @@
 .admin-passkey-error { flex: 1 0 100%; margin: 0; }
 .admin-account-form { margin-top: .75rem; }
 .admin-account-hint { display: block; margin: .25rem 0 0; font-size: .8125rem; font-weight: 400; color: var(--text-3); }
+.gemini-model-catalog th[scope='row'] { overflow-wrap: anywhere; }

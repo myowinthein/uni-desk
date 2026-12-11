@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import XLSX from 'xlsx';
+import { initialGeminiModel, initialGeminiModels } from '../lib/gemini-model-defaults.mjs';
 import { seedDashboardActivity } from './guide-capture-activity.mjs';
 import { run, withLocalGuide } from './guide-capture-local.mjs';
 
@@ -90,7 +91,7 @@ async function captureTheme({ browser, pool, origin, scratch, theme, manifest, s
       const method = route.request().method();
       if (url.origin !== origin) return route.abort();
       if (url.pathname === '/api/workspace/model' && method === 'GET') {
-        return route.fulfill({ json: { platform: 'gemini-2.5-flash-lite', preferred: null } });
+        return route.fulfill({ json: { platform: initialGeminiModel, models: initialGeminiModels, preferred: null } });
       }
       if (url.pathname === '/api/workspace/sources/website') {
         return method === 'GET'
