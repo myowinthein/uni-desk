@@ -72,7 +72,7 @@ export default function DeveloperGuide() {
         <div className={styles.guideCopy}>
           <ol className={styles.steps}>
             <li>
-              <strong>Import sources.</strong> When configured, LlamaParse reads CSV, Excel, and PDF uploads. CSV and Excel have a built-in fallback. Firecrawl imports public pages as Markdown.
+              <strong>Import sources.</strong> When configured, LlamaParse reads CSV, Excel, and PDF uploads, with a built-in fallback for CSV and Excel. Firecrawl imports public pages as Markdown.
             </li>
             <li>
               <strong>Index the content.</strong> Neon PostgreSQL stores the imported content, and Upstash Vector indexes excerpts. Vercel hosts the app, and Vercel Queues retry indexing jobs.
