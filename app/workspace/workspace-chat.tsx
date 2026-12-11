@@ -272,8 +272,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       onInputChange={changeDraft} onSend={send} />
   </>;
 
-  const replyUnavailable = readOnly ? 'Assist as staff to reply'
-    : mode === 'requested' ? 'Accept the request to reply' : undefined;
+  const replyUnavailable = !readOnly && mode === 'requested' ? 'Accept the request to reply' : undefined;
   const actionsDisabled = readOnly || busy !== undefined;
 
   return (

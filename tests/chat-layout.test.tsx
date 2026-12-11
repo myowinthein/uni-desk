@@ -48,19 +48,20 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
 
 it('blocks staff replies until staff take over and restores the draft once staff can reply', () => {
   const draft = 'Please share the name of the program.';
-  const staffChat = (mode: 'ai' | 'requested' | 'human') => renderToStaticMarkup(createElement(ToastProvider, {
+  const staffChat = (mode: 'ai' | 'requested' | 'human', readOnly = false) => renderToStaticMarkup(createElement(ToastProvider, {
     children: createElement(WorkspaceChat, {
       thread: {
         conversation: { id: 'chat', studentId: 'student', title: header.title, mode, updatedAt: '2026-12-02', hasStudentMessage: true },
         messages: [{ id: 'question', role: 'guest', text: 'Can you help with admissions?', timestamp: '2026-12-02' }],
       },
-      staff: true, studentName: 'Jamie Chen', starterQuestions: [], readOnly: false, staffHref: '/workspace/staff',
+      staff: true, studentName: 'Jamie Chen', starterQuestions: [], readOnly, staffHref: '/workspace/staff',
       state: { draft, error: '' }, update: noop, lock: new Set<string>(), onThread: noop, onMode: noop, onDraft: noop,
     }),
   }));
   const ai = staffChat('ai');
   const blocked = staffChat('requested');
   const available = staffChat('human');
+  const readOnly = staffChat('human', true);
 
   const staffHeader = ai.slice(0, ai.indexOf('</header>'));
   expect(staffHeader).toContain('aria-label="Take over chat"');
@@ -74,6 +75,9 @@ it('blocks staff replies until staff take over and restores the draft once staff
   expect(blocked).not.toContain(draft);
   expect(available).toMatch(/<textarea(?![^>]*disabled=)[^>]*>Please share the name of the program\.<\/textarea>/);
   expect(available).toMatch(/<button(?![^>]*disabled=)[^>]*>Send<\/button>/);
+  expect(readOnly).not.toContain('Assist as staff to reply');
+  expect(readOnly).toMatch(/<textarea[^>]*disabled=""/);
+  expect(readOnly).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
 });
 
 it('offers retry when the current AI attempt failed or timed out after returning from staff', () => {
