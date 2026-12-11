@@ -12,6 +12,7 @@ import { WorkspacePage } from '@/app/workspace/workspace-page';
 import { geminiKeyError } from '@/lib/gemini-key-format';
 import type { GeminiSettingsView } from '@/lib/gemini-settings';
 import { AccountSecurity } from './account-security';
+import { PlatformModelForm } from './platform-model-form';
 import { adminReadAborted, useAdminData } from '../admin-data';
 
 export default function AdminSettingsPage() {
@@ -85,8 +86,9 @@ export default function AdminSettingsPage() {
       <section className="workspace-page-section workspace-card">
         <header>
           <h2 ref={geminiHeading} tabIndex={-1}>Gemini</h2>
-          <p>Manage the API key for AI replies, summaries, and chat titles.</p>
+          <p>Set the platform default model and manage the Gemini API key.</p>
         </header>
+        <PlatformModelForm />
         {state && <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); void update('save', event.currentTarget); }} noValidate>
           {state.keySource !== 'environment' && <p><strong>{state.keySource === 'admin' ? 'Saved key active' : 'No key configured'}</strong></p>}
           {state.canSaveKey && <div className="form-field">

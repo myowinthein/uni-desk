@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import { defaultGeminiModel } from '@/lib/gemini-models';
+import { readPlatformGeminiModel } from '@/lib/gemini-platform-model';
 import { geminiKeyError } from '@/lib/gemini-key-format';
 import { encryptGeminiKey, platformGemini, readGeminiSettings, writeGeminiSettings, type GeminiSettings, type GeminiSettingsView } from '@/lib/gemini-settings';
 import { adminAuthorizationFailure, workspaceBody, WorkspaceError, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
@@ -51,8 +51,9 @@ export async function PUT(request: NextRequest) {
     if (key || test) {
       const client = key ? new GoogleGenerativeAI(key) : (await platformGemini(current)).client;
       if (!client) return workspaceJson({ error: 'Add a Gemini key before testing the connection.' }, 400);
+      const { model } = await readPlatformGeminiModel();
       try {
-        await client.getGenerativeModel({ model: defaultGeminiModel }, { timeout: 8000 }).generateContent('Reply with OK.');
+        await client.getGenerativeModel({ model }, { timeout: 8000 }).generateContent('Reply with OK.');
       } catch {
         return workspaceJson({ error: 'Gemini could not verify this key and model. Check access and quota.' }, 422);
       }

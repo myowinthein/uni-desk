@@ -231,7 +231,7 @@ export default function DeveloperGuide() {
           <p>
             To change the available Gemini models, edit the{' '}
             <a className={styles.technologyLink} href="https://github.com/myowinthein/uni-desk/blob/main/lib/gemini-models.ts">model list in source code <ExternalReferenceIcon /></a>.
-            The first entry is the platform default.
+            Super Admin can set the platform default in <strong>Settings</strong>. When no saved choice is available, Uni Desk uses the first entry.
           </p>
           <details className={styles.disclosure} id="database-schema">
             <summary>Entity relationship diagram</summary>
