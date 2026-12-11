@@ -12,7 +12,7 @@ const commandGroups = [
     commands: [
       ['npm run db:setup', 'Apply pending PostgreSQL migrations and create a Super Admin if needed.'],
       ['npm run dev', 'Start the development server on port 3000.'],
-      ['vercel dev', 'Test chat title retries with the local queue broker. Use Vercel CLI 59.26.0 or later.'],
+      ['vercel dev', 'Test chat title retries with the local queue broker.'],
       ['npm run capture:guide', 'Refresh the light and dark Guide screenshots from an isolated local demo.'],
     ],
   },
