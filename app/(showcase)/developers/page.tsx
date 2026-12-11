@@ -78,7 +78,7 @@ export default function DeveloperGuide() {
               <strong>Index the content.</strong> Neon PostgreSQL stores the imported content, and Upstash Vector indexes excerpts. Vercel hosts the app, and Vercel Queues retry indexing jobs.
             </li>
             <li>
-              <strong>Answer with citations.</strong> Uni Desk combines keyword and semantic search. For eligible opening questions about course length or placement years, it can reuse a cited reply from the same workspace. If there’s no usable cached reply, Gemini answers from the retrieved excerpts.
+              <strong>Answer with citations.</strong> Keyword and semantic search find evidence. Opening questions on course length or placement years can reuse a cited reply from the same workspace. Otherwise, Gemini answers.
             </li>
             <li>
               <strong>Hand off to staff.</strong> Upstash Redis keeps the student and staff views in sync so staff can follow the chat and take over when needed.
