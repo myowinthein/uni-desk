@@ -835,8 +835,19 @@
         ],
         "invariant": "Preserve active profile, settings, source-preview and animation rules."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "71fdfe3e95251c739c289d0122d273cff07f200e",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Only the unused profile-chat-link and settings-retry rules were removed. A tracked-source search found no remaining matches."],
+        "checks": [
+          {"command": "npm test -- tests/chat-layout.test.tsx tests/lib/profile-save-controls.test.tsx tests/reference-links.test.ts", "scope": "Offline render tests for affected markup. CSS selector use was checked separately by static search.", "outcome": "14 tests passed across 3 files."}
+        ]
+      }
     },
     {
       "id": "r-99e24d20-d373-4c77-a358-57981b11ad0c",
