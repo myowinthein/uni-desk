@@ -1039,8 +1039,21 @@
         "evidence": ["The old workspace-bar, workspace-brand, workspace-content, workspace-main-heading, workspace-lifetime, workspace-lifetime-compact, workspace-chat-grid, workspace-inbox, workspace-inbox-item, workspace-message-role, workspace-import and workspace-account class matches are declarations only. Similarly named active classes and quota keys are separate."],
         "invariant": "Keep active selectors or branches in grouped rules, including workspace actions, source lists, empty inbox, session controls, and Guide capture selectors."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "71d6cbdda667d86b4176d1845e4c3c4b69cd567d",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Removed the old bar, content, inbox, lifetime, and import selectors. Active grouped branches and markup were preserved. Static searches and diff review verified selector scope."],
+        "checks": [
+          {"command": "npm test -- tests/chat-layout.test.tsx tests/lib/workspace-navigation.test.tsx tests/lib/profile-save-controls.test.tsx tests/lib/website-import-dialog.test.tsx", "scope": "Offline render checks for chat, navigation, profile and the website import dialog", "outcome": "18 tests passed across 4 files."},
+          {"command": "npm test", "scope": "Combined project suite after all four selected findings", "outcome": "409 tests passed across 60 files."},
+          {"command": "npm run type-check", "scope": "Combined project TypeScript", "outcome": "Passed."}
+        ]
+      }
     },
     {
       "id": "r-3a6ac2b2-45d1-46bc-a9ba-2260bb7a4728",
