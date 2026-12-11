@@ -471,8 +471,8 @@
 .source-catalog-details time { color: var(--text-3); font-size: 0.875rem; }
 .source-catalog-details .workspace-actions > button { margin-inline-start: auto; }
 .source-catalog-details > .workspace-error { margin-block: 0.5rem 0; }
-.admin-account-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.admin-account-details > .admin-account-section:first-child { margin-top: 0; }
+.admin-account-details > .admin-account-section:not(:first-child) { margin-block-start: 1rem; }
+.admin-account-section + .admin-account-section { padding-block-start: 1rem; border-block-start: 1px solid var(--border); }
 .admin-account-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .admin-account-heading > div { min-width: 0; flex: 1 1 10rem; }
 .admin-account-section h3 { margin: 0 0 .25rem; font-size: 1rem; }
