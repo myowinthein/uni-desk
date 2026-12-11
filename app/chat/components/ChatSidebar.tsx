@@ -63,12 +63,14 @@ export function ChatSidebar({
     <ConversationSidebar title={name ?? 'Chats'} home={home}>
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
-          <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
+          <div className="chat-sidebar-tools-heading">
+            <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
+            {onNewChat && <button type="button" className="chat-sidebar-new" disabled={loading || newChatDisabled}
+              onClick={() => { closeCompact(); onNewChat(); }}>
+              <span aria-hidden="true">+</span> New chat
+            </button>}
+          </div>
           {home && name && <p className="chat-sidebar-name">{name}</p>}
-          {onNewChat && <button type="button" className="chat-sidebar-new" disabled={loading || newChatDisabled}
-            onClick={() => { closeCompact(); onNewChat(); }}>
-            + New chat
-          </button>}
           {(sessions.length > 0 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
             maxLength={WORKSPACE_CHAT_SEARCH_MAX_LENGTH}
