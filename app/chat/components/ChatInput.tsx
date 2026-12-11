@@ -12,6 +12,7 @@ interface ChatInputProps {
   isLoading: boolean;
   sending?: boolean;
   sendDisabled?: boolean;
+  inputDisabled?: boolean;
   disabledReason?: string;
   allowDraftWhileLoading?: boolean;
   pendingLabel?: string;
@@ -35,6 +36,7 @@ export function ChatInput({
   isLoading,
   sending = isLoading,
   sendDisabled = false,
+  inputDisabled = false,
   disabledReason,
   allowDraftWhileLoading = false,
   pendingLabel = 'Sending…',
@@ -50,7 +52,7 @@ export function ChatInput({
   const [composing, setComposing] = useState(false);
   const id = useId();
   const unavailableReason = mode === 'ended' ? undefined : disabledReason;
-  const unavailable = mode === 'ended' || Boolean(unavailableReason);
+  const unavailable = inputDisabled || mode === 'ended' || Boolean(unavailableReason);
   const overLimit = messageTooLong(inputText);
   const inputDescription = unavailableReason ? `${id}-unavailable` : unavailable ? undefined : `${id}-keys ${id}-limit`;
 
@@ -94,7 +96,7 @@ export function ChatInput({
       <div className="desk-composer-input" data-unavailable={unavailable || undefined}>
         <textarea
           ref={textareaRef}
-          placeholder={mode === 'ended' ? undefined : unavailableReason ?? placeholder}
+          placeholder={unavailableReason ?? (unavailable ? undefined : placeholder)}
           value={unavailable ? '' : inputText}
           aria-label={inputLabel}
           aria-describedby={inputDescription}

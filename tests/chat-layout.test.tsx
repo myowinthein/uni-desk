@@ -8,6 +8,8 @@ import { ChatInput } from '../app/chat/components/ChatInput';
 import { ChatModelSelector } from '../app/chat/components/ChatModelSelector';
 import { ChatSidebar } from '../app/chat/components/ChatSidebar';
 import { MessageList } from '../app/chat/components/MessageList';
+import { ToastProvider } from '../app/components/ToastProvider';
+import { WorkspaceChat } from '../app/workspace/workspace-chat';
 
 const noop = () => {};
 const header = {
@@ -44,13 +46,26 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
   expect(html).not.toContain('Choose Gemini model');
 });
 
-it('blocks staff replies during a handoff and displays the existing draft when replies become available', () => {
+it('blocks staff replies until staff take over and restores the draft once staff can reply', () => {
   const draft = 'Please share the name of the program.';
-  const blocked = renderToStaticMarkup(createElement(ChatInput, {
-    ...composer, mode: 'requested', inputText: draft, disabledReason: 'Accept the request to reply',
+  const staffChat = (mode: 'ai' | 'requested' | 'human') => renderToStaticMarkup(createElement(ToastProvider, {
+    children: createElement(WorkspaceChat, {
+      thread: {
+        conversation: { id: 'chat', studentId: 'student', title: header.title, mode, updatedAt: '2026-12-02', hasStudentMessage: true },
+        messages: [{ id: 'question', role: 'guest', text: 'Can you help with admissions?', timestamp: '2026-12-02' }],
+      },
+      staff: true, starterQuestions: [], readOnly: false, staffHref: '/workspace/staff',
+      state: { draft, error: '' }, update: noop, lock: new Set<string>(), onThread: noop, onMode: noop, onDraft: noop,
+    }),
   }));
-  const available = renderToStaticMarkup(createElement(ChatInput, { ...composer, mode: 'human', inputText: draft }));
+  const ai = staffChat('ai');
+  const blocked = staffChat('requested');
+  const available = staffChat('human');
 
+  expect(ai.slice(0, ai.indexOf('</header>'))).toContain('aria-label="Take over chat"');
+  expect(ai).not.toContain('Take over to reply');
+  expect(ai).toMatch(/<textarea[^>]*disabled=""/);
+  expect(ai).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(blocked).toMatch(/<textarea[^>]*disabled=""/);
   expect(blocked).toContain('>Accept the request to reply<');
   expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
