@@ -13,7 +13,10 @@ const commandGroups = [
       ['npm run db:setup', 'Apply pending PostgreSQL migrations and create a Super Admin if needed.'],
       ['npm run dev', 'Start the development server on port 3000.'],
       ['vercel dev', 'Test chat title retries with the local queue broker.'],
-      ['npm run capture:guide', 'Refresh the light and dark Guide screenshots from an isolated local demo.'],
+      ['npm run capture:guide', <>
+        Refresh the light and dark Guide screenshots from an isolated local demo. Before your first capture, run{' '}
+        <code>npx playwright-core install chromium</code> or set <code>GUIDE_CHROME_PATH</code> to your Chrome executable.
+      </>],
     ],
   },
   {
@@ -34,7 +37,7 @@ const commandGroups = [
       ['npm run lint', 'Open Next.js’s interactive ESLint setup in a fresh checkout.'],
     ],
   },
-];
+] as const;
 
 function TechnologyRow({ name, href, children }: { name: string; href: string; children: string }) {
   return (
