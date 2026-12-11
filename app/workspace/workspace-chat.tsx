@@ -290,7 +290,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
           <div className="workspace-thread-heading">
             <ChatTitle id="workspace-thread-title" heading="h2" title={conversation.title} />
             {studentName && <span id="workspace-thread-student" className="workspace-thread-student">
-              <span aria-hidden="true">— </span><bdi>{studentName}</bdi>
+              <bdi>{studentName}</bdi>
             </span>}
           </div>
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>

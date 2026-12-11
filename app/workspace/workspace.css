@@ -801,7 +801,7 @@
 .workspace-thread-heading {
   display: flex;
   align-items: baseline;
-  gap: .375rem;
+  gap: .625rem;
   min-width: 0;
 }
 .workspace-thread-student {
