@@ -87,19 +87,3 @@ export async function saveWorkspaceProfile(ownerId: string, displayName: string)
     }
   });
 }
-
-export async function workspaceMetrics() {
-  const { rows: [metrics] } = await workspacePool().query<{
-    workspaces: number; active: number; guestMessages: number; uploads: number; aiFailures: number; handoffs: number;
-  }>(
-    `SELECT
-      (SELECT count(*)::int FROM workspace_profile) AS workspaces,
-      count(DISTINCT workspace_id)::int AS active,
-      (count(*) FILTER (WHERE kind = 'guest_message'))::int AS "guestMessages",
-      (count(*) FILTER (WHERE kind = 'upload'))::int AS uploads,
-      (count(*) FILTER (WHERE kind = 'ai_failure'))::int AS "aiFailures",
-      (count(*) FILTER (WHERE kind = 'handoff'))::int AS handoffs
-     FROM workspace_activity WHERE created_at >= now() - interval '7 days'`,
-  );
-  return metrics;
-}
