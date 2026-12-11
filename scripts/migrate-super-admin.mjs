@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { Pool } from 'pg';
 import { Redis } from '@upstash/redis';
+import { redisRestConfig } from '../lib/redis-rest-config.mjs';
 
 // Reads credentials from the process environment and never logs their values.
 export async function readLegacySuperAdmin(env, passkeyOrigins) {
@@ -20,10 +21,7 @@ export async function readLegacySuperAdmin(env, passkeyOrigins) {
     origins.add(origin.origin);
   }
 
-  const redis = new Redis({
-    url: env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL,
-    token: env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN,
-  });
+  const redis = new Redis(redisRestConfig(env));
   const knownKeys = new Map([...origins].map(origin => {
     const account = createHash('sha256').update(JSON.stringify([origin, username])).digest('hex');
     return [`admin:passkeys:${account}`, { origin, userHandle: Buffer.from(account, 'hex').toString('base64url') }];

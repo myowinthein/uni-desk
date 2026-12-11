@@ -1,8 +1,8 @@
 import { Redis } from '@upstash/redis';
 import { classifyRedisError, RedisServiceError } from './redis-error';
+import { redisRestConfig } from './redis-rest-config.mjs';
 
-const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const { url, token } = redisRestConfig(process.env);
 let client: Redis | undefined;
 
 function redisClient() {
