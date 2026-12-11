@@ -14,11 +14,11 @@ Stack: Next.js 14 App Router, React 18, TypeScript, PostgreSQL, Gemini, Upstash 
 
 ## Dev Commands
 
-- Setup: `npm ci`, copy `.env.local.example` to `.env.local`, then fill the runtime credentials. Run `npm run db:setup` with the direct PostgreSQL owner URL to review and apply migrations. Use [developer notes](docs/development.md) for preview, grants, and legacy Super Admin import.
+- Setup: `npm ci`, copy `.env.local.example` to `.env.local`, then fill the runtime credentials. Run `npm run db:setup` with the direct PostgreSQL owner URL to review and apply migrations. Run `npm run db:setup -- --help` for preview and legacy Super Admin import options.
 - Run: `npm run dev` (port 3000). Production build: `npm run build`, then `npm start`. Use `vercel dev` to test local queue delivery.
 - Tests: `npm test`. Focused chat API tests: `npm test -- tests/api/workspace-conversation`. Types: `npm run type-check`. `npm run lint` opens interactive Next.js setup because no ESLint configuration is checked in.
 - Configure `WORKSPACE_DATABASE_URL`, Gemini, Redis REST and TCP, and Upstash Vector from `.env.local.example`. The template also lists keys for LlamaParse, Firecrawl, passkeys, Gemini key storage, and cron.
-- Run `npm run capture:guide` to regenerate Guide screenshots after workspace UI changes that affect the walkthrough. It starts isolated local PostgreSQL and Redis and uses a fixed example reply. See [capture prerequisites](docs/development.md#capture-the-guide-screenshots).
+- Run `npm run capture:guide` to regenerate Guide screenshots after workspace UI changes that affect the walkthrough. It starts isolated local PostgreSQL and Redis and uses a fixed example reply. Capture requires `initdb`, `postgres`, `redis-server`, and `cwebp` on your path and a Chromium browser.
 
 ## Architecture Pointers
 
@@ -27,7 +27,7 @@ Stack: Next.js 14 App Router, React 18, TypeScript, PostgreSQL, Gemini, Upstash 
 - `app/api/workspace/conversations/[id]/route.ts` coordinates messages and transitions. `lib/workspace/conversations.ts` owns persistence, request IDs, and revisions. `answer.ts` and `sources.ts` retrieve evidence and validate Gemini answers. `lib/prompts.ts` holds shared prompts.
 - `lib/source-catalog*.ts` owns the shared Redis catalog. Workspace sources and rows live in PostgreSQL. `lib/website-import.ts` shares the Firecrawl import and review flow between the catalog and workspace sources.
 - Redis REST handles storage and publishing. ioredis TCP handles subscriptions and must point to the same Redis instance. Workspace SSE events tell clients what to refresh. PostgreSQL remains the source of truth for workspace state.
-- `vercel.json` configures the title and Vector queues and the daily cleanup job. Durable Vector work is recorded in `workspace_vector_job` alongside source changes. Keep [developer notes](docs/development.md) aligned with runtime privileges when adding migrations.
+- `vercel.json` configures the title and Vector queues and the daily cleanup job. Durable Vector work is recorded in `workspace_vector_job` alongside source changes. Review the runtime role’s privileges when adding migrations.
 
 ## Domain Rules
 
@@ -40,7 +40,7 @@ Stack: Next.js 14 App Router, React 18, TypeScript, PostgreSQL, Gemini, Upstash 
 
 ## Behavior Rules
 
-- Keep the public Guide focused on trying the demo from Student and Staff views. Put Super Admin setup and operational detail in the Developer guide or developer notes.
+- Keep the public Guide focused on trying the demo from Student and Staff views. Put Super Admin setup and operational detail in the Developer guide.
 
 ## Hard Safety Rules
 

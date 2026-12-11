@@ -36,6 +36,4 @@ To set up Uni Desk locally and test your changes, see the
 
 Uni Desk’s code is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
-For third-party dataset attribution, see the [sample data notes](docs/development.md#source-catalog-and-sample-data).
-
 <!-- last-reviewed: a66b685419693720a9e685aab2a215b5bdbd0a97 -->
