@@ -655,27 +655,6 @@
   margin-top: 0.625rem;
 }
 
-.dataFlowDiagrams {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1.5rem;
-  max-inline-size: 52rem;
-  margin-inline: auto;
-  padding: 0.25rem 0.875rem 0.875rem;
-}
-
-.dataFlowDiagrams figure {
-  min-inline-size: 0;
-  margin: 0;
-}
-
-.dataFlowDiagrams figcaption {
-  margin-block-end: 0.75rem;
-  color: var(--text);
-  font-weight: 650;
-  text-align: center;
-}
-
 .dataFlowDiagram {
   display: block;
   max-inline-size: 100%;

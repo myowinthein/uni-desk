@@ -84,29 +84,28 @@ export default function DeveloperGuide() {
               <strong>Hand off to staff.</strong> Upstash Redis keeps the student and staff views in sync so staff can follow the chat and take over when needed.
             </li>
           </ol>
-          <details className={styles.disclosure}>
-            <summary>View the data flow</summary>
-            <div className={styles.dataFlowDiagrams}>
-              <figure>
-                <figcaption>Import sources</figcaption>
-                <Image
-                  className={styles.dataFlowDiagram}
-                  src="/source-data-flow.svg"
-                  alt="CSV and Excel uploads use LlamaParse or the built-in importer. PDFs require LlamaParse. Staff review pages fetched by Firecrawl. PostgreSQL stores sources, and Upstash Vector indexes excerpts in the background."
-                  width={426}
-                  height={612}
-                />
-              </figure>
-              <figure>
-                <figcaption>Answer a student question</figcaption>
-                <Image
-                  className={styles.dataFlowDiagram}
-                  src="/answer-data-flow.svg"
-                  alt="PostgreSQL saves the question. Keyword search and Upstash Vector matches help select workspace evidence. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable reply. Uni Desk checks citations, saves the reply in PostgreSQL, and notifies both views through Redis."
-                  width={376}
-                  height={1004}
-                />
-              </figure>
+          <details className={styles.disclosure} name="answer-pipeline-diagrams">
+            <summary>Import sources</summary>
+            <div className={styles.detailBody}>
+              <Image
+                className={styles.dataFlowDiagram}
+                src="/source-data-flow.svg"
+                alt="CSV and Excel uploads use LlamaParse or the built-in importer. PDFs require LlamaParse. Staff review pages fetched by Firecrawl. PostgreSQL stores sources, and Upstash Vector indexes excerpts in the background."
+                width={426}
+                height={612}
+              />
+            </div>
+          </details>
+          <details className={styles.disclosure} name="answer-pipeline-diagrams">
+            <summary>Answer a student question</summary>
+            <div className={styles.detailBody}>
+              <Image
+                className={styles.dataFlowDiagram}
+                src="/answer-data-flow.svg"
+                alt="PostgreSQL saves the question. Keyword search and Upstash Vector matches help select workspace evidence. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable reply. Uni Desk checks citations, saves the reply in PostgreSQL, and notifies both views through Redis."
+                width={376}
+                height={1004}
+              />
             </div>
           </details>
         </div>
