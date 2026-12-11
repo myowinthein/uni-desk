@@ -24,6 +24,8 @@ npm run db:setup -- --preview --owner-env /path/to/owner.env
 
 If the runtime role differs from the migration owner, grant it the required privileges on newly created tables and sequences. Dashboard metrics added in [migration 010](../db/010-workspace-dashboard.sql) require `SELECT` and `INSERT` on `workspace_gemini_usage`. Earlier activity still contributes to totals when some details are unavailable. Durable Vector jobs added in [migration 011](../db/011-workspace-vector-jobs.sql) require `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `workspace_vector_job`. PostgreSQL keyword search remains available when Vector jobs retry.
 
+[Migration 013](../db/013-workspace-primary-student.sql) lets staff remove the primary student when another student remains. The runtime role needs `DELETE` on `workspace_conversation` and `UPDATE` on `workspace_conversation.student_id` and `workspace_profile.primary_student_id` for the transfer.
+
 ### Import a legacy Super Admin
 
 For an installation using environment-based admin sign-in, add the legacy `ADMIN_USERNAME` and SHA-256 `ADMIN_PASSWORD_HASH` to the private owner file. Set the legacy Redis REST credentials in `.env.local` or the owner file. Supply the original `ADMIN_PASSKEY_ORIGIN` or repeat `--passkey-origin <origin>` for each additional address.

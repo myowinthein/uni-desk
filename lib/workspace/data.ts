@@ -3,20 +3,21 @@ import { WorkspaceError } from './error';
 import { listWorkspaceSources } from './sources';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation, type WorkspaceRoster } from './contracts';
-import { conversationStudentId, listAdditionalStudents } from './students';
+import { conversationStudentId, listAdditionalStudents, profileStudentId } from './students';
 
 export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRoster> {
   const pool = workspacePool();
   const [profile, additionalStudents] = await Promise.all([
-    pool.query<{ display_name: string; student_name: string; student_program: string }>(
-      `SELECT display_name, COALESCE(to_jsonb(p)->>'student_name', 'Jamie Chen') AS student_name,
+    pool.query<{ display_name: string; student_name: string; student_program: string; student_id: string; primary_removal_enabled: boolean }>(
+      `SELECT display_name, ${profileStudentId} AS student_id, to_jsonb(p) ? 'primary_student_id' AS primary_removal_enabled,
+        COALESCE(to_jsonb(p)->>'student_name', 'Jamie Chen') AS student_name,
         COALESCE(to_jsonb(p)->>'student_program', 'Computer Science') AS student_program
        FROM workspace_profile p WHERE owner_id = $1`, [ownerId],
     ),
     listAdditionalStudents(ownerId),
   ]);
   const student = {
-    id: PRIMARY_STUDENT_ID,
+    id: profile.rows[0]?.student_id ?? PRIMARY_STUDENT_ID,
     name: profile.rows[0]?.student_name ?? 'Jamie Chen',
     program: profile.rows[0]?.student_program ?? 'Computer Science',
   };
@@ -25,6 +26,7 @@ export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRost
     student,
     students: [student, ...(additionalStudents ?? [])],
     studentLimit: additionalStudents === null ? 1 : WORKSPACE_MAX_STUDENTS,
+    primaryStudentRemovalEnabled: profile.rows[0]?.primary_removal_enabled ?? false,
   };
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isStaffConversation, PRIMARY_STUDENT_ID } from '@/lib/workspace/contracts';
+import { isStaffConversation } from '@/lib/workspace/contracts';
 import type { WorkspaceConversation, WorkspaceConversationUpdate, WorkspaceEvent, WorkspaceLifetimeData, WorkspaceThread } from '@/lib/workspace/contracts';
 import type { StaffPanels, StaffSection, StaffWorkspaceHeader, StaffWorkspaceStart } from '@/lib/workspace/staff-contracts';
 import { useEventSource } from '@/lib/use-event-source';
@@ -276,7 +276,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         refreshDashboard();
         break;
       case 'roster': {
-        const { student, removedStudentId } = change;
+        const { student, removedStudentId, primaryStudent } = change;
         if (!student && !removedStudentId) {
           cache.invalidate('students');
           cache.invalidate('chats');
@@ -291,9 +291,22 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
           patchPanel('dashboard', dashboard => ({ ...dashboard,
             recent: dashboard.recent.map(item => item.studentId === student.id ? { ...item, studentName: student.name } : item),
           }));
-        } else if (removedStudentId && removedStudentId !== PRIMARY_STUDENT_ID) {
-          patchPanel('students', roster => ({ ...roster, students: roster.students.filter(item => item.id !== removedStudentId) }));
-          patchPanel('chats', inbox => ({ ...inbox, conversations: inbox.conversations.filter(item => item.studentId !== removedStudentId) }));
+        } else if (removedStudentId) {
+          const ownerId = workspaceKey ?? workspaceId;
+          if (ownerId) clearStudentSnapshot(ownerId);
+          for (const conversation of inboxRef.current?.conversations ?? []) {
+            if (conversation.studentId === removedStudentId) cache.invalidate(`thread:${conversation.id}`);
+          }
+          patchPanel('students', roster => {
+            const students = roster.students.filter(item => item.id !== removedStudentId);
+            if (roster.student.id !== removedStudentId || !primaryStudent) return { ...roster, students };
+            return { ...roster, student: primaryStudent, students: [primaryStudent, ...students.filter(item => item.id !== primaryStudent.id)] };
+          });
+          patchPanel('chats', inbox => {
+            const studentNames = { ...inbox.studentNames };
+            delete studentNames[removedStudentId];
+            return { ...inbox, studentNames, conversations: inbox.conversations.filter(item => item.studentId !== removedStudentId) };
+          });
           patchPanel('dashboard', dashboard => ({ ...dashboard,
             recent: dashboard.recent.filter(item => item.studentId !== removedStudentId),
           }));

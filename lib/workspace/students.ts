@@ -5,8 +5,17 @@ import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, WORKSPACE_MAX_STUDENTS
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { WorkspaceError } from './error';
 
-// A primary student uses the existing profile and null conversation owner FK.
-export const conversationStudentId = `COALESCE(to_jsonb(c)->>'student_id', '${PRIMARY_STUDENT_ID}')`;
+// A null conversation owner belongs to the primary profile, whose ID stays stable on promotion.
+export const profileStudentId = `COALESCE(to_jsonb(p)->>'primary_student_id', '${PRIMARY_STUDENT_ID}')`;
+export const conversationStudentId = `COALESCE(to_jsonb(c)->>'student_id',
+  (SELECT ${profileStudentId} FROM workspace_profile p WHERE p.owner_id = c.workspace_id))`;
+
+export async function getPrimaryWorkspaceStudentId(workspaceId: string) {
+  const { rows: [profile] } = await workspacePool().query<{ id: string }>(
+    `SELECT ${profileStudentId} AS id FROM workspace_profile p WHERE p.owner_id = $1`, [workspaceId],
+  );
+  return profile?.id ?? PRIMARY_STUDENT_ID;
+}
 
 export function readWorkspaceStudentId(value: unknown) {
   if (value === undefined || value === PRIMARY_STUDENT_ID) return PRIMARY_STUDENT_ID;
@@ -45,19 +54,20 @@ export async function listAdditionalStudents(workspaceId: string): Promise<Works
 }
 
 export async function lockWorkspaceProfile(client: WorkspaceQuery, workspaceId: string) {
-  const { rows: [profile] } = await client.query<{ name: string; additionalEnabled: boolean }>(
-    `SELECT student_name AS name,
+  const { rows: [profile] } = await client.query<{ name: string; studentId: string; additionalEnabled: boolean; primaryRemovalEnabled: boolean }>(
+    `SELECT student_name AS name, ${profileStudentId} AS "studentId",
+       to_jsonb(p) ? 'primary_student_id' AS "primaryRemovalEnabled",
        to_regclass('workspace_additional_student') IS NOT NULL AS "additionalEnabled"
-     FROM workspace_profile WHERE owner_id = $1 FOR UPDATE`,
+     FROM workspace_profile p WHERE p.owner_id = $1 FOR UPDATE`,
     [workspaceId],
   );
   if (!profile) throw new WorkspaceError('Complete your profile first.', 409);
   return profile;
 }
 
-export async function requireWorkspaceStudent(client: WorkspaceQuery, workspaceId: string, studentId: string, additionalEnabled: boolean) {
-  if (studentId === PRIMARY_STUDENT_ID) return;
-  if (additionalEnabled) {
+export async function requireWorkspaceStudent(client: WorkspaceQuery, workspaceId: string, studentId: string, primaryId: string, additionalEnabled: boolean) {
+  if (studentId === primaryId) return;
+  if (additionalEnabled && studentId !== PRIMARY_STUDENT_ID) {
     const student = await client.query(
       'SELECT 1 FROM workspace_additional_student WHERE workspace_id = $1 AND id = $2',
       [workspaceId, studentId],
@@ -67,31 +77,32 @@ export async function requireWorkspaceStudent(client: WorkspaceQuery, workspaceI
   throw new WorkspaceError('Student not found.', 404);
 }
 
-export async function saveWorkspaceStudent(workspaceId: string, details: StudentDetails, studentId?: string) {
+export async function saveWorkspaceStudent(workspaceId: string, details: StudentDetails, studentId?: string | null) {
   return workspaceTransaction(async (client) => {
     const profile = await lockWorkspaceProfile(client, workspaceId);
-    if (!profile.additionalEnabled && studentId !== PRIMARY_STUDENT_ID) {
+    const editingId = studentId === null ? profile.studentId : studentId;
+    if (!profile.additionalEnabled && editingId !== profile.studentId) {
       throw new WorkspaceError('Additional students are unavailable until the workspace database is updated.', 503);
     }
 
     const additional = profile.additionalEnabled ? (await queryAdditionalStudents(client, workspaceId)).rows : [];
-    const students = [{ id: PRIMARY_STUDENT_ID, name: profile.name }, ...additional];
-    if (studentId !== undefined && !students.some(({ id }) => id === studentId)) {
+    const students = [{ id: profile.studentId, name: profile.name }, ...additional];
+    if (editingId !== undefined && !students.some(({ id }) => id === editingId)) {
       throw new WorkspaceError('Student not found.', 404);
     }
-    if (students.some(({ id, name }) => id !== studentId && name.toLowerCase() === details.name.toLowerCase())) {
+    if (students.some(({ id, name }) => id !== editingId && name.toLowerCase() === details.name.toLowerCase())) {
       throw new WorkspaceError('Use a different name for this demo student.', 409);
     }
 
-    if (studentId === PRIMARY_STUDENT_ID) {
+    if (editingId === profile.studentId) {
       await client.query('UPDATE workspace_profile SET student_name = $2, student_program = $3 WHERE owner_id = $1',
         [workspaceId, details.name, details.program]);
-      return { id: studentId, ...details };
+      return { id: editingId, ...details };
     }
-    if (studentId !== undefined) {
+    if (editingId !== undefined) {
       await client.query('UPDATE workspace_additional_student SET name = $3, program = $4 WHERE workspace_id = $1 AND id = $2',
-        [workspaceId, studentId, details.name, details.program]);
-      return { id: studentId, ...details };
+        [workspaceId, editingId, details.name, details.program]);
+      return { id: editingId, ...details };
     }
 
     const slots = Array.from({ length: WORKSPACE_MAX_STUDENTS - 1 }, (_, i) => i + 2);
@@ -111,16 +122,30 @@ export async function saveWorkspaceStudent(workspaceId: string, details: Student
   });
 }
 
-export async function removeWorkspaceStudent(workspaceId: string, studentId: string) {
-  if (studentId === PRIMARY_STUDENT_ID) throw new WorkspaceError('The starting student is required for this workspace.', 409);
-  await workspaceTransaction(async (client) => {
+export async function removeWorkspaceStudent(workspaceId: string, studentId: string): Promise<WorkspaceStudent | undefined> {
+  return workspaceTransaction(async (client) => {
     const profile = await lockWorkspaceProfile(client, workspaceId);
-    if (!profile.additionalEnabled) throw new WorkspaceError('Student not found.', 404);
+    if (studentId === profile.studentId) {
+      if (!profile.additionalEnabled) throw new WorkspaceError('Keep at least one student in the workspace.', 409);
+      const { rows: [next] } = await queryAdditionalStudents(client, workspaceId);
+      if (!next) throw new WorkspaceError('Keep at least one student in the workspace.', 409);
+      if (!profile.primaryRemovalEnabled) throw new WorkspaceError('Update the workspace database before removing this student.', 409);
+      await client.query('DELETE FROM workspace_conversation WHERE workspace_id = $1 AND student_id IS NULL', [workspaceId]);
+      await client.query('UPDATE workspace_conversation SET student_id = NULL WHERE workspace_id = $1 AND student_id = $2', [workspaceId, next.id]);
+      await client.query(
+        'UPDATE workspace_profile SET primary_student_id = $2, student_name = $3, student_program = $4 WHERE owner_id = $1',
+        [workspaceId, next.id, next.name, next.program],
+      );
+      // Their chats now belong to the primary profile and survive removal of the old slot.
+      await client.query('DELETE FROM workspace_additional_student WHERE workspace_id = $1 AND id = $2', [workspaceId, next.id]);
+      return { id: next.id, name: next.name, program: next.program };
+    }
+    if (!profile.additionalEnabled || studentId === PRIMARY_STUDENT_ID) throw new WorkspaceError('Student not found.', 404);
     // The student foreign key cascades to their conversations and messages.
     const removed = await client.query(
       'DELETE FROM workspace_additional_student WHERE workspace_id = $1 AND id = $2',
       [workspaceId, studentId],
     );
     if (!removed.rowCount) throw new WorkspaceError('Student not found.', 404);
-  });
+  }, { retryRollback: true });
 }

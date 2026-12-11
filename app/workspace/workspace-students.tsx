@@ -5,13 +5,13 @@ import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
 import { fieldExamples } from '@/app/components/field-examples';
 import { useToast } from '@/app/components/ToastProvider';
 import { downloadCsv } from '@/lib/csv-export';
-import { PRIMARY_STUDENT_ID, type WorkspaceEvent, type WorkspaceRoster, type WorkspaceStudent } from '@/lib/workspace/contracts';
+import type { WorkspaceEvent, WorkspaceRoster, WorkspaceStudent, WorkspaceStudentRemoval } from '@/lib/workspace/contracts';
 import { workspaceApi, type WorkspaceRequestScope } from './client-api';
 import { WorkspacePage } from './workspace-page';
 import { WorkspaceStudentForm } from './workspace-student-profile';
 
-export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onChange, onReload }: {
-  students: WorkspaceStudent[]; studentLimit: number; scope: WorkspaceRequestScope;
+export function WorkspaceStudents({ students, primaryStudentId, primaryStudentRemovalEnabled, studentLimit, scope, readOnly, onChange, onReload }: {
+  students: WorkspaceStudent[]; primaryStudentId: string; primaryStudentRemovalEnabled?: boolean; studentLimit: number; scope: WorkspaceRequestScope;
   readOnly: boolean; onChange: (change: WorkspaceEvent) => void; onReload: () => Promise<void>;
 }) {
   const showToast = useToast();
@@ -58,17 +58,19 @@ export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onC
     removeLock.current = true;
     setRemoving(true);
     setRemoveError('');
-    let removedStudentId: string | undefined;
+    let removal: WorkspaceStudentRemoval | undefined;
     try {
-      const latest = await workspaceApi<{ removedStudentId: string }>(`/students?student=${encodeURIComponent(student.id)}&response=staff`, {
+      removal = await workspaceApi<WorkspaceStudentRemoval>(`/students?student=${encodeURIComponent(student.id)}&response=staff`, {
         ...scope, method: 'DELETE',
       });
-      removedStudentId = latest.removedStudentId;
     } catch (failure) {
       // A response can fail after deletion. Reconcile the list before allowing a retry.
       const latest = await workspaceApi<WorkspaceRoster>('/staff-view?resource=panel&view=students', scope).catch(() => null);
       if (latest && !latest.students.some(({ id }) => id === student.id)) {
-        removedStudentId = student.id;
+        removal = {
+          removedStudentId: student.id,
+          ...(student.id === primaryStudentId && { primaryStudent: latest.student }),
+        };
       } else {
         await onReload().catch(() => {});
         setRemoveError(failure instanceof Error ? failure.message : 'Couldn’t confirm student removal.');
@@ -77,8 +79,8 @@ export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onC
       removeLock.current = false;
       setRemoving(false);
     }
-    if (removedStudentId) {
-      onChange({ kind: 'roster', removedStudentId });
+    if (removal) {
+      onChange({ kind: 'roster', ...removal });
       showToast('Student removed.');
       dismissRemoval();
     }
@@ -147,7 +149,7 @@ export function WorkspaceStudents({ students, studentLimit, scope, readOnly, onC
                 <div className="workspace-actions">
                   <button className="workspace-button" type="button" aria-label={`Edit ${student.name}`} aria-haspopup="dialog" disabled={readOnly || removing}
                     onClick={event => { editTrigger.current = event.currentTarget; setEditing(student); }}>Edit</button>
-                  {student.id !== PRIMARY_STUDENT_ID && <button className="workspace-button" type="button"
+                  {students.length > 1 && (student.id !== primaryStudentId || primaryStudentRemovalEnabled) && <button className="workspace-button" type="button"
                     aria-label={`Remove ${student.name}`} aria-haspopup="dialog" disabled={readOnly || Boolean(editing) || removing}
                     onClick={() => setRemoveId(student.id)}>Remove</button>}
                 </div>

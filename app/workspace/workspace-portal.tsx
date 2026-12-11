@@ -668,7 +668,10 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
 
   const staffChat = displayedThread?.conversation ?? allConversations.find(({ id }) => id === displayedId);
   const staffChatId = staffChat && isStaffConversation(staffChat) ? staffChat.id : null;
-  const staffHref = staffWorkspaceHref('chats', { chat: staffChatId });
+  const staffHref = staffWorkspaceHref('chats', {
+    chat: staffChatId,
+    studentReturn: studentId ? { student: studentId, chat: selected ?? preferredChat } : undefined,
+  });
   const hasLoadedList = Boolean(!studentWorkspaceKey || studentId && loadedStudentLists.has(studentId));
   const studentHref = studentWorkspaceHref('chats', {
     student: studentId, chat: selected ?? (studentWorkspaceKey && !hasLoadedList ? preferredChat : null),

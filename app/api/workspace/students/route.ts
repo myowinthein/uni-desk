@@ -28,8 +28,9 @@ export async function DELETE(request: NextRequest) {
     const selection = request.nextUrl.searchParams.get('student');
     if (!selection) throw new WorkspaceError('Choose a student to remove.', 400);
     const id = readWorkspaceStudentId(selection);
-    await removeWorkspaceStudent(ownerId, id);
-    await publishWorkspace(ownerId, { kind: 'roster', removedStudentId: id, origin: workspaceEventOrigin(request) });
-    return workspaceJson(request.nextUrl.searchParams.get('response') === 'staff' ? { removedStudentId: id } : await getWorkspaceData(ownerId, email));
+    const primaryStudent = await removeWorkspaceStudent(ownerId, id);
+    const removal = { removedStudentId: id, ...(primaryStudent && { primaryStudent }) };
+    await publishWorkspace(ownerId, { kind: 'roster', ...removal, origin: workspaceEventOrigin(request) });
+    return workspaceJson(request.nextUrl.searchParams.get('response') === 'staff' ? removal : await getWorkspaceData(ownerId, email));
   });
 }

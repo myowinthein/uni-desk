@@ -11,7 +11,7 @@ export async function PUT(request: NextRequest) {
     if (body && 'studentName' in body) {
       if (support) throw new WorkspaceError('Use Students to edit a student profile.', 403);
       const details = readWorkspaceStudentDetails(body.studentName, body.program);
-      const student = await saveWorkspaceStudent(ownerId, details, readWorkspaceStudentId(body.studentId));
+      const student = await saveWorkspaceStudent(ownerId, details, body.studentId === undefined ? null : readWorkspaceStudentId(body.studentId));
       await publishWorkspace(ownerId, { kind: 'roster', student, origin: workspaceEventOrigin(request) });
       return workspaceJson(body.response === 'student' ? { student } : await getWorkspaceData(ownerId, email));
     }

@@ -37,6 +37,7 @@ export function isWorkspacePdf(filename: string) {
 }
 
 export type WorkspaceStudent = { id: string; name: string; program: string };
+export type WorkspaceStudentRemoval = { removedStudentId: string; primaryStudent?: WorkspaceStudent };
 
 export type WorkspaceMetrics = { conversations: number; messages: number; aiReplies: number; handoffs: number };
 
@@ -55,7 +56,7 @@ export type WorkspaceData = {
 
 export type WorkspaceThread = { conversation: WorkspaceConversation; messages: WorkspaceMessage[]; anchor?: string };
 
-export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'>;
+export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'> & { primaryStudentRemovalEnabled?: boolean };
 export type WorkspaceLifetimeData = WorkspaceData['lifetime'];
 export type WorkspaceModelState = { preferred: ModelId | null; platform: ModelId };
 export type StudentWorkspaceSeed = {
@@ -75,7 +76,7 @@ export type WorkspaceEvent =
   | { kind: 'thread'; id: string; origin?: string }
   | { kind: 'conversation'; conversation: WorkspaceConversation; origin?: string }
   | { kind: 'metadata'; conversation: WorkspaceConversationUpdate; modeChanged?: boolean; origin?: string }
-  | { kind: 'roster'; removedStudentId?: string; student?: WorkspaceStudent; origin?: string }
+  | ({ kind: 'roster'; student?: WorkspaceStudent; origin?: string } & Partial<WorkspaceStudentRemoval>)
   | { kind: 'organization'; displayName: string; origin?: string }
   | { kind: 'model'; state: WorkspaceModelState; origin?: string }
   | { kind: 'sources'; sourceId?: string; source?: WorkspaceSource; removed?: boolean; origin?: string }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import type { MessageJump, MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
@@ -31,7 +31,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { chat: requested, chatParam, section } = staffWorkspaceLocation(params);
+  const { chat: requested, chatParam, section, studentReturn } = useMemo(() => staffWorkspaceLocation(params), [params]);
   const rememberedChat = useRef(requested);
   const [assist, setAssist] = useState<{ expiresAt: number; token: string }>();
   const [supportAction, setSupportAction] = useState<'assist' | 'exit'>();
@@ -63,7 +63,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
   }));
 
   function href(next: StaffSection, id = selected ?? requested ?? rememberedChat.current) {
-    return staffWorkspaceHref(next, { workspace: workspaceId, chat: id });
+    return staffWorkspaceHref(next, { workspace: workspaceId, chat: id, studentReturn });
   }
 
   function navigate(event: MouseEvent<HTMLAnchorElement>) {
@@ -88,10 +88,12 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
   useEffect(() => {
     if (section !== 'chats' || !selected) return;
     rememberedChat.current = selected;
-    if (chatParam !== selected) window.history.replaceState(null, '', staffWorkspaceHref('chats', { workspace: workspaceId, chat: selected }));
-  }, [chatParam, section, selected, workspaceId]);
+    if (chatParam !== selected) window.history.replaceState(null, '', staffWorkspaceHref('chats', {
+      workspace: workspaceId, chat: selected, studentReturn,
+    }));
+  }, [chatParam, section, selected, studentReturn, workspaceId]);
 
-  const studentHref = studentWorkspaceHref('chats', { student: row?.studentId, chat: row?.id });
+  const studentHref = studentWorkspaceHref('chats', studentReturn ?? { student: row?.studentId, chat: row?.id });
 
   useEffect(() => {
     if (!assist) return;
@@ -177,7 +179,8 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
         </span>
       </div>}
       <StaffWorkspaceNavigation section={section} chat={selected ?? requested ?? rememberedChat.current}
-        workspaceId={workspaceId} studentHref={studentHref} waiting={header?.waiting} loading={!header && !sectionError} onNavigate={navigate}
+        workspaceId={workspaceId} studentHref={studentHref} studentReturn={studentReturn}
+        waiting={header?.waiting} loading={!header && !sectionError} onNavigate={navigate}
         onHomeClick={workspaceId ? exitFromBrand : undefined}
         sessionControl={(workspaceKey || workspaceId) && header && <WorkspaceLifetime lifetime={header.lifetime} workspaceKey={workspaceKey}
           workspaceId={workspaceId} assistToken={assist?.token} readOnly={editsDisabled}
@@ -213,6 +216,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
       lifetime={header?.lifetime}
       chatHref={id => href('chats', id)} onChatClick={navigate} />}
     {section === 'students' && panels.students && <WorkspaceStudents students={panels.students.students}
+      primaryStudentId={panels.students.student.id} primaryStudentRemovalEnabled={panels.students.primaryStudentRemovalEnabled}
       studentLimit={panels.students.studentLimit} scope={scope} readOnly={editsDisabled}
       onChange={staff.applyChange} onReload={async () => { await staff.loadPanel('students', true); }} />}
     {section === 'sources' && panels.sources && <Suspense fallback={<StaffSectionLoading section="sources" />}>

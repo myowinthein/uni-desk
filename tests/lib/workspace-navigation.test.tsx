@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/app/components/ToastProvider';
 import WorkspaceLoading from '@/app/workspace/loading';
-import { staffWorkspaceHref } from '@/app/workspace/workspace-navigation';
+import { staffWorkspaceHref, staffWorkspaceLocation, studentWorkspaceHref } from '@/app/workspace/workspace-navigation';
 import { WorkspacePortal } from '@/app/workspace/workspace-portal';
 import type { StudentWorkspaceSeed, WorkspaceConversation } from '@/lib/workspace/contracts';
 
@@ -15,10 +15,10 @@ const other = { id: '550e8400-e29b-41d4-a716-446655440000', name: 'Other student
 const primaryChat = '2876020e-eaaf-42dd-bf6e-3eebcba5da3b';
 const otherChat = '62018ee8-0076-4146-ab0b-0c6dc9497ebe';
 
-function renderStudent(query: string) {
+function renderStudent(query: string, hasStudentMessage = true) {
   useSearchParams.mockReturnValue(new URLSearchParams(query));
   const conversation: WorkspaceConversation = { id: otherChat, studentId: other.id, title: 'Program options', mode: 'ai',
-    updatedAt: '2026-12-04T00:00:00.000Z', revision: 1, messageCount: 1, hasStudentMessage: true };
+    updatedAt: '2026-12-04T00:00:00.000Z', revision: 1, messageCount: Number(hasStudentMessage), hasStudentMessage };
   const seed: StudentWorkspaceSeed = {
     workspaceKey: 'workspace-a', studentId: other.id,
     roster: { student: primary, students: [primary, other], studentLimit: 3, profile: { email: '', displayName: null } },
@@ -49,6 +49,18 @@ it('keeps staff chat IDs on chat links and retains the workspace ID in the super
   expect(staffWorkspaceHref('dashboard', { chat: primaryChat })).toBe('/workspace/staff?view=dashboard');
   expect(staffWorkspaceHref('chats', { chat: primaryChat })).toBe(`/workspace/staff?view=chats&chat=${primaryChat}`);
   expect(staffWorkspaceHref('sources', { workspace: 'workspace-a', chat: primaryChat })).toBe('/admin/workspaces?view=sources&workspace=workspace-a');
+});
+
+it('returns to the selected student and empty chat even when Staff opens a different chat', () => {
+  const html = renderStudent(`view=chats&student=${other.id}&chat=${otherChat}`, false);
+  const staffLink = `/workspace/staff?view=chats&returnStudent=${other.id}&returnChat=${otherChat}`;
+  expect(html).toContain(`href="${staffLink.replaceAll('&', '&amp;')}"`);
+
+  const { studentReturn } = staffWorkspaceLocation(new URL(staffLink, 'http://localhost').searchParams);
+  const staffChatLink = staffWorkspaceHref('chats', { chat: primaryChat, studentReturn });
+  const next = staffWorkspaceLocation(new URL(staffChatLink, 'http://localhost').searchParams);
+  expect(next.chat).toBe(primaryChat);
+  expect(studentWorkspaceHref('chats', next.studentReturn)).toBe(`/workspace?view=chats&student=${other.id}&chat=${otherChat}`);
 });
 
 it('shows the requested staff menu while the workspace loads', () => {

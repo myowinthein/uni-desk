@@ -7,7 +7,7 @@ import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { WorkspaceError } from './error';
-import { isWorkspaceReplyRetryable, PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
+import { isWorkspaceReplyRetryable, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
 import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 
 type Action = 'request' | 'join' | 'leave' | 'end';
@@ -20,11 +20,12 @@ const activeWorkspace = `EXISTS (
   SELECT 1 FROM workspace_temporary_session s WHERE s.owner_id = $1 AND s.expires_at > clock_timestamp()
 )`;
 
-export async function createWorkspaceConversation(ownerId: string, studentId = PRIMARY_STUDENT_ID) {
+export async function createWorkspaceConversation(ownerId: string, requestedStudentId?: string) {
   return workspaceTransaction(async (client) => {
     const profile = await lockWorkspaceProfile(client, ownerId);
-    await requireWorkspaceStudent(client, ownerId, studentId, profile.additionalEnabled);
-    const primary = studentId === PRIMARY_STUDENT_ID;
+    const studentId = requestedStudentId ?? profile.studentId;
+    await requireWorkspaceStudent(client, ownerId, studentId, profile.studentId, profile.additionalEnabled);
+    const primary = studentId === profile.studentId;
     const { rows: [conversation] } = await client.query<WorkspaceConversation>(
       `WITH empty_chat AS (
         SELECT ${conversationColumns}, to_jsonb(c)->>'gemini_model' AS "geminiModel"
