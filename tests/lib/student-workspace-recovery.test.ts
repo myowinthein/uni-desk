@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { clearStudentSnapshot, restoreStudentSnapshot, snapshotFromSeed, storeStudentSnapshot } from '@/app/workspace/student-snapshot';
+import { clearStudentSnapshot, invalidateStudentSnapshotPrompts, restoreStudentSnapshot, snapshotFromSeed, storeStudentSnapshot } from '@/app/workspace/student-snapshot';
 import { mergeWorkspaceThreadChanges, workspaceThreadCursor } from '@/app/workspace/student-thread';
 import type { StudentWorkspaceSeed, WorkspaceThread } from '@/lib/workspace/contracts';
 
@@ -33,6 +33,33 @@ it('restores a bounded snapshot only for the server-verified workspace and clear
   expect(restoreStudentSnapshot('replacement', '2026-12-04T01:30:00Z')).toBeUndefined();
   storeStudentSnapshot(snapshot);
   expect(restoreStudentSnapshot(seed.workspaceKey, seed.lifetime.expiresAt)).toBeUndefined();
+});
+
+it('clears cached suggestions after a source change while preserving the selected chat', () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  const snapshot = snapshotFromSeed({ ...seed, chat: { ...seed.chat!, prompts: ['How long is BSc Computing?'] } });
+  storeStudentSnapshot(snapshot);
+  const [[key, saved]] = [...values];
+
+  invalidateStudentSnapshotPrompts('different-workspace');
+  expect(restoreStudentSnapshot(seed.workspaceKey, '2026-12-04T01:30:00Z')?.seed.chat?.prompts).toHaveLength(1);
+  invalidateStudentSnapshotPrompts(seed.workspaceKey);
+  const restored = restoreStudentSnapshot(seed.workspaceKey, '2026-12-04T01:30:00Z');
+  expect(restored?.seed.chat?.prompts).toEqual([]);
+  expect(restored?.readAt.prompts).toBeUndefined();
+  expect(restored?.selectedChats).toEqual(snapshot.selectedChats);
+  expect(restored?.threads.chat.messages).toEqual([question]);
+
+  const legacy = JSON.parse(saved);
+  delete legacy.starterQuestionVersion;
+  values.set(key, JSON.stringify(legacy));
+  const upgraded = restoreStudentSnapshot(seed.workspaceKey, '2026-12-04T01:30:00Z');
+  expect(upgraded?.seed.chat?.prompts).toEqual([]);
+  expect(upgraded?.selectedChats).toEqual(snapshot.selectedChats);
 });
 
 it('merges a reply from its cursor while preserving older messages and rejects a gap', () => {

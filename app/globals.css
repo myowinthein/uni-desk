@@ -983,6 +983,7 @@ dialog::backdrop {
   font: inherit;
   font-size: 0.875rem;
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .desk-prompts button:is(:hover, :active) {

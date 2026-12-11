@@ -3,6 +3,7 @@ import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { workspaceInstitutionQuery, workspaceSearchQuery } from './institutions';
 import type { PriorQuestion } from '@/lib/education-query';
 import { formatWorkspaceRow, isInstitutionColumn } from './spreadsheet';
+import { withSourceStarterQuestions } from './starter-questions';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet, type WorkspaceSource } from './contracts';
 import { WorkspaceError } from './error';
 import { VectorServiceError, workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
@@ -133,7 +134,7 @@ export async function storeWorkspaceSource(client: WorkspaceQuery, workspaceId: 
     `INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count, inherited)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id, filename, row_count AS "rowCount", created_at AS "createdAt", inherited`,
-    [sourceId, workspaceId, sheets[0]?.website?.url ?? filename, JSON.stringify(sheets), rows.length, inherited],
+    [sourceId, workspaceId, sheets[0]?.website?.url ?? filename, JSON.stringify(withSourceStarterQuestions(filename, sheets)), rows.length, inherited],
   );
   await insertSourceRows(client, workspaceId, sourceId, rows);
   const institutions = new Map<string, string>();
@@ -171,7 +172,7 @@ export async function saveWorkspaceWebsite(client: WorkspaceQuery, workspaceId: 
   );
   await client.query(
     'UPDATE workspace_source SET sheets = $3, row_count = $4 WHERE workspace_id = $1 AND id = $2',
-    [workspaceId, source.id, JSON.stringify(sheets), rows.length],
+    [workspaceId, source.id, JSON.stringify(withSourceStarterQuestions(filename, sheets)), rows.length],
   );
   await insertSourceRows(client, workspaceId, source.id, rows);
   return {

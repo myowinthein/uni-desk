@@ -4,20 +4,16 @@ import type { StudentWorkspaceSeed } from './contracts';
 import { getWorkspaceRoster, listWorkspaceConversations } from './data';
 import { workspacePool } from './db';
 import { WorkspaceError } from './error';
-import { studentWorkspaceLifetime, workspaceStarterQuestions } from './student-defaults';
+import { studentWorkspaceLifetime } from './student-defaults';
+import { readWorkspaceStarterQuestions } from './starter-source';
 import { conversationStudentId } from './students';
 import type { temporarySession } from './temporary';
 
 type Session = NonNullable<Awaited<ReturnType<typeof temporarySession>>>;
 type PageParams = { view?: string | string[]; student?: string | string[]; chat?: string | string[] };
 
-export async function studentWorkspacePrompts(ownerId: string) {
-  const { rows } = await workspacePool().query<{ filename: string }>(
-    `SELECT COALESCE(sheets #>> '{0,website,title}', filename) AS filename
-     FROM workspace_source WHERE workspace_id = $1 ORDER BY created_at, id`,
-    [ownerId],
-  );
-  return workspaceStarterQuestions(rows.map(({ filename }) => filename));
+export function studentWorkspacePrompts(ownerId: string) {
+  return readWorkspaceStarterQuestions(workspacePool(), ownerId);
 }
 
 async function linkedStudent(ownerId: string, conversationId: string) {

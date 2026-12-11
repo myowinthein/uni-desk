@@ -28,13 +28,12 @@ const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, messageJump, lock, onThread, onMode, openingChat, refreshFeedback }: {
+export function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, messageJump, lock, onThread, onMode, openingChat, refreshFeedback }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   studentWorkspaceKey?: string; requestWorkspaceKey?: string;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
   onThread: (thread: WorkspaceThread) => void; onMode: (mode: WorkspaceConversationUpdate) => void;
   onDraft: (id: string, draft: string) => void;
-  programOfInterest?: string;
   scrollPositions?: MessageScrollPositions;
   messageJump?: MessageJump;
   openingChat?: { error?: string; retry: () => void };
@@ -263,7 +262,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       onEnd={() => void changeMode('end')} onResume={() => void changeMode('resume')} />
     <MessageList messages={messages} mode={mode} pendingStatus={thinking ? 'thinking' : null}
       historyRef={historyRef} onHistoryScroll={onHistoryScroll} staffHref={staffHref} starterQuestions={starterQuestions}
-      onPrompt={draft.trim() ? undefined : fillPrompt} programOfInterest={programOfInterest} />
+      onPrompt={draft.trim() ? undefined : fillPrompt} />
     <ChatInput inputText={draft} isLoading={busy !== undefined} allowDraftWhileLoading={busy !== 'message'} sending={openingChat ? !openingChat.error : sending}
       sendDisabled={Boolean(openingChat || thinking)} pendingLabel={openingChat ? 'Opening chat…' : undefined} mode={mode} textareaRef={draftRef}
       feedback={<>{refreshFeedback}{recovery}</>}

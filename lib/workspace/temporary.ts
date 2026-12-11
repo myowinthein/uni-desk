@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createDemoOrganizationName, createDemoStudent } from '@/lib/demo-profile';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
-import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
+import { readWorkspaceStarterQuestions, readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
 import { clearWorkspaceSpreadsheetBudget } from './spreadsheet-budget';
@@ -10,7 +10,7 @@ import { clearWorkspacePdfBudget } from './pdf-budget';
 import { clearWorkspaceWebsiteImport } from '@/lib/website-import-state';
 import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type StudentWorkspaceSeed, type WorkspaceConversation } from './contracts';
-import { studentWorkspaceLifetime, workspaceStarterQuestions } from './student-defaults';
+import { studentWorkspaceLifetime } from './student-defaults';
 
 export const TEMPORARY_COOKIE = 'uni_desk_temporary';
 export const TEMPORARY_MAX_SECONDS = 4 * 60 * 60;
@@ -81,7 +81,7 @@ export async function createTemporaryWorkspace() {
       roster: { profile: { email: '', displayName: organizationName }, student, students: [student],
         studentLimit: lifetime.additionalStudents ? WORKSPACE_MAX_STUDENTS : 1 },
       chat: { conversations: [conversation], thread: { conversation, messages: [] },
-        prompts: workspaceStarterQuestions(starterSources.filter(source => source.sheets.some(sheet => sheet.rows.length)).map(source => source.filename)) },
+        prompts: await readWorkspaceStarterQuestions(client, ownerId) },
     };
   });
   return { token, seed };

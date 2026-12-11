@@ -80,7 +80,8 @@ describe('platform source uploads', () => {
     list.push(paused, { ...paused, id: 'retired', filename: 'retired.csv', removing: true });
     get.mockImplementationOnce(() => [...list]).mockReturnValueOnce(sheets);
 
-    expect(await readWorkspaceStarterSources()).toEqual([{ filename: 'courses.csv', sheets }]);
+    expect(await readWorkspaceStarterSources()).toEqual([{ filename: 'courses.csv',
+      sheets: [{ ...sheets[0], starterQuestions: ['How long is Design?'] }] }]);
     expect(get.mock.calls).toEqual([['sources:list'], ['sources:sheets:paused']]);
   });
 
@@ -104,7 +105,8 @@ describe('platform source uploads', () => {
     const [source] = await response.json();
     expect(source).toMatchObject({ rowCount: 2, chunkCount: 0, parsed: true });
     expect(set).toHaveBeenCalledWith(`sources:sheets:${source.id}`, [
-      { name: 'Programs', headers: ['Program', 'Notes'], rows: [['MBA', 'Study in Bristol, UK']] },
+      { name: 'Programs', headers: ['Program', 'Notes'], rows: [['MBA', 'Study in Bristol, UK']],
+        starterQuestions: [] },
       { name: 'Fees', headers: ['Program', 'Cost'], rows: [['MBA', '50000']] },
     ]);
   });
@@ -147,7 +149,7 @@ describe('platform source uploads', () => {
     expect(list).toHaveLength(1);
     expect(list[0].id).toBe(source.id);
     expect(set).toHaveBeenCalledExactlyOnceWith(`sources:sheets:${source.id}`, [
-      { name: '', headers: ['Program', 'Length'], rows: [['Design', '3 years']] },
+      { name: '', headers: ['Program', 'Length'], rows: [['Design', '3 years']], starterQuestions: ['How long is Design?'] },
     ]);
     expect(evaluate).toHaveBeenCalledOnce();
     expect(del).not.toHaveBeenCalled();
@@ -206,7 +208,10 @@ describe('platform source uploads', () => {
     const source = await response.json();
     expect(source).toMatchObject({ filename: body.filename, pageCount: 1, chunkCount: 0, parsed: true });
     expect(evaluate).toHaveBeenCalledWith(expect.any(String), [expect.stringMatching(/^pdf:\{workspace-import\}:month:/)], [1, 3000]);
-    expect(set).toHaveBeenCalledWith(`sources:sheets:${source.id}`, [{ name: 'Page 1', headers: ['Content'], rows: [['Apply by 15 October.']] }]);
+    expect(set).toHaveBeenCalledWith(`sources:sheets:${source.id}`, [{
+      name: 'Page 1', headers: ['Content'], rows: [['Apply by 15 October.']],
+      starterQuestions: ['What does admissions say about application deadlines?'],
+    }]);
   });
 
   it('blocks unauthorized PDF uploads and stops when LlamaParse is unavailable', async () => {

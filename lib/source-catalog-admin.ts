@@ -6,6 +6,7 @@ import { deleteSourceVectors } from '@/lib/vector';
 import type { WebsiteSource } from '@/lib/website-source';
 import type { WorkspaceSheet } from '@/lib/workspace/contracts';
 import { WorkspaceError } from '@/lib/workspace/error';
+import { withSourceStarterQuestions } from '@/lib/workspace/starter-questions';
 import { RedisServiceError } from '@/lib/redis-error';
 
 async function storeCatalogSheets(id: string, sheets: WorkspaceSheet[]) {
@@ -20,7 +21,7 @@ async function storeCatalogSheets(id: string, sheets: WorkspaceSheet[]) {
 
 async function saveCatalogEntry(entry: SourceEntry, sheets: WorkspaceSheet[], publish: () => Promise<void>) {
   try {
-    await storeCatalogSheets(entry.id, sheets);
+    await storeCatalogSheets(entry.id, withSourceStarterQuestions(entry.filename, sheets));
     await publish();
   } catch (error) {
     // Reconcile an uncertain catalog write before removing the stored sheets.

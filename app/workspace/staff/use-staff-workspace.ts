@@ -8,7 +8,7 @@ import { useEventSource } from '@/lib/use-event-source';
 import { workspaceApi, workspaceInvalidatedEvent, workspaceRequestOrigin, WorkspaceRequestError, workspaceUrl, type WorkspaceRequestScope } from '../client-api';
 import { createStudentReadCache } from '../student-read-cache';
 import { mergeConversationSnapshot, mergeWorkspaceThreadChanges, workspaceThreadCursor } from '../student-thread';
-import { clearStudentSnapshot } from '../student-snapshot';
+import { clearStudentSnapshot, invalidateStudentSnapshotPrompts } from '../student-snapshot';
 import { watchWorkspaceLifecycle } from '../workspace-lifecycle';
 import { clearStaffSnapshot, restoreStaffSnapshot, storeStaffSnapshot } from './staff-snapshot';
 
@@ -106,7 +106,10 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
   }, [cache]);
 
   const loadPanel = useCallback(<T extends StaffSection,>(view: T, force = false) => {
-    if (force) cache.invalidate(view);
+    if (force) {
+      cache.invalidate(view);
+      if (view === 'sources') invalidateStudentSnapshotPrompts(workspaceKey ?? workspaceId);
+    }
     return cache.read(view, panelFreshMs[view], signal =>
       workspaceApi<StaffPanels[T]>(`/staff-view?resource=panel&view=${view}`, { workspaceKey, workspaceId, signal }),
     value => {
@@ -325,6 +328,7 @@ export function useStaffWorkspace(scope: WorkspaceRequestScope, section: StaffSe
         break;
       case 'model': patchPanel('settings', () => ({ model: change.state })); break;
       case 'sources':
+        invalidateStudentSnapshotPrompts(workspaceKey ?? workspaceId);
         if (change.source || change.removed) {
           patchPanel('sources', panel => ({
             ...panel,

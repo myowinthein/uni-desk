@@ -17,7 +17,6 @@ interface MessageListProps {
   onHistoryScroll: UIEventHandler<HTMLDivElement>;
   staffHref?: string;
   starterQuestions?: readonly string[];
-  programOfInterest?: string;
   onPrompt?: (prompt: string) => void;
 }
 
@@ -35,7 +34,7 @@ const MessageRow = memo(function MessageRow({ message }: { message: MessageListP
 });
 
 export const MessageList = memo(function MessageList({
-  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, starterQuestions = [], programOfInterest, onPrompt,
+  messages, mode, pendingStatus, historyRef, onHistoryScroll, staffHref, starterQuestions = [], onPrompt,
 }: MessageListProps) {
   const showWelcome = messages.length === 0 && mode === 'ai' && !pendingStatus;
 
@@ -62,16 +61,13 @@ export const MessageList = memo(function MessageList({
             <h1 id="student-chat-title">What would you like to know?</h1>
             <p>Ask about a program in your workspace sources.</p>
             <p className="desk-demo-note">The site owner can review demo chats. Leave out personal details.</p>
-            {onPrompt && (starterQuestions.length > 0 || programOfInterest) && (
+            {onPrompt && starterQuestions.length > 0 && (
               <ul className="desk-prompts">
                 {starterQuestions.map((prompt) => (
                   <li key={prompt}>
                     <button type="button" onClick={() => onPrompt(prompt)}>{prompt}<span aria-hidden="true">→</span></button>
                   </li>
                 ))}
-                {programOfInterest && <li><button type="button" onClick={() => onPrompt(`What programs in ${programOfInterest} are in these sources?`)}>
-                  Use my program of interest<span aria-hidden="true">→</span>
-                </button></li>}
               </ul>
             )}
           </section>

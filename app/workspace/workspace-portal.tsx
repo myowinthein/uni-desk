@@ -524,6 +524,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
         break;
       case 'sources':
         studentCache.invalidate('prompts');
+        setStudentPrompts([]);
         if (visible && section === 'chats') void loadStudentPrompts().catch(reportStudentRefreshFailure);
         break;
       case 'organization':
@@ -734,7 +735,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
             studentWorkspaceKey={studentWorkspaceKey}
             staffHref={staffHref} studentName={selectedStudentId ? studentById.get(selectedStudentId)?.name : undefined}
             state={{ ...(chatStates[displayedId] ?? emptyChatState), draft: chatDrafts.current[displayedId] ?? '' }}
-            onDraft={recordDraft} lock={chatLocks.current} programOfInterest={student?.program}
+            onDraft={recordDraft} lock={chatLocks.current}
             refreshFeedback={threadFeedback}
             scrollPositions={scrollPositions.current}
             messageJump={messageJump?.chatId === displayedId ? messageJump : undefined}

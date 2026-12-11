@@ -32,7 +32,7 @@ export type WorkspaceMessage = SessionMessage & WorkspaceReplyAttempt & { id: st
 export type WorkspaceMessageMatch = { chatId: string; messageId: string; excerpt: string };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt' | 'requestedAt'>;
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
-export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };
+export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource; starterQuestions?: string[] };
 
 export function isWorkspacePdf(filename: string) {
   return /\.pdf$/i.test(filename);

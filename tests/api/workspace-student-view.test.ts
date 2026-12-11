@@ -53,6 +53,24 @@ it('loads the linked student’s chat list and reuses the selected thread on the
   expect(reads.thread).toHaveBeenCalledTimes(1);
 });
 
+it('uses the current workspace sources for prompts, including older sources without stored suggestions', async () => {
+  const url = `http://localhost/api/workspace/student-view?resource=prompts&workspaceKey=${session.id}`;
+  reads.query.mockResolvedValueOnce({ rows: [
+    { filename: 'Discover Uni sample.csv', questions: null, sheets: [
+      { name: '', headers: ['Institution', 'Program', 'Length'], rows: [['Harbour College', 'BSc Design', '3 years']] },
+    ] },
+    { filename: 'admissions.pdf', questions: ['What does Admissions say about scholarships?'], sheets: null },
+  ] }).mockResolvedValueOnce({ rows: [
+    { filename: 'admissions.pdf', questions: ['What does Admissions say about application deadlines?'], sheets: null },
+  ] });
+
+  expect(await (await GET(new NextRequest(url))).json()).toEqual([
+    'How long is BSc Design at Harbour College?',
+    'What does Admissions say about scholarships?',
+  ]);
+  expect(await (await GET(new NextRequest(url))).json()).toEqual(['What does Admissions say about application deadlines?']);
+});
+
 it('returns the saved student without re-reading the whole workspace', async () => {
   const response = await PUT(new NextRequest('http://localhost/api/workspace/profile', {
     method: 'PUT', headers: { 'x-uni-desk-workspace': session.id },
