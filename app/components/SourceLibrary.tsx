@@ -149,7 +149,7 @@ export function SourceLibrary<Source extends LibrarySource>({ sources, headingRe
             </div>
             <p>
               {website ? <WebsiteSourceMetadata fetchedAt={website.fetchedAt} /> : source.pageCount
-                ? `Ready · ${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
+                ? `${source.pageCount} ${source.pageCount === 1 ? 'page' : 'pages'}`
                 : `${source.rowCount} ${source.rowCount === 1 ? 'row' : 'rows'}`}
               {institutions.length === 1 && ` · ${institutions[0]}`}
               {institutions.length > 1 && ` · ${institutions.length} institutions`}
