@@ -141,7 +141,7 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
         }} />}
         {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
         {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
-          ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
+          ? <PdfSourcePreview sheets={sheets} />
           : !sheets.some(sheet => sheet.rows.length)
           ? <p className="workspace-muted">No rows found.</p>
           : sheets.length === 1
