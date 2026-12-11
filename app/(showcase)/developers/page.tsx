@@ -129,7 +129,7 @@ export default function DeveloperGuide() {
             <dl className={styles.technologyList}>
               <TechnologyRow name="PostgreSQL" href="https://www.postgresql.org/docs/">Stores workspace and admin data. Runs text search.</TechnologyRow>
               <TechnologyRow name="Neon" href="https://neon.com/docs/postgres/overview">Runs the production PostgreSQL database.</TechnologyRow>
-              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions, shared sources, and cached replies. Publishes events.</TechnologyRow>
+              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions and sources, caches replies, and publishes updates.</TechnologyRow>
               <TechnologyRow name="ioredis" href="https://github.com/redis/ioredis">Receives Redis events over TCP for live updates.</TechnologyRow>
             </dl>
           </div>
