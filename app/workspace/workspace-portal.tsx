@@ -6,12 +6,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
 import { DeskNavigation } from '@/app/components/DeskNavigation';
 import { DeskShell } from '@/app/components/DeskShell';
-import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
+import type { MessageJump, MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { UNTITLED_CHAT } from '@/lib/chat-title';
 import { useEventSource } from '@/lib/use-event-source';
 import { UUID_RE } from '@/lib/uuid';
 import { isStaffConversation } from '@/lib/workspace/contracts';
-import type { StudentWorkspaceSeed, WorkspaceConversation, WorkspaceConversationUpdate, WorkspaceData, WorkspaceEvent, WorkspaceLifetimeData, WorkspaceRoster, WorkspaceStudent, WorkspaceThread } from '@/lib/workspace/contracts';
+import type { StudentWorkspaceSeed, WorkspaceConversation, WorkspaceConversationUpdate, WorkspaceData, WorkspaceEvent, WorkspaceLifetimeData, WorkspaceMessageMatch, WorkspaceRoster, WorkspaceStudent, WorkspaceThread } from '@/lib/workspace/contracts';
 import { studentResourceVersion, type StudentWorkspaceSync } from '@/lib/workspace/student-sync';
 import { WorkspaceRequestError, workspaceApi, workspaceInvalidatedEvent, workspaceRequestOrigin, workspaceUrl } from './client-api';
 import { createStudentReadCache, studentRosterFreshMs, studentThreadFreshMs } from './student-read-cache';
@@ -86,6 +86,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     if (!studentWorkspaceKey || studentCache.active()) chatDrafts.current[id] = draft;
   }, [studentCache, studentWorkspaceKey]);
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
+  const [messageJump, setMessageJump] = useState<MessageJump & { chatId: string }>();
   const chatLocks = useRef(new Set<string>());
   const thread = selected ? threads[selected] : undefined;
   const [newChatDraft, setNewChatDraft] = useState<NewChatDraft>();
@@ -590,14 +591,26 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
     window.history.replaceState(null, '', studentWorkspaceHref('chats', { student: studentId, chat: id }));
   }
 
-  function switchConversation(id: string) {
+  const searchMessages = useCallback((query: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ resource: 'search', workspaceKey: studentWorkspaceKey, q: query });
+    if (studentId) params.set('student', studentId);
+    return workspaceApi<WorkspaceMessageMatch[]>(`/student-view?${params}`, { studentWorkspaceKey, signal });
+  }, [studentId, studentWorkspaceKey]);
+
+  function switchConversation(id: string, messageId?: string) {
     if (id === openingChat?.conversation.id) return;
+    setMessageJump(messageId ? { chatId: id, messageId, onReached: () => setMessageJump(undefined) } : undefined);
+    if (messageId && !threads[id]?.messages.some(message => message.id === messageId)) {
+      studentCache.invalidate(`thread:${id}`);
+      if (id === selected) void loadThread();
+    }
     newChatSelection.current = undefined;
     setNewChatDraft(undefined);
     chooseConversation(id);
   }
 
   function switchStudent(id: string) {
+    setMessageJump(undefined);
     const remembered = selectedChats[id];
     const conversation = allConversations.find(item => item.studentId === id && item.id === remembered)
       ?? allConversations.find(item => item.studentId === id);
@@ -689,9 +702,9 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
 
   return (
     <DeskShell staff={false}
-      sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={displayedId} name={student?.name}
+      sidebar={section === 'chats' && <ChatSidebar key={`${studentWorkspaceKey}:${studentId}`} sessions={sessions} sessionId={displayedId} name={student?.name}
         loading={!data || !hasLoadedList} showLoadingStatus={false} newChatDisabled={creating || !hasLoadedList}
-        onNewChat={() => void newConversation()} onSwitchSession={switchConversation} />}
+        onNewChat={() => void newConversation()} onSearchMessages={searchMessages} onSwitchSession={switchConversation} />}
       navigation={<DeskNavigation home="/" workspaceSections={{ collapseOnMobile: false }}
         links={[
           { href: studentHref, label: 'Chat', current: section === 'chats', onClick: navigateStudentSection },
@@ -721,6 +734,7 @@ export function WorkspacePortal({ studentSeed, studentSnapshot, checkOnConnect =
             onDraft={recordDraft} lock={chatLocks.current} programOfInterest={student?.program}
             refreshFeedback={threadFeedback}
             scrollPositions={scrollPositions.current}
+            messageJump={messageJump?.chatId === displayedId ? messageJump : undefined}
             openingChat={openingChat ? { error: openingChat.error, retry: () => void newConversation() } : undefined}
             update={change => {
               if (studentWorkspaceKey && !studentCache.active()) return;

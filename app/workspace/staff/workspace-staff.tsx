@@ -1,14 +1,15 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ChatSidebar } from '@/app/chat/components/ChatSidebar';
-import type { MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
+import type { MessageJump, MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { SpinnerIcon } from '@/app/chat/components/SpinnerIcon';
 import { DeskShell } from '@/app/components/DeskShell';
 import { PendingButton } from '@/app/components/PendingButton';
 import type { StaffSection } from '@/lib/workspace/staff-contracts';
-import type { WorkspaceLifetimeData, WorkspaceSheet } from '@/lib/workspace/contracts';
+import type { WorkspaceLifetimeData, WorkspaceMessageMatch, WorkspaceSheet } from '@/lib/workspace/contracts';
+import { workspaceApi } from '../client-api';
 import { emptyChatState, type ChatState } from '../workspace-chat-state';
 import { WorkspaceDashboard } from '../workspace-dashboard';
 import { WorkspaceStudents } from '../workspace-students';
@@ -42,6 +43,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
   const staff = useStaffWorkspace(scope, section, requested ?? rememberedChat.current, verifiedLifetime);
   const { header, panels, row, thread } = staff;
   const [chatStates, setChatStates] = useState<Record<string, ChatState>>({});
+  const [messageJump, setMessageJump] = useState<MessageJump & { chatId: string }>();
   const drafts = useRef<Record<string, string>>({});
   const locks = useRef(new Set<string>());
   const positions = useRef<MessageScrollPositions>(new Map());
@@ -70,7 +72,16 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
     if (window.location.href !== event.currentTarget.href) window.history.pushState(null, '', event.currentTarget.href);
   }
 
-  function switchConversation(id: string) {
+  const searchMessages = useCallback((query: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ resource: 'search', q: query });
+    return workspaceApi<WorkspaceMessageMatch[]>(`/staff-view?${params}`, { workspaceKey, workspaceId, signal });
+  }, [workspaceKey, workspaceId]);
+
+  function switchConversation(id: string, messageId?: string) {
+    setMessageJump(messageId ? { chatId: id, messageId, onReached: () => setMessageJump(undefined) } : undefined);
+    if (messageId && (id !== selected || !thread?.messages.some(message => message.id === messageId))) {
+      void staff.loadThread(id, true);
+    }
     if (id !== selected) window.history.pushState(null, '', href('chats', id));
   }
 
@@ -147,8 +158,8 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
     retrying={retryingThread} onRetry={retryThread} /> : undefined;
 
   return <DeskShell staff
-    sidebar={section === 'chats' && <ChatSidebar sessions={sessions} sessionId={selected ?? null} name={name}
-      loading={!inbox} showLoadingStatus={false} staff onSwitchSession={switchConversation} />}
+    sidebar={section === 'chats' && <ChatSidebar key={workspaceId ?? workspaceKey} sessions={sessions} sessionId={selected ?? null} name={name}
+      loading={!inbox} showLoadingStatus={false} staff onSearchMessages={searchMessages} onSwitchSession={switchConversation} />}
     navigation={<>
       {workspaceId && <div className="desk-workspace-status">
         <p role="status">{readOnly ? 'You’re viewing as super admin with read-only access.'
@@ -188,6 +199,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
           studentName={inbox.studentNames[thread.conversation.studentId]}
           state={{ ...(chatStates[selected] ?? emptyChatState), draft: drafts.current[selected] ?? '' }}
           lock={locks.current} scrollPositions={positions.current} onDraft={(id, value) => { drafts.current[id] = value; }}
+          messageJump={messageJump?.chatId === selected ? messageJump : undefined}
           update={change => setChatStates(current => ({
             ...current, [selected]: { ...(current[selected] ?? emptyChatState), ...change },
           }))} onThread={next => {

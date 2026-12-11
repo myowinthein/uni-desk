@@ -1178,6 +1178,22 @@ dialog::backdrop {
 .chat-sidebar-item:hover { background: var(--bg-hover); }
 .chat-sidebar-item[aria-current] { background: var(--accent-bg); border-color: var(--accent-br); }
 .chat-sidebar-preview { font-size: .75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-sidebar-preview[data-match] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.chat-sidebar-search-error { padding: 0 .5rem .5rem; }
+.chat-sidebar-search-error .chat-sidebar-empty { padding-inline: 0; }
+:is(.desk-message-row, .workspace-message, .desk-saved-summary)[data-message-id] {
+  scroll-margin-block-start: .5rem;
+}
+:is(.desk-message-row, .workspace-message, .desk-saved-summary)[data-message-id]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .chat-sidebar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; font-size: .6875rem; color: var(--text-3); }
 .chat-sidebar-meta[data-student] {
   align-items: center;

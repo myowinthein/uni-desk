@@ -3,12 +3,13 @@ import type { SessionMessage } from '@/lib/types';
 
 const FOLLOW_DISTANCE = 80;
 export type MessageScrollPositions = Map<string, number>;
+export type MessageJump = { messageId: string; onReached: () => void };
 
 function distanceFromEnd(history: HTMLDivElement) {
   return history.scrollHeight - history.clientHeight - history.scrollTop;
 }
 
-export function useMessageScroll(sessionId: string | null, messages: SessionMessage[], status?: string | null, positions?: MessageScrollPositions) {
+export function useMessageScroll(sessionId: string | null, messages: SessionMessage[], status?: string | null, positions?: MessageScrollPositions, jump?: MessageJump) {
   const historyRef = useRef<HTMLDivElement | null>(null);
   const resizeObserver = useRef<ResizeObserver>();
   const viewportSize = useRef<{ width: number; height: number }>();
@@ -73,8 +74,18 @@ export function useMessageScroll(sessionId: string | null, messages: SessionMess
       previousSession.current = sessionId;
       following.current = !sessionId || !positions?.has(sessionId);
     }
+    if (jump) {
+      const message = historyRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(jump.messageId)}"]`);
+      if (message) {
+        following.current = false;
+        message.focus({ preventScroll: true });
+        message.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+        jump.onReached();
+        return;
+      }
+    }
     if (following.current) scrollToEnd();
-  }, [sessionId, messages, status, scrollToEnd, positions]);
+  }, [sessionId, messages, status, scrollToEnd, positions, jump]);
 
   return { historyRef: attachHistory, onHistoryScroll, followLatest };
 }

@@ -12,7 +12,7 @@ import { ChatMoreActions } from '@/app/chat/components/ChatMoreActions';
 import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { MessageList } from '@/app/chat/components/MessageList';
 import { isModel, type ModelId } from '@/app/chat/constants';
-import { useMessageScroll, type MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
+import { useMessageScroll, type MessageJump, type MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { fieldExamples } from '@/app/components/field-examples';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
@@ -28,7 +28,7 @@ const statusLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, lock, onThread, onMode, openingChat, refreshFeedback }: {
+export function WorkspaceChat({ thread, staff, studentName, starterQuestions, programOfInterest, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, messageJump, lock, onThread, onMode, openingChat, refreshFeedback }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
   studentWorkspaceKey?: string; requestWorkspaceKey?: string;
   staffHref: string; state: ChatState; update: (change: Partial<ChatState>) => void; lock: Set<string>;
@@ -36,6 +36,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   onDraft: (id: string, draft: string) => void;
   programOfInterest?: string;
   scrollPositions?: MessageScrollPositions;
+  messageJump?: MessageJump;
   openingChat?: { error?: string; retry: () => void };
   refreshFeedback?: ReactNode;
 }) {
@@ -78,7 +79,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
     if (!current?.trim()) changeDraft(prompt);
     draftRef.current?.focus();
   }, [changeDraft]);
-  const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, thinking ? 'thinking' : busy, scrollPositions);
+  const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, thinking ? 'thinking' : busy, scrollPositions, messageJump);
   const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
   const requestScope = { workspaceId, assistToken, studentWorkspaceKey, workspaceKey: requestWorkspaceKey };
   const compact = staff || Boolean(studentWorkspaceKey);
@@ -320,7 +321,7 @@ const StaffMessageRow = memo(function StaffMessageRow({ message, studentName }: 
   message: WorkspaceMessage; studentName?: string;
 }) {
   return <article className={message.kind === 'summary' ? 'desk-saved-summary' : 'workspace-message'}
-    data-role={message.kind ?? message.role}>
+    data-role={message.kind ?? message.role} data-message-id={message.id} tabIndex={-1}>
     {message.kind === 'summary' ? <div className="desk-message-role">Chat summary</div>
       : <ChatMessageIdentity role={message.role} staffView studentName={studentName} />}
     {message.role === 'ai'

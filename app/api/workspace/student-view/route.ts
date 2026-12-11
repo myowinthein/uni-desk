@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { getWorkspaceRoster, listWorkspaceConversations } from '@/lib/workspace/data';
 import { workspaceFailure, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
+import { searchWorkspaceMessages } from '@/lib/workspace/message-search';
 import { studentWorkspaceLifetime } from '@/lib/workspace/student-defaults';
 import { getStudentWorkspaceSeed, readStudentChatList, studentWorkspacePrompts } from '@/lib/workspace/student-view';
 import { studentResourceVersion } from '@/lib/workspace/student-sync';
@@ -44,6 +45,9 @@ export async function GET(request: NextRequest) {
       case 'lifetime': return workspaceJson(studentWorkspaceLifetime(session));
       case 'roster': return workspaceJson(await getWorkspaceRoster(session.id));
       case 'conversations': return workspaceJson(await listWorkspaceConversations(session.id, readWorkspaceStudentId(query.get('student') ?? undefined)));
+      case 'search': return workspaceJson(await searchWorkspaceMessages(session.id, query.get('q'), {
+        studentId: readWorkspaceStudentId(query.get('student') ?? undefined),
+      }));
       case 'prompts': return workspaceJson(await studentWorkspacePrompts(session.id));
       default: throw new WorkspaceError('Choose a workspace resource.', 400);
     }

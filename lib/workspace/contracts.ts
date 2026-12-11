@@ -10,6 +10,7 @@ export const WORKSPACE_MAX_SOURCE_ROWS = 500;
 export const WORKSPACE_MAX_SOURCES = 5;
 export const WORKSPACE_MAX_STUDENTS = 3;
 export const WORKSPACE_MAX_CONVERSATIONS = 40;
+export const WORKSPACE_CHAT_SEARCH_MAX_LENGTH = 160;
 export const PRIMARY_STUDENT_ID = 'primary';
 
 export type WorkspaceConversation = { id: string; studentId: string; title: string; mode: SessionMode; updatedAt: string; requestedAt?: string | null; revision?: number; messageCount?: number; hasStudentMessage: boolean; preview?: string | null; geminiModel?: ModelId | null };
@@ -18,6 +19,7 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
 }
 
 export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary'; replyPendingUntil?: string; replyRevision?: number; replyError?: string };
+export type WorkspaceMessageMatch = { chatId: string; messageId: string; excerpt: string };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt' | 'requestedAt'>;
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };
 export type WorkspaceSheet = { name: string; headers: string[]; rows: string[][]; website?: WebsiteSource };

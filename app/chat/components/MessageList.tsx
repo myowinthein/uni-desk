@@ -22,7 +22,8 @@ interface MessageListProps {
 }
 
 const MessageRow = memo(function MessageRow({ message }: { message: MessageListProps['messages'][number] }) {
-  return <div className="desk-message-row" data-role={message.kind ?? message.role}>
+  return <div className="desk-message-row" data-role={message.kind ?? message.role}
+    data-message-id={message.id} tabIndex={message.id ? -1 : undefined}>
     <div className={message.kind === 'summary' ? 'desk-saved-summary' : 'chat-message desk-message'}>
       {message.kind === 'summary' ? <div className="desk-message-role">Chat summary</div>
         : <ChatMessageIdentity role={message.role} />}

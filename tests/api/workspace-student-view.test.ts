@@ -6,7 +6,7 @@ import { getStudentWorkspaceSeed } from '@/lib/workspace/student-view';
 import { studentResourceVersion } from '@/lib/workspace/student-sync';
 
 const reads = vi.hoisted(() => ({
-  session: vi.fn(), roster: vi.fn(), list: vi.fn(), prompts: vi.fn(), thread: vi.fn(), save: vi.fn(), full: vi.fn(),
+  session: vi.fn(), roster: vi.fn(), list: vi.fn(), query: vi.fn(), thread: vi.fn(), save: vi.fn(), full: vi.fn(),
 }));
 const student = { id: 'primary', name: 'Sample Student', program: 'Computing' };
 const alternate = { id: '550e8400-e29b-41d4-a716-446655440000', name: 'Another Student', program: '' };
@@ -18,7 +18,7 @@ vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: reads.session })
 vi.mock('@/lib/workspace/data', () => ({ getWorkspaceRoster: reads.roster, listWorkspaceConversations: reads.list,
   getWorkspaceData: reads.full, saveWorkspaceProfile: vi.fn() }));
 vi.mock('@/lib/workspace/conversations', () => ({ getWorkspaceThread: reads.thread }));
-vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: reads.prompts }) }));
+vi.mock('@/lib/workspace/db', () => ({ workspacePool: () => ({ query: reads.query }) }));
 vi.mock('@/lib/workspace/students', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/workspace/students')>(), saveWorkspaceStudent: reads.save,
 }));
@@ -30,7 +30,7 @@ beforeEach(() => {
   reads.roster.mockResolvedValue({ student, students: [student, alternate], studentLimit: 3, profile: { email: '', displayName: 'Demo' } });
   reads.list.mockResolvedValue([conversation]);
   reads.thread.mockResolvedValue({ conversation, messages: [] });
-  reads.prompts.mockResolvedValue({ rows: [] });
+  reads.query.mockResolvedValue({ rows: [] });
   reads.save.mockResolvedValue({ ...alternate, name: 'Updated Student' });
 });
 
@@ -41,7 +41,7 @@ it('opens Profile without loading a conversation list, messages, or source metad
   expect(seed.chat).toBeUndefined();
   expect(reads.list).not.toHaveBeenCalled();
   expect(reads.thread).not.toHaveBeenCalled();
-  expect(reads.prompts).not.toHaveBeenCalled();
+  expect(reads.query).not.toHaveBeenCalled();
 });
 
 it('loads the linked student’s chat list and reuses the selected thread on the first Chat render', async () => {
@@ -75,6 +75,22 @@ it('rejects reads and writes from a tab whose workspace changed', async () => {
   expect(write.status).toBe(401);
   expect(reads.roster).not.toHaveBeenCalled();
   expect(reads.save).not.toHaveBeenCalled();
+});
+
+it('searches messages for the selected student only after verifying the workspace', async () => {
+  const match = { chatId: conversation.id, messageId: '233714ec-fdea-4c2e-83a1-a3a748417875', excerpt: 'The placement year is optional.' };
+  reads.query.mockResolvedValue({ rows: [match] });
+  const url = 'http://localhost/api/workspace/student-view?resource=search';
+  const params = new URLSearchParams({ student: alternate.id, q: 'placement' });
+  params.set('workspaceKey', 'stale-workspace');
+  expect((await GET(new NextRequest(`${url}&${params}`))).status).toBe(401);
+  expect(reads.query).not.toHaveBeenCalled();
+
+  params.set('workspaceKey', session.id);
+  const response = await GET(new NextRequest(`${url}&${params}`));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual([match]);
+  expect(reads.query).toHaveBeenCalledWith(expect.any(String), [session.id, alternate.id, 'placement']);
 });
 
 it('reconnects with only session and selected chat metadata when visible resources are unchanged', async () => {

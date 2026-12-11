@@ -77,6 +77,20 @@ it('scopes an inbox-row refresh to the authorized support workspace and a staff-
   expect(backend.list).toHaveBeenCalledWith(replaced, undefined, { staffOnly: true, id: chat });
 });
 
+it('allows message search in a support workspace only after verifying admin access', async () => {
+  backend.support.mockResolvedValueOnce(null).mockResolvedValueOnce({ expiresAt });
+  const match = { chatId: chat, messageId: '233714ec-fdea-4c2e-83a1-a3a748417875', excerpt: 'The placement year is optional.' };
+  backend.query.mockResolvedValueOnce({ rows: [match] });
+  const url = `resource=search&workspace=${replaced}&q=placement`;
+  expect((await GET(read(url))).status).toBe(404);
+  expect(backend.query).not.toHaveBeenCalled();
+
+  const response = await GET(read(url));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual([match]);
+  expect(backend.query).toHaveBeenCalledWith(expect.any(String), [replaced, null, 'placement']);
+});
+
 it('shows the latest conversation per student while counting all conversations with student messages', async () => {
   const students = [
     { id: 'primary', name: 'Alex Tan', program: '' },
