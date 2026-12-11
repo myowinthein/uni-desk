@@ -1009,8 +1009,19 @@
         "evidence": ["The retired staff-page-heading, staff-page-actions, staff-inline-status, staff-text-link, staff-settings-card, staff-ai-settings, staff-ai-routes, staff-prompt, staff-workspace-counts and admin-account-hint classes have no tracked markup, script, or test consumers."],
         "invariant": "Preserve the shared sign-in card, buttons, navigation, and current status styles."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "9de6d10edb9e30391538e126dcbdfc842b4684a7",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Removed the unused Admin headings, settings, prompts, hints and counts selectors. Kept the live sign-in declarations from the grouped rules and confirmed no remaining tracked selector references."],
+        "checks": [
+          {"command": "npm test -- tests/api/admin tests/lib/workspace-navigation.test.tsx tests/lib/profile-save-controls.test.tsx", "scope": "Offline Admin routes and navigation and profile render tests. Selector use was reviewed statically.", "outcome": "74 tests passed across 8 files."}
+        ]
+      }
     },
     {
       "id": "r-42fb16e7-b184-4c8b-906b-ec91b8c2fe78",
