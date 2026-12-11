@@ -42,7 +42,7 @@ export function ShowcaseNav() {
     <button ref={toggle} type="button" className={`workspace-button ${styles.menuToggle}`} aria-controls={menuId}
       aria-expanded={open} onClick={() => setOpen(value => !value)}>Menu</button>
     <nav id={menuId} className={styles.headerNav} aria-label="Showcase">
-      {links.map(([href, label]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
+      {links.map(([href, label]) => <Link key={href} href={href} className="page-nav-link" aria-current={pathname === href ? 'page' : undefined}
         onClick={() => {
           if (open && pathname === href) toggle.current?.focus();
           setOpen(false);

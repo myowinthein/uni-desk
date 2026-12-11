@@ -24,7 +24,7 @@ export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSw
     {waiting}<span className="sr-only"> waiting for staff</span>
   </span>;
   const renderLinks = (close?: () => void) => links.map(({ href, label, current, onClick }) => (
-    <Link key={href} href={href} className={staff ? undefined : 'nav-link'} aria-current={current ? 'page' : undefined}
+    <Link key={href} href={href} className={staff ? 'page-nav-link' : 'nav-link page-nav-link'} aria-current={current ? 'page' : undefined}
       prefetch={close || onClick ? false : undefined} onClick={event => { close?.(); onClick?.(event); }}>
       {label}
       {label === 'Chats' && waitingBadge}

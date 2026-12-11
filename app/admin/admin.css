@@ -90,8 +90,7 @@
   font-weight: 650;
 }
 
-.staff-nav a:hover,
-.staff-nav-links a[aria-current] {
+.staff-brand:hover {
   background: rgb(255 255 255 / 12%);
   color: var(--desk-paper);
 }

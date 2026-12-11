@@ -1219,7 +1219,23 @@ dialog::backdrop {
   min-height: var(--desk-button-height);
   min-width: var(--desk-button-height);
 }
-.desk-nav .nav-link:hover { color: var(--accent); text-decoration: none; }
+.desk-nav .desk-nav-home:hover { color: var(--accent); text-decoration: none; }
+.page-nav-link:hover { text-decoration: none; }
+
+.page-nav-link:not([aria-current="page"]):is(:hover, :active) {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.page-nav-link[aria-current="page"] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .page-nav-link[aria-current="page"] { text-decoration: underline; }
+}
+
 .desk-nav .desk-view-switch {
   display: inline-grid;
   place-items: center;

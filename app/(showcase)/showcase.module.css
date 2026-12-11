@@ -84,8 +84,6 @@
   font-weight: 650;
 }
 
-.headerNav a:hover,
-.headerNav [aria-current='page'],
 .release:hover {
   color: var(--accent);
 }
@@ -695,8 +693,6 @@
 .contents a:hover { background: var(--bg-surface); color: var(--text); text-decoration: none; }
 .headerNav { gap: 0.25rem; }
 .headerNav a { padding-inline: 0.75rem; border-radius: 0.5rem; }
-.headerNav a[aria-current='page'] { background: var(--bg-surface); color: var(--text); }
-.headerNav a:hover { text-decoration: none; }
 .headerMenu .menuToggle { display: none; min-height: var(--desk-button-height); }
 @media (max-width: 52rem) {
   .header { column-gap: 0.75rem; }
