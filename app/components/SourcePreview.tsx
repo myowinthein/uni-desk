@@ -9,7 +9,7 @@ import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
 import { TabList, TabPanel } from './Tabs';
 import { useToast } from './ToastProvider';
-import { WebsiteSourceHeading, WebsiteSourceText } from './WebsiteSourcePreview';
+import { WebsiteSourceText, WebsiteSourceTitle } from './WebsiteSourcePreview';
 import { downloadSheetCsv } from '@/lib/csv-export';
 import { isWorkspacePdf, type WorkspaceSheet, type WorkspaceSource } from '@/lib/workspace/contracts';
 import { DISCOVER_UNI_COURSE_COLUMN, isDiscoverUniCourseUrl } from '@/lib/workspace/discover-uni';
@@ -127,11 +127,12 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
   }, [source.id, key, attempt, loadSheets]);
 
   return (
-    <dialog ref={dialog} className={`workspace-dialog source-preview${textPreview ? ' source-preview-with-divider' : ''}${source.website ? ' website-source-preview' : ''}`}
+    <dialog ref={dialog} className={`workspace-dialog source-preview${textPreview ? ' source-preview-with-divider' : ''}`}
       onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading source-dialog-heading">
-        {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} url={source.website.url} />
-          : <h2 id={headingId} className="source-preview-title">{source.filename}</h2>}
+        <h2 id={headingId} className="source-preview-title" aria-label={source.website ? source.filename.trim() : undefined}>
+          {source.website ? <WebsiteSourceTitle title={source.filename} url={source.website.url} /> : source.filename}
+        </h2>
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
       <div className="source-preview-body">

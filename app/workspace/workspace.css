@@ -668,8 +668,8 @@
 }
 
 .workspace-dialog.source-preview-with-divider > .source-dialog-heading {
-  padding-inline-start: var(--source-preview-inset, 0px);
   padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--border);
 }
 
 .workspace-table {

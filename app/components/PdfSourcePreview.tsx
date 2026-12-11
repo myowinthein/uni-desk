@@ -21,7 +21,7 @@ export function PdfSourcePreview({ sheets }: { sheets: WorkspaceSheet[] }) {
 
   return (
     <>
-      <div ref={scroll} className="source-preview-scroll source-pdf-text md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
+      <div ref={scroll} className="source-preview-scroll md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
         {text ? <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown> : <p>No text was extracted from this page.</p>}
       </div>
       {sheets.length > 1 && <div className="workspace-actions workspace-pagination" role="group" aria-label="PDF pages">

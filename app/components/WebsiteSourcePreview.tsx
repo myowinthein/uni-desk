@@ -23,14 +23,6 @@ export function WebsiteSourceTitle({ title, url }: { title: string; url: string 
   </span>;
 }
 
-export function WebsiteSourceHeading({ id, title, url }: { id: string; title: string; url: string }) {
-  return <div className="source-preview-title website-source-heading">
-    <h2 id={id} aria-label={title.trim()}>
-      <WebsiteSourceTitle title={title} url={url} />
-    </h2>
-  </div>;
-}
-
 export function WebsiteSourceMetadata({ fetchedAt }: { fetchedAt: string }) {
   const date = formatDate(fetchedAt, { year: 'numeric', month: 'short', day: 'numeric' });
   return <>Web page{date && <> · Last fetched <time dateTime={fetchedAt}>{date}</time></>}</>;
@@ -38,7 +30,7 @@ export function WebsiteSourceMetadata({ fetchedAt }: { fetchedAt: string }) {
 
 export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   const text = sheets.flatMap(sheet => sheet.rows.map(row => row[sheet.headers.indexOf('Content')] ?? '')).join('\n\n');
-  return <div className="website-source-text source-preview-scroll md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
+  return <div className="source-preview-scroll md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
     <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown>
   </div>;
 }
