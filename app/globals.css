@@ -1489,7 +1489,10 @@ dialog::backdrop {
 .website-import-fields textarea { padding-block: 0.55rem; }
 .website-import-select { position: relative; }
 .website-import-select select { appearance: none; padding-inline-end: 1.875rem; }
-.website-import-fields > button { justify-self: start; }
+.website-import-fields > button {
+  justify-self: start;
+  margin-block-start: 0.25rem;
+}
 .website-import-muted { color: var(--text-3); }
 .website-import-fetching {
   display: grid;
