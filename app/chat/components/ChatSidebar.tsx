@@ -14,7 +14,7 @@ const modeLabel: Record<SessionMode, string> = {
   ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
 };
 
-type SidebarSession = SessionRow & { preview?: string | null; studentId?: string; studentName?: string };
+type SidebarSession = SessionRow & { preview?: string | null; studentName?: string };
 type MessageSearch = { query: string; matches: WorkspaceMessageMatch[] } | { query: string; failed: true };
 
 interface ChatSidebarProps {
@@ -25,7 +25,6 @@ interface ChatSidebarProps {
   showLoadingStatus?: boolean;
   newChatDisabled?: boolean;
   staff?: boolean;
-  studentNames?: Record<string, string>;
   home?: string;
   onNewChat?: () => void;
   onSearchMessages?: (query: string, signal: AbortSignal) => Promise<WorkspaceMessageMatch[]>;
@@ -33,17 +32,11 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({
-  sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false,
-  studentNames, home, onNewChat, onSearchMessages, onSwitchSession,
+  sessions, sessionId, name, loading = false, showLoadingStatus = true, newChatDisabled = false, staff = false, home, onNewChat, onSearchMessages, onSwitchSession,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
-  const [studentFilter, setStudentFilter] = useState('');
   const [search, setSearch] = useState<MessageSearch>();
   const [retry, setRetry] = useState(0);
-  const students = Object.entries(studentNames ?? {});
-  const canFilterStudents = students.length > 1;
-  const filteredStudent = canFilterStudents && students.some(([id]) => id === studentFilter) ? studentFilter : '';
-  const showStudentNames = canFilterStudents && !filteredStudent;
   const term = query.trim();
   const keyword = term.toLowerCase();
 
@@ -63,28 +56,14 @@ export function ChatSidebar({
   const searching = Boolean(term && onSearchMessages && !current);
   const failed = current && 'failed' in current;
   const messageMatches = new Map(current && 'matches' in current ? current.matches.map(match => [match.chatId, match]) : []);
-  const matches = sessions.filter(({ studentId }) => !filteredStudent || studentId === filteredStudent)
-    .map(session => ({ ...session, title: displayChatTitle(session.title || UNTITLED_CHAT) }))
+  const matches = sessions.map(session => ({ ...session, title: displayChatTitle(session.title || UNTITLED_CHAT) }))
     .filter(({ id, title, studentName }) => !keyword || title.toLowerCase().includes(keyword)
       || (staff && studentName?.toLowerCase().includes(keyword)) || messageMatches.has(id));
   return (
     <ConversationSidebar title={name ?? 'Chats'} home={home} onNewChat={onNewChat} newChatDisabled={loading || newChatDisabled}>
       {(closeCompact) => <>
         <div className="chat-sidebar-tools">
-          <div className="chat-sidebar-list-heading">
-            <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
-            {canFilterStudents && <label className="desk-scope chat-sidebar-student-filter">
-              <span className="sr-only">Filter chats by student</span>
-              <span className="desk-scope-select">
-                <select value={filteredStudent} onChange={event => setStudentFilter(event.target.value)}>
-                  <option value="">All students</option>
-                  {students.map(([id, student], index) => <option key={id} value={id}>
-                    {students.some(([otherId, name]) => otherId !== id && name === student) ? `${student} (Student ${index + 1})` : student}
-                  </option>)}
-                </select>
-              </span>
-            </label>}
-          </div>
+          <p className="chat-sidebar-heading">{staff ? 'Chat inbox' : 'Your chats'}</p>
           {home && name && <p className="chat-sidebar-name">{name}</p>}
           {(sessions.length > 0 || query) && <input type="search" className="chat-sidebar-search"
             aria-label="Search chats" placeholder={fieldExamples.chatSearch} value={query}
@@ -105,20 +84,18 @@ export function ChatSidebar({
             }}>Retry search</button>
           </div>}
           {!loading && !searching && !failed && !matches.length &&
-            <p className="chat-sidebar-empty" role={term || filteredStudent ? 'status' : undefined}>{term ? 'No matching chats.' : 'No chats yet.'}</p>}
+            <p className="chat-sidebar-empty" role={term ? 'status' : undefined}>{term ? 'No matching chats.' : 'No chats yet.'}</p>}
           <ul className="chat-sidebar-list">
             {matches.map(session => {
               const match = messageMatches.get(session.id);
               const preview = match?.excerpt ?? session.preview;
-              const studentName = showStudentNames ? session.studentName : undefined;
               return <li key={session.id}>
                 <button type="button" className="sidebar-session-action chat-sidebar-item"
                   aria-current={sessionId === session.id ? 'page' : undefined}
                   onClick={() => { closeCompact(); onSwitchSession(session.id, match?.messageId); }}>
                   <strong>{session.title}</strong>
                   {preview && <span className="chat-sidebar-preview" data-match={Boolean(match) || undefined}>{preview}</span>}
-                  <span className="chat-sidebar-meta" data-student={Boolean(studentName) || undefined}>
-                    {studentName && <span className="chat-sidebar-student" title={studentName} dir="auto">{studentName}</span>}
+                  <span className="chat-sidebar-meta">
                     <span className="chat-sidebar-mode" data-mode={session.mode}>
                       <span className="chat-sidebar-mode-dot" aria-hidden="true" />{modeLabel[session.mode]}
                     </span>

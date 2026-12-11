@@ -64,7 +64,7 @@ it('blocks staff replies until staff take over and restores the draft once staff
 
   const staffHeader = ai.slice(0, ai.indexOf('</header>'));
   expect(staffHeader).toContain('aria-label="Take over chat"');
-  expect(staffHeader).toContain('>Jamie Chen</span>');
+  expect(staffHeader).toMatch(/Admissions questions<\/span><\/h2>.*<bdi>Jamie Chen<\/bdi>/);
   expect(ai).not.toContain('Take over to reply');
   expect(ai).toMatch(/<textarea[^>]*disabled=""/);
   expect(ai).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
