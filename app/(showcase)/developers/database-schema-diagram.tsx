@@ -3,7 +3,7 @@
 import { ImageViewer } from '../image-viewer';
 import styles from '../showcase.module.css';
 
-const alt = 'Uni Desk PostgreSQL diagram showing tables, columns, and foreign keys.';
+const alt = 'Uni Desk PostgreSQL diagram. PK means primary key and FK means foreign key. A circle means optional, a bar means one, and a crow’s foot means many.';
 
 export function DatabaseSchemaDiagram() {
   return <ImageViewer label="Entity relationship diagram" fullSize>

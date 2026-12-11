@@ -58,6 +58,26 @@ const escapeHtml = value => value.replace(/[&<>"]/g, char => entities[char]);
 const tableKey = (schema, name) => JSON.stringify([schema, name]);
 const tableLabel = (schema, name) => schema === 'public' ? name : `${schema}.${name}`;
 
+const legendWidth = 152;
+const legendHeight = 114;
+const legendInset = 12;
+
+function legend() {
+  return `<g id="schema-legend" transform="translate(${legendInset} ${legendInset})"
+    fill="${colors.ink[0]}" font-family="Helvetica, Arial, sans-serif" font-size="11">
+    <rect width="${legendWidth}" height="${legendHeight}" rx="5" fill="${colors.surface[0]}" stroke="${colors.border[0]}" />
+    <text x="10" y="18" font-size="12" font-weight="bold">Legend</text>
+    <text x="10" y="36" font-weight="bold">PK</text><text x="39" y="36">Primary key</text>
+    <text x="10" y="53" font-weight="bold">FK</text><text x="39" y="53">Foreign key</text>
+    <g fill="none" stroke="${colors.subdued[0]}" stroke-width="1.25">
+      <circle cx="17" cy="66" r="3.5" />
+      <path d="M11 83h12m-6-4v8" />
+      <path d="M11 100h13m-7 0 7-4m-7 4 7 4" />
+    </g>
+    <text x="39" y="70">Optional</text><text x="39" y="87">One</text><text x="39" y="104">Many</text>
+  </g>`;
+}
+
 function diagram(columns, foreignKeys, graphviz) {
   const tables = new Map();
   for (const { schema, table_name: name, ...column } of columns) {
@@ -104,11 +124,22 @@ function diagram(columns, foreignKeys, graphviz) {
 
   const darkStyles = Object.values(colors).map(([light, dark]) =>
     `[fill="${light}"]{fill:${dark}}[stroke="${light}"]{stroke:${dark}}`).join('');
-  const description = `Tables and foreign keys from the Uni Desk PostgreSQL migrations. ${relationships.join('. ')}.`;
-  return result.output.replace(/^[\s\S]*?(<svg\b[^>]*>)/, (_, opening) => `${opening.slice(0, -1)} role="img" aria-labelledby="schema-title" aria-describedby="schema-description">
+  const description = `Tables and foreign keys from the Uni Desk PostgreSQL migrations. PK means primary key and FK means foreign key. A circle means optional, a bar means one, and a crow’s foot means many. ${relationships.join('. ')}.`;
+  const svg = /<svg\b[^>]*\bviewBox="([\d.\s]+)"[^>]*>([\s\S]*)<\/svg>/.exec(result.output);
+  if (!svg) throw new Error('Could not read the rendered schema dimensions.');
+  const [, viewBox, graph] = svg;
+  const [, , graphWidth, graphHeight] = viewBox.trim().split(/\s+/).map(Number);
+  const graphTop = legendHeight + legendInset * 2;
+  const width = Math.max(graphWidth, legendWidth + legendInset * 2);
+  const height = graphHeight + graphTop;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}pt" height="${height}pt" viewBox="0 0 ${width} ${height}"
+    role="img" aria-labelledby="schema-title" aria-describedby="schema-description">
     <title id="schema-title">Uni Desk database schema</title>
     <desc id="schema-description">${escapeHtml(description)}</desc>
-    <style>@media (prefers-color-scheme: dark) {${darkStyles}}</style>`);
+    <style>@media (prefers-color-scheme: dark) {${darkStyles}}</style>
+    ${legend()}
+    <g transform="translate(0 ${graphTop})">${graph}</g>
+  </svg>\n`;
 }
 
 const migrations = await readMigrations();

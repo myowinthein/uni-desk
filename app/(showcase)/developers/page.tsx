@@ -235,7 +235,6 @@ export default function DeveloperGuide() {
                 Each build generates this diagram from the{' '}
                 <a className={styles.technologyLink} href="https://github.com/myowinthein/uni-desk/tree/main/db">PostgreSQL migrations <ExternalReferenceIcon /></a>.
               </p>
-              <p>PK marks a primary key. FK marks a foreign key. A circle means optional, a bar means one, and a crow’s foot means many.</p>
               <DatabaseSchemaDiagram />
             </div>
           </details>
