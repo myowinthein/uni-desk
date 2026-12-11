@@ -1,8 +1,30 @@
 {
   "schema_version": 3,
-  "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
-  "full_scan_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+  "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+  "full_scan_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
   "cases": [
+    {
+      "id": "g-06dd1162-8b22-4670-84ea-fd1e06e561f8",
+      "expected": "Legacy catalog previews return the correct headers and rows for each worksheet.",
+      "basis": ["app/api/sources/[id]/rows/route.ts", "tests/api/sources-rows.test.ts"],
+      "paths": ["app/api/sources/[id]/rows/route.ts", "tests/api/sources-rows.test.ts"],
+      "priority": "low",
+      "reason": "The multi-sheet case can pass when worksheet names survive but data is swapped or missing.",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
+    {
+      "id": "g-09e05411-0380-4da2-96b4-c5c3c7045560",
+      "expected": "Roster and source CSV exports preserve ordinary quoted values and keep formula-like text literal.",
+      "basis": ["lib/csv-export.ts", "app/components/SourcePreview.tsx", "app/workspace/workspace-students.tsx"],
+      "paths": ["lib/csv-export.ts", "app/components/SourcePreview.tsx", "app/workspace/workspace-students.tsx"],
+      "priority": "medium",
+      "reason": "Upload and workbook tests do not protect the shared export serialization boundary.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
     {
       "id": "g-0d512b8e-925e-43ce-94db-633e657b6b3f",
       "expected": "Existing history plus exact admin turn/timestamp are written and published with active index and preserved modes; verify 4000/4001 UTF-16 including emoji and zero effects on rejected input/auth. Keep existing missing-mode regression.",
@@ -207,7 +229,7 @@
     },
     {
       "id": "g-2d7367eb-586b-4c6e-a97e-8ffa4fdea357",
-      "expected": "Null URL opens no stream; events use latest handler; errors close/reconnect after3seconds; URL changes/unmount close old stream and prevent reconnect. Requires approved mounted React/DOM harness.",
+      "expected": "Null URL opens no stream; events reach the latest handler; errors back off and reconnect; changing the URL or unmounting closes the old stream and cancels pending retries.",
       "basis": [
         "lib/use-event-source.ts"
       ],
@@ -215,11 +237,11 @@
         "lib/use-event-source.ts"
       ],
       "priority": "medium",
-      "reason": "The shared connection hook serves guest/admin live updates; lifecycle regressions can silently stop events or retain old subscriptions.",
+      "reason": "Server-stream tests do not mount the client hook that serves Student and Staff live updates.",
       "action": "add",
       "layer": "component/integration",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
       "blocker": {
         "kind": "execution",
         "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
@@ -261,23 +283,36 @@
     },
     {
       "id": "g-34a354f4-854a-41f3-8b21-536f61a1391a",
-      "expected": "Human-only composer, join/leave/SSE transitions, typing separation, trim/emoji/IME behavior and failed-send draft restoration/action/summary feedback. DOM setup needed; late previous-session response behavior needs contract/fix decision before asserting improved behavior.",
+      "expected": "Staff can send after taking over the active workspace chat. Live changes update the composer, and a rejected send restores the draft.",
       "basis": [
-        "app/admin/sessions/[id]/page.tsx"
+        "app/workspace/workspace-chat.tsx",
+        "tests/chat-layout.test.tsx"
       ],
       "paths": [
-        "app/admin/sessions/[id]/page.tsx"
+        "app/workspace/workspace-chat.tsx",
+        "app/workspace/staff/workspace-staff.tsx"
       ],
       "priority": "medium",
-      "reason": "Separate APIs do not establish the admin's visible takeover/reply state, input handling or failure recovery during interaction.",
+      "reason": "The current shared Staff chat replaced the retired admin session page. Static cases cover composer modes but do not exercise handoff or rejected sends.",
       "action": "add",
       "layer": "component/integration",
       "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
       "blocker": {
         "kind": "execution",
         "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
       }
+    },
+    {
+      "id": "g-3dc7dfd0-e9ab-44b9-b073-4f3707e69b87",
+      "expected": "Blank KV Redis variables fall back to populated Upstash aliases for the app client, answer cache, and legacy Super Admin import.",
+      "basis": [".env.local.example", "app/(showcase)/developers/page.tsx", "5f5963d"],
+      "paths": ["lib/redis.ts", "lib/workspace/answer-cache-storage.mjs", "scripts/migrate-super-admin.mjs"],
+      "priority": "medium",
+      "reason": "The test setup supplies primary variables, so the existing suite would miss a regression in the fallback.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-3f167128-0ade-44b6-bbde-cf6a5ad0354e",
@@ -355,6 +390,18 @@
       }
     },
     {
+      "id": "g-48d88fa9-7393-4b01-84e1-0a3327b297e6",
+      "expected": "Two concurrent workspace starts claim the last free base organization name at most once, and expired workspaces release their names.",
+      "basis": ["AGENTS.md#domain-rules", "lib/workspace/temporary.ts", "lib/workspace/metrics.ts"],
+      "paths": ["lib/workspace/temporary.ts", "lib/workspace/metrics.ts", "tests/lib/demo-profile.test.ts"],
+      "priority": "low",
+      "reason": "The pure generator test protects name choice but cannot detect a missing transaction lock or a stale active-name read.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "blocker": {"kind": "execution", "note": "Needs isolated PostgreSQL with independent concurrent connections."}
+    },
+    {
       "id": "g-4cb4ac50-46a2-4f16-9a48-ad506c113e93",
       "expected": "A lost Redis response after catalog ADD preserves the saved source and canonical sheet data without a duplicate catalog write.",
       "basis": [
@@ -384,6 +431,17 @@
         "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
         "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
       }
+    },
+    {
+      "id": "g-5c9fcdb0-7215-4f9e-a114-1d7046ae1d0c",
+      "expected": "Changing the conversation model preserves the active turn revision so its outstanding reply can save with the generating model attribution.",
+      "basis": ["AGENTS.md#domain-rules", "lib/workspace/conversations.ts", "tests/api/workspace-conversation-model.test.ts"],
+      "paths": ["lib/workspace/conversations.ts", "tests/api/workspace-conversation-model.test.ts"],
+      "priority": "medium",
+      "reason": "The route tests replace model persistence and answer writes, so they cannot detect a database revision change.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-65fd58c6-b335-4b92-882b-2b76a69c5c38",
@@ -433,6 +491,17 @@
       "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
     },
     {
+      "id": "g-6963c356-43ce-4eaa-b676-bfe0e83ff37f",
+      "expected": "The public catalog returns metadata without disclosing stored parsed sheet rows.",
+      "basis": ["app/api/sources/route.ts", "tests/api/sources.test.ts"],
+      "paths": ["app/api/sources/route.ts", "tests/api/sources.test.ts"],
+      "priority": "medium",
+      "reason": "The current listing test supplies no stored sheet rows, so its fixture cannot distinguish accidental disclosure from a metadata-only result.",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
+    {
       "id": "g-6abd7eca-83d5-489b-8654-96d2bccf4e24",
       "expected": "Strengthen existing non-ISO assertion with an exact expected eight-column dated row and two distinct rows in order; retain comma/quote protection. No new CSV dependency.",
       "basis": [
@@ -471,11 +540,11 @@
         "app/api/workspace/sources/pdf/route.ts",
         "tests/api/workspace-source-upload.test.ts"
       ],
-      "reason": "The current route test covers provider credit failure but not the successful write boundary.",
+      "reason": "The route suite now checks stored PDF pages and size but misses expiry between parsing and persistence and release on that failure.",
       "priority": "medium",
       "action": "improve",
       "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-6c4840ef-7b19-48a1-9b25-25fb40d92421",
@@ -512,6 +581,39 @@
         "command": "env -i PATH=\"$PATH\" CI=1 npm test -- --silent=passed-only",
         "scope": "Full Node/Vitest suite at the verified test commit, 366 tests across 55 files. Uses synthetic sessions, mocked dependencies and no live services. This case is verified by its listed references."
       }
+    },
+    {
+      "id": "g-719c519f-39ff-4d04-8c2e-9da829e54eb4",
+      "expected": "Remove duplicate empty filename and CSV inputs while retaining equivalent rejection at the same route and storage boundary.",
+      "basis": ["app/api/sources/route.ts", "tests/api/sources.test.ts"],
+      "paths": ["app/api/sources/route.ts", "tests/api/sources.test.ts"],
+      "priority": "low",
+      "reason": "Whitespace-only inputs reach the same empty values after trim and assert the same 400 and no storage work.",
+      "action": "remove",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
+    {
+      "id": "g-71dffb4a-c10a-4f14-b8d0-287d02b7a461",
+      "expected": "A subscriber that stays pending through its handshake deadline releases its connection and closes the response stream.",
+      "basis": ["lib/sse.ts", "tests/lib/sse.test.ts"],
+      "paths": ["lib/sse.ts", "tests/lib/sse.test.ts"],
+      "priority": "medium",
+      "reason": "Success, rejection and abort cases cannot detect the loss of the stalled-subscription deadline.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
+    {
+      "id": "g-74b8f8d9-0020-4f12-96b6-e4eb00377f4e",
+      "expected": "Public admin sign-in routes continue through middleware, including passkey POST, while passkey GET still requires authentication.",
+      "basis": ["middleware.ts", "tests/middleware.test.ts"],
+      "paths": ["middleware.ts", "tests/middleware.test.ts"],
+      "priority": "medium",
+      "reason": "Checking only for an absent redirect would also accept a rejected or failed sign-in request.",
+      "action": "improve",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-767f5854-9a20-4fe0-a214-3760498ed677",
@@ -610,8 +712,15 @@
       "reason": "Existing static tests cover the length hint and Markdown, not guest mode-dependent composer and typing/thinking visibility.",
       "action": "add",
       "layer": "component-static",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7"
+      "state": "obsolete",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "obsolete",
+        "refs": ["app/workspace/workspace-chat.tsx", "tests/chat-layout.test.tsx", "AGENTS.md#domain-rules"],
+        "method": "static",
+        "outcome": "The old guest composer contract is superseded. The workspace shows a disabled composer and Resume in ended chats, with an existing static regression case.",
+        "commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+      }
     },
     {
       "id": "g-82246aec-ae88-4242-9979-204e85670375",
@@ -1030,11 +1139,14 @@
       "reason": "No mounted test protects initial/pending guest session navigation and loading gates across the shared context and chat page.",
       "action": "add",
       "layer": "component/integration",
-      "state": "open",
-      "assessed_commit": "3e42e415cd9215612c0d7c7628e6247f8bd0d9c7",
-      "blocker": {
-        "kind": "execution",
-        "note": "No mounted DOM/browser harness is configured; setup and execution scope need a separate concrete review before implementation."
+      "state": "obsolete",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "obsolete",
+        "refs": ["c16bdae", "AGENTS.md#known-traps", "app/workspace/workspace-portal.tsx"],
+        "method": "static",
+        "outcome": "The standalone guest session and lead intake were retired. The temporary workspace uses a different entry and session contract.",
+        "commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
       }
     },
     {
@@ -1244,24 +1356,22 @@
     },
     {
       "id": "g-c386c61a-0ecc-4ef3-b8e6-516a2de820df",
-      "expected": "Student slots enforce the workspace cap and preserve the primary profile. Deleting an additional student cascades only that student's scoped chats.",
+      "expected": "The roster enforces the student cap and case-insensitive names. Removing an additional student deletes only their chats, and removing the primary preserves the promoted student's chats.",
       "basis": [
-        "lib/workspace/students.ts:47",
-        "db/005-workspace-students.sql"
+        "AGENTS.md#domain-rules",
+        "lib/workspace/students.ts",
+        "db/005-workspace-students.sql",
+        "db/013-workspace-primary-student.sql"
       ],
       "paths": [
         "lib/workspace/students.ts",
         "db/005-workspace-students.sql"
       ],
-      "reason": "The selected-student route fixtures stub the persistence and schema rules.",
+      "reason": "The route fixtures stub persistence and cannot detect a roster limit or incorrect chat cascade.",
       "priority": "medium",
       "action": "add",
-      "blocker": {
-        "kind": "execution",
-        "note": "Requires a separately reviewed disposable PostgreSQL fixture."
-      },
       "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-c9e47133-0d9f-46fa-88fa-256e64c7ad75",
@@ -1283,6 +1393,17 @@
       },
       "state": "open",
       "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+    },
+    {
+      "id": "g-d1dc8921-05da-4d15-9481-c23ed466e4f3",
+      "expected": "An eligible opening question with an incomplete answer does not produce a reusable answer-cache entry.",
+      "basis": ["AGENTS.md#domain-rules", "lib/workspace/answer.ts", "tests/lib/workspace-answer.test.ts"],
+      "paths": ["lib/workspace/answer.ts", "lib/workspace/answer-cache.ts", "tests/lib/workspace-answer.test.ts"],
+      "priority": "medium",
+      "reason": "Cache-hit and outage cases would still pass if incomplete answers were admitted for later reuse.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-db106093-fc3b-41d0-b09f-7b095ac3ac80",
@@ -1410,6 +1531,17 @@
       }
     },
     {
+      "id": "g-e36550ab-b1b0-4205-92df-463c169b6d7a",
+      "expected": "Actual message search returns the latest literal match per visible chat and stays within the selected student or Staff workspace scope.",
+      "basis": ["lib/workspace/message-search.ts", "tests/api/workspace-student-view.test.ts", "tests/api/workspace-staff-view.test.ts"],
+      "paths": ["lib/workspace/message-search.ts", "app/api/workspace/student-view/route.ts", "app/api/workspace/staff-view/route.ts"],
+      "priority": "high",
+      "reason": "The route tests verify authorization and query parameters with stubbed rows, leaving SQL visibility and matching unprotected.",
+      "action": "add",
+      "state": "open",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+    },
+    {
       "id": "g-e417f9ed-2e98-404c-b97c-c3e67157df21",
       "expected": "For requested/human/ended, persist and publish the guest turn, retain mode, return waiting, and never query Vector/call Gemini/write a model; also work without Gemini configuration.",
       "basis": [
@@ -1505,20 +1637,21 @@
     },
     {
       "id": "g-fcba062c-79d6-49d7-9cfa-0c1118ee137b",
-      "expected": "New demo workspaces copy their own nonempty enabled parsed catalog sheets and preserve website metadata, excluding paused and legacy Vector-only sources.",
+      "expected": "New workspaces get independent copies of nonempty parsed catalog sources and their website metadata. Entries pending removal and legacy Vector-only sources are excluded.",
       "basis": [
-        "lib/workspace/starter-source.ts:5",
-        "docs/development.md#source-catalog-and-sample-data"
+        "lib/workspace/starter-source.ts",
+        "AGENTS.md#domain-rules",
+        "tests/api/sources.test.ts"
       ],
       "paths": [
         "lib/workspace/starter-source.ts",
         "lib/workspace/temporary.ts"
       ],
-      "reason": "Existing startup tests do not exercise the source copy operation.",
+      "reason": "Existing tests cover selection of catalog sheets and starter questions, but stub persistence and do not prove each workspace owns its copy.",
       "priority": "medium",
       "action": "add",
       "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
     },
     {
       "id": "g-feaf4748-6434-4208-9942-68dfaaf02e8d",
