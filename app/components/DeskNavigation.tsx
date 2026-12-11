@@ -4,7 +4,14 @@ import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { DeskNavDisclosure } from './DeskNavDisclosure';
 import { DeskViewSwitch } from './DeskViewSwitch';
 
-export type DeskLink = { href: string; label: string; current?: boolean; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void };
+export type DeskLink = {
+  href: string;
+  label: string;
+  current?: boolean;
+  pending?: boolean;
+  prefetch?: boolean;
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
 
 export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSwitch, label, actions, session, workspaceSections, sessionControl, brandInSidebar = false }: {
   staff?: boolean;
@@ -23,9 +30,10 @@ export function DeskNavigation({ staff = false, home, onHomeClick, links, viewSw
   const waitingBadge = waiting > 0 && <span className="staff-status desk-nav-waiting" data-mode="requested">
     {waiting}<span className="sr-only"> waiting for staff</span>
   </span>;
-  const renderLinks = (close?: () => void) => links.map(({ href, label, current, onClick }) => (
+  const renderLinks = (close?: () => void) => links.map(({ href, label, current, pending, prefetch, onClick }) => (
     <Link key={href} href={href} className={staff ? 'page-nav-link' : 'nav-link page-nav-link'} aria-current={current ? 'page' : undefined}
-      prefetch={close || onClick ? false : undefined} onClick={event => { close?.(); onClick?.(event); }}>
+      aria-busy={pending || undefined} prefetch={prefetch ?? (close || onClick ? false : undefined)}
+      onClick={event => { close?.(); onClick?.(event); }}>
       {label}
       {label === 'Chats' && waitingBadge}
     </Link>

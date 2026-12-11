@@ -14,6 +14,15 @@
   overflow: hidden;
 }
 
+.admin-route-content:not([hidden]) { display: contents; }
+.admin-route-pending .route-loading { animation: admin-route-loading 0s .15s both; }
+.staff-workspace .page-nav-link[aria-busy="true"] { color: var(--accent); }
+
+@keyframes admin-route-loading {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .desk-scope-compact {
   --desk-field-height: var(--desk-nav-control-height);
   width: clamp(7rem, 16vw, 10rem);
