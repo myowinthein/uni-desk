@@ -132,3 +132,35 @@ it('upgrades an existing workspace without losing its chat or searchable source 
     await db.close()
   }
 })
+
+it('removes the implicit student details while preserving saved profiles', async () => {
+  const db = new PGlite()
+  try {
+    const migrations = (await readMigrations()).filter(migration => migration.version <= 16)
+    const previous = migrations.filter(migration => migration.version < 16)
+    await db.transaction(client => applyMigrations(client, { adopted: [], pending: previous, hasHistory: false }))
+    await db.exec(`
+      INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+      VALUES ('fixture', 'Campus Demo', 'fixture@example.test', false, now(), now());
+      INSERT INTO workspace_profile (owner_id, display_name) VALUES ('fixture', 'Campus Demo');
+    `)
+
+    const plan = await migrationPlan(db, migrations)
+    expect(plan.pending.map(migration => migration.version)).toEqual([16])
+    await db.transaction(client => applyMigrations(client, plan))
+
+    const { rows: columns } = await db.query(`
+      SELECT column_name, column_default, is_nullable FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'workspace_profile' AND column_name IN ('student_name', 'student_program')
+      ORDER BY column_name
+    `)
+    expect(columns).toEqual([
+      { column_name: 'student_name', column_default: null, is_nullable: 'NO' },
+      { column_name: 'student_program', column_default: null, is_nullable: 'NO' },
+    ])
+    const { rows: profiles } = await db.query("SELECT student_name, student_program FROM workspace_profile WHERE owner_id = 'fixture'")
+    expect(profiles).toEqual([{ student_name: 'Jamie Chen', student_program: 'Computer Science' }])
+  } finally {
+    await db.close()
+  }
+})

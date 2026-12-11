@@ -2,7 +2,6 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createDemoOrganizationName, createDemoStudent } from '@/lib/demo-profile';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
-import { DISCOVER_UNI_INTERESTS } from './discover-uni';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
@@ -49,7 +48,7 @@ export async function createTemporaryWorkspace() {
   const token = randomBytes(32).toString('base64url');
   const ownerId = randomUUID();
   const organizationName = createDemoOrganizationName();
-  const student = { id: PRIMARY_STUDENT_ID, ...createDemoStudent(DISCOVER_UNI_INTERESTS) };
+  const student = { id: PRIMARY_STUDENT_ID, ...createDemoStudent() };
   const starterSources = await readWorkspaceStarterSources();
   const seed = await workspaceTransaction(async (client): Promise<StudentWorkspaceSeed> => {
     await client.query(

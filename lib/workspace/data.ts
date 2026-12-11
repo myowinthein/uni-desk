@@ -1,33 +1,30 @@
+import { createDemoStudent } from '@/lib/demo-profile';
 import { isAvailableGeminiModel } from '@/lib/gemini-models';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './error';
 import { listWorkspaceSources } from './sources';
 import { readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
-import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation, type WorkspaceRoster } from './contracts';
+import { WORKSPACE_MAX_STUDENTS, type WorkspaceData, type WorkspaceConversation, type WorkspaceRoster } from './contracts';
 import { conversationStudentId, listAdditionalStudents, profileStudentId } from './students';
 
 export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRoster> {
   const pool = workspacePool();
   const [{ rows: [profile] }, additionalStudents] = await Promise.all([
-    pool.query<{ display_name: string; student_name: string | null; student_program: string | null; student_id: string; primary_removal_enabled: boolean }>(
-      `SELECT display_name, ${profileStudentId} AS student_id, to_jsonb(p) ? 'primary_student_id' AS primary_removal_enabled,
-        to_jsonb(p)->>'student_name' AS student_name,
-        to_jsonb(p)->>'student_program' AS student_program
+    pool.query<{ display_name: string; student_name: string; student_program: string; student_id: string; primary_removal_enabled: boolean }>(
+      `SELECT p.display_name, p.student_name, p.student_program,
+        ${profileStudentId} AS student_id, to_jsonb(p) ? 'primary_student_id' AS primary_removal_enabled
        FROM workspace_profile p WHERE owner_id = $1`, [ownerId],
     ),
     listAdditionalStudents(ownerId),
   ]);
-  const student = {
-    id: profile?.student_id ?? PRIMARY_STUDENT_ID,
-    name: profile?.student_name ?? 'Jamie Chen',
-    program: profile?.student_program ?? 'Computer Science',
-  };
+  if (!profile) throw new WorkspaceError('Set an organization name in Staff settings to restore this workspace profile.', 409);
+  const student = { id: profile.student_id, name: profile.student_name, program: profile.student_program };
   return {
-    profile: { email: '', displayName: profile?.display_name ?? null },
+    profile: { email: '', displayName: profile.display_name },
     student,
     students: [student, ...(additionalStudents ?? [])],
     studentLimit: additionalStudents === null ? 1 : WORKSPACE_MAX_STUDENTS,
-    primaryStudentRemovalEnabled: profile?.primary_removal_enabled ?? false,
+    primaryStudentRemovalEnabled: profile.primary_removal_enabled,
   };
 }
 
@@ -77,9 +74,11 @@ export async function getWorkspaceData(ownerId: string, email: string): Promise<
 
 export async function saveWorkspaceProfile(ownerId: string, displayName: string) {
   await workspaceTransaction(async (client) => {
+    const student = createDemoStudent();
     const created = await client.query(
-      'INSERT INTO workspace_profile (owner_id, display_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [ownerId, displayName],
+      `INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program)
+       VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+      [ownerId, displayName, student.name, student.program],
     );
     if (created.rowCount) {
       await storeWorkspaceStarterSources(client, ownerId, await readWorkspaceStarterSources());

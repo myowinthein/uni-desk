@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { DISCOVER_UNI_INTERESTS } from './workspace/discover-uni';
 
 const sampleNames = [
   'Alex Tan', 'Amara Okafor', 'Ari Santos', 'Camila Reyes', 'Casey Patel',
@@ -20,9 +21,9 @@ export function createDemoOrganizationName() {
   return sampleOrganizationNames[randomInt(sampleOrganizationNames.length)];
 }
 
-export function createDemoStudent(programs: readonly string[]) {
+export function createDemoStudent() {
   return {
     name: sampleNames[randomInt(sampleNames.length)],
-    program: programs[randomInt(programs.length)],
+    program: DISCOVER_UNI_INTERESTS[randomInt(DISCOVER_UNI_INTERESTS.length)],
   };
 }
