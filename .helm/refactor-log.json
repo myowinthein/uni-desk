@@ -736,8 +736,21 @@
         ],
         "invariant": "Keep the same provider calls, request concurrency, page order, deduplication, aliases, totals, error behavior and draft transitions."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "c3e802e8bf8f0a1776492f80ddee95db49b93900",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Job setup and polling moved into lib/website-import-progress.ts with matching function bodies. Authorization, persistence, and alias writes remain in lib/website-import.ts. Pagination guard 4f6975b1397e9ce4fc36258ef24c3aa33a9e4f93 passed before the extraction and again afterward."],
+        "checks": [
+          {"command": "npm test -- tests/api/website-import.test.ts tests/lib/website-import-redis-recovery.test.ts tests/lib/website-import-dialog.test.tsx", "scope": "Website import API, Redis recovery, and dialog fixtures", "outcome": "38 tests passed across 3 files before and after the extraction."},
+          {"command": "npm test", "scope": "Combined project suite with synthetic provider and storage fixtures", "outcome": "407 tests passed across 59 files."},
+          {"command": "npm run type-check", "scope": "Combined project TypeScript", "outcome": "Passed."}
+        ]
+      }
     },
     {
       "id": "r-fe5cfa1e-4cdc-40d4-a2d1-1ddfeb6a1f7a",
