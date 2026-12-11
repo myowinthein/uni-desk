@@ -1,6 +1,7 @@
 # Uni Desk
 
-AI chatbot for university Q&A with source citations and live staff handoff.
+Students can ask university questions and check the sources cited in AI replies.
+Staff can import sources, review activity, and take over chats.
 
 [Try the demo](https://uni-desk.myowin.dev/) · [Developer guide](https://uni-desk.myowin.dev/developers)
 
@@ -11,9 +12,6 @@ AI chatbot for university Q&A with source citations and live staff handoff.
 A friend was building a platform where universities could upload their datasets and students could ask questions about them in an AI chat. I built the first version of Uni Desk as a prototype to show him which technologies could support the idea and what the experience could look like.
 
 I later turned the prototype into a self-serve demo. Visitors can start a temporary workspace and switch between Student and Staff views to explore the workflow. A separate Super Admin console lets me maintain the shared source catalog and monitor activity across workspaces.
-
-Students can ask questions and check the sources cited in AI replies.
-Staff can import sources, review activity, and take over chats.
 
 ## Try the demo
 
