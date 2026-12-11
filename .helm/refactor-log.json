@@ -765,8 +765,19 @@
         ],
         "invariant": "Keep exact text normalization, alias ordering and collisions, keyword filtering, scope precedence, and ambiguity handling. No speed result is claimed."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "3571aca100cf1ef26ddc4c3514e6bc230ecae60e",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["One ordered alias map now serves all questions within workspaceSearchQuery. Normalization, ordering, collision handling, and the standalone matcher remain equivalent. No timing was measured."],
+        "checks": [
+          {"command": "npm test -- tests/lib/workspace-spreadsheet.test.ts tests/lib/workspace-answer.test.ts", "scope": "Institution comparisons, follow-ups, ambiguity, spreadsheet search, and answer behavior with fixtures", "outcome": "25 tests passed across 2 files."}
+        ]
+      }
     },
     {
       "id": "r-5d119555-a607-4787-9bab-307b100b7f43",
