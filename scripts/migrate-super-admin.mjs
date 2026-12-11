@@ -21,8 +21,8 @@ export async function readLegacySuperAdmin(env, passkeyOrigins) {
   }
 
   const redis = new Redis({
-    url: env.KV_REST_API_URL ?? env.UPSTASH_REDIS_REST_URL,
-    token: env.KV_REST_API_TOKEN ?? env.UPSTASH_REDIS_REST_TOKEN,
+    url: env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL,
+    token: env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN,
   });
   const knownKeys = new Map([...origins].map(origin => {
     const account = createHash('sha256').update(JSON.stringify([origin, username])).digest('hex');
