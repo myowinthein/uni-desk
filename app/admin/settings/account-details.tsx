@@ -151,7 +151,7 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
           <FieldError {...validation.fieldError('username')} />
         </div>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
-        <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
+        <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel={pending}>
           Save changes
         </PendingButton>
       </form>}
