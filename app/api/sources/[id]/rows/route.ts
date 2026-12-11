@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { redis, SOURCES_KEY } from '@/lib/redis';
 import { fetchSourceVectors } from '@/lib/vector';
 import { VectorServiceError } from '@/lib/workspace/vector-index.mjs';
 import { verifyAdminToken } from '@/lib/admin-auth';
-import { readPlatformSource } from '@/lib/source-catalog';
-import type { SourceEntry } from '@/lib/types';
+import { listPlatformSources, readPlatformSource } from '@/lib/source-catalog';
 import { adminAuthorizationFailure, workspaceFailure } from '@/lib/workspace/http';
 
 function parseCSVLine(line: string): string[] {
@@ -44,7 +42,7 @@ export async function GET(
 }
 
 async function sourceRows(id: string) {
-  const sources = (await redis.get<SourceEntry[]>(SOURCES_KEY)) ?? [];
+  const sources = await listPlatformSources();
   const source = sources.find((s) => s.id === id);
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
