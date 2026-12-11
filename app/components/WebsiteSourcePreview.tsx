@@ -38,7 +38,7 @@ export function WebsiteSourceMetadata({ fetchedAt }: { fetchedAt: string }) {
 
 export function WebsiteSourceText({ sheets }: { sheets: WorkspaceSheet[] }) {
   const text = sheets.flatMap(sheet => sheet.rows.map(row => row[sheet.headers.indexOf('Content')] ?? '')).join('\n\n');
-  return <div className="website-source-text md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
+  return <div className="website-source-text source-preview-scroll md-body" role="region" aria-label="Extracted website text" tabIndex={0}>
     <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown>
   </div>;
 }

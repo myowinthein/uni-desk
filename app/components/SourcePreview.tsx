@@ -126,34 +126,36 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
   }, [source.id, key, attempt, loadSheets]);
 
   return (
-    <dialog ref={dialog} className={source.website ? 'workspace-dialog website-source-preview' : 'workspace-dialog'}
+    <dialog ref={dialog} className={`workspace-dialog source-preview${source.website ? ' website-source-preview' : ''}`}
       onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading source-dialog-heading">
         {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} url={source.website.url} />
           : <h2 id={headingId} className="source-preview-title">{source.filename}</h2>}
         <SourceDialogClose label="Close preview" autoFocus onClick={() => dialog.current?.close()} />
       </header>
-      {details}
-      {error && <WorkspaceRetryFeedback message={error} retrying={retrying} onRetry={() => {
-        setRetrying(true);
-        setAttempt(value => value + 1);
-      }} />}
-      {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
-      {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
-        ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
-        : !sheets.some(sheet => sheet.rows.length)
-        ? <p className="workspace-muted">No rows found.</p>
-        : sheets.length === 1
-        ? <SheetRows sheet={sheets[0]} />
-        : <>
-          <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
-            selected={tab} onSelect={setTab} />
-          {sheets.map((sheet, index) => (
-            <TabPanel key={index} id={headingId} index={index} selected={tab} focusable={false}>
-              {index === tab && <SheetRows sheet={sheet} />}
-            </TabPanel>
-          ))}
-        </>)}
+      <div className="source-preview-body">
+        {details}
+        {error && <WorkspaceRetryFeedback message={error} retrying={retrying} onRetry={() => {
+          setRetrying(true);
+          setAttempt(value => value + 1);
+        }} />}
+        {!error && !sheets && <RouteLoading>Loading preview…</RouteLoading>}
+        {!error && sheets && (source.website ? <WebsiteSourceText sheets={sheets} /> : pdf
+          ? <PdfSourcePreview sheets={sheets} buttonClassName="workspace-button" />
+          : !sheets.some(sheet => sheet.rows.length)
+          ? <p className="workspace-muted">No rows found.</p>
+          : sheets.length === 1
+          ? <SheetRows sheet={sheets[0]} />
+          : <>
+            <TabList id={headingId} label="Workbook sheets" labels={sheets.map(({ name }) => name)}
+              selected={tab} onSelect={setTab} />
+            {sheets.map((sheet, index) => (
+              <TabPanel key={index} id={headingId} index={index} selected={tab} focusable={false}>
+                {index === tab && <SheetRows sheet={sheet} />}
+              </TabPanel>
+            ))}
+          </>)}
+      </div>
     </dialog>
   );
 }
@@ -195,7 +197,7 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
   const headings = Array.from({ length: columns }, (_, index) => sheet.headers[index] || `Column ${index + 1}`);
   return (
     <>
-      <div className="workspace-table workspace-sheet-rows" role="region" aria-label="Source rows" tabIndex={0}>
+      <div className="workspace-table workspace-sheet-rows source-preview-scroll" role="region" aria-label="Source rows" tabIndex={0}>
         <table>
           <thead><tr><th scope="col">Data row</th>{headings.map((column, index) => (
             <SheetColumnHeading key={index} column={column} open={openHeading === index}

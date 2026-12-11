@@ -18,7 +18,7 @@ export function PdfSourcePreview({ sheets, buttonClassName }: { sheets: Workspac
         <span role="status">Page {page + 1} of {sheets.length}</span>
         <button type="button" className={buttonClassName} disabled={page + 1 === sheets.length} onClick={() => setPage(page + 1)}>Next</button>
       </div>
-      <div className="source-pdf-text md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
+      <div className="source-preview-scroll md-body" role="region" aria-label="Extracted PDF text" tabIndex={0}>
         {text ? <SourcePreviewMarkdown>{text}</SourcePreviewMarkdown> : <p>No text was extracted from this page.</p>}
       </div>
     </>
