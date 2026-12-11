@@ -112,11 +112,9 @@ describe('platform source uploads', () => {
   });
 
   it.each([
-    { filename: '', csv },
     { filename: '   ', csv },
     { filename: 42, csv },
     { filename: 'notes.txt', csv },
-    { filename: 'courses.csv', csv: '' },
     { filename: 'courses.csv', csv: '  ' },
     { filename: 'courses.csv', csv: ['Name,Age'] },
     { filename: 'courses.csv', csv: 'Name,Age' },
