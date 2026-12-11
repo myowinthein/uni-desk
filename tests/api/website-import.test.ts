@@ -560,6 +560,33 @@ describe('website sources', () => {
     expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
   });
 
+  it('keeps a completed batch in progress until the saved result cursor is read', async () => {
+    const job = '/v2/batch/scrape/paged-batch';
+    const next = `${job}?skip=1`;
+    provider({ id: 'paged-batch' });
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', urls: [url, funding] }))).json();
+    const poll = () => POST(request({ action: 'poll', id: draft.id, response: 'progress' }));
+
+    provider({ status: 'completed', completed: 2, total: 2, next, data: [page()] });
+    expect(await (await poll()).json()).toMatchObject({
+      draft: { status: 'running', pages: [expect.objectContaining({ url })] },
+    });
+
+    provider({ status: 'completed', completed: 2, total: 2, next, data: [page()] });
+    provider({ data: [page(funding)] });
+    expect(await (await poll()).json()).toMatchObject({
+      draft: {
+        status: 'review', completed: 2, failed: 0,
+        pages: [expect.objectContaining({ url }), expect.objectContaining({ url: funding })],
+      },
+    });
+    expect(fetchProvider.mock.calls.slice(1).map(([target]) => {
+      const { pathname, search } = new URL(String(target));
+      return pathname + search;
+    })).toEqual([job, job, next]);
+    expect(reservation).toHaveBeenCalledExactlyOnceWith(null, 2);
+  });
+
   it('reports batch failures alongside usable results and distinguishes unreadable pages from request failures', async () => {
     provider({ data: page(url, 403) });
     const unreadable = await POST(request({ action: 'start', mode: 'scrape', url }));
