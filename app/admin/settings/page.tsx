@@ -101,7 +101,7 @@ export default function AdminSettingsPage() {
             {state.keySource !== 'environment' && <p><strong>{state.keySource === 'admin' ? 'Saved key active' : 'No key configured'}</strong></p>}
             {state.canSaveKey && <div className="form-field">
               <label className="desk-model-picker">{state.keySource === 'admin' ? 'Replacement API key' : 'Gemini API key'}
-                <input className="desk-key-field" type="password" autoComplete="off" spellCheck={false} value={key}
+                <input className="desk-key-field" type="password" autoComplete="off" spellCheck={false} value={key} disabled={busy !== null}
                   placeholder="Paste Gemini API key" {...validation.fieldProps('key', setKey)} />
               </label>
               <FieldError {...validation.fieldError('key')} />

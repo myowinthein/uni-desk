@@ -53,6 +53,8 @@ export const MessageList = memo(function MessageList({
         ref={showWelcome ? undefined : historyRef}
         onScroll={showWelcome ? undefined : onHistoryScroll}
         className="desk-history"
+        role="log"
+        aria-label="Messages"
       >
         {showWelcome && (
           <section className="desk-welcome" aria-labelledby="student-chat-title">

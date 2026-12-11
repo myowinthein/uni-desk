@@ -310,7 +310,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
             onEnd={() => void changeMode('end')} />}
         </div>
       </header>
-        <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="region" aria-label="Messages" tabIndex={0}>
+        <div ref={historyRef} onScroll={onHistoryScroll} className="workspace-history" role="log" aria-label="Messages" tabIndex={0}>
         {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}
         {messages.map(message => <StaffMessageRow key={message.id} message={message} studentName={studentName} />)}
       </div>

@@ -220,7 +220,7 @@ function SheetRows({ sheet }: { sheet: WorkspaceSheet }) {
       {sheet.rows.length > limit && (
         <div className="workspace-actions workspace-pagination">
           <button type="button" className="workspace-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Data rows {start + 1}–{Math.min(start + limit, sheet.rows.length)}</span>
+          <span role="status">Data rows {start + 1}–{Math.min(start + limit, sheet.rows.length)} of {sheet.rows.length}</span>
           <button type="button" className="workspace-button" disabled={start + limit >= sheet.rows.length} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
