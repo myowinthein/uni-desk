@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { passkeyRequest } from '@/app/admin/passkey-client';
-import { ThemeToggle } from '@/app/chat/components/ThemeToggle';
 import { FieldError } from '@/app/components/FieldError';
 import { fieldExamples } from '@/app/components/field-examples';
 import { PendingButton } from '@/app/components/PendingButton';
@@ -63,10 +62,7 @@ export function AdminLoginForm({ passkeysConfigured }: { passkeysConfigured: boo
     <main className="desk-theme staff-login">
       <form onSubmit={handleSubmit} className="staff-login-card" aria-labelledby="admin-sign-in-title" noValidate>
         <header>
-          <div className="entry-form-heading">
-            <h1 id="admin-sign-in-title">Admin sign-in</h1>
-            <ThemeToggle />
-          </div>
+          <h1 id="admin-sign-in-title">Admin sign-in</h1>
           <p>Manage Uni Desk chats, workspaces, and sources.</p>
         </header>
         <div className="form-field">

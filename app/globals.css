@@ -278,14 +278,6 @@ html.dark .theme-icon-sun {
   color: var(--accent);
 }
 
-.entry-form-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
 a {
   color: var(--accent);
   font-weight: 600;
