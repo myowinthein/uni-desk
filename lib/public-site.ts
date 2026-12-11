@@ -8,7 +8,7 @@ const shareImage = {
   url: '/uni-desk-social.png',
   width: 1200,
   height: 630,
-  alt: 'Uni Desk demo showing a student asking an admissions question and a staff member joining the chat',
+  alt: 'Uni Desk sample chat cites Discover Uni for a three-year University of Bath course and shows that staff joined.',
 };
 
 export function publicPageMetadata(path: typeof publicPaths[number], title: string, description: string): Metadata {
