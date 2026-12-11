@@ -478,6 +478,7 @@
 .admin-account-section h3 { margin: 0 0 .25rem; font-size: 1rem; }
 .admin-account-heading p { margin: 0; overflow-wrap: anywhere; color: var(--text-3); }
 .admin-account-heading .staff-button { flex-shrink: 0; }
+.admin-account-heading .staff-button[hidden] { display: none; }
 .admin-session-popover {
   display: grid;
   gap: 0.375rem;

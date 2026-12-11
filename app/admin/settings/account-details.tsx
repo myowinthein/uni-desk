@@ -60,9 +60,9 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [busy, sessionConfirmation, sessionConfirmationOpen]);
 
-  function closeSessionConfirmation() {
+  function closeEditor() {
     setEditor(null);
-    opener.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
   }
 
   function clearSecrets() {
@@ -104,10 +104,9 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
       }
       onSave(result.username);
       setDraftUsername(result.username);
-      clearSecrets(); setEditor(null);
+      clearSecrets(); closeEditor();
       showToast(action === 'sessions' ? 'Other sessions signed out. You’re still signed in.'
         : action === 'username' ? 'Username updated.' : 'Password updated. Other sessions signed out.');
-      requestAnimationFrame(() => opener.current?.focus());
     } catch {
       setError({ message: 'Could not connect. Check your connection and try again.' });
     } finally { setBusy(false); }
@@ -118,6 +117,7 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
   function renderAction(action: Action) {
     if (username === undefined) return null;
     const { title, button, pending } = actions[action];
+    const editingUsername = action === 'username' && editor === action;
     const confirmingSessions = action === 'sessions' && sessionConfirmationOpen;
     return <section className="admin-account-section" aria-labelledby={`account-${action}-title`}
       onBlur={confirmingSessions && !busy ? event => {
@@ -126,34 +126,38 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
       onKeyDown={confirmingSessions && !busy ? event => {
         if (event.key === 'Escape') {
           event.preventDefault();
-          closeSessionConfirmation();
+          closeEditor();
         }
       } : undefined}>
       <div className="admin-account-heading">
         <div><h3 id={`account-${action}-title`}>{title}</h3>
-          <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>
+          {!editingUsername && <p>{action === 'username' ? username : action === 'password' ? 'Use a long, unique password.' : 'Your current session stays signed in.'}</p>}
         </div>
-        <button type="button" className="staff-button" disabled={busy}
+        <button type="button" className="staff-button" disabled={busy} hidden={editingUsername}
           aria-haspopup={action === 'password' ? 'dialog' : undefined}
           aria-expanded={action === 'password' ? undefined : editor === action}
-          aria-controls={confirmingSessions ? sessionConfirmationId : action === 'username' && editor === action ? 'account-username-form' : undefined}
+          aria-controls={confirmingSessions ? sessionConfirmationId : editingUsername ? 'account-username-form' : undefined}
           onClick={event => open(action, event.currentTarget)}>
-          {editor === action && action === 'username' ? 'Cancel' : button}
+          {button}
         </button>
       </div>
-      {editor === action && action === 'username' && <form id="account-username-form" className="workspace-form admin-account-form" onSubmit={save} noValidate>
+      {editingUsername && <form id="account-username-form" className="workspace-form admin-account-form" onSubmit={save} noValidate>
         <div className="form-field">
-          <label>New username
-            <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} required
+          <label>
+            <span className="sr-only">New username</span>
+            <input className="desk-key-field" autoComplete="username" value={draftUsername} disabled={busy} autoFocus required
               placeholder={fieldExamples.username}
               {...validation.fieldProps('username', setDraftUsername)} />
           </label>
           <FieldError {...validation.fieldError('username')} />
         </div>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
-        <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel={pending}>
-          Save changes
-        </PendingButton>
+        <div className="workspace-actions">
+          <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={busy} pendingLabel={pending}>
+            Save changes
+          </PendingButton>
+          <button type="button" className="workspace-button" disabled={busy} onClick={closeEditor}>Cancel</button>
+        </div>
       </form>}
       {editor === action && action === 'password' && <ConfirmationDialog title="Change password"
         description="Saving a new password signs out your other sessions." confirmLabel="Save password" confirmTone="primary"
@@ -192,7 +196,7 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <div className="workspace-actions">
           <button ref={cancelSessionConfirmation} type="button" className="workspace-button" disabled={busy}
-            onClick={closeSessionConfirmation}>Cancel</button>
+            onClick={closeEditor}>Cancel</button>
           <PendingButton type="submit" className="workspace-button workspace-danger" pending={busy} pendingLabel={pending}>
             Sign out
           </PendingButton>
