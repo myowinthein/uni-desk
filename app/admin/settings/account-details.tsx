@@ -15,7 +15,7 @@ import { adminPasswordLengthError, isValidAdminUsername, MAX_ADMIN_USERNAME_LENG
 type Action = 'username' | 'password' | 'sessions';
 type Field = 'username' | 'currentPassword' | 'newPassword' | 'confirmPassword';
 const actions = {
-  username: { title: 'Username', button: 'Change username', pending: 'Saving username…' },
+  username: { title: 'Username', button: 'Change username', pending: 'Saving…' },
   password: { title: 'Password', button: 'Change password', pending: 'Saving password…' },
   sessions: { title: 'Sessions', button: 'Sign out other sessions', pending: 'Signing out…' },
 };
@@ -152,7 +152,7 @@ export function AccountDetails({ username, loadError, retrying, onRetry, onSave,
         </div>
         {errorMessage && <p role="alert" className="workspace-error">{errorMessage}</p>}
         <PendingButton type="submit" className="staff-button" disabled={unchanged} pending={busy} pendingLabel={pending}>
-          Save username
+          Save changes
         </PendingButton>
       </form>}
       {editor === action && action === 'password' && <ConfirmationDialog title="Change password"
