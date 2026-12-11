@@ -798,6 +798,31 @@
   padding-inline: .625rem 1.875rem;
   text-overflow: ellipsis;
 }
+.chat-sidebar-list-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+}
+.chat-sidebar-student-filter { justify-self: end; max-inline-size: 100%; }
+.chat-sidebar-student-filter .desk-scope-select { max-inline-size: 100%; }
+.chat-sidebar-student-filter select {
+  --desk-field-height: var(--desk-nav-control-height);
+  font-size: .75rem;
+}
+.workspace-thread-heading {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  justify-content: start;
+  row-gap: .125rem;
+}
+.workspace-thread-student {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
 .desk-model-picker { grid-template-columns: minmax(0, 1fr); width: min(100%, 25rem); }
 .desk-model-select { position: relative; display: flex; min-width: 0; }
 .desk-model-picker .desk-model-select select {

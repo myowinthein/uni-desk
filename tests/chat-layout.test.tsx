@@ -54,7 +54,7 @@ it('blocks staff replies until staff take over and restores the draft once staff
         conversation: { id: 'chat', studentId: 'student', title: header.title, mode, updatedAt: '2026-12-02', hasStudentMessage: true },
         messages: [{ id: 'question', role: 'guest', text: 'Can you help with admissions?', timestamp: '2026-12-02' }],
       },
-      staff: true, starterQuestions: [], readOnly: false, staffHref: '/workspace/staff',
+      staff: true, studentName: 'Jamie Chen', starterQuestions: [], readOnly: false, staffHref: '/workspace/staff',
       state: { draft, error: '' }, update: noop, lock: new Set<string>(), onThread: noop, onMode: noop, onDraft: noop,
     }),
   }));
@@ -62,7 +62,9 @@ it('blocks staff replies until staff take over and restores the draft once staff
   const blocked = staffChat('requested');
   const available = staffChat('human');
 
-  expect(ai.slice(0, ai.indexOf('</header>'))).toContain('aria-label="Take over chat"');
+  const staffHeader = ai.slice(0, ai.indexOf('</header>'));
+  expect(staffHeader).toContain('aria-label="Take over chat"');
+  expect(staffHeader).toContain('>Jamie Chen</span>');
   expect(ai).not.toContain('Take over to reply');
   expect(ai).toMatch(/<textarea[^>]*disabled=""/);
   expect(ai).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);

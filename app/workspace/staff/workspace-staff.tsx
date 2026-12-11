@@ -59,7 +59,7 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
       ? (a.requestedAt ?? a.updatedAt).localeCompare(b.requestedAt ?? b.updatedAt)
       : b.updatedAt.localeCompare(a.updatedAt)) || a.id.localeCompare(b.id);
   }).map(({ id, title, mode, preview, studentId, updatedAt }) => ({
-    id, title, mode, preview, studentName: inbox?.studentNames[studentId], createdAt: updatedAt, lastActiveAt: updatedAt,
+    id, title, mode, preview, studentId, studentName: inbox?.studentNames[studentId], createdAt: updatedAt, lastActiveAt: updatedAt,
   }));
 
   function href(next: StaffSection, id = selected ?? requested ?? rememberedChat.current) {
@@ -161,7 +161,8 @@ export function WorkspaceStaff({ workspaceKey, workspaceId, verifiedLifetime }: 
 
   return <DeskShell staff
     sidebar={section === 'chats' && <ChatSidebar key={workspaceId ?? workspaceKey} sessions={sessions} sessionId={selected ?? null} name={name}
-      loading={!inbox} showLoadingStatus={false} staff onSearchMessages={searchMessages} onSwitchSession={switchConversation} />}
+      loading={!inbox} showLoadingStatus={false} staff studentNames={inbox?.studentNames}
+      onSearchMessages={searchMessages} onSwitchSession={switchConversation} />}
     navigation={<>
       {workspaceId && <div className="desk-workspace-status">
         <p role="status">{readOnly ? 'You’re viewing as super admin with read-only access.'

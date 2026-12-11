@@ -283,11 +283,13 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   const actionsDisabled = readOnly || busy !== undefined;
 
   return (
-    <section className="workspace-thread" aria-labelledby="workspace-thread-title">
+    <section className="workspace-thread" aria-labelledby="workspace-thread-title"
+      aria-describedby={studentName ? 'workspace-thread-student' : undefined}>
       <header className="desk-chat-header">
-        <div className="desk-chat-heading">
+        <div className="desk-chat-heading workspace-thread-heading">
           <ChatTitle id="workspace-thread-title" heading="h2" title={conversation.title} />
           <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
+          {studentName && <span id="workspace-thread-student" className="workspace-thread-student" dir="auto">{studentName}</span>}
         </div>
         <div className="chat-toolbar" role="group" aria-label="Chat actions">
           {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={actionsDisabled}
