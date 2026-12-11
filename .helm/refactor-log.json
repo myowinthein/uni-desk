@@ -843,8 +843,19 @@
         "evidence": ["Commit 5f5963d changed the same pair of fallback expressions in the app, answer cache, and legacy importer. The current Redis tests exercise all three through the SDK."],
         "invariant": "Preserve independent URL and token precedence and each client's configuration lifetime, retries, timeouts and missing-configuration behavior."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "aea6a4778e44150b54855867ab44ed1bb43d1cfd",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["The three consumers share lib/redis-rest-config.mjs and keep their existing initialization and client policies."],
+        "checks": [
+          {"command": "npm test -- tests/lib/redis.test.ts", "scope": "Redis SDK fixtures for the app, answer cache, and importer", "outcome": "5 tests passed, including the blank primary settings case."}
+        ]
+      }
     },
     {
       "id": "r-09992ba2-82ae-43b3-bf6a-b4b9df524c37",
