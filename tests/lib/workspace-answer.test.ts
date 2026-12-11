@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL, MODELS } from '@/app/chat/constants';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { WorkspaceSourceSearchError } from '@/lib/workspace/error';
@@ -8,6 +8,12 @@ import type { WorkspaceMessage } from '@/lib/workspace/contracts';
 
 const { searchRows, generate, getModel, workspaceModel } = vi.hoisted(() => ({
   searchRows: vi.fn(), generate: vi.fn(), getModel: vi.fn(), workspaceModel: vi.fn(),
+}));
+const { query, hmget, evalRedis } = vi.hoisted(() => ({ query: vi.fn(), hmget: vi.fn(), evalRedis: vi.fn() }));
+vi.mock('@upstash/redis', () => ({ Redis: class { hmget = hmget; eval = evalRedis; } }));
+vi.mock('@/lib/workspace/db', () => ({
+  workspacePool: () => ({ query }),
+  workspaceTransaction: (work: (client: { query: typeof query }) => unknown) => work({ query }),
 }));
 vi.mock('@/lib/workspace/sources', () => ({ searchWorkspaceRows: searchRows }));
 vi.mock('@/lib/workspace/model', () => ({ workspaceModel }));
@@ -33,6 +39,12 @@ beforeEach(() => {
     omittedInstitutions: [],
     rows: [{ title: 'Bristol University · fees.csv · Row 2', excerpt: 'Tuition: £9,000', institution: 'Bristol University' }],
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it('retrieves both institutions from the preceding question and supports an ambiguity response', async () => {
@@ -127,4 +139,91 @@ it('cites the saved website URL for the excerpt used in a student answer', async
   const result = await generateWorkspaceAnswer(owner, 'When is the Oxford bursary deadline?', []);
   expect(result.text).toContain('30 April. [S1]');
   expect(result.sources).toMatchObject([{ id: 'S1', kind: 'website', title: 'Oxford funding', sourceUrl }]);
+});
+
+const institution = 'University of Bath';
+const placementQuestion = 'Does BSc Economics at the University of Bath include a placement year?';
+const placementParaphrase = 'Is there a placement year for BSc Economics at the University of Bath?';
+const placementReply = 'The BSc Economics placement year is optional.';
+const course = { id: 'economics-bsc', title: 'Courses.csv · Row 2', institution,
+  excerpt: 'Program: BSc Economics · Length: 3 years · Placement year: Optional' };
+const masters = { ...course, id: 'economics-msc', title: 'Courses.csv · Row 3',
+  excerpt: 'Program: MSc Economics · Length: 1 year · Placement year: Not available' };
+
+function courseRows(bsc = course) {
+  return { institutions: [institution], omittedInstitutions: [], rows: [bsc, masters] };
+}
+
+function geminiReply(text: string, sourceIds = ['S1']) {
+  return { response: { text: () => JSON.stringify({ status: 'answered', claims: [{ text, sourceIds }] }) } };
+}
+
+async function warmPlacementCache() {
+  const expiresAt = new Date(Date.now() + 30_000);
+  const payloads = new Map<string, unknown>();
+  const vectors = new Map<string, { scope: string }>();
+  const vectorRequest = vi.fn(async (url: string, options: RequestInit) => {
+    const { pathname } = new URL(url);
+    const body = JSON.parse(String(options.body));
+    if (pathname === '/upsert-data/workspace-answer-cache') {
+      vectors.set(body.id, body.metadata);
+      return Response.json({ result: 'Success' });
+    }
+    if (pathname === '/query-data/workspace-answer-cache') {
+      // Give every candidate a high score so the query's exact filter has to
+      // exclude the wrong fact, workspace, or evidence despite that score.
+      const matches = [...vectors].filter(([, metadata]) => !body.filter || body.filter === `scope = '${metadata.scope}'`);
+      return Response.json({ result: matches.map(([id]) => ({ id, score: 0.99 })) });
+    }
+    throw new Error('Unexpected Vector request');
+  });
+  vi.stubEnv('WORKSPACE_SEMANTIC_CACHE', '1');
+  vi.stubGlobal('fetch', vectorRequest);
+  searchRows.mockResolvedValue(courseRows());
+  query.mockResolvedValue({ rows: [{ expiresAt }] });
+  evalRedis.mockImplementation(async (_script, [key], [id, entry]) => {
+    payloads.set(key + id, JSON.parse(entry));
+    return 1;
+  });
+  hmget.mockImplementation(async (key, ...ids) => Object.fromEntries(ids.map(id => [id, payloads.get(key + id)])));
+  generate.mockResolvedValueOnce(geminiReply(placementReply));
+  const first = await generateWorkspaceAnswer(owner, placementQuestion, []);
+  expect(first.text).toBe(placementReply + ' [S1]');
+  await first.populateCache!();
+  expect(vectors.size).toBe(1);
+  expect(payloads.size).toBe(1);
+  return { expiresAt, vectorRequest };
+}
+
+it('reuses a cited reply for a differently worded question after retrieving current workspace rows', async () => {
+  const { expiresAt } = await warmPlacementCache();
+  const answer = await generateWorkspaceAnswer(owner, placementParaphrase, []);
+
+  expect(answer.text).toBe(placementReply + ' [S1]');
+  expect(answer.sources[0]).toMatchObject({ id: 'S1', excerpt: course.excerpt });
+  expect(searchRows).toHaveBeenLastCalledWith(owner, placementParaphrase, [], false);
+  expect(generate).toHaveBeenCalledOnce();
+  expect(evalRedis.mock.calls[0][2][2]).toBe(expiresAt.getTime());
+});
+
+it.each([
+  ['another workspace', placementParaphrase, 'different-workspace'],
+  ['a different degree', placementParaphrase.replace('BSc', 'MSc'), owner],
+  ['a different fact', 'How long is BSc Economics at the University of Bath?', owner],
+  ['changed evidence', placementParaphrase, owner],
+  ['an expired answer', placementParaphrase, owner],
+  ['a cache outage', placementParaphrase, owner],
+  ['a conversation with prior context', placementParaphrase, owner],
+])('generates a fresh answer for %s', async (scenario, text, workspaceId) => {
+  const { expiresAt, vectorRequest } = await warmPlacementCache();
+  if (scenario === 'changed evidence') searchRows.mockResolvedValue(courseRows({
+    ...course, excerpt: course.excerpt.replace('Optional', 'Compulsory'),
+  }));
+  if (scenario === 'an expired answer') vi.spyOn(Date, 'now').mockReturnValue(expiresAt.getTime());
+  if (scenario === 'a cache outage') vectorRequest.mockRejectedValueOnce(new Error('Connection closed'));
+  const prior = scenario === 'a conversation with prior context' ? [messages[0]] : [];
+  generate.mockResolvedValueOnce(geminiReply('Fresh answer from the current evidence.'));
+
+  expect((await generateWorkspaceAnswer(workspaceId, text, prior)).text).toBe('Fresh answer from the current evidence. [S1]');
+  expect(generate).toHaveBeenCalledTimes(2);
 });

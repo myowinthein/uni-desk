@@ -54,7 +54,9 @@ async function generateAndSaveWorkspaceReply(
   model: WorkspaceThread['conversation']['geminiModel'],
 ) {
   const answer = await generateWorkspaceAnswer(ownerId, text, messages, model);
-  return saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel);
+  const saved = await saveWorkspaceAnswer(ownerId, id, revision, answer.text, answer.sources, answer.replyModel);
+  if (saved && answer.populateCache) waitUntil(answer.populateCache());
+  return saved;
 }
 
 function recordWorkspaceReplyFailure(ownerId: string) {

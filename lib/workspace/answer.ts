@@ -3,7 +3,7 @@ import type { EnhancedGenerateContentResponse } from '@google/generative-ai';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { summarizeConversationHistory } from '@/lib/conversation-summary';
-import { isModel, getModelsToTry } from '@/app/chat/constants';
+import { isModel, getModelsToTry, type ModelId } from '@/app/chat/constants';
 import { isPendingChatTitle, suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { isEducationFollowUp, isEducationQuestion } from '@/lib/education-query';
 import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
@@ -16,8 +16,14 @@ import { searchWorkspaceRows } from './sources';
 import { publicHttpsUrl } from '@/lib/website-source';
 import { recordWorkspaceGeneration } from './gemini-usage';
 import { WorkspaceSourceSearchError } from './error';
+import { readWorkspaceAnswerCache, workspaceAnswerCacheScope, writeWorkspaceAnswerCache } from './answer-cache';
 
-export async function generateWorkspaceAnswer(ownerId: string, question: string, messages: WorkspaceMessage[], preference?: unknown) {
+type WorkspaceAnswer = NonNullable<ReturnType<typeof readEvidenceAnswer>> & {
+  replyModel: ModelId | 'local';
+  populateCache?: () => Promise<void>;
+};
+
+export async function generateWorkspaceAnswer(ownerId: string, question: string, messages: WorkspaceMessage[], preference?: unknown): Promise<WorkspaceAnswer> {
   const latest = messages.at(-1);
   const prior = latest?.role === 'guest' && latest.text === question ? messages.slice(0, -1) : messages;
   const discovery = isCourseDiscovery(question, prior);
@@ -60,6 +66,14 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
     'For comparisons, cover each requested institution with supporting evidence. Use partial if a requested institution is missing or listed in omittedInstitutions.',
     PROMPT_EVIDENCE_FORMAT,
   ].join(' ');
+  const cache = !prior.length && !discovery && !followUp && !vectorLimited && institutions.length === 1 && !omittedInstitutions.length
+    ? workspaceAnswerCacheScope({ ownerId, question, institution: institutions[0], sources, rowIds: matches.map(({ id }) => id),
+        model: modelId, systemInstruction })
+    : undefined;
+  if (cache) {
+    const cached = await readWorkspaceAnswerCache(cache);
+    if (cached) return { ...cached, replyModel: modelId };
+  }
   const history = prior.filter(({ role, kind }) => role !== 'admin' && kind !== 'summary').slice(-12).map(({ role, text }) => ({ role, text }));
   const prompt = JSON.stringify(discovery
     ? { question, recentMessages: history, institutions, courseCards: discoveryCards(sources) }
@@ -74,10 +88,15 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
         model, systemInstruction: discovery ? DISCOVERY_PROMPT : systemInstruction,
         generationConfig: discovery ? discoveryConfig : evidenceAnswerConfig,
       }, { timeout: attempt === 0 ? 15_000 : 9_000 }).generateContent(prompt));
-      const answer = discovery
-        ? readDiscoveryAnswer(response.text(), sources, question, prior)
-        : readEvidenceAnswer(response.text(), sources);
-      if (answer) return { ...answer, replyModel: model };
+      const raw = response.text();
+      const answer = discovery ? readDiscoveryAnswer(raw, sources, question, prior) : readEvidenceAnswer(raw, sources);
+      if (answer) {
+        const populateCache = cache && model === modelId && raw.length <= 8192
+          && readEvidenceAnswer(raw, cache.evidence, { requireComplete: true })
+          ? () => writeWorkspaceAnswerCache(ownerId, cache, raw)
+          : undefined;
+        return { ...answer, replyModel: model, ...(populateCache && { populateCache }) };
+      }
       invalidEvidence = true;
     } catch (error) {
       if (isGeminiRateLimit(error)) quotaError = error;

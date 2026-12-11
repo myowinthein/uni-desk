@@ -33,14 +33,14 @@ export const NO_VERIFIED_DETAILS = 'I couldn’t verify that from the available 
 export const CLARIFY_PROGRAM = 'Which university or program do you mean?';
 export const EDUCATION_ONLY = 'I can help with university programs, fees, scholarships, and admissions.';
 
-export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[]): { text: string; sources: AnswerEvidence[]; title?: string } | null {
+export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[], { requireComplete = false } = {}): { text: string; sources: AnswerEvidence[]; title?: string } | null {
   let output: { status?: unknown; claims?: unknown; missing?: unknown; title?: unknown } | null;
   try {
     output = JSON.parse(raw);
   } catch {
     return null;
   }
-  if (!Array.isArray(output?.claims)) return null;
+  if (!Array.isArray(output?.claims) || (requireComplete && output.status !== 'answered')) return null;
   const missing = Array.isArray(output.missing)
     ? output.missing.filter((detail): detail is string => typeof detail === 'string'
       && /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} '&’().-]{0,99}$/u.test(detail)).slice(0, 4)
@@ -64,6 +64,7 @@ export function readEvidenceAnswer(raw: string, evidence: AnswerEvidence[]): { t
     }
   }
   const sources = evidence.filter(({ id }) => cited.has(id));
+  if (requireComplete && (!lines.length || missing.length || lines.length !== output.claims.length)) return null;
   if (!lines.length) {
     if (output.status === 'outside_sample' && evidence.some(({ kind }) => kind === 'sample')) {
       return { text: 'Cedarbridge is a fictional campus. Start a new chat to look up a real university.', sources };

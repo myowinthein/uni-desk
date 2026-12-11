@@ -126,6 +126,18 @@ it('returns the latest thread without calling Gemini when another reply already 
   expect(generateAnswer).not.toHaveBeenCalled();
 });
 
+it.each([false, true])('populates the cache only when the generated reply is saved (%s)', async saved => {
+  const populateCache = vi.fn().mockResolvedValue(undefined);
+  generateAnswer.mockResolvedValue({ text: 'The placement year is optional.', sources: [], replyModel: MODELS[0], populateCache });
+  saveAnswer.mockResolvedValue(saved);
+
+  const response = await post({ action: 'message', role: 'guest', requestId: id, text: question });
+
+  expect(response.status).toBe(200);
+  expect(saveAnswer).toHaveBeenCalledOnce();
+  expect(populateCache).toHaveBeenCalledTimes(saved ? 1 : 0);
+});
+
 it('returns the deferred reply state and still queues a title for the saved question', async () => {
   saveTurn.mockResolvedValueOnce({ type: 'deferred' });
   const saved = { id: 'saved-question', role: 'guest', text: question, replyError: 'AI is temporarily unavailable.' };
