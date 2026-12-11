@@ -133,15 +133,19 @@ async function clearWorkspaceImportBudgets(email: string) {
   await Promise.allSettled([clearWorkspacePdfBudget(email), clearWorkspaceSpreadsheetBudget(ownerId), clearWorkspaceWebsiteImport(ownerId)]);
 }
 
-export async function deleteTemporaryWorkspace(email: string) {
+async function removeTemporaryAccount(email: string, scope: { temporaryOnly: true } | { expiredOnly: true }) {
   const result = await deleteWorkspaceAccount(email, {
     transaction: workspaceTransaction,
     vectorIndex: workspaceVectorIndex(5000),
     apply: true,
-    temporaryOnly: true,
+    ...scope,
   });
   if (result.applied) await clearWorkspaceImportBudgets(email);
   return result;
+}
+
+export function deleteTemporaryWorkspace(email: string) {
+  return removeTemporaryAccount(email, { temporaryOnly: true });
 }
 
 export async function deleteSupportedWorkspace(ownerId: string) {
@@ -164,16 +168,8 @@ export async function cleanupTemporaryWorkspaces(limit = 10) {
     if (Date.now() >= deadline) return { removed, failed, more: true };
     // Recheck expiry while holding the same owner lock used by deletion and indexing.
     try {
-      const result = await deleteWorkspaceAccount(email, {
-        transaction: workspaceTransaction,
-        vectorIndex: workspaceVectorIndex(5000),
-        apply: true,
-        expiredOnly: true,
-      });
-      if (result.applied) {
-        await clearWorkspaceImportBudgets(email);
-        removed += 1;
-      }
+      const result = await removeTemporaryAccount(email, { expiredOnly: true });
+      if (result.applied) removed += 1;
     } catch {
       failed += 1;
     }
