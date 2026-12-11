@@ -38,3 +38,21 @@ it('renders safe external indicators without opening notices while preserving in
   expect(html).not.toContain('href="javascript:');
   expect(html).not.toContain('<script>');
 });
+
+it('keeps imported tables and link labels readable without loading external content', () => {
+  const html = renderToStaticMarkup(createElement(ReferenceMarkdown, {
+    sourcePreview: true,
+    children: [
+      '[Admissions guide](https://example.test/guide)',
+      '![Campus](https://example.test/photo.png)',
+      '<aside>Untrusted HTML</aside>',
+      '| Program | Length |\n| --- | --- |\n| Design | Three years |',
+    ].join('\n\n'),
+  }));
+
+  expect(html).toContain('Admissions guide');
+  expect(html).toContain('<td>Design</td>');
+  expect(html).toContain('<td>Three years</td>');
+  expect(html).not.toMatch(/<(?:a|img|aside)(?:\s|>)/i);
+  expect(html).not.toContain('https://example.test');
+});

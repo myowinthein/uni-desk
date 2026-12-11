@@ -5,9 +5,10 @@ import { utils, write } from 'xlsx';
 import { POST } from '@/app/api/workspace/sources/route';
 import { POST as postPdf } from '@/app/api/workspace/sources/pdf/route';
 import { WorkspaceError } from '@/lib/workspace/error';
+import { publishWorkspace } from '@/lib/workspace/events';
 
-const { checkSlot, save, index, reserve, provider, reservePdf, releasePdf } = vi.hoisted(() => ({
-  checkSlot: vi.fn(), save: vi.fn(), index: vi.fn(), reserve: vi.fn(), provider: vi.fn(), reservePdf: vi.fn(), releasePdf: vi.fn(),
+const { checkSlot, lockActive, save, index, reserve, provider, reservePdf, releasePdf } = vi.hoisted(() => ({
+  checkSlot: vi.fn(), lockActive: vi.fn(), save: vi.fn(), index: vi.fn(), reserve: vi.fn(), provider: vi.fn(), reservePdf: vi.fn(), releasePdf: vi.fn(),
 }));
 const ownerId = '550e8400-e29b-41d4-a716-446655440000';
 const expiresAt = new Date('2029-01-01');
@@ -16,7 +17,7 @@ vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
 vi.mock('@/lib/workspace/temporary', () => ({ temporarySession: () => ({ id: ownerId, expiresAt, email: '' }) }));
 vi.mock('@/lib/workspace/db', () => ({ workspaceTransaction: (run: (client: unknown) => unknown) => run({}) }));
 vi.mock('@/lib/workspace/source-upload', () => ({
-  checkWorkspaceSourceSlot: checkSlot, lockActiveWorkspace: () => ({ maxExpiresAt: expiresAt }), saveWorkspaceUpload: save,
+  checkWorkspaceSourceSlot: checkSlot, lockActiveWorkspace: lockActive, saveWorkspaceUpload: save,
 }));
 vi.mock('@/lib/workspace/sources', () => ({ indexWorkspaceSource: index }));
 vi.mock('@/lib/workspace/events', () => ({ publishWorkspace: vi.fn(), workspaceEventOrigin: vi.fn() }));
@@ -29,11 +30,36 @@ function upload(body: object) {
   }));
 }
 
+async function onePagePdf() {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  return Buffer.from(await pdf.save());
+}
+
+function uploadPdf(bytes: Buffer, metadata: { institution?: string } = {}) {
+  return postPdf(new NextRequest('http://localhost/api/workspace/sources/pdf', {
+    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId },
+    body: JSON.stringify({ filename: 'guide.pdf', file: bytes.toString('base64'), ...metadata }),
+  }));
+}
+
+function completePdfParse() {
+  provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, markdown: { pages: [
+      { page_number: 1, success: true, markdown: 'Applications close on 15 October.' },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('LLAMA_CLOUD_API_KEY', 'test-only');
   vi.stubGlobal('fetch', provider);
+  lockActive.mockResolvedValue({ maxExpiresAt: expiresAt });
   save.mockResolvedValue({ source: { id: 'source' }, rows: [] });
+  reservePdf.mockResolvedValue('ok');
+  releasePdf.mockResolvedValue(1);
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -93,40 +119,35 @@ it('rejects duplicate workspace uploads before spending credits or offering fall
 });
 
 it('saves PDF excerpts without an institution from the old form', async () => {
-  const pdf = await PDFDocument.create();
-  pdf.addPage();
-  const bytes = Buffer.from(await pdf.save());
-  reservePdf.mockResolvedValue('ok');
-  releasePdf.mockResolvedValue(1);
-  provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
-    .mockResolvedValueOnce(Response.json({ id: 'job' }))
-    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, markdown: { pages: [
-      { page_number: 1, success: true, markdown: 'Applications close on 15 October.' },
-    ] } }))
-    .mockImplementation(async () => new Response(null, { status: 204 }));
-
-  const response = await postPdf(new NextRequest('http://localhost/api/workspace/sources/pdf', {
-    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId },
-    body: JSON.stringify({ filename: 'guide.pdf', file: bytes.toString('base64'), institution: 'Old form value' }),
-  }));
+  const bytes = await onePagePdf();
+  completePdfParse();
+  const response = await uploadPdf(bytes, { institution: 'Old form value' });
 
   expect(response.status).toBe(201);
   expect(save).toHaveBeenCalledExactlyOnceWith({}, ownerId, 'guide.pdf', [{
     name: 'Page 1', headers: ['Content'], rows: [['Applications close on 15 October.']],
   }], bytes.length);
+  expect(releasePdf).toHaveBeenCalledExactlyOnceWith(ownerId, reservePdf.mock.calls[0][1]);
+});
+
+it('releases the PDF reservation without saving when the workspace expires during parsing', async () => {
+  completePdfParse();
+  lockActive.mockResolvedValueOnce({ maxExpiresAt: expiresAt })
+    .mockRejectedValueOnce(new WorkspaceError('This workspace has expired.', 401));
+
+  const response = await uploadPdf(await onePagePdf());
+
+  expect(response.status).toBe(401);
+  expect(save).not.toHaveBeenCalled();
+  expect(index).not.toHaveBeenCalled();
+  expect(publishWorkspace).not.toHaveBeenCalled();
+  expect(releasePdf).toHaveBeenCalledExactlyOnceWith(ownerId, reservePdf.mock.calls[0][1]);
 });
 
 it('ends a PDF upload cleanly when provider credits are unavailable', async () => {
-  const pdf = await PDFDocument.create();
-  pdf.addPage();
-  reservePdf.mockResolvedValue('ok');
-  releasePdf.mockResolvedValue(1);
   provider.mockResolvedValueOnce(new Response(null, { status: 402 }));
 
-  const response = await postPdf(new NextRequest('http://localhost/api/workspace/sources/pdf', {
-    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId },
-    body: JSON.stringify({ filename: 'guide.pdf', file: Buffer.from(await pdf.save()).toString('base64') }),
-  }));
+  const response = await uploadPdf(await onePagePdf());
 
   expect(response.status).toBe(429);
   expect(await response.json()).toEqual({ error: 'File processing credits are unavailable. Try again later.' });
