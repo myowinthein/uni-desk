@@ -12,6 +12,9 @@ A friend was building a platform where universities could upload their datasets 
 
 I later turned the prototype into a self-serve demo. Visitors can start a temporary workspace and switch between Student and Staff views to explore the workflow. A separate Super Admin console lets me maintain the shared source catalog and monitor activity across workspaces.
 
+Students can ask questions and check the sources cited in AI replies.
+Staff can import sources, review activity, and take over chats.
+
 ## Try the demo
 
 Start a one-hour workspace without an account or subscription. [Follow the demo walkthrough](https://uni-desk.myowin.dev/#practice).
