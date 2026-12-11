@@ -1223,7 +1223,6 @@ dialog::backdrop {
 .page-nav-link:hover { text-decoration: none; }
 
 .page-nav-link:not([aria-current="page"]):is(:hover, :active) {
-  background: var(--accent-bg);
   color: var(--accent);
 }
 
