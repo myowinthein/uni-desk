@@ -13,8 +13,8 @@ import { useAdminData } from '../admin-data';
 
 const endpoint = '/api/admin/gemini/model';
 
-export function PlatformModelForm({ loadingCredentials, connectionError, testConnection }: {
-  loadingCredentials: boolean; connectionError: string; testConnection: ReactNode;
+export function PlatformModelForm({ loadingCredentials, connectionError, testConnection, children }: {
+  loadingCredentials: boolean; connectionError: string; testConnection: ReactNode; children: ReactNode;
 }) {
   const admin = useAdminData();
   const showToast = useToast();
@@ -81,19 +81,23 @@ export function PlatformModelForm({ loadingCredentials, connectionError, testCon
     } finally { setSaving(false); }
   }
 
-  return <form className="workspace-form" aria-label="Platform default model" onSubmit={save}>
-    {loading && <RouteLoading>Loading Gemini settings…</RouteLoading>}
-    {saved && <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
-      onChange={setModel} disabled={saving} />}
-    {loadError && <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
-      onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />}
-    {error && <p className="workspace-error" role="alert">{error}</p>}
-    {connectionError && <p className="workspace-error" role="alert">{connectionError}</p>}
-    {(saved || testConnection) && <div className="workspace-actions gemini-settings-actions">
-      {saved && <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
-        Save default
-      </PendingButton>}
-      {testConnection}
-    </div>}
-  </form>;
+  if (loading) return <RouteLoading>Loading Gemini settings…</RouteLoading>;
+
+  return <>
+    {children}
+    <form className="workspace-form" aria-label="Platform default model" onSubmit={save}>
+      {saved && <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
+        onChange={setModel} disabled={saving} />}
+      {loadError && <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
+        onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />}
+      {error && <p className="workspace-error" role="alert">{error}</p>}
+      {connectionError && <p className="workspace-error" role="alert">{connectionError}</p>}
+      {(saved || testConnection) && <div className="workspace-actions gemini-settings-actions">
+        {saved && <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
+          Save default
+        </PendingButton>}
+        {testConnection}
+      </div>}
+    </form>
+  </>;
 }
