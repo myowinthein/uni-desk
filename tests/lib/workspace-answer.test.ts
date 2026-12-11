@@ -177,7 +177,6 @@ async function warmPlacementCache() {
     }
     throw new Error('Unexpected Vector request');
   });
-  vi.stubEnv('WORKSPACE_SEMANTIC_CACHE', '1');
   vi.stubGlobal('fetch', vectorRequest);
   searchRows.mockResolvedValue(courseRows());
   query.mockResolvedValue({ rows: [{ expiresAt }] });
@@ -212,7 +211,9 @@ it.each([
   ['a different fact', 'How long is BSc Economics at the University of Bath?', owner],
   ['changed evidence', placementParaphrase, owner],
   ['an expired answer', placementParaphrase, owner],
-  ['a cache outage', placementParaphrase, owner],
+  ['a Vector cache outage', placementParaphrase, owner],
+  ['a Redis cache outage', placementParaphrase, owner],
+  ['an unconfigured cache', placementParaphrase, owner],
   ['a conversation with prior context', placementParaphrase, owner],
 ])('generates a fresh answer for %s', async (scenario, text, workspaceId) => {
   const { expiresAt, vectorRequest } = await warmPlacementCache();
@@ -220,7 +221,9 @@ it.each([
     ...course, excerpt: course.excerpt.replace('Optional', 'Compulsory'),
   }));
   if (scenario === 'an expired answer') vi.spyOn(Date, 'now').mockReturnValue(expiresAt.getTime());
-  if (scenario === 'a cache outage') vectorRequest.mockRejectedValueOnce(new Error('Connection closed'));
+  if (scenario === 'a Vector cache outage') vectorRequest.mockRejectedValueOnce(new Error('Connection closed'));
+  if (scenario === 'a Redis cache outage') hmget.mockRejectedValueOnce(new Error('Connection closed'));
+  if (scenario === 'an unconfigured cache') vi.stubEnv('UPSTASH_VECTOR_REST_URL', '');
   const prior = scenario === 'a conversation with prior context' ? [messages[0]] : [];
   generate.mockResolvedValueOnce(geminiReply('Fresh answer from the current evidence.'));
 

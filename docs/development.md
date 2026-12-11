@@ -49,13 +49,13 @@ Under **Settings → Account & security**, change account credentials, manage pa
 
 To enable saving a Gemini key in Settings, set `GEMINI_SETTINGS_SECRET` to at least 32 characters. Keep it stable so previously saved keys can be decrypted. The environment key is available as a fallback.
 
-### Pilot the semantic answer cache
+### Semantic answer cache
 
-Apply [migration 012](../db/012-workspace-answer-cache.sql), then set `WORKSPACE_SEMANTIC_CACHE=1` in the environment where you want to pilot the cache. The runtime role needs the existing `SELECT` and `UPDATE` privileges on `workspace_temporary_session`, including the new `answer_cache_used` column if privileges are column-specific.
+The cache uses the existing Upstash Redis and Vector connections. [Migration 012](../db/012-workspace-answer-cache.sql) adds the cleanup marker. The runtime role needs `SELECT` and `UPDATE` on `workspace_temporary_session`, including the new column if privileges are column-specific.
 
-The cache can reuse a complete, cited answer to an opening question about course length or placement-year availability when the student names the course and institution. Retrieval still runs. Reuse requires the same workspace, fact, evidence, and reply model. Redis expires answers by the workspace deadline, and workspace cleanup removes their Redis and Vector entries.
+The cache can reuse a complete, cited answer to an opening question about course length or placement-year availability when the student names the course and institution. Retrieval still runs. Reuse requires the same workspace, fact, evidence, and reply model. On a cache miss or outage, Gemini generates a fresh answer from the retrieved evidence. Redis expires answers by the workspace deadline, and workspace cleanup removes their Redis and Vector entries.
 
-Filter runtime logs for `Workspace answer cache` to compare `exact-hit`, `semantic-hit`, and `miss` counts and lookup latency. Compare these with Gemini reply usage before enabling the cache more broadly. Lookups and writes share the existing Upstash quotas with source retrieval and indexing.
+Filter runtime logs for `Workspace answer cache` to inspect hit rates, outages, and lookup latency. Lookups and writes share the existing Upstash quotas with source retrieval and indexing.
 
 ## Source catalog and sample data
 

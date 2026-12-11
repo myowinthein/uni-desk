@@ -29,7 +29,7 @@ export function workspaceAnswerCacheScope(input: {
   model: ModelId;
   systemInstruction: string;
 }) {
-  if (process.env.WORKSPACE_SEMANTIC_CACHE !== '1' || input.question.length > 300) return;
+  if (input.question.length > 300) return;
   const question = normalize(input.question).replace(/\?$/, '');
   const institution = normalize(input.institution);
   const names = [institution, institution.startsWith('the ') ? institution.slice(4) : 'the ' + institution];
@@ -72,7 +72,10 @@ export async function readWorkspaceAnswerCache(cache: CacheScope) {
   try {
     const vector = workspaceVectorIndex(500)?.namespace(answerCacheNamespace);
     const redis = answerCacheRedis();
-    if (!vector || !redis) return null;
+    if (!vector || !redis) {
+      outcome = 'unavailable';
+      return null;
+    }
     const matches = await vector.query({ data: cache.question, topK: 3, filter: `scope = '${cache.scope}'` });
     const candidates = matches.filter(({ id, score }) => typeof id === 'string'
       && id.startsWith(cache.prefix) && score >= minSimilarity);
