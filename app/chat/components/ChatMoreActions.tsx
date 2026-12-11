@@ -49,15 +49,19 @@ export function ChatMoreActions({ disabled, ending, onEnd }: {
           <circle cx="12" cy="12" r="9" /><rect x="9" y="9" width="6" height="6" rx=".75" />
         </svg>
       </ChatActionIcon>
-      <div id={id} ref={popoverRef} className="chat-more-actions-panel" hidden={!open}>
-        {open && <div className="chat-end-confirmation" role="group" aria-label="Confirm end chat">
-          <p>End this chat?</p>
-          <button type="button" className="workspace-button" autoFocus onClick={closeAndRestoreFocus}>Keep chatting</button>
-          <button type="button" className="workspace-button chat-end-button" disabled={unavailable} onClick={() => {
-            closeAndRestoreFocus();
-            onEnd();
-          }}>End chat</button>
-        </div>}
+      <div id={id} ref={popoverRef} className="chat-more-actions-panel" hidden={!open}
+        role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}>
+        {open && <>
+          <p id={`${id}-title`}><strong>End this chat?</strong></p>
+          <p id={`${id}-description`}>You can resume this chat before the workspace expires.</p>
+          <div className="workspace-actions">
+            <button type="button" className="workspace-button" autoFocus onClick={closeAndRestoreFocus}>Keep chatting</button>
+            <button type="button" className="workspace-button workspace-danger" disabled={unavailable} onClick={() => {
+              closeAndRestoreFocus();
+              onEnd();
+            }}>End chat</button>
+          </div>
+        </>}
       </div>
     </div>
   );
