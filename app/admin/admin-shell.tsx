@@ -24,7 +24,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       admin.leave();
     } catch {
       setLogoutError('Could not confirm that you signed out. Try again.');
-    } finally {
       setLoggingOut(false);
     }
   }
