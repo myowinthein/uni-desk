@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { initialGeminiModels } from '@/lib/gemini-model-defaults.mjs';
+import { defaultGeminiModel, geminiModels } from '@/lib/gemini-models';
 import { WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { GET, POST } from '@/app/api/workspace/conversations/[id]/route';
 import { processWorkspaceTitle, workspaceTitleRetryDelay } from '@/lib/workspace/title-queue';
@@ -28,7 +28,6 @@ vi.mock('@/lib/workspace/conversations', async (importOriginal) => ({
   saveWorkspaceSummary: vi.fn(), updateWorkspaceConversationTitle: updateTitle, failWorkspaceReply: failReply,
 }));
 vi.mock('@/lib/workspace/answer', () => ({ generateWorkspaceAnswer: generateAnswer, generateWorkspaceChatTitle: generateTitle, summarizeWorkspace: summarize }));
-vi.mock('@/lib/gemini-settings', () => ({ readGeminiSettings: async () => ({ models: initialGeminiModels }) }));
 vi.mock('@/lib/workspace/events', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/workspace/events')>(), publishWorkspace: publish,
 }));
@@ -42,7 +41,7 @@ const titleJob = { ownerId: workspaceId, conversationId: id };
 const question = 'Compare graduation rates at the University of Florida and Florida State University.';
 const compactTitle = 'UF and FSU graduation rates';
 const messages = [{ id: 'first-message', role: 'guest', text: 'What can I study?' }];
-const MODELS = initialGeminiModels.map(({ id }) => id);
+const chatModel = geminiModels[1]?.id ?? defaultGeminiModel;
 
 function post(body: unknown) {
   return POST(new NextRequest(url, { method: 'POST', body: JSON.stringify(body) }), params);
@@ -50,12 +49,12 @@ function post(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getThread.mockResolvedValue({ conversation: { id, title: 'Program options', mode: 'ai', revision: 1, geminiModel: MODELS[1] }, messages });
+  getThread.mockResolvedValue({ conversation: { id, title: 'Program options', mode: 'ai', revision: 1, geminiModel: chatModel }, messages });
   saveTurn.mockResolvedValue({ type: 'generate', revision: 1 });
   saveAnswer.mockResolvedValue(true);
   failReply.mockResolvedValue(true);
   query.mockResolvedValue({ rows: [] });
-  generateAnswer.mockResolvedValue({ text: 'Computer science.', sources: [], replyModel: MODELS[0] });
+  generateAnswer.mockResolvedValue({ text: 'Computer science.', sources: [], replyModel: defaultGeminiModel });
   summarize.mockResolvedValue('The student asked about available programs.');
 });
 
@@ -64,14 +63,14 @@ it('retries a saved question and queues a rename for its legacy title', async ()
   const title = 'Compare graduation rates at the University of Florida and Florida State …';
   const turns = [{ role: 'guest', text: 'Hi' }, { id: messageId, role: 'guest', text: question }];
   reserveRetry.mockResolvedValue({ type: 'generate', revision: 2, text: question });
-  getThread.mockResolvedValue({ conversation: { id, title, mode: 'ai', revision: 2, geminiModel: MODELS[1] }, messages: turns });
+  getThread.mockResolvedValue({ conversation: { id, title, mode: 'ai', revision: 2, geminiModel: chatModel }, messages: turns });
 
   const response = await post({ action: 'retry-reply', messageId, revision: 1, text: 'A different question' });
 
   expect(response.status).toBe(200);
   expect(reserveRetry).toHaveBeenCalledWith(workspaceId, id, messageId, 1);
-  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, question, turns, MODELS[1]);
-  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 2, 'Computer science.', [], MODELS[0]);
+  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, question, turns, chatModel);
+  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 2, 'Computer science.', [], defaultGeminiModel);
   expect(saveTurn).not.toHaveBeenCalled();
   await waitUntil.mock.calls[0][0];
   expect(send).toHaveBeenCalledWith('workspace-conversation-title', titleJob, expect.objectContaining({ idempotencyKey: id }));
@@ -94,7 +93,7 @@ it('queues the first university question in staff mode and skips a chat containi
 });
 
 it.each([WORKSPACE_PENDING_CHAT_TITLE, 'Student conversation'])('retries the %s title and skips completed or expired chats', async titleFallback => {
-  const conversation = { id, title: titleFallback, geminiModel: MODELS[1] };
+  const conversation = { id, title: titleFallback, geminiModel: chatModel };
   const turns = [{ role: 'guest', text: question }, { role: 'ai', text: 'An answer.' }];
   getThread.mockResolvedValue({ conversation, messages: turns });
   generateTitle.mockResolvedValueOnce(undefined).mockResolvedValueOnce(compactTitle);
@@ -106,7 +105,7 @@ it.each([WORKSPACE_PENDING_CHAT_TITLE, 'Student conversation'])('retries the %s 
   expect([1, 2, 3, 4, 5].map(workspaceTitleRetryDelay)).toEqual([30, 120, 600, 900, 900]);
 
   await processWorkspaceTitle(titleJob);
-  expect(generateTitle).toHaveBeenCalledWith(workspaceId, question, titleFallback, MODELS[1]);
+  expect(generateTitle).toHaveBeenCalledWith(workspaceId, question, titleFallback, chatModel);
   expect(updateTitle).toHaveBeenCalledWith(workspaceId, id, titleFallback, compactTitle);
   expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'metadata', conversation: renamed });
 
@@ -130,7 +129,7 @@ it('returns the latest thread without calling Gemini when another reply already 
 
 it.each([false, true])('populates the cache only when the generated reply is saved (%s)', async saved => {
   const populateCache = vi.fn().mockResolvedValue(undefined);
-  generateAnswer.mockResolvedValue({ text: 'The placement year is optional.', sources: [], replyModel: MODELS[0], populateCache });
+  generateAnswer.mockResolvedValue({ text: 'The placement year is optional.', sources: [], replyModel: defaultGeminiModel, populateCache });
   saveAnswer.mockResolvedValue(saved);
 
   const response = await post({ action: 'message', role: 'guest', requestId: id, text: question });
@@ -169,21 +168,21 @@ it('rejects unsupported models and permits a deliberate reset to the workspace d
 it('uses the stored conversation model for replies and both summary actions without a client override', async () => {
   const answer = await post({ action: 'message', role: 'guest', requestId: id, text: 'What can I study?' });
   expect(answer.status).toBe(200);
-  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, 'What can I study?', messages, MODELS[1]);
+  expect(generateAnswer).toHaveBeenCalledWith(workspaceId, 'What can I study?', messages, chatModel);
   await waitUntil.mock.calls[0][0];
   expect(send).not.toHaveBeenCalled();
 
   expect((await post({ action: 'summarize' })).status).toBe(200);
   expect((await GET(new NextRequest(`${url}?summary=1`), params)).status).toBe(200);
   expect(summarize.mock.calls).toEqual([
-    [workspaceId, messages, MODELS[1]],
-    [workspaceId, messages, MODELS[1]],
+    [workspaceId, messages, chatModel],
+    [workspaceId, messages, chatModel],
   ]);
 });
 
 it('acknowledges the saved student turn before Gemini responds and publishes the later reply', async () => {
   const previous = '8a08cff7-12fa-4806-9c56-adcd2fcec9fe';
-  let finish!: (answer: { text: string; sources: []; replyModel: typeof MODELS[number] }) => void;
+  let finish!: (answer: { text: string; sources: []; replyModel: typeof chatModel }) => void;
   generateAnswer.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   const change = { conversation: { id, mode: 'ai', revision: 1, messageCount: 2 }, messages, anchor: previous };
   getThread.mockResolvedValueOnce({ conversation: { id, mode: 'ai', revision: 1 }, messages });
@@ -195,9 +194,9 @@ it('acknowledges the saved student turn before Gemini responds and publishes the
   expect(await response.json()).toEqual(change);
   expect(getThread).toHaveBeenCalledWith(workspaceId, id, false, previous);
   expect(saveAnswer).not.toHaveBeenCalled();
-  finish({ text: 'The answer.', sources: [], replyModel: MODELS[1] });
+  finish({ text: 'The answer.', sources: [], replyModel: chatModel });
   await Promise.all(waitUntil.mock.calls.map(([work]) => work));
-  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', [], MODELS[1]);
+  expect(saveAnswer).toHaveBeenCalledWith(workspaceId, id, 1, 'The answer.', [], chatModel);
   expect(publish).toHaveBeenCalledWith(workspaceId, { kind: 'thread', id });
 });
 

@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { GET, PATCH, PUT } from '@/app/api/admin/gemini/route';
-import { initialGeminiModel, initialGeminiModels } from '@/lib/gemini-model-defaults.mjs';
-import { platformGemini, type GeminiSettings } from '@/lib/gemini-settings';
-import type { GeminiSettingsView } from '@/lib/gemini-models';
+import { GET, PUT } from '@/app/api/admin/gemini/route';
+import { defaultGeminiModel } from '@/lib/gemini-models';
+import { encryptGeminiKey, platformGemini, type GeminiSettings, type GeminiSettingsView } from '@/lib/gemini-settings';
 
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(), get: vi.fn(), eval: vi.fn(), client: vi.fn(), getModel: vi.fn(), generate: vi.fn(),
@@ -15,7 +14,6 @@ vi.mock('@google/generative-ai', () => ({ GoogleGenerativeAI: class {
   getGenerativeModel = mocks.getModel;
 } }));
 
-const model = initialGeminiModel;
 const key = 'fixture_gemini_key_for_settings';
 const fallback = 'fixture_gemini_environment_key';
 const endpoint = 'https://uni-desk.test/api/admin/gemini';
@@ -23,13 +21,6 @@ const endpoint = 'https://uni-desk.test/api/admin/gemini';
 function update(body: object) {
   return PUT(new NextRequest(endpoint, {
     method: 'PUT', headers: { host: 'uni-desk.test', origin: 'https://uni-desk.test' },
-    body: JSON.stringify({ model, ...body }),
-  }));
-}
-
-function edit(body: object) {
-  return PATCH(new NextRequest(endpoint, {
-    method: 'PATCH', headers: { host: 'uni-desk.test', origin: 'https://uni-desk.test' },
     body: JSON.stringify(body),
   }));
 }
@@ -65,7 +56,7 @@ it('verifies a key without persisting it when testing the connection', async () 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ok: true });
   expect(mocks.client).toHaveBeenCalledExactlyOnceWith(key);
-  expect(mocks.getModel).toHaveBeenCalledExactlyOnceWith({ model }, { timeout: 8000 });
+  expect(mocks.getModel).toHaveBeenCalledExactlyOnceWith({ model: defaultGeminiModel }, { timeout: 8000 });
   expect(mocks.generate).toHaveBeenCalledOnce();
   expect(mocks.eval).not.toHaveBeenCalled();
 });
@@ -83,43 +74,34 @@ it('keeps the verified key encrypted and falls back if the saved credential cann
   const response = await update({ key });
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ model, models: initialGeminiModels, revision: expect.any(String), keySource: 'admin', canSaveKey: true });
+  expect(await response.json()).toEqual({ revision: expect.any(String), keySource: 'admin', canSaveKey: true });
   expect(mocks.generate).toHaveBeenCalledBefore(mocks.eval);
   expect(mocks.eval).toHaveBeenCalledOnce();
   const [, [storageKey], [, data]] = mocks.eval.mock.calls[0];
   expect(storageKey).toBe('platform:gemini');
   const stored = JSON.parse(data);
-  expect(stored).toEqual({ model, models: initialGeminiModels, revision: expect.any(String), credential: expect.any(String) });
+  expect(stored).toEqual({ revision: expect.any(String), credential: expect.any(String) });
   expect(stored.credential).not.toContain(key);
 
-  expect(await settings()).toEqual({ model, models: initialGeminiModels, revision: stored.revision, keySource: 'admin', canSaveKey: true });
-  expect(await platformGemini()).toMatchObject({ key, model });
+  expect(await settings()).toEqual({ revision: stored.revision, keySource: 'admin', canSaveKey: true });
+  expect(await platformGemini()).toMatchObject({ key });
   vi.stubEnv('GEMINI_SETTINGS_SECRET', 'different-synthetic-secret-for-vitest');
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  expect(await platformGemini()).toMatchObject({ key: fallback, model });
+  expect(await platformGemini()).toMatchObject({ key: fallback });
   expect(mocks.client).toHaveBeenLastCalledWith(fallback);
 });
 
-it('manages models and the platform default together while retaining the existing saved key', async () => {
-  const previousDefault = initialGeminiModels[1].id;
-  mocks.get.mockResolvedValueOnce({ model: previousDefault, credential: 'encrypted-legacy-fixture' });
-  expect((await settings()).model).toBe(previousDefault);
-  mocks.get.mockResolvedValueOnce({ model: previousDefault, credential: 'encrypted-legacy-fixture' });
-  const id = 'gemini-custom-fixture';
-  const added = await edit({ action: 'add', id, label: 'Custom', revision: '' });
-  expect(added.status).toBe(200);
-  const { revision } = await added.json();
-  expect((await update({ model: id, revision })).status).toBe(200);
+it('verifies the existing encrypted key with the source default when Redis contains a legacy catalog', async () => {
+  const legacyModel = 'gemini-legacy-fixture';
+  mocks.get.mockResolvedValueOnce({
+    model: legacyModel,
+    models: [{ id: legacyModel, label: 'Legacy model' }],
+    credential: encryptGeminiKey(key),
+  });
 
-  const configured = await settings();
-  expect(configured.model).toBe(id);
-  expect(configured.keySource).toBe('admin');
-  expect((await edit({ action: 'remove', id, revision: configured.revision })).status).toBe(409);
-  expect((await edit({ action: 'rename', id, label: 'New name', revision })).status).toBe(409);
-  expect((await edit({ action: 'rename', id, label: 'New name', revision: configured.revision })).status).toBe(200);
-  const renamed = await settings();
-  expect(renamed.models).toContainEqual({ id, label: 'New name' });
-  expect((await edit({ action: 'remove', id: previousDefault, revision: renamed.revision })).status).toBe(200);
-  expect((await settings()).models).not.toContainEqual(expect.objectContaining({ id: previousDefault }));
-  expect((await update({ model: previousDefault })).status).toBe(400);
+  expect((await update({ test: true, model: legacyModel })).status).toBe(200);
+  expect(mocks.client).toHaveBeenCalledExactlyOnceWith(key);
+  expect(mocks.getModel).toHaveBeenCalledExactlyOnceWith({ model: defaultGeminiModel }, { timeout: 8000 });
+  expect((await update({ model: legacyModel })).status).toBe(400);
+  expect(mocks.eval).not.toHaveBeenCalled();
 });

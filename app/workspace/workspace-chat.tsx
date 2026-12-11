@@ -18,7 +18,7 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
-import { isWorkspaceReplyRetryable, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModelState, type WorkspaceThread } from '@/lib/workspace/contracts';
+import { isWorkspaceReplyRetryable, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { workspaceThreadCursor } from './student-thread';
 import type { ChatAction, ChatState } from './workspace-chat-state';
@@ -84,12 +84,6 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   const { historyRef, onHistoryScroll, followLatest } = useMessageScroll(id, messages, thinking ? 'thinking' : busy, scrollPositions, messageJump);
   const canReply = !readOnly && (staff ? mode === 'human' : mode !== 'ended');
   const requestScope = { workspaceId, assistToken, studentWorkspaceKey, workspaceKey: requestWorkspaceKey };
-  const loadGeminiModels = useCallback(async (signal: AbortSignal) => {
-    const state = await workspaceApi<WorkspaceModelState>('/model', {
-      workspaceId, assistToken, studentWorkspaceKey, workspaceKey: requestWorkspaceKey, signal,
-    });
-    return state.models;
-  }, [workspaceId, assistToken, studentWorkspaceKey, requestWorkspaceKey]);
   const compact = staff || Boolean(studentWorkspaceKey);
   const after = compact ? workspaceThreadCursor(thread) : undefined;
   const changes = compact ? { response: 'changes', after } : {};
@@ -273,7 +267,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
     <ChatInput inputText={draft} isLoading={busy !== undefined} allowDraftWhileLoading={busy !== 'message'} sending={openingChat ? !openingChat.error : sending}
       sendDisabled={Boolean(openingChat || thinking)} pendingLabel={openingChat ? 'Opening chat…' : undefined} mode={mode} textareaRef={draftRef}
       feedback={<>{refreshFeedback}{recovery}</>}
-      modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default" loadModels={loadGeminiModels}
+      modelSelector={<ChatModelSelector selectedModel={model} defaultModelLabel="Workspace default"
         disabled={Boolean(openingChat) || busy !== undefined} saving={busy === 'model'} onSelect={saveModel} />}
       onInputChange={changeDraft} onSend={send} />
   </>;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { initialGeminiModel, initialGeminiModels } from '@/lib/gemini-model-defaults.mjs';
+import { defaultGeminiModel, geminiModels } from '@/lib/gemini-models';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { WorkspaceSourceSearchError } from '@/lib/workspace/error';
 import { generateWorkspaceAnswer } from '@/lib/workspace/answer';
@@ -31,7 +31,7 @@ const messages: WorkspaceMessage[] = [
 beforeEach(() => {
   vi.resetAllMocks();
   getModel.mockReturnValue({ generateContent: generate });
-  platformGemini.mockResolvedValue({ client: { getGenerativeModel: getModel }, model: initialGeminiModel, models: initialGeminiModels });
+  platformGemini.mockResolvedValue({ client: { getGenerativeModel: getModel } });
   workspaceModel.mockResolvedValue(null);
   searchRows.mockResolvedValue({
     institutions: ['Bristol University', 'York University'],
@@ -52,7 +52,7 @@ it('retrieves both institutions from the preceding question and supports an ambi
   const response = await generateWorkspaceAnswer(owner, question, messages);
 
   expect(searchRows).toHaveBeenCalledExactlyOnceWith(owner, question, [messages[0]], false);
-  expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [], replyModel: initialGeminiModel });
+  expect(response).toEqual({ text: 'Which university or program do you mean?', sources: [], replyModel: defaultGeminiModel });
 });
 
 it('asks the student to retry a saved question when keyword search has no evidence during a Vector outage', async () => {
@@ -86,7 +86,7 @@ it('displays the same data row for saved and newly generated spreadsheet citatio
 });
 
 it('attributes a reply using the workspace default to its configured Gemini model', async () => {
-  const configuredModel = initialGeminiModels[1].id;
+  const configuredModel = geminiModels[1]?.id ?? defaultGeminiModel;
   workspaceModel.mockResolvedValue(configuredModel);
   generate.mockResolvedValue({ response: { text: () => '{"status":"clarify","claims":[]}' } });
 
@@ -96,28 +96,32 @@ it('attributes a reply using the workspace default to its configured Gemini mode
   expect(answer.replyModel).toBe(configuredModel);
 });
 
-it('attributes a fallback reply to the model that answered and tracks both attempts', async () => {
-  const alternative = initialGeminiModels[1].id;
+it('tracks the failed attempt and attributes a reply to the fallback model when available', async () => {
+  const alternative = geminiModels[1]?.id;
   const response = { text: () => '{"status":"clarify","claims":[]}', usageMetadata: { totalTokenCount: 74 } };
   generate.mockRejectedValueOnce(new Error('Model unavailable')).mockResolvedValueOnce({ response });
 
-  const answer = await generateWorkspaceAnswer(owner, question, messages);
+  const pending = generateWorkspaceAnswer(owner, question, messages);
+  if (!alternative) {
+    await expect(pending).rejects.toThrow('Workspace AI is temporarily unavailable');
+    expect(recordWorkspaceGeneration).toHaveBeenCalledExactlyOnceWith(owner, 'reply', defaultGeminiModel, undefined);
+    return;
+  }
 
+  const answer = await pending;
   expect(answer.replyModel).toBe(alternative);
-  expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(1, owner, 'reply', initialGeminiModel, undefined);
+  expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(1, owner, 'reply', defaultGeminiModel, undefined);
   expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(2, owner, 'reply', alternative, response);
 });
 
-it('uses the new platform default when both saved overrides are removed from the catalog', async () => {
-  const model = 'gemini-configured-fixture';
-  platformGemini.mockResolvedValue({ client: { getGenerativeModel: getModel }, model, models: [{ id: model, label: 'Configured model' }] });
-  workspaceModel.mockResolvedValue(initialGeminiModel);
+it('uses the source default when the saved chat and workspace models are unavailable', async () => {
+  workspaceModel.mockResolvedValue('gemini-retired-workspace-fixture');
   generate.mockResolvedValue({ response: { text: () => '{"status":"clarify","claims":[]}' } });
 
-  const answer = await generateWorkspaceAnswer(owner, question, messages, initialGeminiModels[1].id);
+  const answer = await generateWorkspaceAnswer(owner, question, messages, 'gemini-retired-chat-fixture');
 
-  expect(getModel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ model }), expect.anything());
-  expect(answer.replyModel).toBe(model);
+  expect(getModel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ model: defaultGeminiModel }), expect.anything());
+  expect(answer.replyModel).toBe(defaultGeminiModel);
 });
 
 it('attaches the PDF page used to answer a deadline question', async () => {

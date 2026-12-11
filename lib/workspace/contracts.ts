@@ -1,5 +1,5 @@
 import type { SessionMode, SessionMessage } from '@/lib/types';
-import type { GeminiModel, ModelId } from '@/lib/gemini-models';
+import type { ModelId } from '@/lib/gemini-models';
 import type { WebsiteSource } from '@/lib/website-source';
 
 export const WORKSPACE_MAX_UPLOAD_BYTES = 262_144;
@@ -58,7 +58,7 @@ export type WorkspaceThread = { conversation: WorkspaceConversation; messages: W
 
 export type WorkspaceRoster = Pick<WorkspaceData, 'student' | 'students' | 'studentLimit' | 'profile'> & { primaryStudentRemovalEnabled?: boolean };
 export type WorkspaceLifetimeData = WorkspaceData['lifetime'];
-export type WorkspaceModelState = { preferred: ModelId | null; platform: ModelId; models: readonly GeminiModel[] };
+export type WorkspaceModelState = { preferred: ModelId | null; platform: ModelId };
 export type StudentWorkspaceSeed = {
   workspaceKey: string;
   roster: WorkspaceRoster;

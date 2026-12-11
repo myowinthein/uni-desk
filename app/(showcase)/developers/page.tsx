@@ -228,6 +228,11 @@ export default function DeveloperGuide() {
               <p>Open <code>http://localhost:3000</code> for the Guide or <code>http://localhost:3000/admin</code> for Super Admin.</p>
             </li>
           </ol>
+          <p>
+            To change the available Gemini models, edit the{' '}
+            <a className={styles.technologyLink} href="https://github.com/myowinthein/uni-desk/blob/main/lib/gemini-models.ts">model list in source code <ExternalReferenceIcon /></a>.
+            The first entry is the platform default.
+          </p>
           <details className={styles.disclosure} id="database-schema">
             <summary>Entity relationship diagram</summary>
             <div className={styles.detailBody}>

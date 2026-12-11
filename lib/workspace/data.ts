@@ -1,3 +1,4 @@
+import { isAvailableGeminiModel } from '@/lib/gemini-models';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './error';
 import { listWorkspaceSources } from './sources';
@@ -48,8 +49,9 @@ export async function listWorkspaceConversations(ownerId: string, studentId?: st
        ORDER BY c.updated_at DESC, c.id`,
     [ownerId, studentId ?? null, staffOnly, id ?? null],
   );
-  return rows.map(conversation => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString(),
-    requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null }));
+  return rows.map(({ geminiModel, ...conversation }) => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString(),
+    requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
+    geminiModel: isAvailableGeminiModel(geminiModel) ? geminiModel : null }));
 }
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {

@@ -1,6 +1,6 @@
 import type { GoogleGenerativeAI } from '@google/generative-ai';
 import { expect, it, vi } from 'vitest';
-import { initialGeminiModels } from '@/lib/gemini-model-defaults.mjs';
+import { geminiModelOrder } from '@/lib/gemini-models';
 import { summarizeConversationHistory } from '@/lib/conversation-summary';
 import type { SessionMessage } from '@/lib/types';
 
@@ -16,7 +16,7 @@ function provider(tokens = 6_001) {
   const getGenerativeModel = vi.fn((_options: { systemInstruction: string }) => ({ countTokens, generateContent }));
   const client = { getGenerativeModel } as unknown as GoogleGenerativeAI;
   const summarize = (messages: Parameters<typeof summarizeConversationHistory>[1]) =>
-    summarizeConversationHistory(client, messages, initialGeminiModels.map(({ id }) => id));
+    summarizeConversationHistory(client, messages, geminiModelOrder());
   return { countTokens, generateContent, getGenerativeModel, summarize };
 }
 

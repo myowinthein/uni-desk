@@ -1,5 +1,4 @@
-import { isAvailableGeminiModel, isModelId } from '@/lib/gemini-models';
-import { readGeminiSettings } from '@/lib/gemini-settings';
+import { defaultGeminiModel, isAvailableGeminiModel } from '@/lib/gemini-models';
 import { workspacePool } from './db';
 import type { WorkspaceModelState } from './contracts';
 
@@ -9,11 +8,9 @@ export async function workspaceModel(ownerId: string) {
     "SELECT to_jsonb(p)->>'gemini_model' AS model FROM workspace_profile p WHERE owner_id = $1",
     [ownerId],
   );
-  return isModelId(row?.model) ? row.model : null;
+  return isAvailableGeminiModel(row?.model) ? row.model : null;
 }
 
 export async function workspaceModelState(ownerId: string): Promise<WorkspaceModelState> {
-  const [preferred, settings] = await Promise.all([workspaceModel(ownerId), readGeminiSettings()]);
-  return { preferred: isAvailableGeminiModel(preferred, settings.models) ? preferred : null,
-    platform: settings.model, models: settings.models };
+  return { preferred: await workspaceModel(ownerId), platform: defaultGeminiModel };
 }

@@ -20,7 +20,7 @@ const header = {
 const composer = {
   inputText: '', isLoading: false, mode: 'ended' as const,
   textareaRef: { current: null }, onInputChange: noop, onSend: noop,
-  modelSelector: createElement(ChatModelSelector, { onSelect: noop, loadModels: async () => [] }),
+  modelSelector: createElement(ChatModelSelector, { onSelect: noop }),
 };
 
 it('keeps ended workspace recovery in the header while retaining the saved summary and disabling the composer', () => {

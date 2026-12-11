@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isModelId, type ModelId } from '@/lib/gemini-models';
+import { isAvailableGeminiModel, type ModelId } from '@/lib/gemini-models';
 import { isUntitledChat, UNTITLED_CHAT, WORKSPACE_PENDING_CHAT_TITLE } from '@/lib/chat-title';
 import { checkWorkspaceAiBudget } from './ai-budget';
 import { RedisServiceError } from '@/lib/redis-error';
@@ -44,7 +44,9 @@ export async function createWorkspaceConversation(ownerId: string, requestedStud
       [ownerId, studentId, randomUUID(), UNTITLED_CHAT, WORKSPACE_MAX_CONVERSATIONS],
     );
     if (!conversation) throw new WorkspaceError('This workspace has reached its chat limit.', 409);
-    return { ...conversation, studentId, messageCount: 0, hasStudentMessage: false, preview: null };
+    const { geminiModel } = conversation;
+    return { ...conversation, geminiModel: isAvailableGeminiModel(geminiModel) ? geminiModel : null,
+      studentId, messageCount: 0, hasStudentMessage: false, preview: null };
   }, { retryRollback: true });
 }
 
@@ -79,7 +81,7 @@ export async function getWorkspaceThread(ownerId: string, id: string, activeOnly
       ...conversation,
       updatedAt: new Date(conversation.updatedAt).toISOString(),
       requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
-      geminiModel: isModelId(geminiModel) ? geminiModel : null,
+      geminiModel: isAvailableGeminiModel(geminiModel) ? geminiModel : null,
       preview: last?.kind === 'summary' ? 'Chat summary' : last?.text ?? null,
     },
     messages,
