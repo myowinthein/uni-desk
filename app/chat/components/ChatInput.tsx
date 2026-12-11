@@ -49,13 +49,15 @@ export function ChatInput({
 }: ChatInputProps) {
   const [composing, setComposing] = useState(false);
   const id = useId();
-  const unavailable = disabledReason ?? (mode === 'ended' ? 'This chat has ended' : undefined);
+  const unavailableReason = mode === 'ended' ? undefined : disabledReason;
+  const unavailable = mode === 'ended' || Boolean(unavailableReason);
   const overLimit = messageTooLong(inputText);
+  const inputDescription = unavailableReason ? `${id}-unavailable` : unavailable ? undefined : `${id}-keys ${id}-limit`;
 
   useEffect(() => {
     const textarea = textareaRef.current;
     if (textarea) resizeDraft(textarea);
-  }, [inputText, placeholder, unavailable, textareaRef]);
+  }, [inputText, placeholder, unavailable, unavailableReason, textareaRef]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -89,13 +91,13 @@ export function ChatInput({
   return (
     <div className="desk-composer">
       {feedback}
-      <div className="desk-composer-input" data-unavailable={Boolean(unavailable) || undefined}>
+      <div className="desk-composer-input" data-unavailable={unavailable || undefined}>
         <textarea
           ref={textareaRef}
-          placeholder={unavailable ?? placeholder}
+          placeholder={mode === 'ended' ? undefined : unavailableReason ?? placeholder}
           value={unavailable ? '' : inputText}
           aria-label={inputLabel}
-          aria-describedby={unavailable ? `${id}-unavailable` : `${id}-keys ${id}-limit`}
+          aria-describedby={inputDescription}
           aria-invalid={(!unavailable && !composing && overLimit) || undefined}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
@@ -106,14 +108,14 @@ export function ChatInput({
               send();
             }
           }}
-          disabled={Boolean(unavailable) || (isLoading && !allowDraftWhileLoading)}
+          disabled={unavailable || (isLoading && !allowDraftWhileLoading)}
           rows={1}
         />
         <div className="desk-composer-actions">
           {!unavailable && modelSelector}
           <PendingButton
             onClick={send}
-            disabled={Boolean(unavailable) || isLoading || sendDisabled || !inputText.trim() || overLimit}
+            disabled={unavailable || isLoading || sendDisabled || !inputText.trim() || overLimit}
             pending={!unavailable && sending}
             pendingLabel={pendingLabel}
             className="desk-primary"
@@ -123,12 +125,11 @@ export function ChatInput({
         </div>
       </div>
 
-      {unavailable
-        ? <span id={`${id}-unavailable`} className="sr-only">{unavailable}</span>
-        : <>
-          <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
-          <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />
-        </>}
+      {unavailableReason && <span id={`${id}-unavailable`} className="sr-only">{unavailableReason}</span>}
+      {!unavailable && <>
+        <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
+        <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />
+      </>}
     </div>
   );
 }

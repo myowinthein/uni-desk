@@ -31,13 +31,15 @@ it('keeps ended workspace recovery in the header while retaining the saved summa
     createElement(ChatInput, composer),
   ));
   const toolbar = html.slice(0, html.indexOf('</header>'));
+  expect(toolbar).toContain('>Ended</span>');
   expect(toolbar).toContain('aria-label="Summarize chat"');
   expect(toolbar).toContain('aria-label="Resume chat"');
   expect(html.match(/aria-label="Summarize chat"/g)).toHaveLength(1);
   expect(html.match(/aria-label="Resume chat"/g)).toHaveLength(1);
   expect(html).toContain('The student asked about entry requirements.');
   expect(html).toContain('Chat summary');
-  expect(html).toMatch(/<textarea[^>]*placeholder="This chat has ended"[^>]*disabled=""/);
+  expect(html).toMatch(/<textarea[^>]*disabled=""/);
+  expect(html).not.toContain('This chat has ended');
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(html).not.toContain('Choose Gemini model');
 });
@@ -49,7 +51,8 @@ it('blocks staff replies during a handoff and displays the existing draft when r
   }));
   const available = renderToStaticMarkup(createElement(ChatInput, { ...composer, mode: 'human', inputText: draft }));
 
-  expect(blocked).toMatch(/<textarea[^>]*placeholder="Accept the request to reply"[^>]*disabled=""/);
+  expect(blocked).toMatch(/<textarea[^>]*disabled=""/);
+  expect(blocked).toContain('>Accept the request to reply<');
   expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(blocked).not.toContain(draft);
   expect(available).toMatch(/<textarea(?![^>]*disabled=)[^>]*>Please share the name of the program\.<\/textarea>/);
