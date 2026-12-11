@@ -484,7 +484,7 @@
   background: var(--bg-surface);
 }
 
-.walkthrough .walkthroughShot:enabled {
+.walkthroughShot[aria-haspopup='dialog']:enabled {
   cursor: zoom-in;
 }
 
@@ -548,6 +548,23 @@
 
 .walkthroughViewer button:focus-visible {
   outline-offset: 2px;
+}
+
+.walkthroughViewer[data-full-size][open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.viewerCanvas {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.walkthroughViewer .viewerCanvas img {
+  inline-size: auto;
+  max-inline-size: none;
 }
 
 .reference {
@@ -658,20 +675,6 @@
   max-inline-size: 100%;
   block-size: auto;
   margin-inline: auto;
-}
-
-.schemaDiagramViewport {
-  max-block-size: min(70dvh, 44rem);
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-}
-
-.schemaDiagramViewport img {
-  display: block;
-  inline-size: 100%;
-  min-inline-size: 40rem;
-  max-inline-size: none;
 }
 
 @media (min-width: 42rem) {

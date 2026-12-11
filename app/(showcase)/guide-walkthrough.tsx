@@ -1,8 +1,9 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { TabList, TabPanel } from '@/app/components/Tabs';
 import guideCaptures from './guide-captures.json';
+import { ImageViewer } from './image-viewer';
 import styles from './showcase.module.css';
 
 const { previewWidths, ...captures } = guideCaptures;
@@ -58,46 +59,29 @@ function screenshots(shot: Shot, sizes?: string) {
 export function GuideWalkthrough() {
   const id = useId();
   const [selected, setSelected] = useState(0);
-  const [enlarged, setEnlarged] = useState<Shot>();
-  const viewer = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
 
   return (
     <div className={styles.walkthrough}>
       <TabList id={id} label="Demo walkthrough steps" labels={labels} selected={selected} onSelect={setSelected} />
-      {steps.map(({ label, instruction, shots }, index) => (
-        <TabPanel key={label} id={id} index={index} selected={selected}>
-          {selected === index && (
-            <div className={styles.walkthroughPanel}>
-              <p>{instruction}</p>
-              <div className={styles.walkthroughShots}>
-                {shots.map(shot => (
-                  <button key={shot.id} type="button" className={styles.walkthroughShot} aria-haspopup="dialog"
-                    aria-label={`Enlarge screenshot. ${shot.alt}`} onClick={event => {
-                      trigger.current = event.currentTarget;
-                      setEnlarged(shot);
-                      viewer.current?.showModal();
-                    }}>
-                    {screenshots(shot, '(min-width: 82rem) 36rem, (min-width: 50rem) 45vw, 90vw')}
-                  </button>
-                ))}
+      <ImageViewer label="Screenshot viewer">
+        {open => steps.map(({ label, instruction, shots }, index) => (
+          <TabPanel key={label} id={id} index={index} selected={selected}>
+            {selected === index && (
+              <div className={styles.walkthroughPanel}>
+                <p>{instruction}</p>
+                <div className={styles.walkthroughShots}>
+                  {shots.map(shot => (
+                    <button key={shot.id} type="button" className={styles.walkthroughShot} aria-haspopup="dialog"
+                      aria-label={`Enlarge screenshot. ${shot.alt}`} onClick={event => open(event.currentTarget, screenshots(shot))}>
+                      {screenshots(shot, '(min-width: 82rem) 36rem, (min-width: 50rem) 45vw, 90vw')}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </TabPanel>
-      ))}
-      <dialog ref={viewer} className={styles.walkthroughViewer} aria-label="Screenshot viewer"
-        onClick={event => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }} onClose={() => {
-          setEnlarged(undefined);
-          trigger.current?.focus({ preventScroll: true });
-        }}>
-        <header>
-          <button type="button" autoFocus onClick={() => viewer.current?.close()}>Close</button>
-        </header>
-        {enlarged && screenshots(enlarged)}
-      </dialog>
+            )}
+          </TabPanel>
+        ))}
+      </ImageViewer>
     </div>
   );
 }

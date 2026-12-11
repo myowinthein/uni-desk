@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { ExternalReferenceIcon } from '@/app/components/ExternalReferenceIcon';
 import { publicPageMetadata } from '@/lib/public-site';
+import { DatabaseSchemaDiagram } from './database-schema-diagram';
 import styles from '../showcase.module.css';
 
 export const metadata = publicPageMetadata('/developers', 'Developer guide | Uni Desk',
@@ -235,11 +236,7 @@ export default function DeveloperGuide() {
                 <a className={styles.technologyLink} href="https://github.com/myowinthein/uni-desk/tree/main/db">PostgreSQL migrations <ExternalReferenceIcon /></a>.
               </p>
               <p>PK marks a primary key. FK marks a foreign key. A circle means optional, a bar means one, and a crow’s foot means many.</p>
-              <p><a href="/database-schema.svg">Open full-size diagram</a></p>
-              <div className={styles.schemaDiagramViewport} role="region" aria-label="Scrollable database diagram" tabIndex={0}>
-                <img src="/database-schema.svg" loading="lazy" decoding="async"
-                  alt="Uni Desk PostgreSQL diagram showing tables, columns, and foreign keys." />
-              </div>
+              <DatabaseSchemaDiagram />
             </div>
           </details>
         </div>
