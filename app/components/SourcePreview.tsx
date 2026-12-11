@@ -101,6 +101,7 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
 }) {
   const key = sourcePreviewKey(source);
   const pdf = !source.website && isWorkspacePdf(source.filename);
+  const textPreview = Boolean(source.website) || pdf;
   const [sheets, setSheets] = useState(initialSheets);
   const [error, setError] = useState('');
   const [retrying, setRetrying] = useState(false);
@@ -126,7 +127,7 @@ export function SourcePreview({ source, initialSheets, loadSheets, details, onCl
   }, [source.id, key, attempt, loadSheets]);
 
   return (
-    <dialog ref={dialog} className={`workspace-dialog source-preview${source.website ? ' website-source-preview' : ''}`}
+    <dialog ref={dialog} className={`workspace-dialog source-preview${textPreview ? ' source-preview-with-divider' : ''}${source.website ? ' website-source-preview' : ''}`}
       onClose={onClose} aria-labelledby={headingId}>
       <header className="source-preview-heading source-dialog-heading">
         {source.website ? <WebsiteSourceHeading id={headingId} title={source.filename} url={source.website.url} />
