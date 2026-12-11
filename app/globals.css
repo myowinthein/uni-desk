@@ -299,17 +299,6 @@ a:where(:hover) {
   text-underline-offset: 3px;
 }
 
-.profile-chat-link {
-  background: #2563eb;
-  color: #fff;
-  text-decoration: none;
-}
-
-.profile-chat-link:is(:hover, :focus-visible) {
-  background: #1d4ed8;
-  color: #fff;
-}
-
 .app-viewport {
   display: flex;
   flex-direction: column;
@@ -734,15 +723,6 @@ dialog::backdrop {
 .tab-list button[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--accent);
-}
-
-.settings-retry {
-  padding: 4px 10px;
-  border: 1px solid var(--field-border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
 
 .tab-list button:focus-visible,
