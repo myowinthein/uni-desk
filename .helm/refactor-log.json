@@ -820,8 +820,19 @@
         ],
         "invariant": "Keep both deletion flags, storage verification, under-lock expiry checks, applied-only budget cleanup, deadline, counts and the independent CLI contract."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "9fd8f123a8d92f3f7b78ebdf76501e0d965d4d1b",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Manual deletion and scheduled cleanup share the deletion setup and applied-only budget cleanup. Each caller retains its policy, and the transaction, Vector verification, batch deadline and CLI are preserved. The two caller tests from 1083fd85eab9dd4e8f0171558d88f5057351a353 passed before and after the change."],
+        "checks": [
+          {"command": "npm test -- tests/lib/workspace-temporary-deletion.test.ts tests/lib/workspace-deletion.test.ts tests/api/workspace-cleanup.test.ts tests/api/workspace-support-actions.test.ts", "scope": "Temporary-workspace deletion, budget cleanup, expiry policy, Vector verification and support authorization with test fixtures", "outcome": "15 tests passed across 4 files before and after the refactor."}
+        ]
+      }
     },
     {
       "id": "r-83a19d72-0827-44cb-a8bc-7e4a61627b9a",
