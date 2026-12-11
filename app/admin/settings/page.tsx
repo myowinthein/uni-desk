@@ -131,7 +131,7 @@ export default function AdminSettingsPage() {
           <div className="workspace-actions">
             <PendingButton type="submit" className="desk-primary" disabled={busy !== null || retrying || !changed}
               pending={busy === 'save'} pendingLabel="Saving…">Save changes</PendingButton>
-            <PendingButton className="staff-button" disabled={busy !== null || retrying || !models.length || (!hasNewKey && state.keySource === 'none')}
+            <PendingButton className="workspace-button" disabled={busy !== null || retrying || !models.length || (!hasNewKey && state.keySource === 'none')}
               pending={busy === 'test'} pendingLabel="Testing…" onClick={event => update('test', event.currentTarget.form)}>Test connection</PendingButton>
             {state.keySource === 'admin' && <button type="button" className="staff-button" aria-haspopup="dialog"
               disabled={busy !== null || retrying} onClick={() => { setRemoveError(''); setConfirmRemove(true); }}>Remove saved key</button>}
