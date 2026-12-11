@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "assessed_commit": "625110bed800b7c0b5c5d36120245b72f703e799",
-  "full_scan_commit": "625110bed800b7c0b5c5d36120245b72f703e799",
+  "assessed_commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+  "full_scan_commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
   "findings": [
     {
       "id": "r-b16a6e79-dcc1-48c7-a605-60626231b4c8",
@@ -726,13 +726,13 @@
       },
       "assessment": {
         "origin": "native",
-        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
-        "date": "2026-12-10",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
         "priority": "medium",
         "risk": "needs-review",
         "reason": "Move the existing polling operation as a unit so provider cursor and status policy can be reviewed independently of routes and draft persistence.",
         "evidence": [
-          "pollWebsiteImport consumes a draft and returns its next state. Persisting the result and aliases happens at the action call site."
+          "lib/website-import.ts:231-322 interprets job states, fetches saved cursors, and accounts for pages and failures. The action layer persists the result and aliases separately."
         ],
         "invariant": "Keep the same provider calls, request concurrency, page order, deduplication, aliases, totals, error behavior and draft transitions."
       },
@@ -755,13 +755,13 @@
       },
       "assessment": {
         "origin": "native",
-        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
-        "date": "2026-12-10",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
         "priority": "medium",
         "risk": "needs-review",
-        "reason": "Compile aliases once in each retrieval and reuse the matcher to avoid repeated allocation and sorting.",
+        "reason": "Compile aliases once within workspaceSearchQuery and reuse the matcher to avoid repeated allocation and sorting.",
         "evidence": [
-          "workspaceSearchQuery calls workspaceInstitutionQuery up to six times with identical names. Prior messages use an eager map before selecting the first qualifying scope."
+          "lib/workspace/institutions.ts:54-73 prepares identical aliases up to six times for the current question, its combined query, and prior questions."
         ],
         "invariant": "Keep exact text normalization, alias ordering and collisions, keyword filtering, scope precedence, and ambiguity handling. No speed result is claimed."
       },
@@ -785,8 +785,8 @@
       },
       "assessment": {
         "origin": "native",
-        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
-        "date": "2026-12-10",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
         "priority": "medium",
         "risk": "needs-review",
         "reason": "Share the per-workspace operation while keeping the expired-only policy explicit. Verify both choices through fake storage and Vector dependencies.",
@@ -802,7 +802,7 @@
     {
       "id": "r-83a19d72-0827-44cb-a8bc-7e4a61627b9a",
       "category": "Code Quality",
-      "summary": "The global stylesheet and unused UI styles module retain rules from retired enrollment, profile and source-preview screens.",
+      "summary": "Two unused selectors from retired profile and settings controls remain in the global stylesheet.",
       "paths": [
         "app/globals.css",
         "lib/ui-styles.ts"
@@ -814,19 +814,152 @@
       },
       "assessment": {
         "origin": "native",
-        "commit": "625110bed800b7c0b5c5d36120245b72f703e799",
-        "date": "2026-12-10",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
         "priority": "low",
         "risk": "safe",
-        "reason": "Remove verified unused declarations to reduce misleading shared style definitions.",
+        "reason": "Remove the remaining unused declarations to reduce misleading shared style definitions.",
         "evidence": [
-          "Current tracked JSX, HTML, script and configuration consumers no longer use the retired enrollment, profile link, settings retry, standalone source-preview and pulse rules.",
-          "The active source-preview heading and actions, workspace welcome typography and active animations share nearby rules and remain in use."
+          "The remaining .profile-chat-link and .settings-retry matches are CSS declarations only. Commit aa92547 removed the enrollment family and lib/ui-styles.ts. The retired standalone preview and pulse rules are already gone."
         ],
-        "invariant": "Remove only proved retired selectors and the unused module. Preserve active grouped selectors, markup, animation and asset paths."
+        "invariant": "Preserve active profile, settings, source-preview and animation rules."
       },
       "state": "open",
       "depends_on": []
+    },
+    {
+      "id": "r-99e24d20-d373-4c77-a358-57981b11ad0c",
+      "category": "Consistency",
+      "summary": "Three Redis REST consumers independently implement the same environment-variable fallback.",
+      "paths": ["lib/redis.ts", "lib/workspace/answer-cache-storage.mjs", "scripts/migrate-super-admin.mjs", "tests/lib/redis.test.ts"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Use one ESM resolver for the environment contract. The preceding fallback correction touched each consumer independently.",
+        "evidence": ["Commit 5f5963d changed the same pair of fallback expressions in the app, answer cache, and legacy importer. The current Redis tests exercise all three through the SDK."],
+        "invariant": "Preserve independent URL and token precedence and each client's configuration lifetime, retries, timeouts and missing-configuration behavior."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-09992ba2-82ae-43b3-bf6a-b4b9df524c37",
+      "category": "Code Quality",
+      "summary": "Admin catalog clear and the row-preview route repeat the established catalog reader.",
+      "paths": ["lib/source-catalog.ts", "app/api/admin/sources/clear/route.ts", "app/api/sources/[id]/rows/route.ts"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Use the existing listPlatformSources so a Redis key or missing-list rule has one read implementation.",
+        "evidence": ["Two bulk-clear handlers and the row-preview handler independently use SOURCES_KEY with the same nullish empty-list default as listPlatformSources."],
+        "invariant": "Keep each handler's authorization, response and error behavior, preview selection, and deletion ordering."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-71e934b1-a860-4744-9a82-138398fdee49",
+      "category": "Consistency",
+      "summary": "Three chat displays maintain identical captions for the same four status values.",
+      "paths": ["app/chat/constants.ts", "app/chat/components/ChatHeader.tsx", "app/chat/components/ChatSidebar.tsx", "app/workspace/workspace-chat.tsx"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "low",
+        "risk": "needs-review",
+        "reason": "Move the shared captions into the existing chat constants so changes to sidebar and header terminology stay aligned.",
+        "evidence": ["The two headers and the sidebar contain the same labels for ai, requested, human, and ended."],
+        "invariant": "Preserve all four captions, status data attributes, and context-specific queue instructions."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-e01b4e46-a4e8-44c7-a97a-5ab3645c89f0",
+      "category": "Code Quality",
+      "summary": "The workspace data module exports a retired seven-day platform metrics query.",
+      "paths": ["lib/workspace/data.ts", "lib/workspace/metrics.ts", "app/api/workspace/metrics/route.ts", "app/api/admin/workspace-overview/route.ts"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Remove the internal workspaceMetrics export to keep the active metrics implementations clear.",
+        "evidence": ["The only tracked workspaceMetrics match is its declaration. The private project has no public module export, and both metrics routes import their queries from lib/workspace/metrics.ts."],
+        "invariant": "Keep the active metrics endpoints, response contracts, SQL, and migrations."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-9f42afaf-3bbe-47b8-a899-291b95eaa1a3",
+      "category": "Code Quality",
+      "summary": "The Super Admin stylesheet still includes retired settings, prompt, heading, and count styles.",
+      "paths": ["app/admin/admin.css", "app/admin/settings/page.tsx", "app/(admin-auth)/admin/login/login-form.tsx"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Remove unused page, prompt, and settings selectors while keeping live branches of grouped declarations.",
+        "evidence": ["The retired staff-page-heading, staff-page-actions, staff-inline-status, staff-text-link, staff-settings-card, staff-ai-settings, staff-ai-routes, staff-prompt, staff-workspace-counts and admin-account-hint classes have no tracked markup, script, or test consumers."],
+        "invariant": "Preserve the shared sign-in card, buttons, navigation, and current status styles."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-42fb16e7-b184-4c8b-906b-ec91b8c2fe78",
+      "category": "Code Quality",
+      "summary": "The workspace stylesheet still includes layout rules for retired workspace markup.",
+      "paths": ["app/workspace/workspace.css", "app/workspace/workspace-portal.tsx", "app/workspace/staff/workspace-staff.tsx"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "low",
+        "risk": "safe",
+        "reason": "Remove the retired bar, content, inbox, lifetime, and import layout rules to make the current workspace layout easier to trace.",
+        "evidence": ["The old workspace-bar, workspace-brand, workspace-content, workspace-main-heading, workspace-lifetime, workspace-lifetime-compact, workspace-chat-grid, workspace-inbox, workspace-inbox-item, workspace-message-role, workspace-import and workspace-account class matches are declarations only. Similarly named active classes and quota keys are separate."],
+        "invariant": "Keep active selectors or branches in grouped rules, including workspace actions, source lists, empty inbox, session controls, and Guide capture selectors."
+      },
+      "state": "open",
+      "depends_on": []
+    },
+    {
+      "id": "r-3a6ac2b2-45d1-46bc-a9ba-2260bb7a4728",
+      "category": "Architecture",
+      "summary": "The Student portal and chat retain a keyless fallback even though the entry point supplies a verified workspace key.",
+      "paths": ["app/workspace/workspace-portal.tsx", "app/workspace/workspace-chat.tsx", "app/workspace/student-entry.tsx", "lib/workspace/contracts.ts", "tests/chat-layout.test.tsx"],
+      "found": {"origin": "native", "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40", "date": "2026-12-11"},
+      "assessment": {
+        "origin": "native",
+        "commit": "92bfb5c2278ea6aeb39ac964e2dd43d6595b5b40",
+        "date": "2026-12-11",
+        "priority": "medium",
+        "risk": "needs-review",
+        "reason": "Simplify the internal Student client contract once recovery through the surviving path has focused evidence.",
+        "evidence": ["StudentWorkspaceSeed requires a workspace key and the only runtime Student portal caller supplies it. The fallback branches touch initial setup, lifecycle checks, and chat response handling."],
+        "invariant": "Keep session verification, stale-read guards, deduplication, recovery on unconfirmed writes, and the public conversation API contract."
+      },
+      "state": "open",
+      "depends_on": [],
+      "blocker": {"kind": "verification", "reason": "Need a focused Student client recovery check before retiring the old response path."}
     }
   ]
 }
