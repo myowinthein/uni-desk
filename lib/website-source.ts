@@ -15,9 +15,7 @@ export type WebsiteReview = {
   failed: number;
   interrupted?: 'expired' | 'stopped';
   failedUrls?: string[];
-  retryInput?: { institution: string } & (
-    { mode: 'batch'; urls: string[] } | { mode: 'crawl'; url: string; limit: number }
-  );
+  retryInput?: { mode: 'batch'; urls: string[] } | { mode: 'crawl'; url: string; limit: number };
   completed?: number;
   total?: number;
   refresh?: { id: string; fetchedAt: string };

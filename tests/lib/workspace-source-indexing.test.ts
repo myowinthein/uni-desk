@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { indexCurrentWorkspaceRows, indexWorkspaceSource, searchWorkspaceRows } from '@/lib/workspace/sources';
+import { indexCurrentWorkspaceRows, indexWorkspaceSource, searchWorkspaceRows, storeWorkspaceSource } from '@/lib/workspace/sources';
 
 const storage = vi.hoisted(() => ({
   query: vi.fn(), read: vi.fn(), match: vi.fn(), upsert: vi.fn(), remove: vi.fn(),
@@ -14,6 +14,19 @@ vi.mock('@/lib/workspace/vector-index.mjs', async importOriginal => ({
   workspaceVectorIndex: () => ({ namespace: () => ({ query: storage.match, upsert: storage.upsert, delete: storage.remove }) }),
   workspaceVectorNamespace: (id: string) => id,
 }));
+
+it('passes spreadsheet institution labels to indexing and leaves missing labels blank', async () => {
+  const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: 'source' }] }).mockResolvedValueOnce({ rows: [] });
+  const { source, rows } = await storeWorkspaceSource({ query }, 'workspace', 'Courses.xlsx', [
+    { name: 'Courses', headers: ['Program', ' institution '], rows: [
+      ['Design', 'Northstar College'], ['Computing', ' Harbour University '], ['History', ''],
+    ] },
+    { name: 'Intakes', headers: ['Program', 'Month'], rows: [['Music', 'September']] },
+  ]);
+
+  expect(source.institutions).toEqual(['Harbour University', 'Northstar College']);
+  expect(rows.map(({ institution }) => institution)).toEqual(['Northstar College', 'Harbour University', '', '']);
+});
 
 it('removes only vectors from the old website import if its rows are replaced while indexing', async () => {
   const retired = '33a98327-8c88-43bb-8d06-8c0669868d07';

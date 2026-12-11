@@ -267,11 +267,11 @@ describe('website sources', () => {
       expect.objectContaining({ url }), undefined);
   });
 
-  it('returns the saved workspace source with metadata for the library', async () => {
+  it('returns a new website source without assigning an institution from the old form', async () => {
     const ownerId = 'workspace-a';
     activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
     workspaceStore.mockImplementation(async (_client: unknown, workspaceId: string, filename: string, sheets: WorkspaceSheet[]) => {
-      const source = { id: 'workspace-page', filename, website: sheets[0].website, institutions: ['University of Oxford'],
+      const source = { id: 'workspace-page', filename, website: sheets[0].website, institutions: [],
         rowCount: 1, createdAt: '2026-12-09', inherited: false };
       workspaceCatalog.set(workspaceId, [source]);
       return { source, rows: [], retired: [] };
@@ -283,14 +283,17 @@ describe('website sources', () => {
     expect(saved.status).toBe(200);
     expect(await saved.json()).toMatchObject({
       draft: { status: 'saved' }, slots: 4,
-      savedSources: [{ id: 'workspace-page', filename: 'Oxford admissions', rowCount: 1, institutions: ['University of Oxford'], website: { url } }],
+      savedSources: [{ id: 'workspace-page', filename: 'Oxford admissions', rowCount: 1, institutions: [], website: { url } }],
     });
+    const sheets = workspaceStore.mock.calls[0][3] as WorkspaceSheet[];
+    expect(sheets[0]).toMatchObject({ headers: ['Content'], rows: [[page().markdown]] });
+    expect(sheets[0].website).not.toHaveProperty('institution');
   });
 
   it('discovers pages on the starting site and opens a resumable batch that keeps valid results when a URL fails', async () => {
     const longTitle = 'Undergraduate fees and funding: information for prospective students on tuition, scholarships, living costs, financial support and preparing a budget for your studies';
     provider({ links: [{ url }, { url: funding, title: longTitle }, { url: 'https://www.ed.gov/' }] });
-    const mapped = await (await POST(request({ action: 'start', mode: 'map', url, institution: 'University of Oxford' }))).json();
+    const mapped = await (await POST(request({ action: 'start', mode: 'map', url }))).json();
     expect(mapped.draft.links).toEqual([{ url, title: new URL(url).pathname }, { url: funding, title: longTitle }]);
     provider({ id: 'batch-123' });
     const { draft } = await (await POST(request({ action: 'start', mode: 'batch', id: mapped.draft.id, urls: [url, funding] }))).json();
@@ -305,7 +308,7 @@ describe('website sources', () => {
     expect(Object.keys(reviewed)).toEqual(['draft']);
     expect(reviewed.draft).toMatchObject({ status: 'review', failed: 1, pages: [expect.objectContaining({ url })] });
     expect((await POST(request({ action: 'save', id: draft.id, urls: [url] }))).status).toBe(200);
-    expect(store.mock.calls[0][2].institution).toBe('University of Oxford');
+    expect(store).toHaveBeenCalledOnce();
   });
 
   it('uses the stored discovery list and only charges for new pages when extending a preview', async () => {
@@ -413,8 +416,8 @@ describe('website sources', () => {
   it('replaces a changed website only when saved and records work for the old and new rows once', async () => {
     const ownerId = 'workspace-a';
     const oldRow = 'old-row';
-    const website = savedWebsite();
-    const source = { id: 'source', filename: website.title, website, rowCount: 1, createdAt: website.fetchedAt, inherited: false, institutions: [] };
+    const website = { ...savedWebsite(), institution: 'University of Oxford' };
+    const source = { id: 'source', filename: website.title, website, rowCount: 1, createdAt: website.fetchedAt, inherited: false, institutions: [website.institution] };
     workspaceCatalog.set(ownerId, [source]);
     activeWorkspace.mockResolvedValue({ id: ownerId, email: '', expiresAt: new Date(Date.now() + 60_000) });
     workspaceQuery.mockImplementation(async (sql: string) => {
@@ -443,13 +446,17 @@ describe('website sources', () => {
     const save = () => workspacePost(request({ action: 'save', id: draft.id, urls: [url] }, workspaceUrl));
     const response = await save();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ draft: { status: 'saved' }, savedSources: [{ id: source.id, createdAt: source.createdAt }] });
+    expect(await response.json()).toMatchObject({ draft: { status: 'saved' }, savedSources: [{
+      id: source.id, createdAt: source.createdAt, institutions: [website.institution], website: { institution: website.institution },
+    }] });
     expect(workspaceCatalog.get(ownerId)?.[0].website?.digest).not.toBe(website.digest);
     expect(workspaceQuery).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM workspace_source_row WHERE workspace_id'), [ownerId, source.id]);
     const [rowOwner, sourceId, inserted] = workspaceQuery.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_source_row'))![1];
     expect([rowOwner, sourceId]).toEqual([ownerId, source.id]);
     const rows = JSON.parse(inserted);
-    expect(rows).toEqual([expect.objectContaining({ id: expect.any(String), excerpt: expect.stringContaining('Apply by 30 October.') })]);
+    expect(rows).toEqual([expect.objectContaining({
+      id: expect.any(String), excerpt: expect.stringContaining('Apply by 30 October.'), institution: website.institution,
+    })]);
     const [jobOwner, recorded] = workspaceQuery.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO workspace_vector_job'))![1];
     expect(jobOwner).toBe(ownerId);
     const jobs = JSON.parse(recorded);
@@ -569,13 +576,13 @@ describe('website sources', () => {
   it('keeps batch inputs available after reopening an unsuccessful import', async () => {
     const urls = [url, `${funding}/programs,fees`];
     provider({ id: 'batch-123' });
-    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', institution: 'Oxford', urls }))).json();
+    const { draft } = await (await POST(request({ action: 'start', mode: 'batch', urls }))).json();
     provider({ status: 'completed', completed: 2, total: 2, data: urls.map(address => page(address, 403)) });
     await POST(request({ action: 'poll', id: draft.id, response: 'progress' }));
 
     expect(await (await GET(request())).json()).toMatchObject({ draft: {
       status: 'review', pages: [], failedUrls: urls,
-      retryInput: { mode: 'batch', institution: 'Oxford', urls },
+      retryInput: { mode: 'batch', urls },
     } });
     expect(reservation).toHaveBeenCalledWith(null, 2);
   });

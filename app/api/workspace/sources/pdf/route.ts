@@ -5,7 +5,6 @@ import { WORKSPACE_MAX_PDF_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf } fr
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, workspaceBody, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
-import { labelWorkspaceSheets } from '@/lib/workspace/institutions';
 import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
 import { releasePdfImport, reservePdfPages } from '@/lib/workspace/pdf-budget';
 import { checkWorkspaceSourceSlot, lockActiveWorkspace, saveWorkspaceUpload } from '@/lib/workspace/source-upload';
@@ -21,10 +20,6 @@ export async function POST(request: NextRequest) {
     const body = await workspaceBody(request, Math.ceil(WORKSPACE_MAX_PDF_BYTES / 3) * 4 + 4096);
     const filename = typeof body?.filename === 'string' ? body.filename.trim() : '';
     if (!filename || filename.length > 160 || !isWorkspacePdf(filename)) throw new WorkspaceError('Choose a valid PDF filename.', 400);
-    const institution = typeof body?.institution === 'string' ? body.institution : '';
-    // Validate the institution before spending provider credits.
-    try { labelWorkspaceSheets([], institution); }
-    catch (error) { throw new WorkspaceError(error instanceof Error ? error.message : 'Enter a valid institution name.', 400); }
     const { bytes, pageCount } = await readWorkspacePdf(body?.file);
     const operation = randomUUID();
     const reservation = await workspaceTransaction(async (client) => {
@@ -40,7 +35,7 @@ export async function POST(request: NextRequest) {
     if (reservation !== 'ok') throw new WorkspaceError('PDF uploads are temporarily unavailable. You can upload a spreadsheet.', 503);
 
     try {
-      const sheets = labelWorkspaceSheets(await parseWorkspacePdf(apiKey, bytes, pageCount), institution);
+      const sheets = await parseWorkspacePdf(apiKey, bytes, pageCount);
       const { source, rows, vectorJobs } = await workspaceTransaction(async client => {
         await lockActiveWorkspace(client, ownerId);
         return saveWorkspaceUpload(client, ownerId, filename, sheets, bytes.length);

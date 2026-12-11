@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { FieldError } from './FieldError';
-import { fieldExamples } from './field-examples';
 import { PendingButton } from './PendingButton';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
@@ -12,7 +11,6 @@ import { useFieldValidation } from './use-field-validation';
 import { WebsiteOriginalPageLink } from './WebsiteSourcePreview';
 import { formatDate } from '@/lib/format';
 import { splitWebsiteUrls, unchangedWebsitePage, websiteBatchUrl, websiteHostKey, websiteImportUrl, WEBSITE_LIMIT, type WebsiteAllowance, type WebsiteImportIssue, type WebsiteLink, type WebsiteMode, type WebsitePage, type WebsiteReview } from '@/lib/website-source';
-import { WORKSPACE_MAX_INSTITUTION_LENGTH } from '@/lib/workspace/institutions';
 
 import { workspaceInvalidatedEvent, workspaceRequestHeaders } from '@/app/workspace/client-api';
 import { WorkspaceFeedback } from '@/app/workspace/workspace-feedback';
@@ -211,7 +209,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [url, setUrl] = useState('');
   const [urls, setUrls] = useState('');
   const [topic, setTopic] = useState('');
-  const [institution, setInstitution] = useState('');
   const [crawlLimit, setCrawlLimit] = useState('5');
   const [selected, setSelected] = useState<string[]>([]);
   const [reviewSelection, setReviewSelection] = useState<string[]>([]);
@@ -251,8 +248,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     topic: topic.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
     crawlLimit: requestLimit > 0 && (!Number.isInteger(pages) || pages < 1 || pages > requestLimit)
       ? `Enter a whole number from 1 to ${requestLimit}.` : undefined,
-    institution: institution.trim().length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\x00-\x1f]/.test(institution.trim())
-      ? `Use up to ${WORKSPACE_MAX_INSTITUTION_LENGTH} characters on one line.` : undefined,
   });
 
   const send = useCallback(async (body?: Record<string, unknown>, signal?: AbortSignal): Promise<ImportState<Source>> => {
@@ -446,7 +441,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (busy) return;
     const input = draft.retryInput;
     if (startedDraftId.current !== draft.id) {
-      if (input) setInstitution(input.institution);
       if (input?.mode === 'crawl') {
         setMode('crawl');
         setUrl(input.url);
@@ -470,7 +464,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
-      void run('start', { action: 'start', mode, institution, url, urls: newBatchUrls, topic, limit: crawlLimit,
+      void run('start', { action: 'start', mode, url, urls: newBatchUrls, topic, limit: crawlLimit,
         ...(skippedBatchUrls.length ? { skippedUrls: skippedBatchUrls } : {}) });
     }
   }
@@ -678,13 +672,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </label>
             <FieldError {...validation.fieldError('crawlLimit')} />
           </div>}
-          <div className="form-field">
-            <label>Institution name (optional)
-              <input value={institution} disabled={Boolean(busy)} placeholder={fieldExamples.institution}
-                {...validation.fieldProps('institution', setInstitution)} />
-            </label>
-            <FieldError {...validation.fieldError('institution')} />
-          </div>
           {sourceSlotsFull && <p className="website-import-muted">All five custom source slots are in use.</p>}
           {!hasAllowance && <p className="website-import-muted">There is no remaining allowance for this action.</p>}
           {exceedsAllowance && <p className="website-import-muted">This request exceeds the remaining allowance.</p>}

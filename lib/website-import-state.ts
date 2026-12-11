@@ -7,7 +7,7 @@ import { WorkspaceError } from './workspace/error';
 export type ImportScope = { ownerId: string; expiresAt: Date } | null;
 export type WebsiteDraft = WebsiteReview & {
   provider?: { path: string; starts: string[]; limit: number; section: boolean; next?: string };
-  institution?: string;
+  institution?: string; // Older saved drafts may still contain this value.
   savedUrls?: string[];
 };
 

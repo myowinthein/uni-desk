@@ -242,7 +242,7 @@ export default function SourcesPage() {
     <WorkspacePage title="Sources">
       <SourceUploadCard description={websiteAvailable ? 'Add files or import web pages for the shared catalog.' : 'Add files to the shared catalog.'}
         pdfAvailable={llamaAvailable} disabled={isBusy || loadError} pending={uploadPhase} fileError={fileError} uploadError={actionError}
-        beforeChoose={() => { setFileError(''); return true; }} onUpload={upload}
+        onChooseFile={() => setFileError('')} onUpload={upload}
         onImportWebsite={websiteAvailable ? () => setWebsiteImport('new') : undefined}
         requirements={<>
           <li><strong>CSV or Excel.</strong> Use a header row in each sheet.</li>

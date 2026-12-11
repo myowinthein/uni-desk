@@ -1,5 +1,18 @@
 import { WORKSPACE_MAX_SOURCE_ROWS, type WorkspaceSheet } from './contracts';
 
+export function isInstitutionColumn(header: string) {
+  return header.trim().toLowerCase() === 'institution';
+}
+
+export function validateWorkspaceSpreadsheet(sheets: WorkspaceSheet[]) {
+  if (new Set(sheets.map(({ name }) => name)).size !== sheets.length) {
+    throw new Error('Use a different name for each sheet.');
+  }
+  if (sheets.some(({ headers }) => headers.filter(isInstitutionColumn).length > 1)) {
+    throw new Error('Keep one Institution column per sheet.');
+  }
+}
+
 export function parseWorkspaceSpreadsheet(csv: string, maxRows = WORKSPACE_MAX_SOURCE_ROWS): WorkspaceSheet[] {
   const sheets: WorkspaceSheet[] = [];
   let sheet: WorkspaceSheet | undefined;

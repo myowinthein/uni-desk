@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { workspaceInstitutionQuery, workspaceSearchQuery } from './institutions';
 import type { PriorQuestion } from '@/lib/education-query';
-import { formatWorkspaceRow } from './spreadsheet';
+import { formatWorkspaceRow, isInstitutionColumn } from './spreadsheet';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSheet, type WorkspaceSource } from './contracts';
 import { WorkspaceError } from './error';
 import { VectorServiceError, workspaceVectorIndex, workspaceVectorNamespace } from './vector-index.mjs';
@@ -19,14 +19,15 @@ function institutionKey(name: string) {
 // Use the stored spreadsheet so existing uploads with an Institution column work
 // without changing the database or reindexing their rows.
 const institutionRows = `
-  SELECT sheet->>'name' AS sheet, data.line + 1 AS row_number, trim(data.cells->>(header.position - 1)::int) AS institution
+  SELECT sheet->>'name' AS sheet, data.line + 1 AS row_number,
+    regexp_replace(data.cells->>(header.position - 1)::int, '^[[:space:]]+|[[:space:]]+$', '', 'g') AS institution
   FROM (
     SELECT sheet, count(*) OVER (PARTITION BY sheet->>'name') AS matching_sheets
     FROM jsonb_array_elements(s.sheets) AS source(sheet)
   ) AS source
   CROSS JOIN LATERAL jsonb_array_elements_text(sheet->'headers') WITH ORDINALITY AS header(name, position)
   CROSS JOIN LATERAL jsonb_array_elements(sheet->'rows') WITH ORDINALITY AS data(cells, line)
-  WHERE matching_sheets = 1 AND lower(trim(header.name)) = 'institution'
+  WHERE matching_sheets = 1 AND lower(regexp_replace(header.name, '^[[:space:]]+|[[:space:]]+$', '', 'g')) = 'institution'
 `;
 
 export async function listWorkspaceSources(workspaceId: string) {
@@ -107,11 +108,11 @@ export async function indexCurrentWorkspaceRows(client: WorkspaceQuery, workspac
 
 function sourceRows(sheets: WorkspaceSheet[]) {
   return sheets.flatMap((sheet) => {
-    const column = sheet.headers.indexOf('Institution');
+    const column = sheet.headers.findIndex(isInstitutionColumn);
     return sheet.rows.map((cells, index) => ({
       id: randomUUID(), sheet: sheet.name, row_number: index + 2,
       excerpt: formatWorkspaceRow(sheet.headers, cells),
-      institution: column >= 0 ? cells[column] : '',
+      institution: cells[column]?.trim() ?? '',
     }));
   });
 }

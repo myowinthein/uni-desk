@@ -2,18 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmationDialog } from '@/app/components/ConfirmationDialog';
-import { FieldError } from '@/app/components/FieldError';
-import { fieldExamples } from '@/app/components/field-examples';
 import { SourceLibrary, SourceUploadCard, type SourceUploadPhase } from '@/app/components/SourceLibrary';
 import { SourcePreview, sourcePreviewKey, type SourceSheetLoader } from '@/app/components/SourcePreview';
 import { useToast } from '@/app/components/ToastProvider';
-import { useFieldValidation } from '@/app/components/use-field-validation';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
 import {
   WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
   WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
 } from '@/lib/workspace/contracts';
-import { workspaceInstitutionError } from '@/lib/workspace/institutions';
 import { readFileBase64 } from '@/lib/file-base64';
 import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
 import { workspaceApi, workspaceUrl, WorkspaceRequestError } from './client-api';
@@ -24,7 +20,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   previews: Map<string, WorkspaceSheet[]>; workspaceId?: string; workspaceKey?: string; assistToken?: string;
   readOnly?: boolean; pdfUploadsEnabled?: boolean; websiteImportsEnabled?: boolean;
 }) {
-  const [institution, setInstitution] = useState('');
   const [preview, setPreview] = useState<WorkspaceSource | null>(null);
   const [websiteImport, setWebsiteImport] = useState<WebsiteRefreshTarget | 'new'>();
   const [remove, setRemove] = useState<WorkspaceSource | null>(null);
@@ -35,7 +30,6 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
   const showToast = useToast();
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
-  const validation = useFieldValidation({ institution: workspaceInstitutionError(institution) });
   const sourceListHeading = useRef<HTMLHeadingElement>(null);
 
   const scope = { workspaceKey, workspaceId, assistToken };
@@ -81,13 +75,13 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
       let source: WorkspaceSource | undefined;
       if (pdf) {
         source = await workspaceApi<WorkspaceSource>('/sources/pdf', {
-          ...scope, method: 'POST', body: { filename: file.name, file: await readFileBase64(file), institution },
+          ...scope, method: 'POST', body: { filename: file.name, file: await readFileBase64(file) },
         });
       } else if (llamaSpreadsheet) {
         try {
           source = await workspaceApi<WorkspaceSource>('/sources', {
             ...scope, method: 'POST',
-            body: { filename: file.name, file: await readFileBase64(file), institution },
+            body: { filename: file.name, file: await readFileBase64(file) },
           });
         } catch (failure) {
           if (!(failure instanceof WorkspaceRequestError && failure.spreadsheetFallback)) throw failure;
@@ -98,14 +92,12 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
         const csv = await readSpreadsheetAsCsv(file);
         setPending('upload');
         source = await workspaceApi<WorkspaceSource>('/sources', {
-          ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv, institution },
+          ...scope, method: 'POST', body: { filename: file.name, originalBytes: file.size, csv },
         });
       }
       if (!source) throw new Error('Couldn’t confirm the upload. Check the source list.');
       onChange({ kind: 'sources', source });
       showToast(`${file.name} is ready to use.`);
-      setInstitution('');
-      validation.reset();
     } catch (error) {
       await onUpdate().catch(() => {});
       const message = error instanceof Error ? error.message : 'Could not upload the file.';
@@ -134,24 +126,19 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 
   return (
     <WorkspacePage title="Sources">
-      <SourceUploadCard description="Add sample files the AI can use to answer student questions."
+      <SourceUploadCard description={websiteImportsEnabled
+        ? 'Add files or web pages the AI can use to answer student questions.'
+        : 'Add files the AI can use to answer student questions.'}
         pdfAvailable={pdfUploadsEnabled} disabled={!canAddSource} pending={pending === 'remove' ? undefined : pending}
-        fileError={fileError} uploadError={error} beforeChoose={form => { setFileError(''); return validation.validateForm(form); }}
+        fileError={fileError} uploadError={error} onChooseFile={() => setFileError('')}
         onUpload={upload} onImportWebsite={websiteImportsEnabled ? () => setWebsiteImport('new') : undefined}
         requirements={<>
           <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
           {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
           <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
-          <li><strong>Institution labels.</strong> Optional. Use the field below for one institution. To label several, add an <strong>Institution</strong> column to each sheet and fill it in on every data row.</li>
+          <li><strong>Institution labels.</strong> To label spreadsheet rows, enter the names in an <strong>Institution</strong> column.</li>
           <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
-        </>}
-        fields={<div className="form-field">
-          <label className="desk-model-picker">Institution for the entire file (optional)
-            <input value={institution} disabled={readOnly || Boolean(pending)} placeholder={fieldExamples.institution}
-              {...validation.fieldProps('institution', setInstitution)} />
-          </label>
-          <FieldError {...validation.fieldError('institution')} />
-        </div>} />
+        </>} />
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
         description="The chatbot can use all sources in this library to answer student questions."
         summary={`${uploadCount} of ${WORKSPACE_MAX_SOURCES} upload slots used`}

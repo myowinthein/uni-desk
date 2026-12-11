@@ -37,8 +37,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-it('uses LlamaParse for Excel before saving and labels the extracted rows', async () => {
-  const rows = [['Program', 'Length'], ['Design', '3 years']];
+it('uses LlamaParse for Excel and saves the institution values from the workbook', async () => {
+  const rows = [['Program', ' institution '], ['Design', 'Northstar College'], ['Computing', '']];
   const book = utils.book_new();
   utils.book_append_sheet(book, utils.aoa_to_sheet(rows), 'Courses');
   const file = write(book, { type: 'base64', bookType: 'xlsx' });
@@ -49,16 +49,16 @@ it('uses LlamaParse for Excel before saving and labels the extracted rows', asyn
     ] } }))
     .mockImplementation(async () => new Response(null, { status: 204 }));
 
-  expect((await upload({ filename: 'courses.xlsx', file, institution: 'Northstar College' })).status).toBe(201);
+  expect((await upload({ filename: 'courses.xlsx', file, institution: 'Old form value' })).status).toBe(201);
   expect(reserve).toHaveBeenCalledWith(1, { ownerId, expiresAt });
   expect(save).toHaveBeenCalledWith({}, ownerId, 'courses.xlsx', [
-    { name: 'Courses', headers: ['Institution', 'Program', 'Length'], rows: [['Northstar College', 'Design', '3 years']] },
+    { name: 'Courses', headers: ['Program', ' institution '], rows: [['Design', 'Northstar College'], ['Computing', '']] },
   ], Buffer.from(file, 'base64').length);
   expect(index).toHaveBeenCalledOnce();
 });
 
 it('signals fallback without saving when the provider returns unusable tables', async () => {
-  const csv = 'Program,Length\nDesign,3 years';
+  const csv = 'Program,Institution\nDesign,Northstar College\nComputing,Harbour University\nHistory,';
   const file = Buffer.from(csv).toString('base64');
   provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
     .mockResolvedValueOnce(Response.json({ id: 'job' }))
@@ -74,7 +74,10 @@ it('signals fallback without saving when the provider returns unusable tables', 
   expect(index).not.toHaveBeenCalled();
 
   expect((await upload({ filename: 'courses.csv', csv, originalBytes: csv.length })).status).toBe(201);
-  expect(save).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledExactlyOnceWith({}, ownerId, 'courses.csv', [{
+    name: '', headers: ['Program', 'Institution'],
+    rows: [['Design', 'Northstar College'], ['Computing', 'Harbour University'], ['History', '']],
+  }], csv.length);
   expect(index).toHaveBeenCalledOnce();
 });
 
@@ -87,6 +90,30 @@ it('rejects duplicate workspace uploads before spending credits or offering fall
   expect(reserve).not.toHaveBeenCalled();
   expect(provider).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
+});
+
+it('saves PDF excerpts without an institution from the old form', async () => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const bytes = Buffer.from(await pdf.save());
+  reservePdf.mockResolvedValue('ok');
+  releasePdf.mockResolvedValue(1);
+  provider.mockResolvedValueOnce(Response.json({ id: 'file' }))
+    .mockResolvedValueOnce(Response.json({ id: 'job' }))
+    .mockResolvedValueOnce(Response.json({ job: { status: 'COMPLETED' }, markdown: { pages: [
+      { page_number: 1, success: true, markdown: 'Applications close on 15 October.' },
+    ] } }))
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+
+  const response = await postPdf(new NextRequest('http://localhost/api/workspace/sources/pdf', {
+    method: 'POST', headers: { 'x-uni-desk-workspace': ownerId },
+    body: JSON.stringify({ filename: 'guide.pdf', file: bytes.toString('base64'), institution: 'Old form value' }),
+  }));
+
+  expect(response.status).toBe(201);
+  expect(save).toHaveBeenCalledExactlyOnceWith({}, ownerId, 'guide.pdf', [{
+    name: 'Page 1', headers: ['Content'], rows: [['Applications close on 15 October.']],
+  }], bytes.length);
 });
 
 it('ends a PDF upload cleanly when provider credits are unavailable', async () => {

@@ -137,7 +137,7 @@ export function websiteDigest(page: WebsitePage) {
   return createHash('sha256').update(JSON.stringify([page.title, page.markdown])).digest('hex');
 }
 
-export function websiteSheets(page: WebsitePage, institution: string): WorkspaceSheet[] {
+export function websiteSheets(page: WebsitePage, institution?: string): WorkspaceSheet[] {
   const sections: WorkspaceSheet[] = [];
   let title = '';
   let lines: string[] = [];

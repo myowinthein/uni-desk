@@ -9,7 +9,6 @@ import { workspaceTransaction } from './workspace/db';
 import { WORKSPACE_MAX_SOURCES, type WorkspaceSource } from './workspace/contracts';
 import { publishWorkspace, workspaceEventOrigin } from './workspace/events';
 import { WorkspaceError, workspaceBody, workspaceJson } from './workspace/http';
-import { WORKSPACE_MAX_INSTITUTION_LENGTH } from './workspace/institutions';
 import { lockActiveWorkspace } from './workspace/source-upload';
 import { recordWorkspaceVectorJobs } from './workspace/vector-job-store';
 import { startWorkspaceVectorJobs } from './workspace/vector-jobs';
@@ -140,7 +139,6 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
     if (!page || page.url !== start.href) throw new WorkspaceError('The saved URL did not return a readable page. Your existing source is still available.', 422);
     draft.pages = [{ ...page, changed: websiteDigest(page) !== source.website.digest }];
     draft.refresh = { id: source.id, fetchedAt: source.website.fetchedAt };
-    draft.institution = source.website.institution;
     return draft;
   }
 
@@ -148,11 +146,6 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
   if (mapped && (!current?.links.length || current.id !== body.id || !['choose', 'review'].includes(current.status))) {
     throw websitePreviewExpired();
   }
-  const institution = mapped ? current?.institution ?? '' : typeof body.institution === 'string' ? body.institution.trim() : '';
-  if (institution.length > WORKSPACE_MAX_INSTITUTION_LENGTH || /[\x00-\x1f]/.test(institution)) {
-    throw new WorkspaceError('Enter a valid institution name.', 400);
-  }
-  draft.institution = institution;
   const library = await sources(scope);
   const enteredUrls = mode === 'batch' ? readUrls(body.urls, limit) : [requireWebsiteUrl(body.url)];
   const savedUrls = savedWebsiteAddresses(library);
@@ -190,7 +183,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
       ...websiteScrapeOptions, urls: starts.map(url => url.href), maxConcurrency: 2,
     }, starts.length);
     if (!mapped) {
-      draft.retryInput = { mode: 'batch', urls: inputUrls, institution };
+      draft.retryInput = { mode: 'batch', urls: inputUrls };
       if (skippedUrls.length) draft.skippedUrls = skippedUrls;
     }
     return attachProvider({ ...draft, total: starts.length }, job.id, 'batch/scrape', starts, starts.length);
@@ -230,7 +223,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
       allowExternalLinks: false, allowSubdomains: false, ignoreQueryParameters: true, maxConcurrency: 2,
       scrapeOptions: websiteScrapeOptions,
     }, pages);
-    draft.retryInput = { mode: 'crawl', url: start.href, limit: pages, institution };
+    draft.retryInput = { mode: 'crawl', url: start.href, limit: pages };
     return attachProvider(draft, job.id, 'crawl', [start], pages);
   }
   throw new WorkspaceError('Choose a website import mode.', 400);
@@ -333,10 +326,11 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
   const library = await sources(scope);
   const existing = library.find(source => source.website?.url === page.url);
   const aliases = [...new Set([...(existing?.website?.aliases ?? []), ...(page.aliases ?? [])])];
+  const institution = draft.refresh ? existing?.website?.institution : undefined;
   const website: WebsiteSource = {
     url: page.url, title: page.title, fetchedAt: page.fetchedAt, digest: websiteDigest(page),
     ...(aliases.length ? { aliases } : {}),
-    ...(draft.institution ? { institution: draft.institution } : {}),
+    ...(institution ? { institution } : {}),
   };
   if (existing?.website?.fetchedAt === website.fetchedAt && existing.website.digest === website.digest) return;
   if (draft.refresh && (existing?.id !== draft.refresh.id || existing.website?.fetchedAt !== draft.refresh.fetchedAt)) {
@@ -355,7 +349,7 @@ async function storePage(scope: ImportScope, page: WebsitePage, draft: WebsiteDr
     waitUntil(publishWorkspace(scope.ownerId, { kind: 'sources', source, origin }));
     return source;
   }
-  const sheets = websiteSheets(page, draft.institution ?? '');
+  const sheets = websiteSheets(page, institution);
   if (!sheets.length) throw new WorkspaceError('The page has no text to save.', 422);
   sheets[0].website = website;
   if (!scope) {

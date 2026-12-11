@@ -48,17 +48,16 @@ const uploadProgress = {
 
 export type SourceUploadPhase = keyof typeof uploadProgress;
 
-export function SourceUploadCard({ description, requirements, fields, pdfAvailable, disabled, pending, fileError, uploadError,
-  beforeChoose, onUpload, onImportWebsite }: {
+export function SourceUploadCard({ description, requirements, pdfAvailable, disabled, pending, fileError, uploadError,
+  onChooseFile, onUpload, onImportWebsite }: {
   description: string;
   requirements: ReactNode;
-  fields?: ReactNode;
   pdfAvailable: boolean;
   disabled: boolean;
   pending?: SourceUploadPhase;
   fileError: string;
   uploadError?: string;
-  beforeChoose: (form: HTMLFormElement) => boolean;
+  onChooseFile: () => void;
   onUpload: (file: File) => Promise<void>;
   onImportWebsite?: () => void;
 }) {
@@ -69,7 +68,7 @@ export function SourceUploadCard({ description, requirements, fields, pdfAvailab
   return <section className="workspace-page-section workspace-card" aria-labelledby={heading}>
     <header>
       <div className="workspace-source-title">
-        <h2 id={heading}>{pdfAvailable ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
+        <h2 id={heading}>{onImportWebsite ? 'Add a source' : pdfAvailable ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
         <SourceInfo label="Upload requirements" showOnHover>
           <ul className="workspace-upload-requirements">{requirements}</ul>
         </SourceInfo>
@@ -78,9 +77,10 @@ export function SourceUploadCard({ description, requirements, fields, pdfAvailab
     </header>
     <form className="workspace-source-upload" onSubmit={event => {
       event.preventDefault();
-      if (!disabled && beforeChoose(event.currentTarget)) fileInput.current?.click();
+      if (disabled) return;
+      onChooseFile();
+      fileInput.current?.click();
     }} noValidate>
-      {fields}
       <input ref={fileInput} type="file" accept={pdfAvailable ? '.csv,.xls,.xlsx,.pdf' : '.csv,.xls,.xlsx'} disabled={disabled} hidden
         onChange={async event => {
           const input = event.currentTarget;
