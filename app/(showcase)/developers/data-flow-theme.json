@@ -1,0 +1,24 @@
+{
+  "theme": "base",
+  "look": "classic",
+  "fontFamily": "system-ui, sans-serif",
+  "deterministicIds": true,
+  "deterministicIDSeed": "uni-desk-data-flow",
+  "htmlLabels": false,
+  "flowchart": {
+    "curve": "linear",
+    "nodeSpacing": 20,
+    "rankSpacing": 26,
+    "padding": 10
+  },
+  "themeVariables": {
+    "fontFamily": "system-ui, sans-serif",
+    "fontSize": "16px",
+    "primaryColor": "#fffefb",
+    "primaryTextColor": "#1d2340",
+    "primaryBorderColor": "#cbbfa6",
+    "lineColor": "#5a6277",
+    "edgeLabelBackground": "#f3ede0"
+  },
+  "themeCSS": "text { font-family: system-ui, sans-serif; }\n.node rect { rx: 8px; }\n.edgeLabel rect { opacity: 1; }\n@media (prefers-color-scheme: dark) {\n  .node rect { fill: #20273d; stroke: #4b5675; }\n  .node .label text, .edgeLabel text { fill: #f3eee3; }\n  .flowchart-link, .marker { stroke: #b0b6c8; }\n  .marker { fill: #b0b6c8; }\n  .edgeLabel rect { fill: #1b2136; }\n}"
+}

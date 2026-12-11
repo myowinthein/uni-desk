@@ -86,13 +86,28 @@ export default function DeveloperGuide() {
           </ol>
           <details className={styles.disclosure}>
             <summary>View the data flow</summary>
-            <Image
-              className={styles.dataFlowDiagram}
-              src="/answer-data-flow.svg"
-              alt="Imported sources go into PostgreSQL, and Upstash Vector indexes excerpts. Uni Desk retrieves relevant excerpts, then checks the answer cache for eligible questions. Gemini generates a reply when no cached reply can be used. PostgreSQL saves either reply, and Redis signals both views to refresh."
-              width={376}
-              height={1058}
-            />
+            <div className={styles.dataFlowDiagrams}>
+              <figure>
+                <figcaption>Import sources</figcaption>
+                <Image
+                  className={styles.dataFlowDiagram}
+                  src="/source-data-flow.svg"
+                  alt="LlamaParse reads CSV, Excel, and PDF uploads when configured, with a built-in fallback for CSV and Excel. Firecrawl imports public pages as Markdown. PostgreSQL stores workspace sources, and Upstash Vector indexes excerpts."
+                  width={376}
+                  height={333}
+                />
+              </figure>
+              <figure>
+                <figcaption>Answer a student question</figcaption>
+                <Image
+                  className={styles.dataFlowDiagram}
+                  src="/answer-data-flow.svg"
+                  alt="A student question retrieves evidence from PostgreSQL and Upstash Vector. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable cached reply. PostgreSQL saves either reply, and Redis signals both views to refresh."
+                  width={247}
+                  height={752}
+                />
+              </figure>
+            </div>
           </details>
         </div>
       </section>

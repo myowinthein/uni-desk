@@ -1,0 +1,8 @@
+%% Regenerate: npx --yes --package @mermaid-js/mermaid-cli@12.2.0 mmdc -c 'app/(showcase)/developers/data-flow-theme.json' -i 'app/(showcase)/developers/source-data-flow.mmd' -o public/source-data-flow.svg -b transparent
+%% If the view box changes, update the image dimensions in page.tsx.
+flowchart TD
+    accTitle: Import sources
+    accDescr: LlamaParse reads CSV, Excel, and PDF uploads when configured, with a built-in fallback for CSV and Excel. Firecrawl imports public pages as Markdown. PostgreSQL stores workspace sources, and Upstash Vector indexes excerpts.
+    Files["CSV, Excel, PDF<br/>LlamaParse<br/>CSV/Excel fallback"] --> Sources["Neon PostgreSQL<br/>Workspace sources"]
+    Web["Public pages<br/>Firecrawl<br/>Markdown"] --> Sources
+    Sources --> Index["Upstash Vector<br/>Index excerpts"]

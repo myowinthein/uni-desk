@@ -1,46 +1,9 @@
----
-config:
-  theme: base
-  look: classic
-  fontFamily: system-ui, sans-serif
-  deterministicIds: true
-  deterministicIDSeed: uni-desk-answer-data-flow
-  htmlLabels: false
-  flowchart:
-    curve: linear
-    nodeSpacing: 20
-    rankSpacing: 26
-    padding: 10
-  themeVariables:
-    fontFamily: system-ui, sans-serif
-    fontSize: 16px
-    primaryColor: '#fffefb'
-    primaryTextColor: '#1d2340'
-    primaryBorderColor: '#cbbfa6'
-    lineColor: '#5a6277'
-    edgeLabelBackground: '#f3ede0'
-  themeCSS: |
-    text { font-family: system-ui, sans-serif; }
-    .node rect { rx: 8px; }
-    .edgeLabel rect { opacity: 1; }
-    @media (prefers-color-scheme: dark) {
-      .node rect { fill: #20273d; stroke: #4b5675; }
-      .node .label text, .edgeLabel text { fill: #f3eee3; }
-      .flowchart-link, .marker { stroke: #b0b6c8; }
-      .marker { fill: #b0b6c8; }
-      .edgeLabel rect { fill: #1b2136; }
-    }
----
-%% Regenerate: npx --yes --package @mermaid-js/mermaid-cli@12.2.0 mmdc -i 'app/(showcase)/developers/answer-data-flow.mmd' -o public/answer-data-flow.svg -b transparent
+%% Regenerate: npx --yes --package @mermaid-js/mermaid-cli@12.2.0 mmdc -c 'app/(showcase)/developers/data-flow-theme.json' -i 'app/(showcase)/developers/answer-data-flow.mmd' -o public/answer-data-flow.svg -b transparent
 %% If the view box changes, update the image dimensions in page.tsx.
 flowchart TD
-    accTitle: Uni Desk answer data flow
-    accDescr: Imported sources go into PostgreSQL, and Upstash Vector indexes excerpts. Uni Desk retrieves relevant excerpts, then checks the answer cache for eligible questions. Gemini generates a reply when no cached reply can be used. PostgreSQL saves either reply, and Redis signals both views to refresh.
-    Files["CSV, Excel, PDF<br/>LlamaParse<br/>CSV/Excel fallback"] --> Sources["Neon PostgreSQL<br/>Workspace sources"]
-    Web["Public pages<br/>Firecrawl<br/>Markdown"] --> Sources
-    Sources --> Index["Upstash Vector<br/>Excerpt index"]
-    Sources -->|Keyword| Search["Student question<br/>Find relevant excerpts"]
-    Index -->|Semantic| Search
+    accTitle: Answer a student question
+    accDescr: A student question retrieves evidence from PostgreSQL and Upstash Vector. Uni Desk checks the cache for eligible questions and uses Gemini when there is no usable cached reply. PostgreSQL saves either reply, and Redis signals both views to refresh.
+    Question["Student question"] --> Search["Retrieve evidence<br/>Neon PostgreSQL and<br/>Upstash Vector"]
     Search --> Cache["Check cache if eligible<br/>Upstash Vector + Redis"]
     Cache -->|Cache hit| Save["Neon PostgreSQL<br/>Save reply"]
     Cache -->|No usable reply| Reply["Gemini<br/>Generate cited reply"]
