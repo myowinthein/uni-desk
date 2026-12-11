@@ -1,11 +1,11 @@
 'use client';
 
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import { DeskNavDisclosure } from './DeskNavDisclosure';
 import { ExternalReferenceIcon } from './ExternalReferenceIcon';
 import { fieldExamples } from './field-examples';
 import { PendingButton } from './PendingButton';
 import { RouteLoading } from './RouteLoading';
+import { SourceInfo } from './SourceInfo';
 import { SourceRowExport, type SourcePreviewEntry, type SourceSheetLoader } from './SourcePreview';
 import type { WebsiteRefreshTarget } from './WebsiteImporter';
 import { WebsiteSourceMetadata } from './WebsiteSourcePreview';
@@ -27,16 +27,6 @@ const sampleSourceNotes = new Map([
 function SampleSourceInfo({ filename }: { filename: string }) {
   const note = sampleSourceNotes.get(filename);
   return note ? <SourceInfo label={`About ${filename}`}>{note}</SourceInfo> : null;
-}
-
-function SourceInfo({ label, showOnHover, children }: { label: string; showOnHover?: boolean; children: ReactNode }) {
-  return <DeskNavDisclosure className="workspace-source-info" accessibleName={label} showChevron={false} align="start" showOnHover={showOnHover}
-    label={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5m0-8h.01" />
-    </svg>}>
-    {() => children}
-  </DeskNavDisclosure>;
 }
 
 const uploadProgress = {
@@ -70,7 +60,7 @@ export function SourceUploadCard({ description, requirements, pdfAvailable, disa
       <div className="workspace-source-title">
         <h2 id={heading}>{onImportWebsite ? 'Add a source' : pdfAvailable ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
         <SourceInfo label="Upload requirements" showOnHover>
-          <ul className="workspace-upload-requirements">{requirements}</ul>
+          <ul className="workspace-source-help-list">{requirements}</ul>
         </SourceInfo>
       </div>
       <p>{description}</p>

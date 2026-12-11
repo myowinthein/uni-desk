@@ -6,6 +6,7 @@ import { FieldError } from './FieldError';
 import { PendingButton } from './PendingButton';
 import { RouteLoading } from './RouteLoading';
 import { SourceDialogClose } from './SourceDialogClose';
+import { SourceInfo } from './SourceInfo';
 import { SourcePreviewMarkdown } from './SourcePreviewMarkdown';
 import { useFieldValidation } from './use-field-validation';
 import { WebsiteOriginalPageLink } from './WebsiteSourcePreview';
@@ -41,11 +42,11 @@ type Props<Source> = {
   onSaved: (count: number, sources: Source[], action?: 'checked') => Promise<unknown>;
 };
 
-const options: { mode: WebsiteMode; label: string }[] = [
-  { mode: 'scrape', label: 'Import one page' },
-  { mode: 'batch', label: 'Import a list of pages' },
-  { mode: 'map', label: 'Find pages on a website' },
-  { mode: 'crawl', label: 'Import a website section' },
+const options: { mode: WebsiteMode; label: string; description: string }[] = [
+  { mode: 'scrape', label: 'Import one page', description: 'Preview the page at the URL you enter.' },
+  { mode: 'batch', label: 'Import a list of pages', description: 'Fetch the pages at the URLs you enter.' },
+  { mode: 'map', label: 'Find pages on a website', description: 'See the pages found on a website and choose which ones to fetch.' },
+  { mode: 'crawl', label: 'Import a website section', description: 'Fetch pages within a section automatically, up to the limit you set.' },
 ];
 const exampleWebsite = 'https://uni.example';
 
@@ -200,6 +201,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
   const titleId = useId();
+  const methodId = useId();
   const [state, setState] = useState<ImportState<Source>>();
   const [selectedRefresh, setSelectedRefresh] = useState<WebsiteRefreshTarget>();
   const refresh = initialRefresh ?? selectedRefresh;
@@ -629,13 +631,21 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
 
       {state && !showDraft && !refresh &&
         <form onSubmit={start} className="website-import-fields" noValidate>
-          <label>Import method
+          <div className="website-import-method">
+            <div className="workspace-source-title">
+              <label htmlFor={methodId}>Import method</label>
+              <SourceInfo label="About import methods" showOnHover>
+                <ul className="workspace-source-help-list">
+                  {options.map(({ mode, label, description }) => <li key={mode}><strong>{label}.</strong> {description}</li>)}
+                </ul>
+              </SourceInfo>
+            </div>
             <span className="website-import-select">
-              <select value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
+              <select id={methodId} value={mode} onChange={event => { setMode(event.target.value as WebsiteMode); validation.reset(); }} disabled={Boolean(busy)}>
                 {options.map(option => <option key={option.mode} value={option.mode}>{option.label}</option>)}
               </select>
             </span>
-          </label>
+          </div>
           {mode === 'batch' ? <div className="form-field">
             <label>Page URLs
               <textarea required rows={4} value={urls} disabled={Boolean(busy)}
