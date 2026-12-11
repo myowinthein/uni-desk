@@ -1187,12 +1187,15 @@ dialog::backdrop {
 }
 .chat-sidebar-search-error { padding: 0 .5rem .5rem; }
 .chat-sidebar-search-error .chat-sidebar-empty { padding-inline: 0; }
-:is(.desk-message-row, .workspace-message, .desk-saved-summary)[data-message-id] {
+:is(.desk-message, .workspace-message, .desk-saved-summary)[data-message-id] {
   scroll-margin-block-start: .5rem;
 }
-:is(.desk-message-row, .workspace-message, .desk-saved-summary)[data-message-id]:focus {
+:is(.desk-message, .workspace-message, .desk-saved-summary)[data-message-id]:focus {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+.desk-message-row[data-role='guest'] .desk-message[data-message-id]:focus {
+  outline-color: var(--on-bubble);
 }
 .chat-sidebar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; font-size: .6875rem; color: var(--text-3); }
 .chat-sidebar-meta[data-student] {
