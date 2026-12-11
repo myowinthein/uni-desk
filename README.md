@@ -17,7 +17,7 @@ I later turned the prototype into a self-serve demo. Visitors can start a tempor
 
 ## Demo walkthrough
 
-Start a one-hour workspace without an account or subscription. [Follow the demo walkthrough](https://uni-desk.myowin.dev/#practice).
+Start a one-hour workspace without an account or subscription. Use fictional details and public or sample sources. [Follow the demo walkthrough](https://uni-desk.myowin.dev/#practice).
 
 ## Contributing
 
@@ -25,11 +25,11 @@ If a feature behaves unexpectedly, a guide is unclear or you have an idea for Un
 Desk, [open an issue](https://github.com/myowinthein/uni-desk/issues/new/choose).
 
 Documentation fixes and pull requests are also welcome.
-To set up Uni Desk locally and test your changes, see the
-[developer guide](https://uni-desk.myowin.dev/developers).
+To run Uni Desk locally and test your changes, see the
+[local setup instructions](https://uni-desk.myowin.dev/developers#local-setup).
 
 ## License
 
 Uni Desk’s code is licensed under the [MIT License](LICENSE). © 2026 Myo Win Thein.
 
-<!-- last-reviewed: a66b685419693720a9e685aab2a215b5bdbd0a97 -->
+<!-- last-reviewed: 4d4f4f6e09170f4944db8c53adc0ffd75115a46f -->
