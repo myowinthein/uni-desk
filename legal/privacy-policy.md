@@ -1,6 +1,6 @@
 # Privacy Notice
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ## Who operates this demo
 
@@ -31,7 +31,7 @@ Student and Staff views share the same workspace session. The operator can inspe
 
 - **Vercel** hosts the app, processes requests and runs background jobs for chat titles, source indexing and cleanup. See [Vercel’s Privacy Notice](https://vercel.com/legal/privacy-notice) and [runtime-log documentation](https://vercel.com/docs/logs/runtime).
 - **Neon PostgreSQL** stores workspace profiles, chats, source copies, activity, temporary session records, and administrator account and passkey records. See the [Neon documentation](https://neon.com/docs/postgres/overview).
-- **Upstash Redis** stores the shared source catalog, administrator session and assist records, website import drafts and usage counters. It also carries live updates. **Upstash Vector** receives excerpts from indexed workspace sources and search text derived from questions to find relevant evidence. See [Upstash’s Privacy Policy](https://upstash.com/trust/privacy).
+- **Upstash Redis** stores the shared source catalog, administrator sessions and assist records, passkey challenges, website import drafts, usage counters and reusable AI replies. It stores any Gemini API key saved by the administrator in encrypted form and carries live updates. **Upstash Vector** receives excerpts from indexed workspace sources and search text derived from questions to find relevant evidence. It also indexes eligible question text to match reusable replies within the same workspace. See [Upstash’s Privacy Policy](https://upstash.com/trust/privacy).
 - **Google Gemini API** receives a question, relevant source excerpts and recent chat context when generating an answer. A question may be sent to generate a chat title. Summaries can include text from student, AI and staff messages.
 - **LlamaParse**, when enabled, receives CSV, Excel or PDF files to extract their content. Spreadsheet imports can use the built-in parser. The app requests deletion of the temporary provider file and parse job when processing ends.
 - **Firecrawl**, when enabled, receives public page URLs and import settings and returns extracted page text. Pages you save become sources in the selected library.
@@ -56,9 +56,9 @@ Browser settings can remove or block site storage. Blocking cookies can prevent 
 
 A workspace starts with one hour of access and can be extended up to four hours in total. Access ends at expiry. The app removes expired workspace records during scheduled cleanup and can also clean them up when new workspaces are created.
 
-Choose **End workspace** to request deletion before expiry. When Vector indexing was used, the app checks that the workspace index has been removed before deleting the PostgreSQL records. If cleanup fails, scheduled cleanup can retry expired records. If **End workspace** shows an error, you can try again later.
+Choose **End workspace** to request deletion before expiry. Workspace cleanup checks that any Vector index for uploaded sources is gone before deleting the PostgreSQL records. If the workspace used the answer cache, cleanup also removes its saved replies and checks that the matching entries are gone from Upstash Vector. If cleanup fails, scheduled cleanup can retry expired records. If **End workspace** shows an error, you can try again later.
 
-The shared sample catalog has a separate lifecycle. Changes to the catalog apply to new workspaces, and existing workspace copies follow that workspace’s retention period. Provider logs and copies follow the applicable service arrangements and retention policies.
+The shared sample catalog has a separate lifecycle and its listing is public. New workspaces receive copies of eligible catalog sources. Each copy follows its workspace’s retention period. Provider logs and copies follow the applicable service arrangements and retention policies.
 
 ## Your choices and requests
 
