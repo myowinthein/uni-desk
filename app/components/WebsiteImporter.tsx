@@ -96,7 +96,7 @@ function WebsiteDiscoveryResults({ links, cap, selected, savedUrls, fetchedUrls,
 
   return <>
     <p className="website-import-discovery-instruction website-import-muted">
-      {!firstPage ? 'No matching pages found. Try a different topic or URL.'
+      {!firstPage ? 'No pages found. Try a different URL.'
         : !hasAvailablePages ? 'All discovered pages have been fetched or saved.'
           : cap === 0 ? 'No credits left to fetch these pages.'
             : `Select up to ${cap} ${cap === 1 ? 'page' : 'pages'} from ${websiteHostKey(firstPage.address.hostname)}.`}
@@ -208,7 +208,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
   const [mode, setMode] = useState<WebsiteMode>('scrape');
   const [url, setUrl] = useState('');
   const [urls, setUrls] = useState('');
-  const [topic, setTopic] = useState('');
   const [crawlLimit, setCrawlLimit] = useState('5');
   const [selected, setSelected] = useState<string[]>([]);
   const [reviewSelection, setReviewSelection] = useState<string[]>([]);
@@ -245,7 +244,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
       : listedUrls.length > limit ? `Enter ${limit} URLs or fewer for this import.`
         : invalidUrl >= 0 ? `URL ${invalidUrl + 1} must be a public HTTPS page without query parameters.`
           : requestLimit > 0 && batchSize > requestLimit ? `Enter up to ${requestLimit} different ${requestLimit === 1 ? 'URL' : 'URLs'} for this import.` : undefined,
-    topic: topic.trim().length > 100 ? 'Use 100 characters or fewer.' : undefined,
     crawlLimit: requestLimit > 0 && (!Number.isInteger(pages) || pages < 1 || pages > requestLimit)
       ? `Enter a whole number from 1 to ${requestLimit}.` : undefined,
   });
@@ -464,7 +462,7 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
     if (refresh) {
       void run('start', { action: 'start', sourceId: refresh.id });
     } else {
-      void run('start', { action: 'start', mode, url, urls: newBatchUrls, topic, limit: crawlLimit,
+      void run('start', { action: 'start', mode, url, urls: newBatchUrls, limit: crawlLimit,
         ...(skippedBatchUrls.length ? { skippedUrls: skippedBatchUrls } : {}) });
     }
   }
@@ -657,12 +655,6 @@ export function WebsiteImporter<Source extends { id: string }>({ endpoint, assis
             </label>
             <FieldError {...validation.fieldError('url')} />
             {savedPage && <p className="website-import-muted" role="status">This page is already saved.</p>}
-          </div>}
-          {mode === 'map' && <div className="form-field">
-            <label>Topic (optional)
-              <input value={topic} disabled={Boolean(busy)} placeholder="e.g. scholarships" {...validation.fieldProps('topic', setTopic)} />
-            </label>
-            <FieldError {...validation.fieldError('topic')} />
           </div>}
           {mode === 'crawl' && <div className="form-field">
             <label>Maximum pages to fetch

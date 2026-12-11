@@ -191,8 +191,7 @@ async function startWebsiteImport(scope: ImportScope, body: Record<string, unkno
 
   const [start] = enteredUrls;
   if (mode === 'map') {
-    const query = typeof body.topic === 'string' ? body.topic.trim().slice(0, 100) : '';
-    const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30, ...(query ? { search: query } : {}) }, 1);
+    const result = await startFirecrawl(scope, '/v2/map', { url: start.href, limit: 30 }, 1);
     if (!Array.isArray(result.links)) throw firecrawlInterrupted(true);
     const links = new Map<string, string>();
     for (const item of result.links.slice(0, 30)) {
