@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ModelPicker } from '@/app/components/ModelPicker';
 import { PendingButton } from '@/app/components/PendingButton';
 import { RouteLoading } from '@/app/components/RouteLoading';
@@ -13,7 +13,7 @@ import { useAdminData } from '../admin-data';
 
 const endpoint = '/api/admin/gemini/model';
 
-export function PlatformModelForm() {
+export function PlatformModelForm({ connectionError, testConnection }: { connectionError: string; testConnection: ReactNode }) {
   const admin = useAdminData();
   const showToast = useToast();
   const [saved, setSaved] = useState<PlatformGeminiModel>();
@@ -78,16 +78,19 @@ export function PlatformModelForm() {
     } finally { setSaving(false); }
   }
 
-  if (loadError) return <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
-    onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />;
-  if (!saved) return <RouteLoading>Loading the platform default model…</RouteLoading>;
-
   return <form className="workspace-form" aria-label="Platform default model" onSubmit={save}>
-    <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
-      onChange={setModel} disabled={saving} />
+    {saved ? <ModelPicker label="Default model" value={model} inherited={`Use source default (${defaultGeminiModel})`}
+      onChange={setModel} disabled={saving} /> : loadError
+      ? <WorkspaceRetryFeedback message="Could not load the platform default model." retrying={retrying}
+        onRetry={() => { setRetrying(true); setAttempt(value => value + 1); }} />
+      : <RouteLoading>Loading the platform default model…</RouteLoading>}
     {error && <p className="workspace-error" role="alert">{error}</p>}
-    <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
-      Save default
-    </PendingButton>
+    {connectionError && <p className="workspace-error" role="alert">{connectionError}</p>}
+    {(saved || testConnection) && <div className="workspace-actions gemini-settings-actions">
+      {saved && <PendingButton type="submit" className="desk-primary" disabled={unchanged} pending={saving} pendingLabel="Saving…">
+        Save default
+      </PendingButton>}
+      {testConnection}
+    </div>}
   </form>;
 }

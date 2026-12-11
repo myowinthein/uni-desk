@@ -24,10 +24,12 @@ export default function AdminSettingsPage() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const [error, setError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const geminiHeading = useRef<HTMLHeadingElement>(null);
+  const keyForm = useRef<HTMLFormElement>(null);
   const validation = useFieldValidation({ key: geminiKeyError(key) });
   const hasNewKey = Boolean(key.trim());
 
@@ -54,7 +56,7 @@ export default function AdminSettingsPage() {
 
   async function update(action: 'save' | 'test' | 'remove', form: HTMLFormElement | null = null) {
     if (!state || busy || retrying || (action === 'save' && !hasNewKey) || (form && !validation.validateForm(form))) return;
-    const setActionError = action === 'remove' ? setRemoveError : setError;
+    const setActionError = action === 'remove' ? setRemoveError : action === 'test' ? setConnectionError : setError;
     setActionError('');
     setBusy(action);
     try {
@@ -72,6 +74,7 @@ export default function AdminSettingsPage() {
         admin.set('gemini', result);
         setState(result);
         setKey('');
+        setConnectionError('');
         validation.reset();
         setConfirmRemove(false);
       }
@@ -88,8 +91,8 @@ export default function AdminSettingsPage() {
           <h2 ref={geminiHeading} tabIndex={-1}>Gemini</h2>
           <p>Set the platform default model and manage the Gemini API key.</p>
         </header>
-        <PlatformModelForm />
-        {state && <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); void update('save', event.currentTarget); }} noValidate>
+        {state && (state.canSaveKey || state.keySource !== 'environment') && <form ref={keyForm} className="workspace-form"
+          onSubmit={(event) => { event.preventDefault(); void update('save', event.currentTarget); }} noValidate>
           {state.keySource !== 'environment' && <p><strong>{state.keySource === 'admin' ? 'Saved key active' : 'No key configured'}</strong></p>}
           {state.canSaveKey && <div className="form-field">
             <label className="desk-model-picker">{state.keySource === 'admin' ? 'Replacement API key' : 'Gemini API key'}
@@ -99,15 +102,19 @@ export default function AdminSettingsPage() {
             <FieldError {...validation.fieldError('key')} />
           </div>}
           {error && <p role="alert" className="workspace-error">{error}</p>}
-          <div className="workspace-actions gemini-credential-actions">
+          {(state.canSaveKey || state.keySource === 'admin') && <div className="workspace-actions gemini-settings-actions">
             {state.canSaveKey && <PendingButton type="submit" className="desk-primary" disabled={busy !== null || retrying || !hasNewKey}
               pending={busy === 'save'} pendingLabel="Saving…">Save changes</PendingButton>}
-            <PendingButton className="workspace-button" disabled={busy !== null || retrying || (!hasNewKey && state.keySource === 'none')}
-              pending={busy === 'test'} pendingLabel="Testing…" onClick={event => update('test', event.currentTarget.form)}>Test connection</PendingButton>
             {state.keySource === 'admin' && <button type="button" className="staff-button" aria-haspopup="dialog"
               disabled={busy !== null || retrying} onClick={() => { setRemoveError(''); setConfirmRemove(true); }}>Remove saved key</button>}
-          </div>
+          </div>}
         </form>}
+        <PlatformModelForm connectionError={connectionError} testConnection={state &&
+          <PendingButton className="workspace-button"
+            disabled={busy !== null || retrying || (!hasNewKey && state.keySource === 'none')}
+            pending={busy === 'test'} pendingLabel="Testing…" onClick={() => update('test', keyForm.current)}>
+            Test connection
+          </PendingButton>} />
         {confirmRemove && <ConfirmationDialog title="Remove the saved Gemini key?"
           description="AI replies will need an environment key after removal."
           confirmLabel="Remove saved key" pendingLabel="Removing…" pending={busy === 'remove'} error={removeError} fallbackFocus={geminiHeading}
