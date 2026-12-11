@@ -78,7 +78,7 @@ export default function DeveloperGuide() {
               <strong>Index the content.</strong> Neon PostgreSQL stores the imported content, and Upstash Vector indexes excerpts. Vercel hosts the app, and Vercel Queues retry indexing jobs.
             </li>
             <li>
-              <strong>Answer with citations.</strong> Uni Desk combines keyword and semantic search, then gives Gemini the relevant excerpts for a cited reply.
+              <strong>Answer with citations.</strong> Uni Desk combines keyword and semantic search. For eligible opening questions about course length or placement years, it can reuse a cited reply from the same workspace. If there’s no usable cached reply, Gemini answers from the retrieved excerpts.
             </li>
             <li>
               <strong>Hand off to staff.</strong> Upstash Redis keeps the student and staff views in sync so staff can follow the chat and take over when needed.
@@ -89,9 +89,9 @@ export default function DeveloperGuide() {
             <Image
               className={styles.dataFlowDiagram}
               src="/answer-data-flow.svg"
-              alt="File and web imports go into PostgreSQL, and Upstash Vector indexes excerpts. A student question searches both. Gemini writes a cited reply, PostgreSQL saves it, and Upstash Redis signals both views to refresh."
+              alt="Imported sources go into PostgreSQL, and Upstash Vector indexes excerpts. Uni Desk retrieves relevant excerpts, then checks the answer cache for eligible questions. Gemini generates a reply when no cached reply can be used. PostgreSQL saves either reply, and Redis signals both views to refresh."
               width={376}
-              height={848}
+              height={1058}
             />
           </details>
         </div>
@@ -112,7 +112,7 @@ export default function DeveloperGuide() {
           <div>
             <h3>Retrieval and answers</h3>
             <dl className={styles.technologyList}>
-              <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">Finds source excerpts by semantic similarity.</TechnologyRow>
+              <TechnologyRow name="Upstash Vector" href="https://upstash.com/docs/vector/overall/getstarted">Finds relevant excerpts and matches similar questions for the answer cache.</TechnologyRow>
               <TechnologyRow name="Gemini" href="https://aistudio.google.com/docs">Generates answers from the retrieved evidence.</TechnologyRow>
             </dl>
           </div>
@@ -129,7 +129,7 @@ export default function DeveloperGuide() {
             <dl className={styles.technologyList}>
               <TechnologyRow name="PostgreSQL" href="https://www.postgresql.org/docs/">Stores workspace and admin data. Runs text search.</TechnologyRow>
               <TechnologyRow name="Neon" href="https://neon.com/docs/postgres/overview">Runs the production PostgreSQL database.</TechnologyRow>
-              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions and sources. Publishes events.</TechnologyRow>
+              <TechnologyRow name="Upstash Redis" href="https://upstash.com/docs/redis/overall/getstarted">Stores admin sessions, shared sources, and cached replies. Publishes events.</TechnologyRow>
               <TechnologyRow name="ioredis" href="https://github.com/redis/ioredis">Receives Redis events over TCP for live updates.</TechnologyRow>
             </dl>
           </div>

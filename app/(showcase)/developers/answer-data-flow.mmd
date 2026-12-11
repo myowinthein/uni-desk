@@ -35,12 +35,14 @@ config:
 %% If the view box changes, update the image dimensions in page.tsx.
 flowchart TD
     accTitle: Uni Desk answer data flow
-    accDescr: File and web imports feed PostgreSQL and Upstash Vector. A student question searches both. Gemini writes a cited reply, PostgreSQL saves it, and Redis signals both views to refresh.
+    accDescr: Imported sources go into PostgreSQL, and Upstash Vector indexes excerpts. Uni Desk retrieves relevant excerpts, then checks the answer cache for eligible questions. Gemini generates a reply when no cached reply can be used. PostgreSQL saves either reply, and Redis signals both views to refresh.
     Files["CSV, Excel, PDF<br/>LlamaParse<br/>CSV/Excel fallback"] --> Sources["Neon PostgreSQL<br/>Workspace sources"]
     Web["Public pages<br/>Firecrawl<br/>Markdown"] --> Sources
     Sources --> Index["Upstash Vector<br/>Excerpt index"]
     Sources -->|Keyword| Search["Student question<br/>Find relevant excerpts"]
     Index -->|Semantic| Search
-    Search --> Reply["Gemini<br/>Cited reply"]
-    Reply --> Save["Neon PostgreSQL<br/>Save reply"]
+    Search --> Cache["Check cache if eligible<br/>Upstash Vector + Redis"]
+    Cache -->|Cache hit| Save["Neon PostgreSQL<br/>Save reply"]
+    Cache -->|No usable reply| Reply["Gemini<br/>Generate cited reply"]
+    Reply --> Save
     Save --> Notify["Upstash Redis<br/>Notify both views"]
