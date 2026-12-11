@@ -655,6 +655,16 @@
   gap: 0.5rem;
 }
 
+.source-preview > .source-dialog-heading {
+  flex-wrap: nowrap;
+  padding-inline-end: 0;
+}
+
+.source-preview > .source-dialog-heading > .source-dialog-close {
+  position: static;
+  flex: none;
+}
+
 .workspace-dialog.website-source-preview > .source-dialog-heading {
   padding-inline-start: var(--website-source-inset);
   padding-block-end: 0.75rem;
