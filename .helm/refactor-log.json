@@ -873,8 +873,19 @@
         "evidence": ["Two bulk-clear handlers and the row-preview handler independently use SOURCES_KEY with the same nullish empty-list default as listPlatformSources."],
         "invariant": "Keep each handler's authorization, response and error behavior, preview selection, and deletion ordering."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "f62f9a1476b1f276ac1348e2ec4885238db98f20",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Both catalog routes call listPlatformSources after authorization. Their local preview, response, and deletion handling is unchanged."],
+        "checks": [
+          {"command": "npm test -- tests/api/admin/sources-clear.test.ts tests/api/sources-rows.test.ts", "scope": "Mocked Admin catalog clear and source row-preview routes", "outcome": "17 tests passed across 2 files."}
+        ]
+      }
     },
     {
       "id": "r-71e934b1-a860-4744-9a82-138398fdee49",
