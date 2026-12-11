@@ -925,8 +925,19 @@
         "evidence": ["The two headers and the sidebar contain the same labels for ai, requested, human, and ended."],
         "invariant": "Preserve all four captions, status data attributes, and context-specific queue instructions."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "88b1cb75906d30fcedc58f122f4efeb8d05d1bcd",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["The chat headers and sidebar use the same typed labels with identical text, markup, and status attributes."],
+        "checks": [
+          {"command": "npm test -- tests/chat-layout.test.tsx tests/lib/workspace-navigation.test.tsx", "scope": "Chat layout, status markup, and workspace navigation in offline renders", "outcome": "16 tests passed across 2 files."}
+        ]
+      }
     },
     {
       "id": "r-e01b4e46-a4e8-44c7-a97a-5ab3645c89f0",
