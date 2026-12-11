@@ -18,7 +18,7 @@ import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
 import type { SessionMode } from '@/lib/types';
-import type { WorkspaceConversationUpdate, WorkspaceMessage, WorkspaceThread } from '@/lib/workspace/contracts';
+import { isWorkspaceReplyRetryable, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { workspaceThreadCursor } from './student-thread';
 import type { ChatAction, ChatState } from './workspace-chat-state';
@@ -61,8 +61,9 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   const lastVisibleTurn = outgoing && !outgoingSaved ? outgoing : lastTurn;
   const replyDeadline = Date.parse(lastTurn?.replyPendingUntil ?? '');
   const [elapsedReply, setElapsedReply] = useState(0);
+  const replyNow = Math.max(Date.now(), elapsedReply);
   const awaitingReply = !staff && mode === 'ai' && lastTurn?.role === 'guest' && lastTurn.replyRevision === conversation.revision
-    && replyDeadline > Math.max(Date.now(), elapsedReply);
+    && replyDeadline > replyNow;
   useEffect(() => {
     if (!awaitingReply) return;
     const timer = setTimeout(() => setElapsedReply(Date.now()), Math.max(0, replyDeadline - Date.now()));
@@ -72,7 +73,8 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
   const thinking = awaitingReply || (mode === 'ai' && lastVisibleTurn?.role === 'guest' && (busy === 'retry-reply'
     || (busy === 'message' && outgoing && lastVisibleTurn.clientMessageId === outgoing.clientMessageId)));
   const canRetryReply = !staff && !readOnly && mode === 'ai' && lastTurn?.role === 'guest'
-    && conversation.revision !== undefined && !thinking && busy !== 'message';
+    && conversation.revision !== undefined && !thinking && busy !== 'message'
+    && isWorkspaceReplyRetryable(lastTurn, conversation.revision, replyNow);
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const fillPrompt = useCallback((prompt: string) => {
     const current = draftRef.current?.value;

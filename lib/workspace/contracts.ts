@@ -18,7 +18,15 @@ export function isStaffConversation({ mode, hasStudentMessage }: Pick<WorkspaceC
   return hasStudentMessage || mode === 'requested' || mode === 'human';
 }
 
-export type WorkspaceMessage = SessionMessage & { id: string; kind?: 'summary'; replyPendingUntil?: string; replyRevision?: number; replyError?: string };
+type WorkspaceReplyAttempt = { replyPendingUntil?: string | null; replyRevision?: number | null; replyError?: string | null };
+
+export function isWorkspaceReplyRetryable(attempt: WorkspaceReplyAttempt, revision: number, now: number) {
+  // Older saved failures recorded an error without a revision.
+  if (attempt.replyRevision == null) return Boolean(attempt.replyError);
+  return attempt.replyRevision === revision && (Boolean(attempt.replyError) || Date.parse(attempt.replyPendingUntil ?? '') <= now);
+}
+
+export type WorkspaceMessage = SessionMessage & WorkspaceReplyAttempt & { id: string; kind?: 'summary' };
 export type WorkspaceMessageMatch = { chatId: string; messageId: string; excerpt: string };
 export type WorkspaceModeUpdate = Pick<WorkspaceConversation, 'id' | 'mode' | 'revision' | 'updatedAt' | 'requestedAt'>;
 export type WorkspaceSource = { id: string; filename: string; rowCount: number; pageCount?: number | null; inherited: boolean; createdAt: string; institutions: string[]; website?: WebsiteSource };

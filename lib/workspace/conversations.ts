@@ -7,7 +7,7 @@ import type { AnswerSource, SessionMode } from '@/lib/types';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction, type WorkspaceQuery } from './db';
 import { WorkspaceError } from './error';
-import { PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
+import { isWorkspaceReplyRetryable, PRIMARY_STUDENT_ID, WORKSPACE_MAX_CONVERSATIONS, type WorkspaceConversation, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceModeUpdate, type WorkspaceThread } from './contracts';
 import { conversationStudentId, lockWorkspaceProfile, requireWorkspaceStudent } from './students';
 
 type Action = 'request' | 'join' | 'leave' | 'end';
@@ -216,6 +216,7 @@ export async function saveWorkspaceTurn(ownerId: string, id: string, requestId: 
     const revision = conversation.revision + 1;
     const replyState = deferred ? {
       budgetReservation,
+      replyRevision: revision,
       replyError: 'Your question was saved. AI is temporarily unavailable. Retry the answer or ask for staff.',
     } : generate ? pendingReply(revision) : [];
     await client.query(
@@ -239,17 +240,17 @@ export async function reserveWorkspaceReplyRetry(ownerId: string, id: string, me
   return workspaceTransaction(async (client) => {
     const current = await lockConversation(client, ownerId, id);
     if (current.mode !== 'ai' || current.revision !== expectedRevision) return { type: 'changed' } as const;
-    const { rows: [last] } = await client.query<{
-      id: string; role: string; body: string; pendingUntil: string | null; pendingRevision: number | null; budgetReservation: string | null;
+    const { rows: [last] } = await client.query<Pick<WorkspaceMessage, 'id' | 'role' | 'replyPendingUntil' | 'replyRevision' | 'replyError'> & {
+      body: string; budgetReservation: string | null;
     }>(
-      `SELECT id, role, body, sources->>'replyPendingUntil' AS "pendingUntil", sources->'replyRevision' AS "pendingRevision",
+      `SELECT id, role, body, sources->>'replyPendingUntil' AS "replyPendingUntil", sources->'replyRevision' AS "replyRevision",
+         sources->>'replyError' AS "replyError",
          sources->>'budgetReservation' AS "budgetReservation" FROM workspace_message
        WHERE workspace_id = $1 AND conversation_id = $2 AND sources->>'kind' IS DISTINCT FROM 'summary'
        ORDER BY position DESC LIMIT 1`,
       [ownerId, id],
     );
-    if (last?.id !== messageId || last.role !== 'guest') return { type: 'changed' } as const;
-    if (last.pendingRevision === current.revision && last.pendingUntil && Date.parse(last.pendingUntil) > Date.now()) {
+    if (last?.id !== messageId || last.role !== 'guest' || !isWorkspaceReplyRetryable(last, current.revision, Date.now())) {
       return { type: 'changed' } as const;
     }
     const limited = await checkWorkspaceAiBudget(ownerId, last.budgetReservation ?? `${id}:retry:${messageId}:${expectedRevision}`);
@@ -282,7 +283,7 @@ export async function failWorkspaceReply(ownerId: string, id: string, revision: 
       `UPDATE workspace_message SET sources = $3 WHERE workspace_id = $1 AND conversation_id = $2 AND role = 'guest'
        AND id = (SELECT id FROM workspace_message WHERE workspace_id = $1 AND conversation_id = $2
          AND sources->>'kind' IS DISTINCT FROM 'summary' ORDER BY position DESC LIMIT 1)
-       AND ${activeWorkspace}`, [ownerId, id, JSON.stringify({ replyError })],
+       AND ${activeWorkspace}`, [ownerId, id, JSON.stringify({ replyRevision: revision, replyError })],
     );
     if (!changed.rowCount) return false;
     await touchWorkspaceConversation(client, ownerId, id);

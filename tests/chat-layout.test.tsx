@@ -74,6 +74,26 @@ it('blocks staff replies until staff take over and restores the draft once staff
   expect(available).toMatch(/<button(?![^>]*disabled=)[^>]*>Send<\/button>/);
 });
 
+it('offers retry when the current AI attempt failed or timed out after returning from staff', () => {
+  const renderChat = (attempt: { replyRevision?: number; replyPendingUntil?: string; replyError?: string }) =>
+    renderToStaticMarkup(createElement(ToastProvider, {
+      children: createElement(WorkspaceChat, {
+        thread: {
+          conversation: { id: 'chat', studentId: 'student', title: header.title, mode: 'ai', revision: 3, updatedAt: '2026-12-02', hasStudentMessage: true },
+          messages: [{ id: 'question', role: 'guest', text: 'Can you help with admissions?', timestamp: '2026-12-02', ...attempt }],
+        },
+        staff: false, starterQuestions: [], readOnly: false, staffHref: '/workspace/staff',
+        state: { draft: '', error: '' }, update: noop, lock: new Set<string>(), onThread: noop, onMode: noop, onDraft: noop,
+      }),
+    }));
+  const expired = '2000-01-01T00:00:00Z';
+  expect(renderChat({})).not.toContain('Retry AI answer');
+  expect(renderChat({ replyPendingUntil: expired, replyRevision: 1 })).not.toContain('Retry AI answer');
+  expect(renderChat({ replyError: 'AI is temporarily unavailable.', replyRevision: 1 })).not.toContain('Retry AI answer');
+  expect(renderChat({ replyPendingUntil: expired, replyRevision: 3 })).toContain('Retry AI answer');
+  expect(renderChat({ replyError: 'AI is temporarily unavailable.', replyRevision: 3 })).toContain('Retry AI answer');
+});
+
 it('keeps chat actions in the header and the model selector beside Send', () => {
   const html = renderToStaticMarkup(createElement(Fragment, null,
     createElement(ChatHeader, { ...header, mode: 'ai' }),
