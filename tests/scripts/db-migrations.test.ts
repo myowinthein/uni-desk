@@ -1,3 +1,4 @@
+import { PGlite } from '@electric-sql/pglite'
 import { describe, expect, it, vi } from 'vitest'
 import { applyMigrations, migrationPlan, readMigrations } from '../../scripts/db-migrations.mjs'
 
@@ -81,4 +82,53 @@ describe('database setup migration application', () => {
       .rejects.toThrow('Migration 002-first.sql did not complete (PostgreSQL 23505).')
     expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^DO .*SELECT 2/))
   })
+})
+
+it('upgrades an existing workspace without losing its chat or searchable source data', async () => {
+  const db = new PGlite()
+  try {
+    const migrations = (await readMigrations()).filter(migration => migration.version <= 14)
+    const previous = migrations.filter(migration => migration.version < 14)
+    await db.transaction(client => applyMigrations(client, { adopted: [], pending: previous, hasHistory: false }))
+    await db.exec(`
+      INSERT INTO workspace_auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt", image)
+      VALUES ('fixture', 'Campus Demo', 'fixture@example.test', false, now(), now(), 'old-avatar');
+      INSERT INTO workspace_profile (owner_id, display_name) VALUES ('fixture', 'Campus Demo');
+      INSERT INTO workspace_conversation (id, workspace_id, title, guest_session_id)
+      VALUES (gen_random_uuid(), 'fixture', 'Admissions', gen_random_uuid());
+      INSERT INTO workspace_source (id, workspace_id, filename, sheets, row_count, enabled, inherited)
+      VALUES ('0be8a616-9fe4-4b90-992c-671e33431357', 'fixture', 'Courses.csv', '[]', 1, false, true);
+      INSERT INTO workspace_source_row (id, workspace_id, source_id, sheet, row_number, excerpt)
+      VALUES (gen_random_uuid(), 'fixture', '0be8a616-9fe4-4b90-992c-671e33431357', '', 2, 'Computing');
+    `)
+
+    const plan = await migrationPlan(db, migrations)
+    expect(plan.pending.map(migration => migration.version)).toEqual([14])
+    await db.transaction(client => applyMigrations(client, plan))
+
+    const { rows: obsolete } = await db.query(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND (table_name, column_name) IN (
+        ('workspace_conversation', 'guest_session_id'), ('workspace_source', 'enabled'), ('workspace_auth_user', 'image')
+      )
+    `)
+    expect(obsolete).toEqual([])
+    const { rows: [relations] } = await db.query(`
+      SELECT to_regclass('workspace_auth_rate_limit') AS rate_limit,
+             to_regclass('workspace_row_search') AS search_index,
+             to_regclass('workspace_auth_verification_identifier') AS verification_index
+    `)
+    expect(relations).toEqual({ rate_limit: null, search_index: null, verification_index: null })
+    const { rows: evidence } = await db.query(`
+      SELECT c.title, s.inherited, r.excerpt
+      FROM workspace_conversation c
+      JOIN workspace_source s ON s.workspace_id = c.workspace_id
+      JOIN workspace_source_row r ON (r.workspace_id, r.source_id) = (s.workspace_id, s.id)
+      WHERE c.workspace_id = 'fixture' AND 'computing' = ANY (tsvector_to_array(r.search))
+    `)
+    expect(evidence).toEqual([{ title: 'Admissions', inherited: true, excerpt: 'Computing' }])
+    expect((await migrationPlan(db, migrations)).pending).toEqual([])
+  } finally {
+    await db.close()
+  }
 })

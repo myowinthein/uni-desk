@@ -126,7 +126,7 @@ function legacyHistory(markers, migrations) {
   return adopted;
 }
 
-/** @param {Pick<import('pg').Client, 'query'>} client @param {Migration[]} migrations */
+/** @param {{query: (sql: string) => Promise<{rows: Record<string, string>[]}>}} client @param {Migration[]} migrations */
 export async function migrationPlan(client, migrations) {
   const byName = new Map(migrations.map(migration => [migration.name, migration]));
   const markers = await schemaMarkers(client);
