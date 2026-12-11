@@ -403,7 +403,6 @@ a:where(:hover) {
   flex-direction: column;
   flex-shrink: 0;
   width: var(--expanded-width);
-  overflow: hidden;
   border-right: 1px solid var(--border);
   background: var(--bg-surface);
 }
@@ -475,6 +474,10 @@ a:where(:hover) {
   .conversation-sidebar[data-desktop-open="false"] :is(.conversation-sidebar-title, .conversation-sidebar-new-chat, .conversation-sidebar-body) {
     display: none;
   }
+
+  .conversation-sidebar[data-desktop-open="false"] .chat-icon-label {
+    inset-inline: 0 auto;
+  }
 }
 
 @media (width <= 52rem) {
@@ -537,7 +540,7 @@ a:where(:hover) {
   gap: 8px;
 }
 
-.chat-icon-action {
+:where(.chat-icon-action) {
   position: relative;
   display: inline-grid;
   flex: none;
@@ -551,7 +554,7 @@ a:where(:hover) {
   color: var(--text);
 }
 .chat-icon-action.chat-end-icon { border-color: var(--danger-br); color: var(--danger); }
-.chat-icon-action:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible, [aria-expanded='true']) { background: var(--bg-hover); }
+.chat-icon-action:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible, [aria-expanded='true']:not([data-label-when-expanded])) { background: var(--bg-hover); }
 .chat-icon-action:disabled { opacity: 0.55; }
 .chat-icon-label {
   display: none;
@@ -569,10 +572,10 @@ a:where(:hover) {
   font: 600 0.75rem / 1.4 var(--font-sans), system-ui, sans-serif;
   text-align: start;
 }
-.chat-icon-action:not(:disabled, [aria-expanded='true']):is(:hover, :focus-visible) .chat-icon-label { display: block; }
+.chat-icon-action:not(:disabled):is(:not([aria-expanded='true']), [data-label-when-expanded]):is(:hover, :focus-visible) .chat-icon-label { display: block; }
 .chat-icon-label::before { content: ''; position: absolute; inset: -0.375rem 0 100%; }
 @media (pointer: coarse) {
-  .chat-icon-action { inline-size: var(--desk-button-height); block-size: var(--desk-button-height); }
+  :where(.chat-icon-action) { inline-size: var(--desk-button-height); block-size: var(--desk-button-height); }
   .chat-toolbar { --conversation-action-size: var(--desk-button-height); }
 }
 

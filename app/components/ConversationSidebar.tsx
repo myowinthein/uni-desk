@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { ChatActionIcon } from '@/app/chat/components/ChatActionIcon';
 
 interface ConversationSidebarProps {
   title: string;
@@ -35,22 +36,20 @@ export function ConversationSidebar({ title, home, onNewChat, newChatDisabled, c
           <span className="desk-mark" aria-hidden="true" /><span>Uni Desk</span>
         </Link> : <span className="conversation-sidebar-title">{title}</span>}
         <div className="conversation-sidebar-actions">
-          {onNewChat && <button
-            type="button"
+          {onNewChat && <ChatActionIcon
             className="conversation-sidebar-button conversation-sidebar-new-chat"
-            aria-label="New chat"
-            title="New chat"
+            label="New chat"
             disabled={newChatDisabled}
             onClick={() => { closeCompact(); onNewChat(); }}
           >
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 5v14M5 12h14" />
             </svg>
-          </button>}
-          <button
-            type="button"
+          </ChatActionIcon>}
+          <ChatActionIcon
             className="conversation-sidebar-button conversation-sidebar-desktop-toggle"
-            title={desktopOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            label={desktopOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            showLabelWhenExpanded
             aria-controls={contentId}
             aria-expanded={desktopOpen}
             onClick={() => setDesktopOpen((open) => !open)}
@@ -58,7 +57,7 @@ export function ConversationSidebar({ title, home, onNewChat, newChatDisabled, c
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               {desktopOpen ? <path d="M15 18l-6-6 6-6" /> : <path d="M9 18l6-6-6-6" />}
             </svg>
-          </button>
+          </ChatActionIcon>
           <button
             ref={compactToggle}
             type="button"
