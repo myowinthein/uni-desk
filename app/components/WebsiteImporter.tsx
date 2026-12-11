@@ -43,8 +43,8 @@ type Props<Source> = {
 };
 
 const options: { mode: WebsiteMode; label: string; description: string }[] = [
-  { mode: 'scrape', label: 'Import one page', description: 'Preview a single URL.' },
-  { mode: 'batch', label: 'Import a list of pages', description: 'Fetch the URLs you list.' },
+  { mode: 'scrape', label: 'Import one page', description: 'Enter a public URL to preview the page before adding it to the Source library.' },
+  { mode: 'batch', label: 'Import a list of pages', description: 'Enter one URL per line, then review and choose which pages to save.' },
   { mode: 'map', label: 'Find pages on a website', description: 'See the pages found on a website and choose which ones to fetch.' },
   { mode: 'crawl', label: 'Import a website section', description: 'Fetch pages within a section automatically, up to the limit you set.' },
 ];
