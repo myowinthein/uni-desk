@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createDemoOrganizationName, createDemoStudent } from '@/lib/demo-profile';
 import { workspaceAnalyticsSchema } from './analytics-schema';
 import { workspacePool, workspaceTransaction } from './db';
+import { activeWorkspaceDirectory } from './metrics';
 import { readWorkspaceStarterQuestions, readWorkspaceStarterSources, storeWorkspaceStarterSources } from './starter-source';
 import { deleteWorkspaceAccount } from './delete-account.mjs';
 import { workspaceVectorIndex } from './vector-index.mjs';
@@ -47,7 +48,6 @@ export async function temporaryWorkspaceStatus(headers: Headers) {
 export async function createTemporaryWorkspace() {
   const token = randomBytes(32).toString('base64url');
   const ownerId = randomUUID();
-  const organizationName = createDemoOrganizationName();
   const student = { id: PRIMARY_STUDENT_ID, ...createDemoStudent() };
   const starterSources = await readWorkspaceStarterSources();
   const seed = await workspaceTransaction(async (client): Promise<StudentWorkspaceSeed> => {
@@ -65,6 +65,10 @@ export async function createTemporaryWorkspace() {
        RETURNING expires_at AS "expiresAt", max_expires_at AS "maxExpiresAt",
          to_regclass('workspace_additional_student') IS NOT NULL AS "additionalStudents"`, [ownerId, hash(token)],
     );
+    // Wait for any concurrent allocation before reading the active names.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('uni-desk'), hashtext('workspace-organization-names'))");
+    const active = await activeWorkspaceDirectory(client);
+    const organizationName = createDemoOrganizationName(ownerId, active.map(({ name }) => name));
     await client.query(
       'INSERT INTO workspace_profile (owner_id, display_name, student_name, student_program) VALUES ($1, $2, $3, $4)',
       [ownerId, organizationName, student.name, student.program],

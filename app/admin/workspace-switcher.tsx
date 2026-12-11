@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PendingButton } from '@/app/components/PendingButton';
+import { organizationNameKey } from '@/lib/profile-fields';
 import type { ActiveWorkspace } from '@/lib/workspace/platform-activity';
 import { adminReadAborted, useAdminData } from './admin-data';
-
-const workspaceNameKey = (name: string) => name.trim().toLowerCase();
 
 export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compact = false }: {
   selected?: string; fromDashboard?: boolean; compact?: boolean;
@@ -57,7 +56,7 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
   const directoryUnavailable = state === 'error' && !active.length && !selected;
   const idsByName = new Map<string, string[]>();
   for (const { id, name } of active) {
-    const key = workspaceNameKey(name);
+    const key = organizationNameKey(name);
     const ids = idsByName.get(key);
     if (ids) ids.push(id);
     else idsByName.set(key, [id]);
@@ -77,7 +76,7 @@ export function WorkspaceSwitcher({ selected = '', fromDashboard = false, compac
             <option value="">Platform</option>
             {selected && !active.some(({ id }) => id === selected) && <option value={selected}>Selected workspace</option>}
             {active.map(({ id, name, expiresAt }) => {
-              const matchingIds = idsByName.get(workspaceNameKey(name)) ?? [];
+              const matchingIds = idsByName.get(organizationNameKey(name)) ?? [];
               const prefix = id.slice(0, 5);
               const reference = matchingIds.some(other => other !== id && other.startsWith(prefix)) ? id : prefix;
               const minutes = Math.ceil((Date.parse(expiresAt) - directoryTime) / 60_000);

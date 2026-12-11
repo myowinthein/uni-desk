@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { organizationNameKey } from './profile-fields';
 import { DISCOVER_UNI_INTERESTS } from './workspace/discover-uni';
 
 const sampleNames = [
@@ -17,8 +18,15 @@ const sampleOrganizationNames = [
   'Raincrest Admissions', 'Silverfen Study Advising', 'Stonewillow Education', 'Willowspan Admissions',
 ];
 
-export function createDemoOrganizationName() {
-  return sampleOrganizationNames[randomInt(sampleOrganizationNames.length)];
+export function createDemoOrganizationName(workspaceId: string, activeNames: readonly string[]) {
+  const taken = new Set(activeNames.map(organizationNameKey));
+  const available = sampleOrganizationNames.filter(name => !taken.has(organizationNameKey(name)));
+  if (available.length) return available[randomInt(available.length)];
+
+  const base = `${sampleOrganizationNames[randomInt(sampleOrganizationNames.length)]} ${workspaceId.slice(0, 5)}`;
+  let name = base;
+  for (let number = 2; taken.has(organizationNameKey(name)); number++) name = `${base}-${number}`;
+  return name;
 }
 
 export function createDemoStudent() {
