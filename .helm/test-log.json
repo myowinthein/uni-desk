@@ -311,8 +311,19 @@
       "priority": "medium",
       "reason": "The test setup supplies primary variables, so the existing suite would miss a regression in the fallback.",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+      "state": "resolved",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/redis.test.ts::uses Upstash aliases when the primary Redis settings are blank"
+        ],
+        "method": "runtime",
+        "outcome": "The app client, answer cache, and legacy admin importer authenticated at the Upstash alias endpoint and read their expected fixtures.",
+        "commit": "1463a9ca82b12c9c7ca679ea6e9d419ae20141f1",
+        "command": "npm test -- tests/lib/redis.test.ts --reporter=verbose",
+        "scope": "Five Node/Vitest tests with the real Redis SDK and synthetic HTTP responses."
+      }
     },
     {
       "id": "g-3f167128-0ade-44b6-bbde-cf6a5ad0354e",
@@ -366,8 +377,19 @@
       "reason": "Citation tests exercise normal chat rendering, not extracted-source preview mode.",
       "priority": "medium",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/reference-links.test.ts::keeps imported tables and link labels readable without loading external content"
+        ],
+        "method": "runtime",
+        "outcome": "Source preview mode preserved link labels and table data without external anchors, images, or active raw HTML.",
+        "commit": "f1273d73e321bb0552b74363f21a323a279f4284",
+        "command": "npm test -- tests/reference-links.test.ts tests/api/workspace-source-upload.test.ts",
+        "scope": "Shared PDF and website preview renderer exercised via React server rendering in Node/Vitest."
+      }
     },
     {
       "id": "g-48a9fced-7ec1-4eb8-82fa-f26be684c2d1",
@@ -543,8 +565,20 @@
       "reason": "The route suite now checks stored PDF pages and size but misses expiry between parsing and persistence and release on that failure.",
       "priority": "medium",
       "action": "improve",
-      "state": "open",
-      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+      "state": "resolved",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/api/workspace-source-upload.test.ts::saves PDF excerpts without an institution from the old form",
+          "tests/api/workspace-source-upload.test.ts::releases the PDF reservation without saving when the workspace expires during parsing"
+        ],
+        "method": "runtime",
+        "outcome": "Success stored the extracted page and original size and released the reservation. Expiry returned 401, released the same reservation, and skipped persistence, indexing, and publishing.",
+        "commit": "f1273d73e321bb0552b74363f21a323a279f4284",
+        "command": "npm test -- tests/reference-links.test.ts tests/api/workspace-source-upload.test.ts",
+        "scope": "Node/Vitest route tests with generated PDF bytes, mocked parser responses, and mocked workspace dependencies."
+      }
     },
     {
       "id": "g-6c4840ef-7b19-48a1-9b25-25fb40d92421",
@@ -590,8 +624,19 @@
       "priority": "low",
       "reason": "Whitespace-only inputs reach the same empty values after trim and assert the same 400 and no storage work.",
       "action": "remove",
-      "state": "open",
-      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+      "state": "resolved",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "equivalent-protection",
+        "refs": [
+          "tests/api/sources.test.ts::rejects invalid catalog input before touching storage (%j)"
+        ],
+        "method": "runtime",
+        "outcome": "Removed the empty filename and CSV rows. The retained whitespace-only rows both returned 400 before storage and reach the same validation after trimming.",
+        "commit": "805180e57110f9abbfac36306e68176b1bd64cc1",
+        "command": "npm test -- tests/api/sources.test.ts --reporter=verbose",
+        "scope": "Catalog route suite in Node/Vitest. The reporter confirmed both retained whitespace-input cases ran and passed."
+      }
     },
     {
       "id": "g-71dffb4a-c10a-4f14-b8d0-287d02b7a461",
@@ -839,12 +884,19 @@
       "reason": "The route tests supply an already-extended result rather than exercise the persistence guard.",
       "priority": "medium",
       "action": "add",
-      "blocker": {
-        "kind": "execution",
-        "note": "Requires a separately reviewed disposable PostgreSQL fixture."
-      },
-      "state": "open",
-      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f"
+      "state": "resolved",
+      "assessed_commit": "511b57f07c8f0404aa7a3c6354b1916e7ab3987f",
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-persistence.test.ts::extends once for a repeated expiry and caps fresh extensions at four hours"
+        ],
+        "method": "runtime",
+        "outcome": "A repeated expiry reused the confirmed result. Fresh extensions stopped at four hours, and a request for another hour returned no extension.",
+        "commit": "e7a742bf35d6b437cdcc2b7836d5d2300bb7b65e",
+        "command": "npm test -- tests/lib/workspace-persistence.test.ts",
+        "scope": "Node/Vitest with disposable PGlite, current migrations, a synthetic cookie, and the actual extension SQL."
+      }
     },
     {
       "id": "g-9869c69b-dbca-419f-b864-548e6e5a25b4",
@@ -1370,8 +1422,20 @@
       "reason": "The route fixtures stub persistence and cannot detect a roster limit or incorrect chat cascade.",
       "priority": "medium",
       "action": "add",
-      "state": "open",
-      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b"
+      "state": "resolved",
+      "assessed_commit": "5f5963d07e19234d7694687e4cada07bd0f5d31b",
+      "closure": {
+        "reason": "tested",
+        "refs": [
+          "tests/lib/workspace-persistence.test.ts::keeps student names unique within a workspace and rejects a fourth student",
+          "tests/lib/workspace-persistence.test.ts::deletes the removed students’ chats and preserves the promoted student’s chat history"
+        ],
+        "method": "runtime",
+        "outcome": "Roster SQL rejected duplicate names regardless of case and a fourth student. Deletion cascaded only for removed students and preserved the promoted student's ID, chat, and message.",
+        "commit": "e7a742bf35d6b437cdcc2b7836d5d2300bb7b65e",
+        "command": "npm test -- tests/lib/workspace-persistence.test.ts",
+        "scope": "Node/Vitest with disposable PGlite, current migrations, and the actual roster and conversation SQL."
+      }
     },
     {
       "id": "g-c9e47133-0d9f-46fa-88fa-256e64c7ad75",
