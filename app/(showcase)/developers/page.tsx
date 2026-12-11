@@ -242,6 +242,7 @@ export default function DeveloperGuide() {
               <strong>Set up PostgreSQL and Super Admin.</strong>
               <pre className={styles.codeBlock}><code>npm run db:setup</code></pre>
               <p>Enter the direct PostgreSQL owner URL. If local and production share a database, setup can change production data. Review the target database and migration plan before confirming.</p>
+              <p><a href="#database-schema">View the database schema</a></p>
             </li>
             <li>
               <strong>Start Uni Desk.</strong>
