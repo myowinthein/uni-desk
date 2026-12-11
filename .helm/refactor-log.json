@@ -979,8 +979,19 @@
         "evidence": ["The only tracked workspaceMetrics match is its declaration. The private project has no public module export, and both metrics routes import their queries from lib/workspace/metrics.ts."],
         "invariant": "Keep the active metrics endpoints, response contracts, SQL, and migrations."
       },
-      "state": "open",
-      "depends_on": []
+      "state": "resolved",
+      "depends_on": [],
+      "closure": {
+        "origin": "native",
+        "kind": "fixed",
+        "commit": "b42aa895bf4b40171a44a794f5c2d4a47da48fcd",
+        "date": "2026-12-11",
+        "method": "runtime",
+        "evidence": ["Removed the unreferenced workspaceMetrics export. Both active metrics routes still import from lib/workspace/metrics.ts, and their SQL and files were untouched."],
+        "checks": [
+          {"command": "npm test -- tests/api/workspace-staff-view.test.ts tests/lib/workspace-persistence.test.ts tests/lib/admin-data-cache.test.ts", "scope": "Affected workspace data importers, Staff dashboard behavior, and Admin read caching", "outcome": "11 tests passed across 3 files."}
+        ]
+      }
     },
     {
       "id": "r-9f42afaf-3bbe-47b8-a899-291b95eaa1a3",
