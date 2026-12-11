@@ -3,6 +3,8 @@ import type { ModelId } from '@/lib/gemini-models';
 import type { WebsiteSource } from '@/lib/website-source';
 
 export const WORKSPACE_MAX_UPLOAD_BYTES = 262_144;
+export const CATALOG_MAX_SPREADSHEET_REQUEST_BYTES = 4 * 1024 * 1024;
+export const SOURCE_FILENAME_MAX_LENGTH = 160;
 export const WORKSPACE_MAX_PDF_BYTES = 2 * 1024 * 1024;
 export const WORKSPACE_MAX_PDF_PAGES = 10;
 export const WORKSPACE_PDF_PAGE_BUDGET = 20;

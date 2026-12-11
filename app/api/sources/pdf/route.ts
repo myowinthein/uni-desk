@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { listPlatformSources } from '@/lib/source-catalog';
 import { savePlatformSource } from '@/lib/source-catalog-admin';
-import { isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES } from '@/lib/workspace/contracts';
+import { isWorkspacePdf, SOURCE_FILENAME_MAX_LENGTH, WORKSPACE_MAX_PDF_BYTES } from '@/lib/workspace/contracts';
 import { adminAuthorizationFailure, workspaceBody, workspaceFailure, workspaceJson, workspaceSameOrigin } from '@/lib/workspace/http';
 import { reserveCatalogPdfPages } from '@/lib/workspace/pdf-budget';
 import { parseWorkspacePdf, readWorkspacePdf } from '@/lib/workspace/pdf';
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await workspaceBody(request, Math.ceil(WORKSPACE_MAX_PDF_BYTES / 3) * 4 + 4096);
     const filename = typeof body?.filename === 'string' ? body.filename.trim() : '';
-    if (!filename || filename.length > 160 || !isWorkspacePdf(filename)) {
+    if (!filename || filename.length > SOURCE_FILENAME_MAX_LENGTH || !isWorkspacePdf(filename)) {
       return workspaceJson({ error: 'Choose a valid PDF filename.' }, 400);
     }
     if ((await listPlatformSources()).some(source => source.filename === filename)) {

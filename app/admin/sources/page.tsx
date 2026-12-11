@@ -15,7 +15,7 @@ import { formatDate } from '@/lib/format';
 import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
 import type { SourceEntry } from '@/lib/types';
 import {
-  isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet,
+  isWorkspacePdf, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_UPLOAD_BYTES, type WorkspaceSheet,
 } from '@/lib/workspace/contracts';
 import { adminReadAborted, useAdminData } from '../admin-data';
 
@@ -240,16 +240,10 @@ export default function SourcesPage() {
 
   return (
     <WorkspacePage title="Sources">
-      <SourceUploadCard description={websiteAvailable ? 'Add files or import web pages for the shared catalog.' : 'Add files to the shared catalog.'}
+      <SourceUploadCard scope="catalog" description={websiteAvailable ? 'Add files or import web pages for the shared catalog.' : 'Add files to the shared catalog.'}
         pdfAvailable={llamaAvailable} disabled={isBusy || loadError} pending={uploadPhase} fileError={fileError} uploadError={actionError}
         onChooseFile={() => setFileError('')} onUpload={upload}
-        onImportWebsite={websiteAvailable ? () => setWebsiteImport('new') : undefined}
-        requirements={<>
-          <li><strong>CSV or Excel.</strong> Use a header row in each sheet.</li>
-          {llamaAvailable && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file. Use a PDF that opens without a password.</li>}
-          <li><strong>File names.</strong> Up to 160 characters.</li>
-          <li><strong>Data handling.</strong> {llamaAvailable && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
-        </>} />
+        onImportWebsite={websiteAvailable ? () => setWebsiteImport('new') : undefined} />
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
         description="Catalog changes affect new workspaces. Existing workspaces keep their own copies."
         summary={isLoadingSources || loadError ? undefined : `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`}

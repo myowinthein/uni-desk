@@ -1,7 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import { WORKSPACE_MAX_PDF_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf } from '@/lib/workspace/contracts';
+import { SOURCE_FILENAME_MAX_LENGTH, WORKSPACE_MAX_PDF_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { withWorkspace, workspaceBody, WorkspaceError, workspaceJson } from '@/lib/workspace/http';
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     if (!apiKey) throw new WorkspaceError('PDF uploads are unavailable. You can upload a spreadsheet.', 503);
     const body = await workspaceBody(request, Math.ceil(WORKSPACE_MAX_PDF_BYTES / 3) * 4 + 4096);
     const filename = typeof body?.filename === 'string' ? body.filename.trim() : '';
-    if (!filename || filename.length > 160 || !isWorkspacePdf(filename)) throw new WorkspaceError('Choose a valid PDF filename.', 400);
+    if (!filename || filename.length > SOURCE_FILENAME_MAX_LENGTH || !isWorkspacePdf(filename)) throw new WorkspaceError('Choose a valid PDF filename.', 400);
     const { bytes, pageCount } = await readWorkspacePdf(body?.file);
     const operation = randomUUID();
     const reservation = await workspaceTransaction(async (client) => {

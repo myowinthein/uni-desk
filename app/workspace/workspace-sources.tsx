@@ -7,8 +7,8 @@ import { SourcePreview, sourcePreviewKey, type SourceSheetLoader } from '@/app/c
 import { useToast } from '@/app/components/ToastProvider';
 import { WebsiteImporter, type WebsiteRefreshTarget } from '@/app/components/WebsiteImporter';
 import {
-  WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_PDF_PAGE_BUDGET, WORKSPACE_MAX_SOURCES,
-  WORKSPACE_MAX_SOURCE_ROWS, WORKSPACE_MAX_UPLOAD_BYTES, isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
+  WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_UPLOAD_BYTES,
+  isWorkspacePdf, type WorkspaceEvent, type WorkspaceSheet, type WorkspaceSource,
 } from '@/lib/workspace/contracts';
 import { readFileBase64 } from '@/lib/file-base64';
 import { readSpreadsheetAsCsv } from '@/lib/xlsx-utils';
@@ -126,19 +126,12 @@ export function WorkspaceSources({ sources, onUpdate, onChange, previews, worksp
 
   return (
     <WorkspacePage title="Sources">
-      <SourceUploadCard description={websiteImportsEnabled
+      <SourceUploadCard scope="workspace" description={websiteImportsEnabled
         ? 'Add files or web pages the AI can use to answer student questions.'
         : 'Add files the AI can use to answer student questions.'}
         pdfAvailable={pdfUploadsEnabled} disabled={!canAddSource} pending={pending === 'remove' ? undefined : pending}
         fileError={fileError} uploadError={error} onChooseFile={() => setFileError('')}
-        onUpload={upload} onImportWebsite={websiteImportsEnabled ? () => setWebsiteImport('new') : undefined}
-        requirements={<>
-          <li><strong>CSV or Excel.</strong> Up to 256 KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows, with a header row in each sheet.</li>
-          {pdfUploadsEnabled && <li><strong>PDF.</strong> Up to 2 MB and {WORKSPACE_MAX_PDF_PAGES} pages per file, with a {WORKSPACE_PDF_PAGE_BUDGET}-page allowance per workspace. Use a PDF that opens without a password.</li>}
-          <li><strong>Workspace.</strong> Up to {WORKSPACE_MAX_SOURCES} file or website uploads. File names can be up to 160 characters.</li>
-          <li><strong>Institution labels.</strong> To label spreadsheet rows, enter the names in an <strong>Institution</strong> column.</li>
-          <li><strong>Data handling.</strong> {pdfUploadsEnabled && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
-        </>} />
+        onUpload={upload} onImportWebsite={websiteImportsEnabled ? () => setWebsiteImport('new') : undefined} />
       <SourceLibrary sources={sources} headingRef={sourceListHeading}
         description="The chatbot can use all sources in this library to answer student questions."
         summary={`${uploadCount} of ${WORKSPACE_MAX_SOURCES} upload slots used`}

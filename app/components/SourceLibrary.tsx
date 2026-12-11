@@ -9,7 +9,11 @@ import { SourceInfo } from './SourceInfo';
 import { SourceRowExport, type SourcePreviewEntry, type SourceSheetLoader } from './SourcePreview';
 import type { WebsiteRefreshTarget } from './WebsiteImporter';
 import { WebsiteSourceMetadata } from './WebsiteSourcePreview';
-import { isWorkspacePdf } from '@/lib/workspace/contracts';
+import {
+  CATALOG_MAX_SPREADSHEET_REQUEST_BYTES, SOURCE_FILENAME_MAX_LENGTH,
+  WORKSPACE_MAX_PDF_BYTES, WORKSPACE_MAX_PDF_PAGES, WORKSPACE_MAX_SOURCES, WORKSPACE_MAX_SOURCE_ROWS,
+  WORKSPACE_MAX_UPLOAD_BYTES, WORKSPACE_PDF_PAGE_BUDGET, isWorkspacePdf,
+} from '@/lib/workspace/contracts';
 import { COLLEGE_SCORECARD_SAMPLE_NAME } from '@/lib/workspace/college-scorecard';
 import { DISCOVER_UNI_SAMPLE_NAME } from '@/lib/workspace/discover-uni';
 
@@ -38,10 +42,10 @@ const uploadProgress = {
 
 export type SourceUploadPhase = keyof typeof uploadProgress;
 
-export function SourceUploadCard({ description, requirements, pdfAvailable, disabled, pending, fileError, uploadError,
+export function SourceUploadCard({ description, scope, pdfAvailable, disabled, pending, fileError, uploadError,
   onChooseFile, onUpload, onImportWebsite }: {
   description: string;
-  requirements: ReactNode;
+  scope: 'catalog' | 'workspace';
   pdfAvailable: boolean;
   disabled: boolean;
   pending?: SourceUploadPhase;
@@ -54,13 +58,25 @@ export function SourceUploadCard({ description, requirements, pdfAvailable, disa
   const heading = useId();
   const errorId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const workspace = scope === 'workspace';
 
   return <section className="workspace-page-section workspace-card" aria-labelledby={heading}>
     <header>
       <div className="workspace-source-title">
         <h2 id={heading}>{onImportWebsite ? 'Add a source' : pdfAvailable ? 'Upload a source' : 'Upload a spreadsheet'}</h2>
         <SourceInfo label="Upload requirements" showOnHover>
-          <ul className="workspace-source-help-list">{requirements}</ul>
+          <ul className="workspace-source-help-list">
+            <li><strong>CSV or Excel.</strong> Use a header row in each sheet. {workspace
+              ? <>Up to {WORKSPACE_MAX_UPLOAD_BYTES / 1024} KB and {WORKSPACE_MAX_SOURCE_ROWS} data rows per file.</>
+              : <>Up to {CATALOG_MAX_SPREADSHEET_REQUEST_BYTES / (1024 * 1024)} MB per upload request.</>}</li>
+            {pdfAvailable && <li><strong>PDF.</strong> Up to {WORKSPACE_MAX_PDF_BYTES / (1024 * 1024)} MB and {WORKSPACE_MAX_PDF_PAGES} pages per file.
+              {' '}Use a PDF that opens without a password.</li>}
+            <li><strong>File names.</strong> Up to {SOURCE_FILENAME_MAX_LENGTH} characters.</li>
+            {workspace && <li><strong>Workspace allowance.</strong> Add up to {WORKSPACE_MAX_SOURCES} files{onImportWebsite && ' or web pages'} in total.
+              {pdfAvailable && <> You can process up to {WORKSPACE_PDF_PAGE_BUDGET} PDF pages.</>}</li>}
+            <li><strong>Institution labels.</strong> Use an <strong>Institution</strong> column to label spreadsheet rows.</li>
+            <li><strong>Data handling.</strong> {pdfAvailable && 'LlamaParse may process uploaded files. '}Gemini may receive relevant excerpts.</li>
+          </ul>
         </SourceInfo>
       </div>
       <p>{description}</p>

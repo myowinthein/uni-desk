@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
-import { WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
+import { SOURCE_FILENAME_MAX_LENGTH, WORKSPACE_MAX_UPLOAD_BYTES } from '@/lib/workspace/contracts';
 import { workspaceTransaction } from '@/lib/workspace/db';
 import { publishWorkspace, workspaceEventOrigin } from '@/lib/workspace/events';
 import { spreadsheetFallback, withWorkspace, WorkspaceError, workspaceBody, workspaceJson } from '@/lib/workspace/http';
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   return withWorkspace(request, async (ownerId) => {
     const body = await workspaceBody(request, WORKSPACE_MAX_UPLOAD_BYTES * 2);
     const filename = typeof body?.filename === 'string' ? body.filename.trim() : '';
-    if (!filename || filename.length > 160 || !isSpreadsheetFilename(filename)) {
+    if (!filename || filename.length > SOURCE_FILENAME_MAX_LENGTH || !isSpreadsheetFilename(filename)) {
       throw new WorkspaceError('Choose a CSV or Excel file.', 400);
     }
     let originalBytes: number | undefined;

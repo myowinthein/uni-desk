@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { verifyAdminToken } from '@/lib/admin-auth';
 import { listPlatformSources } from '@/lib/source-catalog';
 import { savePlatformSource } from '@/lib/source-catalog-admin';
+import { CATALOG_MAX_SPREADSHEET_REQUEST_BYTES, SOURCE_FILENAME_MAX_LENGTH } from '@/lib/workspace/contracts';
 import { parseWorkspaceSpreadsheet } from '@/lib/workspace/spreadsheet';
 import { isSpreadsheetFilename, LlamaSpreadsheetLimitError, parseLlamaSpreadsheet, readLlamaSpreadsheet } from '@/lib/workspace/llama-spreadsheet';
 import { reserveSpreadsheetCredits } from '@/lib/workspace/spreadsheet-budget';
@@ -24,9 +25,9 @@ export async function POST(req: NextRequest) {
   if (authorization) return authorization;
   if (!workspaceSameOrigin(req)) return workspaceJson({ error: 'Open Uni Desk before changing sources.' }, 403);
   try {
-    const body = await workspaceBody(req, 4 * 1024 * 1024);
+    const body = await workspaceBody(req, CATALOG_MAX_SPREADSHEET_REQUEST_BYTES);
     const filename = typeof body?.filename === 'string' ? body.filename.trim() : '';
-    if (!filename || filename.length > 160 || !isSpreadsheetFilename(filename)) {
+    if (!filename || filename.length > SOURCE_FILENAME_MAX_LENGTH || !isSpreadsheetFilename(filename)) {
       return workspaceJson({ error: 'Choose a CSV or Excel file.' }, 400);
     }
 
