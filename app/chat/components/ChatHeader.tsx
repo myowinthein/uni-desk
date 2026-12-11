@@ -1,12 +1,9 @@
 import type { SessionMode } from '@/lib/types';
+import { chatStatusLabels } from '../constants';
 import { ChatActionGlyph } from './ChatActionGlyph';
 import { ChatActionIcon } from './ChatActionIcon';
 import { ChatMoreActions } from './ChatMoreActions';
 import { ChatTitle } from './ChatTitle';
-
-const labels: Record<SessionMode, string> = {
-  ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
-};
 
 export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summaryDisabled, ending, resuming, handoff, onSummarize, onRequestHuman, onSwitchToAI, onEnd, onResume }: {
   title: string;
@@ -29,7 +26,7 @@ export function ChatHeader({ title, mode, hasMessages, busy, summarizing, summar
   return <header className="desk-chat-header">
     <div className="desk-chat-heading">
       <ChatTitle title={title} />
-      <span className="staff-status" data-mode={mode} role="status">{labels[mode]}</span>
+      <span className="staff-status" data-mode={mode} role="status">{chatStatusLabels[mode]}</span>
     </div>
     {(hasMessages || (mode === 'ended' && onResume)) && <div className="chat-toolbar" role="group" aria-label="Chat actions">
       {mode === 'ended' && onResume && <ChatActionIcon disabled={busy} pending={resuming}

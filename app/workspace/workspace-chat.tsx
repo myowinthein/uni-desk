@@ -11,22 +11,18 @@ import { ChatMessageIdentity } from '@/app/chat/components/ChatMessageIdentity';
 import { ChatMoreActions } from '@/app/chat/components/ChatMoreActions';
 import { ChatTitle } from '@/app/chat/components/ChatTitle';
 import { MessageList } from '@/app/chat/components/MessageList';
+import { chatStatusLabels } from '@/app/chat/constants';
 import type { ModelId } from '@/lib/gemini-models';
 import { useMessageScroll, type MessageJump, type MessageScrollPositions } from '@/app/chat/components/use-message-scroll';
 import { fieldExamples } from '@/app/components/field-examples';
 import { ReferenceMarkdown } from '@/app/components/ReferenceMarkdown';
 import { useToast } from '@/app/components/ToastProvider';
 import { messageTooLong } from '@/lib/message-limits';
-import type { SessionMode } from '@/lib/types';
 import { isWorkspaceReplyRetryable, type WorkspaceConversationUpdate, type WorkspaceMessage, type WorkspaceThread } from '@/lib/workspace/contracts';
 import { WorkspaceRequestError, workspaceApi } from './client-api';
 import { workspaceThreadCursor } from './student-thread';
 import type { ChatAction, ChatState } from './workspace-chat-state';
 import { WorkspaceFeedback } from './workspace-feedback';
-
-const statusLabel: Record<SessionMode, string> = {
-  ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
-};
 
 export function WorkspaceChat({ thread, staff, studentName, starterQuestions, workspaceId, assistToken, requestWorkspaceKey, studentWorkspaceKey, readOnly, staffHref, state, update: updateState, onDraft, scrollPositions, messageJump, lock, onThread, onMode, openingChat, refreshFeedback }: {
   thread: WorkspaceThread; staff: boolean; studentName?: string; starterQuestions: readonly string[]; workspaceId?: string; assistToken?: string; readOnly: boolean;
@@ -284,7 +280,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, wo
               <bdi>{studentName}</bdi>
             </span>}
           </div>
-          <span className="staff-status" data-mode={mode} role="status">{statusLabel[mode]}</span>
+          <span className="staff-status" data-mode={mode} role="status">{chatStatusLabels[mode]}</span>
         </div>
         <div className="chat-toolbar" role="group" aria-label="Chat actions">
           {(mode === 'ai' || mode === 'requested') && <ChatActionIcon disabled={actionsDisabled}

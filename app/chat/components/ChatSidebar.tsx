@@ -3,16 +3,11 @@
 import { useEffect, useState } from 'react';
 import { displayChatTitle, UNTITLED_CHAT } from '@/lib/chat-title';
 import { formatRelativeTime } from '@/lib/format';
-import type { SessionRow } from '../constants';
-import type { SessionMode } from '@/lib/types';
+import { chatStatusLabels, type SessionRow } from '../constants';
 import { WORKSPACE_CHAT_SEARCH_MAX_LENGTH, type WorkspaceMessageMatch } from '@/lib/workspace/contracts';
 import { ConversationSidebar } from '@/app/components/ConversationSidebar';
 import { fieldExamples } from '@/app/components/field-examples';
 import { SpinnerIcon } from './SpinnerIcon';
-
-const modeLabel: Record<SessionMode, string> = {
-  ai: 'AI handling', requested: 'Waiting for staff', human: 'Staff handling', ended: 'Ended',
-};
 
 type SidebarSession = SessionRow & { preview?: string | null; studentName?: string };
 type MessageSearch = { query: string; matches: WorkspaceMessageMatch[] } | { query: string; failed: true };
@@ -97,7 +92,7 @@ export function ChatSidebar({
                   {preview && <span className="chat-sidebar-preview" data-match={Boolean(match) || undefined}>{preview}</span>}
                   <span className="chat-sidebar-meta">
                     <span className="chat-sidebar-mode" data-mode={session.mode}>
-                      <span className="chat-sidebar-mode-dot" aria-hidden="true" />{modeLabel[session.mode]}
+                      <span className="chat-sidebar-mode-dot" aria-hidden="true" />{chatStatusLabels[session.mode]}
                     </span>
                     <time dateTime={session.lastActiveAt}>{formatRelativeTime(session.lastActiveAt)}</time>
                   </span>
