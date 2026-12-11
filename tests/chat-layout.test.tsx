@@ -70,7 +70,8 @@ it('blocks staff replies until staff take over and restores the draft once staff
   expect(ai).toMatch(/<textarea[^>]*disabled=""/);
   expect(ai).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(blocked).toMatch(/<textarea[^>]*disabled=""/);
-  expect(blocked).toContain('>Accept the request to reply<');
+  expect(blocked).not.toContain('Accept the request to reply');
+  expect(blocked.slice(0, blocked.indexOf('</header>'))).toMatch(/<button(?![^>]*disabled=)[^>]*aria-label="Accept &amp; join"/);
   expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Send<\/button>/);
   expect(blocked).not.toContain(draft);
   expect(available).toMatch(/<textarea(?![^>]*disabled=)[^>]*>Please share the name of the program\.<\/textarea>/);

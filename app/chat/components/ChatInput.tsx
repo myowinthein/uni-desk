@@ -13,7 +13,6 @@ interface ChatInputProps {
   sending?: boolean;
   sendDisabled?: boolean;
   inputDisabled?: boolean;
-  disabledReason?: string;
   allowDraftWhileLoading?: boolean;
   pendingLabel?: string;
   mode: SessionMode;
@@ -37,7 +36,6 @@ export function ChatInput({
   sending = isLoading,
   sendDisabled = false,
   inputDisabled = false,
-  disabledReason,
   allowDraftWhileLoading = false,
   pendingLabel = 'Sending…',
   mode,
@@ -51,15 +49,14 @@ export function ChatInput({
 }: ChatInputProps) {
   const [composing, setComposing] = useState(false);
   const id = useId();
-  const unavailableReason = mode === 'ended' ? undefined : disabledReason;
-  const unavailable = inputDisabled || mode === 'ended' || Boolean(unavailableReason);
+  const unavailable = inputDisabled || mode === 'ended';
   const overLimit = messageTooLong(inputText);
-  const inputDescription = unavailableReason ? `${id}-unavailable` : unavailable ? undefined : `${id}-keys ${id}-limit`;
+  const inputDescription = unavailable ? undefined : `${id}-keys ${id}-limit`;
 
   useEffect(() => {
     const textarea = textareaRef.current;
     if (textarea) resizeDraft(textarea);
-  }, [inputText, placeholder, unavailable, unavailableReason, textareaRef]);
+  }, [inputText, placeholder, unavailable, textareaRef]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -96,7 +93,7 @@ export function ChatInput({
       <div className="desk-composer-input" data-unavailable={unavailable || undefined}>
         <textarea
           ref={textareaRef}
-          placeholder={unavailableReason ?? (unavailable ? undefined : placeholder)}
+          placeholder={unavailable ? undefined : placeholder}
           value={unavailable ? '' : inputText}
           aria-label={inputLabel}
           aria-describedby={inputDescription}
@@ -127,7 +124,6 @@ export function ChatInput({
         </div>
       </div>
 
-      {unavailableReason && <span id={`${id}-unavailable`} className="sr-only">{unavailableReason}</span>}
       {!unavailable && <>
         <span id={`${id}-keys`} className="sr-only">Press Enter to send. Use Shift and Enter for a new line.</span>
         <MessageLengthHint id={`${id}-limit`} value={inputText} composing={composing} />

@@ -272,7 +272,6 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
       onInputChange={changeDraft} onSend={send} />
   </>;
 
-  const replyUnavailable = !readOnly && mode === 'requested' ? 'Accept the request to reply' : undefined;
   const actionsDisabled = readOnly || busy !== undefined;
 
   return (
@@ -315,7 +314,7 @@ export function WorkspaceChat({ thread, staff, studentName, starterQuestions, pr
         {!messages.length && <p className="workspace-thread-empty">Student messages will appear here.</p>}
         {messages.map(message => <StaffMessageRow key={message.id} message={message} studentName={studentName} />)}
       </div>
-      <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} inputDisabled={!canReply} disabledReason={replyUnavailable}
+      <ChatInput inputText={draft} isLoading={busy !== undefined} sending={sending} inputDisabled={!canReply}
         mode={mode} placeholder={fieldExamples.staffReply} inputLabel="Staff reply" textareaRef={draftRef}
         feedback={<>{refreshFeedback}<WorkspaceFeedback message={error} /></>}
         onInputChange={changeDraft} onSend={send} />
