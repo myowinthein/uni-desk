@@ -60,13 +60,14 @@ const tableLabel = (schema, name) => schema === 'public' ? name : `${schema}.${n
 
 const legendWidth = 152;
 const legendHeight = 114;
-const legendInset = 12;
+const graphPadding = 9;
+const legendGap = 12;
 
-function legend() {
-  return `<g id="schema-legend" transform="translate(${legendInset} ${legendInset})"
+function legend(x) {
+  return `<g id="schema-legend" transform="translate(${x} ${graphPadding})"
     fill="${colors.ink[0]}" font-family="Helvetica, Arial, sans-serif" font-size="11">
     <rect width="${legendWidth}" height="${legendHeight}" rx="5" fill="${colors.surface[0]}" stroke="${colors.border[0]}" />
-    <text x="10" y="18" font-size="12" font-weight="bold">Legend</text>
+    <text x="10" y="18" font-size="12" font-weight="bold">ERD notation</text>
     <text x="10" y="36" font-weight="bold">PK</text><text x="39" y="36">Primary key</text>
     <text x="10" y="53" font-weight="bold">FK</text><text x="39" y="53">Foreign key</text>
     <g fill="none" stroke="${colors.subdued[0]}" stroke-width="1.25">
@@ -74,8 +75,20 @@ function legend() {
       <path d="M11 83h12m-6-4v8" />
       <path d="M11 100h13m-7 0 7-4m-7 4 7 4" />
     </g>
-    <text x="39" y="70">Optional</text><text x="39" y="87">One</text><text x="39" y="104">Many</text>
+    <text x="39" y="70">Zero (optional)</text><text x="39" y="87">One</text><text x="39" y="104">Many</text>
   </g>`;
+}
+
+function topRightOccupied({ bb, objects = [], edges = [] }) {
+  // Graphviz's drawing coordinates start at the bottom left. Include arrowheads and curve control points.
+  const [, , right, top] = bb.split(',').map(Number);
+  const left = right - legendWidth - legendGap;
+  const bottom = top - legendHeight - legendGap;
+  return [...objects, ...edges].some(({ _draw_ = [], _hdraw_ = [], _tdraw_ = [] }) =>
+    [..._draw_, ..._hdraw_, ..._tdraw_].some(({ points, rect }) => {
+      if (points) return points.some(([x]) => x >= left) && points.some(([, y]) => y >= bottom);
+      return rect && rect[0] + rect[2] >= left && rect[1] + rect[3] >= bottom;
+    }));
 }
 
 function diagram(columns, foreignKeys, graphviz) {
@@ -111,34 +124,34 @@ function diagram(columns, foreignKeys, graphviz) {
     </TABLE>` } },
   }));
 
-  const result = graphviz.render({
+  const result = graphviz.renderFormats({
     directed: true,
-    graphAttributes: { rankdir: 'TB', bgcolor: 'transparent', nodesep: 0.25, ranksep: 0.65, pad: 0.12, pack: 16, packmode: 'array_lt1' },
+    graphAttributes: { rankdir: 'TB', bgcolor: 'transparent', nodesep: 0.25, ranksep: 0.65, pad: graphPadding / 72, pack: 16, packmode: 'array_lt1' },
     nodeAttributes: { shape: 'plain', fontname: 'Helvetica', fontsize: 11, fontcolor: colors.ink[0] },
     edgeAttributes: { dir: 'both', color: colors.subdued[0], arrowsize: 0.7 },
     nodes, edges,
-  }, { format: 'svg' });
+  }, ['svg', 'json']);
   if (result.status !== 'success' || result.errors.some(error => error.level === 'error')) {
     throw new Error(`Could not render the database schema. ${result.errors.map(error => error.message).join(' ')}`);
   }
 
   const darkStyles = Object.values(colors).map(([light, dark]) =>
     `[fill="${light}"]{fill:${dark}}[stroke="${light}"]{stroke:${dark}}`).join('');
-  const description = `Tables and foreign keys from the Uni Desk PostgreSQL migrations. PK means primary key and FK means foreign key. A circle means optional, a bar means one, and a crow’s foot means many. ${relationships.join('. ')}.`;
-  const svg = /<svg\b[^>]*\bviewBox="([\d.\s]+)"[^>]*>([\s\S]*)<\/svg>/.exec(result.output);
+  const description = `Tables and foreign keys from the Uni Desk PostgreSQL migrations. PK means primary key and FK means foreign key. A circle means zero (optional), a bar means one, and a crow’s foot means many. ${relationships.join('. ')}.`;
+  const svg = /<svg\b[^>]*\bviewBox="([\d.\s]+)"[^>]*>([\s\S]*)<\/svg>/.exec(result.output.svg);
   if (!svg) throw new Error('Could not read the rendered schema dimensions.');
   const [, viewBox, graph] = svg;
   const [, , graphWidth, graphHeight] = viewBox.trim().split(/\s+/).map(Number);
-  const graphTop = legendHeight + legendInset * 2;
-  const width = Math.max(graphWidth, legendWidth + legendInset * 2);
-  const height = graphHeight + graphTop;
+  const needsRoom = graphWidth < legendWidth + graphPadding * 2 || topRightOccupied(JSON.parse(result.output.json));
+  const width = graphWidth + (needsRoom ? legendWidth + legendGap : 0);
+  const height = Math.max(graphHeight, legendHeight + graphPadding * 2);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}pt" height="${height}pt" viewBox="0 0 ${width} ${height}"
     role="img" aria-labelledby="schema-title" aria-describedby="schema-description">
     <title id="schema-title">Uni Desk database schema</title>
     <desc id="schema-description">${escapeHtml(description)}</desc>
     <style>@media (prefers-color-scheme: dark) {${darkStyles}}</style>
-    ${legend()}
-    <g transform="translate(0 ${graphTop})">${graph}</g>
+    ${legend(width - legendWidth - graphPadding)}
+    ${graph}
   </svg>\n`;
 }
 
