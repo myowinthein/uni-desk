@@ -8,26 +8,26 @@ import { conversationStudentId, listAdditionalStudents, profileStudentId } from 
 
 export async function getWorkspaceRoster(ownerId: string): Promise<WorkspaceRoster> {
   const pool = workspacePool();
-  const [profile, additionalStudents] = await Promise.all([
-    pool.query<{ display_name: string; student_name: string; student_program: string; student_id: string; primary_removal_enabled: boolean }>(
+  const [{ rows: [profile] }, additionalStudents] = await Promise.all([
+    pool.query<{ display_name: string; student_name: string | null; student_program: string | null; student_id: string; primary_removal_enabled: boolean }>(
       `SELECT display_name, ${profileStudentId} AS student_id, to_jsonb(p) ? 'primary_student_id' AS primary_removal_enabled,
-        COALESCE(to_jsonb(p)->>'student_name', 'Jamie Chen') AS student_name,
-        COALESCE(to_jsonb(p)->>'student_program', 'Computer Science') AS student_program
+        to_jsonb(p)->>'student_name' AS student_name,
+        to_jsonb(p)->>'student_program' AS student_program
        FROM workspace_profile p WHERE owner_id = $1`, [ownerId],
     ),
     listAdditionalStudents(ownerId),
   ]);
   const student = {
-    id: profile.rows[0]?.student_id ?? PRIMARY_STUDENT_ID,
-    name: profile.rows[0]?.student_name ?? 'Jamie Chen',
-    program: profile.rows[0]?.student_program ?? 'Computer Science',
+    id: profile?.student_id ?? PRIMARY_STUDENT_ID,
+    name: profile?.student_name ?? 'Jamie Chen',
+    program: profile?.student_program ?? 'Computer Science',
   };
   return {
-    profile: { email: '', displayName: profile.rows[0]?.display_name ?? null },
+    profile: { email: '', displayName: profile?.display_name ?? null },
     student,
     students: [student, ...(additionalStudents ?? [])],
     studentLimit: additionalStudents === null ? 1 : WORKSPACE_MAX_STUDENTS,
-    primaryStudentRemovalEnabled: profile.rows[0]?.primary_removal_enabled ?? false,
+    primaryStudentRemovalEnabled: profile?.primary_removal_enabled ?? false,
   };
 }
 

@@ -6,7 +6,6 @@ const sampleNames = [
   'Kai Nguyen', 'Leila Hassan', 'Maya Silva', 'Nadia Lim', 'Noah Park',
   'Ravi Mehta', 'Riley Morgan', 'Sam Rivera', 'Sofia Costa', 'Tariq Ali',
 ];
-const samplePrograms = ['Computer Science', 'Business Management', 'Design'];
 
 const sampleOrganizationNames = [
   'Alderwake Education', 'Amberbrook Admissions', 'Birchhaven Study Advising', 'Bluefen Education',
@@ -21,7 +20,7 @@ export function createDemoOrganizationName() {
   return sampleOrganizationNames[randomInt(sampleOrganizationNames.length)];
 }
 
-export function createDemoStudent(programs: readonly string[] = samplePrograms) {
+export function createDemoStudent(programs: readonly string[]) {
   return {
     name: sampleNames[randomInt(sampleNames.length)],
     program: programs[randomInt(programs.length)],
