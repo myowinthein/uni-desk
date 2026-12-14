@@ -8,7 +8,7 @@ const shareImage = {
   url: '/uni-desk-social.png',
   width: 1200,
   height: 630,
-  alt: 'Uni Desk. AI chatbot for university Q&A. Answers with sources. Live staff handoff.',
+  alt: 'Uni Desk. AI chatbot for university Q&A.',
 };
 
 export function publicPageMetadata(path: typeof publicPaths[number], title: string, description: string): Metadata {
