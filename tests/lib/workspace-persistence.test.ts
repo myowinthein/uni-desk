@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { workspaceModelState } from '@/lib/workspace/model';
+import { getWorkspaceThread } from '@/lib/workspace/conversations';
 import { getWorkspaceRoster, listWorkspaceConversations } from '@/lib/workspace/data';
 import { saveWorkspaceStudent, removeWorkspaceStudent } from '@/lib/workspace/students';
 import { extendTemporaryWorkspace, TEMPORARY_COOKIE } from '@/lib/workspace/temporary';
@@ -46,6 +48,20 @@ async function seedWorkspace(owner: string, name = 'Jamie Chen') {
      VALUES ($1, 'Campus Demo', $2, 'Design')`, [owner, name],
   );
 }
+
+it('resolves saved workspace and chat Flash 3.8 preferences as Helium', async () => {
+  const owner = 'model-upgrade-fixture';
+  const chat = randomUUID();
+  const retiredModel = 'gemini-3.8-flash';
+  await seedWorkspace(owner);
+  await db.query('UPDATE workspace_profile SET gemini_model = $2 WHERE owner_id = $1', [owner, retiredModel]);
+  await db.query('INSERT INTO workspace_conversation (id, workspace_id, title, gemini_model) VALUES ($1, $2, $3, $4)',
+    [chat, owner, 'Saved chat', retiredModel]);
+
+  await expect(workspaceModelState(owner)).resolves.toMatchObject({ preferred: 'gemini-helium' });
+  await expect(listWorkspaceConversations(owner)).resolves.toMatchObject([{ id: chat, geminiModel: 'gemini-helium' }]);
+  await expect(getWorkspaceThread(owner, chat)).resolves.toMatchObject({ conversation: { geminiModel: 'gemini-helium' } });
+});
 
 it('extends once for a repeated expiry and caps fresh extensions at four hours', async () => {
   const owner = 'expiry-fixture';

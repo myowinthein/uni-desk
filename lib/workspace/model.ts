@@ -1,5 +1,5 @@
 import { readPlatformGeminiModel } from '@/lib/gemini-platform-model';
-import { isAvailableGeminiModel } from '@/lib/gemini-models';
+import { readGeminiModel } from '@/lib/gemini-models';
 import { workspacePool } from './db';
 import type { WorkspaceModelState } from './contracts';
 
@@ -9,7 +9,7 @@ async function workspaceModel(ownerId: string) {
     "SELECT to_jsonb(p)->>'gemini_model' AS model FROM workspace_profile p WHERE owner_id = $1",
     [ownerId],
   );
-  return isAvailableGeminiModel(row?.model) ? row.model : null;
+  return readGeminiModel(row?.model);
 }
 
 export async function workspaceModelState(ownerId: string): Promise<WorkspaceModelState> {

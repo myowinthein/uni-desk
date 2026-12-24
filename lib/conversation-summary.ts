@@ -1,5 +1,5 @@
 import type { EnhancedGenerateContentResponse, GoogleGenerativeAI } from '@google/generative-ai';
-import type { ModelId } from '@/lib/gemini-models';
+import { geminiGenerationOptions, type ModelId } from '@/lib/gemini-models';
 import { isGeminiRateLimit } from './gemini-errors';
 import { CONVERSATION_SUMMARY_PROMPT } from './prompts';
 import type { SessionMessage } from './types';
@@ -97,7 +97,7 @@ export async function summarizeConversationHistory(client: GoogleGenerativeAI, m
     let quotaError: unknown;
     for (const [index, model] of models.entries()) {
       if (Date.now() >= until) break;
-      const generator = client.getGenerativeModel({ model, systemInstruction: summaryInstruction });
+      const generator = client.getGenerativeModel({ model, systemInstruction: summaryInstruction, ...geminiGenerationOptions(model, 'low') });
       if (inputBytes > localInputBytes) {
         const count = await generator.countTokens(input, { timeout: Math.min(2_500, until - Date.now()) }).catch(() => null);
         if (!count || !Number.isFinite(count.totalTokens) || count.totalTokens > inputTokenLimit) continue;

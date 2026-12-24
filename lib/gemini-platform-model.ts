@@ -1,4 +1,4 @@
-import { defaultGeminiModel, isAvailableGeminiModel, type ModelId } from './gemini-models';
+import { defaultGeminiModel, readGeminiModel, type ModelId } from './gemini-models';
 import { WorkspaceDatabaseError } from './workspace/database-error.mjs';
 import { workspacePool } from './workspace/db';
 import { WorkspaceError } from './workspace/error';
@@ -10,7 +10,7 @@ export async function readPlatformGeminiModel(): Promise<PlatformGeminiModel> {
     const { rows: [row] } = await workspacePool().query<{ model_id: string | null }>(
       'SELECT model_id FROM public.platform_gemini_settings WHERE singleton',
     );
-    const preferred = isAvailableGeminiModel(row?.model_id) ? row.model_id : null;
+    const preferred = readGeminiModel(row?.model_id);
     return { preferred, model: preferred ?? defaultGeminiModel };
   } catch (error) {
     // Workspace requests can keep using the source default during a rolling deployment.

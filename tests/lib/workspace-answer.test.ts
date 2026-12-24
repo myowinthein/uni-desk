@@ -112,6 +112,13 @@ it('tracks the failed attempt and attributes a reply to the fallback model when 
   expect(answer.replyModel).toBe(alternative);
   expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(1, owner, 'reply', defaultGeminiModel, undefined);
   expect(recordWorkspaceGeneration).toHaveBeenNthCalledWith(2, owner, 'reply', alternative, response);
+  expect(getModel).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    model: 'gemini-helium',
+    generationConfig: expect.objectContaining({
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingLevel: 'low' },
+    }),
+  }), { timeout: 9_000 });
 });
 
 it('uses the saved platform default when the chat and workspace models are unavailable', async () => {

@@ -1,5 +1,5 @@
 import { createDemoStudent } from '@/lib/demo-profile';
-import { isAvailableGeminiModel } from '@/lib/gemini-models';
+import { readGeminiModel } from '@/lib/gemini-models';
 import { workspacePool, workspaceTransaction } from './db';
 import { WorkspaceError } from './error';
 import { listWorkspaceSources } from './sources';
@@ -48,7 +48,7 @@ export async function listWorkspaceConversations(ownerId: string, studentId?: st
   );
   return rows.map(({ geminiModel, ...conversation }) => ({ ...conversation, updatedAt: new Date(conversation.updatedAt).toISOString(),
     requestedAt: conversation.requestedAt ? new Date(conversation.requestedAt).toISOString() : null,
-    geminiModel: isAvailableGeminiModel(geminiModel) ? geminiModel : null }));
+    geminiModel: readGeminiModel(geminiModel) }));
 }
 
 export async function getWorkspaceData(ownerId: string, email: string): Promise<WorkspaceData> {

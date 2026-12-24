@@ -132,11 +132,22 @@ it('saves the selected PostgreSQL default independently of the API key and uses 
   const reread = await getDefault(new NextRequest(modelEndpoint));
   expect(await reread.json()).toEqual({ preferred: alternativeModel, model: alternativeModel });
   expect((await update({ test: true })).status).toBe(200);
-  expect(mocks.getModel).toHaveBeenCalledExactlyOnceWith({ model: alternativeModel }, { timeout: 8000 });
+  expect(mocks.getModel).toHaveBeenCalledExactlyOnceWith({
+    model: 'gemini-helium', generationConfig: { thinkingConfig: { thinkingLevel: 'minimal' } },
+  }, { timeout: 8000 });
 
   const reset = await updateDefault(null);
   expect(await reset.json()).toEqual({ preferred: null, model: defaultGeminiModel });
   expect(mocks.eval).not.toHaveBeenCalled();
+});
+
+it('reads a saved Flash 3.8 platform preference as Helium', async () => {
+  mocks.query.mockResolvedValueOnce({ rows: [{ model_id: 'gemini-3.8-flash' }] });
+
+  const response = await getDefault(new NextRequest(modelEndpoint));
+  expect(await response.json()).toEqual({ preferred: 'gemini-helium', model: 'gemini-helium' });
+  expect((await updateDefault('gemini-3.8-flash')).status).toBe(400);
+  expect(mocks.query).toHaveBeenCalledOnce();
 });
 
 it('protects platform default writes and accepts only models listed in source', async () => {

@@ -3,7 +3,7 @@ import type { EnhancedGenerateContentResponse } from '@google/generative-ai';
 import { isGeminiRateLimit } from '@/lib/gemini-errors';
 import { formatAnswerSourceTitle } from '@/lib/answer-sources';
 import { summarizeConversationHistory } from '@/lib/conversation-summary';
-import { geminiModelOrder, type ModelId } from '@/lib/gemini-models';
+import { geminiGenerationOptions, geminiModelOrder, type ModelId } from '@/lib/gemini-models';
 import { isPendingChatTitle, suggestedChatTitle, WORKSPACE_CHAT_TITLE_LIMIT } from '@/lib/chat-title';
 import { isEducationFollowUp, isEducationQuestion } from '@/lib/education-query';
 import { discoveryCards, discoveryConfig, DISCOVERY_PROMPT, isCourseDiscovery, readDiscoveryAnswer } from '@/lib/course-discovery';
@@ -87,7 +87,7 @@ export async function generateWorkspaceAnswer(ownerId: string, question: string,
     try {
       ({ response } = await generativeAI.getGenerativeModel({
         model, systemInstruction: discovery ? DISCOVERY_PROMPT : systemInstruction,
-        generationConfig: discovery ? discoveryConfig : evidenceAnswerConfig,
+        ...geminiGenerationOptions(model, 'low', discovery ? discoveryConfig : evidenceAnswerConfig),
       }, { timeout: attempt === 0 ? 15_000 : 9_000 }).generateContent(prompt));
       const raw = response.text();
       const answer = discovery ? readDiscoveryAnswer(raw, sources, question, prior) : readEvidenceAnswer(raw, sources);
@@ -119,7 +119,7 @@ export async function generateWorkspaceChatTitle(ownerId: string, question: stri
   for (const model of geminiModelOrder(platform, preference, preferred)) {
     let response: EnhancedGenerateContentResponse | undefined;
     try {
-      ({ response } = await client.getGenerativeModel({ model, systemInstruction }, { timeout: 6_000 })
+      ({ response } = await client.getGenerativeModel({ model, systemInstruction, ...geminiGenerationOptions(model, 'minimal') }, { timeout: 6_000 })
         .generateContent(JSON.stringify({ question })));
       const title = suggestedChatTitle(response.text(), WORKSPACE_CHAT_TITLE_LIMIT);
       if (title && title !== expectedTitle && !isPendingChatTitle(title) && !title.endsWith('…')) return title;
